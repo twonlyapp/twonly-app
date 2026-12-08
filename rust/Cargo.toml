@@ -85,6 +85,7 @@ bon = "3.10.3"
 stream-tungstenite = "0.6.1"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp"] }
 webp = "0.3.1"
+blurhash = { version = "0.2.3", default-features = false }
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"
 

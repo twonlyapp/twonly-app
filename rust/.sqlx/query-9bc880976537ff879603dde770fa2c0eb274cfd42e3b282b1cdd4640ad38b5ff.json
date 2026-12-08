@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(\n                   SELECT 1 FROM media_files\n                   WHERE media_id = ? AND blurhash IS NULL AND type != 'audio'\n               ) AS \"missing!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "missing!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9bc880976537ff879603dde770fa2c0eb274cfd42e3b282b1cdd4640ad38b5ff"
+}

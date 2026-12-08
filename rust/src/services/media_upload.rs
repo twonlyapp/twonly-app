@@ -1337,7 +1337,9 @@ impl MediaUploadService {
                     i64::from(files.thumbnail_path(media_id).exists()),
                     media_id
                 ))
-                .await
+                .await?;
+
+                self.backfill_blurhash(media_id).await
             }
             "stored" => {
                 let Some(media) = self.load(media_id).await? else {
@@ -2101,13 +2103,72 @@ impl MediaUploadService {
             return Ok(());
         }
 
-        render_thumbnail(
+        let rendered = render_thumbnail(
             &media.media_id,
             stored,
             files.thumbnail_path(&media.media_id),
             media.media_type == "video",
         )
         .await;
+
+        // A new render may show different pixels, after a crop for example,
+        // so the hash is derived again rather than only filled in.
+        if rendered {
+            self.refresh_blurhash(&media.media_id).await?;
+        }
+
+        Ok(())
+    }
+
+    /// Stores the blurhash of the thumbnail on disk. Only the database travels
+    /// in a backup, not the previews, so this hash is the only thing a restored
+    /// gallery can show until each preview is downloaded again. It was once
+    /// derived only while the Memories view was open, which left every memory
+    /// saved in between without one, in the backup too.
+    async fn refresh_blurhash(&self, media_id: &str) -> Result<()> {
+        let thumbnail = MediaFileService::new(&self.ctx).thumbnail_path(media_id);
+
+        if !thumbnail.exists() {
+            return Ok(());
+        }
+
+        let blurhash = match blocking(move || media_codec::thumbnail_blurhash(&thumbnail)).await {
+            Ok(blurhash) => blurhash,
+            Err(error) => {
+                tracing::warn!(media_id, %error, "could not compute the blurhash");
+
+                return Ok(());
+            }
+        };
+
+        self.update_media(sqlx::query!(
+            "UPDATE media_files SET blurhash = ? WHERE media_id = ?",
+            blurhash,
+            media_id
+        ))
+        .await
+    }
+
+    /// Fills in the blurhash for a thumbnail that exists but was never hashed,
+    /// such as one downloaded from the cloud backup.
+    async fn backfill_blurhash(&self, media_id: &str) -> Result<()> {
+        let database = self.ctx.app_db.read().await.clone();
+
+        let missing = sqlx::query_scalar!(
+            r#"SELECT EXISTS(
+                   SELECT 1 FROM media_files
+                   WHERE media_id = ? AND blurhash IS NULL AND type != 'audio'
+               ) AS "missing!: bool""#,
+            media_id
+        )
+        .fetch_one(&database.pool)
+        .await?;
+
+        drop(database);
+
+        if missing {
+            self.refresh_blurhash(media_id).await?;
+        }
 
         Ok(())
     }
@@ -3298,6 +3359,91 @@ mod tests {
         assert!(media_codec::decode(&thumbnail).is_ok());
 
         assert_eq!(std::fs::read(&stored)?, original);
+
+        Ok(())
+    }
+
+    /// A restored backup brings back the database but none of the previews.
+    /// Memories that were saved without a blurhash showed the "no image"
+    /// placeholder there, so rendering a preview has to hash it, and a preview
+    /// downloaded from the cloud without its stored file has to be hashed too.
+    #[tokio::test]
+
+    async fn every_thumbnail_leaves_a_blurhash_behind() -> anyhow::Result<()> {
+        let temp = tempfile::tempdir()?;
+
+        let data_dir = temp.path().join("data");
+
+        std::fs::create_dir_all(data_dir.join("keyvalue"))?;
+
+        std::fs::write(
+            data_dir.join("keyvalue/user.json"),
+            serde_json::to_vec(&UserConfig::default())?,
+        )?;
+
+        let ctx = Context::init_for_testing(temp.path().join("database"), data_dir).await?;
+
+        let database = ctx.app_db.read().await.clone();
+
+        sqlx::query(
+            "INSERT INTO media_files(media_id, type, stored, cloud_state) VALUES \
+             ('rendered', 'image', 1, 'none'), ('cloud-only', 'image', 1, 'uploaded')",
+        )
+        .execute(&database.pool)
+        .await?;
+
+        drop(database);
+
+        let files = MediaFileService::new(&ctx);
+
+        let service = MediaUploadService::new(&ctx);
+
+        let blurhash = |media_id: &'static str| {
+            let ctx = &ctx;
+
+            async move {
+                let database = ctx.app_db.read().await.clone();
+
+                sqlx::query_scalar::<_, Option<String>>(
+                    "SELECT blurhash FROM media_files WHERE media_id = ?",
+                )
+                .bind(media_id)
+                .fetch_one(&database.pool)
+                .await
+            }
+        };
+
+        // Rendered from the stored file.
+        let stored = files.stored_path("rendered", "image");
+
+        MediaFileService::ensure_parent(&stored)?;
+
+        image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+            900,
+            1600,
+            image::Rgb([20, 20, 200]),
+        ))
+        .save(&stored)?;
+
+        service.media_step_finished("rendered", "thumbnail").await?;
+
+        assert!(blurhash("rendered").await?.is_some());
+
+        // Downloaded from the cloud: the preview exists, the stored file not.
+        std::fs::copy(
+            files.thumbnail_path("rendered"),
+            files.thumbnail_path("cloud-only"),
+        )?;
+
+        assert!(blurhash("cloud-only").await?.is_none());
+
+        service
+            .media_step_finished("cloud-only", "thumbnail")
+            .await?;
+
+        assert_eq!(blurhash("cloud-only").await?, blurhash("rendered").await?);
+
+        assert!(!files.stored_path("cloud-only", "image").exists());
 
         Ok(())
     }

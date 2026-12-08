@@ -23,7 +23,7 @@ use crate::api::Server;
 use crate::bridge::api::ServerResult;
 use crate::context::Context;
 use crate::database::app::mediafiles::table::MediaFilePatch;
-use crate::database::app::patch::NullableReal;
+use crate::database::app::patch::{NullableReal, NullableText};
 use crate::error::{Result, TwonlyError};
 use crate::keys::MainKey;
 use crate::services::mediafiles::MediaFileService;
@@ -844,6 +844,19 @@ async fn add_imported(
     MediaFileService::ensure_parent(&path).map_err(|e| e.to_string())?;
     std::fs::write(&path, &opened.thumbnail).map_err(|e| e.to_string())?;
 
+    // An imported memory is only in the cloud, so the preview written above is
+    // all a restored device could hash, and it is not part of the backup. The
+    // blurhash is, so the gallery has a placeholder before it downloads again.
+    let blurhash = match crate::services::media_codec::thumbnail_blurhash(&path) {
+        Ok(blurhash) => Some(NullableText {
+            value: Some(blurhash),
+        }),
+        Err(error) => {
+            tracing::warn!(media_id, %error, "could not compute the blurhash");
+            None
+        }
+    };
+
     let media_type = if opened.metadata.media_type == 2 {
         "video"
     } else {
@@ -859,6 +872,7 @@ async fn add_imported(
             cloud_state: Some("uploaded".into()),
             stored: Some(false),
             has_thumbnail: Some(true),
+            blurhash,
             created_at: Some(opened.metadata.created_at),
             location_latitude: opened
                 .metadata

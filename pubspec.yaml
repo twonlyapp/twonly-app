@@ -84,7 +84,6 @@ dependencies:
 ## --- Start Managed Dependencies --- 
   audio_waveforms: ^2.0.2
   avatar_maker: ^1.5.0
-  blurhash_dart: ^1.2.1
   camera_avfoundation: ^0.10.3
   exif: ^3.3.0
   sprintf: ^7.0.0
@@ -122,8 +121,6 @@ dependency_overrides:
     path: ./dependencies/audio_waveforms
   avatar_maker:
     path: ./dependencies/avatar_maker
-  blurhash_dart:
-    path: ./dependencies/blurhash_dart
   camera_avfoundation:
     path: ./dependencies/camera_avfoundation
   exif:

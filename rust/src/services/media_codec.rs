@@ -443,6 +443,43 @@ pub(crate) fn create_image_thumbnail(source: &Path, destination: &Path) -> Resul
     Ok(())
 }
 
+/// Longest edge the preview is shrunk to before it is hashed. A blurhash keeps
+/// only a handful of low-frequency components, so more pixels only cost time.
+const BLURHASH_MAX_EDGE: u32 = 64;
+
+/// The component grid the app has always used, so old and new hashes look the
+/// same in the gallery.
+const BLURHASH_COMPONENTS_X: u32 = 4;
+
+const BLURHASH_COMPONENTS_Y: u32 = 3;
+
+/// The blurhash of a thumbnail, shown while the preview itself is not on the
+/// device, such as right after a backup was restored.
+pub(crate) fn thumbnail_blurhash(thumbnail: &Path) -> Result<String> {
+    let image = ImageReader::open(thumbnail)?
+        .with_guessed_format()
+        .map_err(|error| TwonlyError::Generic(error.to_string()))?
+        .decode()
+        .map_err(|error| TwonlyError::Generic(error.to_string()))?;
+
+    if image.width() == 0 || image.height() == 0 {
+        return Err(TwonlyError::Generic("cannot hash an empty image".into()));
+    }
+
+    let small = image
+        .thumbnail(BLURHASH_MAX_EDGE, BLURHASH_MAX_EDGE)
+        .to_rgba8();
+
+    blurhash::encode(
+        BLURHASH_COMPONENTS_X,
+        BLURHASH_COMPONENTS_Y,
+        small.width(),
+        small.height(),
+        small.as_raw(),
+    )
+    .map_err(|error| TwonlyError::Generic(format!("blurhash encoding failed: {error:?}")))
+}
+
 fn downscale(image: &DynamicImage, min_edge: u32) -> DynamicImage {
     let (width, height) = (image.width(), image.height());
 
@@ -895,5 +932,54 @@ mod tests {
             .unwrap();
 
         assert!(!crop_transparent_borders(&path).unwrap());
+    }
+
+    /// The gallery decodes this with the standard blurhash decoder, so the
+    /// hash has to keep the 4x3 layout and carry the picture's colour.
+    #[test]
+
+    fn a_thumbnail_blurhash_has_the_gallery_layout_and_colour() {
+        let directory = tempfile::tempdir().unwrap();
+
+        let source = directory.path().join("red.png");
+
+        let thumbnail = directory.path().join("red.thumbnail.webp");
+
+        DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+            640,
+            480,
+            image::Rgb([200, 20, 20]),
+        ))
+        .save(&source)
+        .unwrap();
+
+        create_image_thumbnail(&source, &thumbnail).unwrap();
+
+        let hash = thumbnail_blurhash(&thumbnail).unwrap();
+
+        // Size flag, maximum AC value, DC colour, and two characters for each
+        // of the eleven remaining components.
+        assert_eq!(hash.len(), 1 + 1 + 4 + 2 * 11);
+
+        let pixels = blurhash::decode(&hash, 4, 4, 1.0).unwrap();
+
+        let (red, green, blue) = (pixels[0], pixels[1], pixels[2]);
+
+        assert!(
+            red > 150 && green < 70 && blue < 70,
+            "got {red},{green},{blue}"
+        );
+    }
+
+    #[test]
+
+    fn a_file_that_is_not_an_image_has_no_blurhash() {
+        let directory = tempfile::tempdir().unwrap();
+
+        let path = directory.path().join("broken.thumbnail.webp");
+
+        std::fs::write(&path, b"not an image").unwrap();
+
+        assert!(thumbnail_blurhash(&path).is_err());
     }
 }

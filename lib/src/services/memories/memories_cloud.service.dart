@@ -248,6 +248,33 @@ class MemoriesCloudService {
     final mediaId = media.mediaFile.mediaId;
     final mutex = _fileMutexes.putIfAbsent(mediaId, Mutex.new);
 
+    final downloaded = await _downloadFromCloud(
+      media,
+      mediaId: mediaId,
+      mutex: mutex,
+      isThumbnail: isThumbnail,
+    );
+
+    // A restored library has no previews and, for memories that were never
+    // hashed before the backup, no blurhash either. Rust derives it from the
+    // preview that just arrived, so the next backup carries it.
+    if (downloaded && isThumbnail && media.mediaFile.blurhash == null) {
+      try {
+        await media.createThumbnail();
+      } catch (error, stackTrace) {
+        Log.warn('Could not hash the downloaded thumbnail', error, stackTrace);
+      }
+    }
+
+    return downloaded;
+  }
+
+  static Future<bool> _downloadFromCloud(
+    MediaFileService media, {
+    required String mediaId,
+    required Mutex mutex,
+    required bool isThumbnail,
+  }) {
     return mutex.protect(() async {
       final targetPath = isThumbnail ? media.thumbnailPath : media.storedPath;
 

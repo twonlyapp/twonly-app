@@ -15,9 +15,6 @@ dependencies:
       to reduce scrolling lag.
     keep:
     - assets/icons
-  blurhash_dart:
-    git: https://github.com/justacid/blurhash-dart.git
-    tag: v1.2.1
   camera_avfoundation:
     git: https://github.com/flutter/packages.git
     tag: camera_avfoundation-v0.10.3
