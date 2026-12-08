@@ -95,29 +95,36 @@ final routerProvider = GoRouter(
             return CameraSendToView(group);
           },
         ),
+        // The media viewers open at once, see `mediaViewerRoute`.
         GoRoute(
           path: 'media_viewer',
-          builder: (context, state) {
-            final group = state.extra! as Group;
-            return MediaViewerView(group);
-          },
+          pageBuilder: (context, state) => mediaViewerPage(
+            state.pageKey,
+            MediaViewerView(state.extra! as Group),
+          ),
         ),
         GoRoute(
           path: 'story/:contactId',
-          builder: (context, state) {
+          pageBuilder: (context, state) {
             final contactId = int.parse(state.pathParameters['contactId']!);
-            return MediaViewerView.story(
-              StorySource.contact(
-                contactId,
-                initialMediaId: state.extra as String?,
+            return mediaViewerPage(
+              state.pageKey,
+              MediaViewerView.story(
+                StorySource.contact(
+                  contactId,
+                  initialMediaId: state.extra as String?,
+                ),
               ),
             );
           },
         ),
         GoRoute(
           path: 'own_story',
-          builder: (context, state) => MediaViewerView.story(
-            StorySource.own(initialMediaId: state.extra as String?),
+          pageBuilder: (context, state) => mediaViewerPage(
+            state.pageKey,
+            MediaViewerView.story(
+              StorySource.own(initialMediaId: state.extra as String?),
+            ),
           ),
         ),
         GoRoute(

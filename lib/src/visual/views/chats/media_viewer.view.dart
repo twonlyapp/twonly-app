@@ -34,9 +34,10 @@ import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/components/drag_to_dismiss.comp.dart';
 import 'package:twonly/src/visual/components/mention_editing_controller.dart';
 import 'package:twonly/src/visual/helpers/media_view_sizing.helper.dart';
-import 'package:twonly/src/visual/helpers/precache_file_image.dart';
+import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
 import 'package:twonly/src/visual/views/camera/camera_send_to.view.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer_components/additional_message_content.dart';
@@ -72,6 +73,28 @@ class StorySource {
   /// item not seen yet, and the user's own story at its oldest item.
   final String? initialMediaId;
 }
+
+/// Opens the viewer at once, without the sliding page transition: the media
+/// is ready by the time it would have finished, so the slide only delayed it.
+/// Closing is just as immediate. The route is not opaque, so the screen below
+/// shows through while the user drags the viewer down to close it.
+Route<T> mediaViewerRoute<T>(Widget viewer) => PageRouteBuilder<T>(
+  opaque: false,
+  transitionDuration: Duration.zero,
+  reverseTransitionDuration: Duration.zero,
+  pageBuilder: (_, _, _) => viewer,
+);
+
+/// [mediaViewerRoute] for the router.
+Page<void> mediaViewerPage(LocalKey key, Widget viewer) =>
+    CustomTransitionPage<void>(
+      key: key,
+      opaque: false,
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      transitionsBuilder: (_, _, _, child) => child,
+      child: viewer,
+    );
 
 class MediaViewerView extends StatefulWidget {
   const MediaViewerView(Group this.group, {super.key, this.initialMessage})
@@ -118,6 +141,7 @@ class _MediaViewerViewState extends State<MediaViewerView>
   bool imageSaving = false;
   bool displayTwonlyPresent = false;
   bool _showDownloadingLoader = false;
+  bool _mediaZoomed = false;
   bool _mediaLoadDeferred = false;
   bool _videoPlaybackFailed = false;
   int _mediaLoadGeneration = 0;
@@ -142,6 +166,10 @@ class _MediaViewerViewState extends State<MediaViewerView>
   /// story rows are filed under, looked up once the story is loaded.
   Group? _group;
 
+  /// Started as the viewer opens, so it runs alongside the database reads
+  /// instead of after them. Media is only shown once it completed.
+  late final Future<void> _screenProtection;
+
   bool get _isStory => widget.story != null;
   bool get _isOwnStory => widget.story?.own ?? false;
 
@@ -151,9 +179,9 @@ class _MediaViewerViewState extends State<MediaViewerView>
     WidgetsBinding.instance.addObserver(this);
     _group = widget.group;
     _currentMediaSender = widget.group?.groupName ?? '';
+    _screenProtection = _protectScreen();
 
     if (_isStory) {
-      _showDownloadingLoader = true;
       unawaited(_loadStory());
       return;
     }
@@ -177,7 +205,11 @@ class _MediaViewerViewState extends State<MediaViewerView>
     downloadStateListener?.cancel();
     progress.dispose();
 
-    ScreenProtector.preventScreenshotOff();
+    // Only once turning it on finished, or that could land afterwards and
+    // leave screenshots blocked outside the viewer.
+    unawaited(
+      _screenProtection.whenComplete(ScreenProtector.preventScreenshotOff),
+    );
 
     _disposeVideoController();
 
@@ -213,6 +245,14 @@ class _MediaViewerViewState extends State<MediaViewerView>
         loadAndDownloadCurrentMedia(showTwonly: displayTwonlyPresent),
         'Resume media loading',
       );
+    }
+  }
+
+  static Future<void> _protectScreen() async {
+    try {
+      await ScreenProtector.preventScreenshotOn();
+    } catch (e) {
+      Log.error(e);
     }
   }
 
@@ -494,7 +534,7 @@ class _MediaViewerViewState extends State<MediaViewerView>
       if (!mounted || !_upcomingStoryMediaIds.contains(file.mediaId)) return;
       final path = MediaFileService(file).tempPath;
       if (!path.existsSync()) return;
-      await precacheFileImage(path, context, source: 'story viewer');
+      await precacheViewerImage(path, source: 'story viewer');
     } catch (error, stackTrace) {
       Log.warn('Could not preload story ${file.mediaId}', error, stackTrace);
     }
@@ -527,11 +567,7 @@ class _MediaViewerViewState extends State<MediaViewerView>
       return advanceToNextMediaOrExit();
     }
 
-    try {
-      await ScreenProtector.preventScreenshotOn();
-    } catch (e) {
-      Log.error(e);
-    }
+    await _screenProtection;
 
     if (!mounted) return;
 
@@ -551,7 +587,8 @@ class _MediaViewerViewState extends State<MediaViewerView>
       canBeSeenUntil = null;
       imageSaving = false;
       imageSaved = false;
-      _showDownloadingLoader = _isStory && !keepStoryImage;
+      _showDownloadingLoader = false;
+      _mediaZoomed = false;
       progress.value = 0;
       showSendTextMessageInput = false;
     });
@@ -689,17 +726,15 @@ class _MediaViewerViewState extends State<MediaViewerView>
 
     if (_isStory) {
       final file = currentMediaLocal.mediaFile;
-      final imageStatus = PaintingBinding.instance.imageCache.statusForKey(
-        FileImage(currentMediaLocal.tempPath),
-      );
       final cachedImage =
           (file.type == MediaType.image || file.type == MediaType.gif) &&
-          (imageStatus.keepAlive || imageStatus.live);
+          isViewerImageCached(currentMediaLocal.tempPath);
+      // The next image only needs decoding, which is no reason for the
+      // loader: the screen stays empty for that moment.
       if (!cachedImage || file.requiresAuthentication) {
         setState(() {
           currentMedia = null;
           currentMessage = null;
-          _showDownloadingLoader = true;
         });
       }
     }
@@ -738,12 +773,24 @@ class _MediaViewerViewState extends State<MediaViewerView>
       displayTwonlyPresent = false;
     });
 
-    await _updateSenderInfo();
-    if (!isCurrent()) return;
+    // The name in the header can follow a moment later; the media should not
+    // wait for it.
+    final senderInfo = _updateSenderInfo();
+    unawaitedRustCall(
+      senderInfo.then((_) {
+        if (isCurrent()) setState(() {});
+      }),
+      'Load media sender',
+    );
 
+    // Started before the media shows, as before, but no longer awaited: it
+    // queues the receipt and clears the notifications in several database
+    // writes, which can wait behind other writes such as running downloads.
     if (!_isStory) {
-      await _notifyMessageOpened(currentMediaLocal);
-      if (!isCurrent()) return;
+      unawaitedRustCall(
+        _notifyMessageOpened(currentMediaLocal),
+        'notifyMessageOpened',
+      );
     }
 
     if (!currentMediaLocal.tempPath.existsSync()) {
@@ -761,12 +808,17 @@ class _MediaViewerViewState extends State<MediaViewerView>
     if (_isStory &&
         (currentMediaLocal.mediaFile.type == MediaType.image ||
             currentMediaLocal.mediaFile.type == MediaType.gif)) {
-      if (!mounted) return;
-      await precacheFileImage(
+      await precacheViewerImage(
         currentMediaLocal.tempPath,
-        context,
         source: 'current story',
       );
+      if (!isCurrent()) return;
+    }
+
+    // A story from the map also looks up the chat replies go to, which has to
+    // be right before the reply field can show.
+    if (widget.story?.messages != null) {
+      await senderInfo;
       if (!isCurrent()) return;
     }
 
@@ -824,12 +876,16 @@ class _MediaViewerViewState extends State<MediaViewerView>
       return;
     }
     final group = widget.group;
-    if (currentMessage == null || group == null || group.isDirectChat) return;
+    final message = currentMessage;
+    if (message == null || group == null || group.isDirectChat) return;
     final sender = await rust_contacts.getContact(
-      id: currentMessage!.senderId!,
+      id: message.senderId!,
       transaction: currentDatabaseSession(),
     );
-    if (mounted && sender != null) {
+    // The media shows while this loads, so the user may have moved on.
+    if (mounted &&
+        sender != null &&
+        currentMessage?.messageId == message.messageId) {
       _currentMediaSender =
           '${getContactDisplayName(sender)} (${group.groupName})';
     }
@@ -1071,17 +1127,27 @@ class _MediaViewerViewState extends State<MediaViewerView>
     );
   }
 
-  Widget _loader() {
-    return Center(
-      child: SizedBox(
-        height: 60,
-        width: 60,
-        child: ThreeRotatingDots(
-          size: 40,
-          color: context.color.primary,
+  /// Shown only while the media downloads. A tap on it closes the viewer
+  /// rather than waiting for the download.
+  Widget _downloadLoader() {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _close,
+      child: Center(
+        child: SizedBox(
+          height: 60,
+          width: 60,
+          child: ThreeRotatingDots(
+            size: 40,
+            color: context.color.primary,
+          ),
         ),
       ),
     );
+  }
+
+  void _close() {
+    if (mounted) Navigator.pop(context);
   }
 
   void _sendTextMessage() {
@@ -1134,125 +1200,139 @@ class _MediaViewerViewState extends State<MediaViewerView>
       },
       child: Scaffold(
         resizeToAvoidBottomInset: false,
-        body: SafeArea(
-          maintainBottomViewPadding: true,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (_showDownloadingLoader) _loader(),
-              if ((currentMedia != null || videoController != null) &&
-                  (canBeSeenUntil == null || progress.value >= 0))
-                GestureDetector(
-                  onTap: onScreenTapped,
-                  onDoubleTap: (videoController == null)
-                      ? null
-                      : onScreenTapped,
-                  child: MediaViewSizingHelper(
-                    bottomNavigation: bottomNavigation(),
-                    requiredHeight: 55,
-                    child: MediaContentRenderer(
-                      currentMedia: currentMedia,
-                      videoController: videoController,
-                      videoFailed: _videoPlaybackFailed,
-                      loader: _loader(),
-                      photoLocation: PhotoLocationOverlay.decode(
-                        currentMessage?.additionalMessageData,
-                        fromMap: widget.story?.messages != null,
+        // Painted by the drag below, which fades it to show the chat.
+        backgroundColor: Colors.transparent,
+        body: DragToDismissComp(
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          // Panning a zoomed image and typing a reply need the drags.
+          enabled: !_mediaZoomed && !showSendTextMessageInput,
+          onDismissed: _close,
+          child: SafeArea(
+            maintainBottomViewPadding: true,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (_showDownloadingLoader) _downloadLoader(),
+                if ((currentMedia != null || videoController != null) &&
+                    (canBeSeenUntil == null || progress.value >= 0))
+                  GestureDetector(
+                    onTap: onScreenTapped,
+                    onDoubleTap: (videoController == null)
+                        ? null
+                        : onScreenTapped,
+                    child: MediaViewSizingHelper(
+                      bottomNavigation: bottomNavigation(),
+                      requiredHeight: 55,
+                      child: MediaContentRenderer(
+                        currentMedia: currentMedia,
+                        videoController: videoController,
+                        videoFailed: _videoPlaybackFailed,
+                        onZoomChanged: (zoomed) {
+                          if (zoomed != _mediaZoomed) {
+                            setState(() => _mediaZoomed = zoomed);
+                          }
+                        },
+                        photoLocation: PhotoLocationOverlay.decode(
+                          currentMessage?.additionalMessageData,
+                          fromMap: widget.story?.messages != null,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              if (displayTwonlyPresent)
-                TwonlyPresentOverlay(
-                  onTap: () => loadAndDownloadCurrentMedia(showTwonly: true),
-                ),
-              if (!_isOwnStory &&
-                  currentMedia != null &&
-                  currentMedia?.mediaFile.downloadState != DownloadState.ready)
-                Positioned.fill(child: _loader()),
-              // A story image has no clock to show; a video still shows how far
-              // it has played.
-              if ((canBeSeenUntil != null || progress.value >= 0) &&
-                  !(_isStory && videoController == null))
-                Positioned(
-                  right: 20,
-                  top: 27,
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: ValueListenableBuilder<double>(
-                          valueListenable: progress,
-                          builder: (context, value, child) {
-                            return CircularProgressIndicator(
-                              value: value,
-                              strokeWidth: 2,
-                            );
-                          },
+                if (displayTwonlyPresent)
+                  TwonlyPresentOverlay(
+                    onTap: () => loadAndDownloadCurrentMedia(showTwonly: true),
+                  ),
+                if (!_isOwnStory &&
+                    currentMedia != null &&
+                    currentMedia?.mediaFile.downloadState !=
+                        DownloadState.ready)
+                  Positioned.fill(child: _downloadLoader()),
+                // A story image has no clock to show; a video still shows how far
+                // it has played.
+                if ((canBeSeenUntil != null || progress.value >= 0) &&
+                    !(_isStory && videoController == null))
+                  Positioned(
+                    right: 20,
+                    top: 27,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: ValueListenableBuilder<double>(
+                            valueListenable: progress,
+                            builder: (context, value, child) {
+                              return CircularProgressIndicator(
+                                value: value,
+                                strokeWidth: 2,
+                              );
+                            },
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                  ),
+                Positioned(
+                  top: 10,
+                  left: showSendTextMessageInput ? 0 : null,
+                  right: showSendTextMessageInput ? 0 : 15,
+                  child: Text(
+                    _currentMediaSender,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: showSendTextMessageInput ? 24 : 14,
+                      fontWeight: FontWeight.bold,
+                      color: showSendTextMessageInput
+                          ? null
+                          : context.appColor(AppColor.mediaForegroundMuted),
+                      shadows: [
+                        Shadow(
+                          color: context.appColor(AppColor.mediaScrim),
+                          blurRadius: 5,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              Positioned(
-                top: 10,
-                left: showSendTextMessageInput ? 0 : null,
-                right: showSendTextMessageInput ? 0 : 15,
-                child: Text(
-                  _currentMediaSender,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: showSendTextMessageInput ? 24 : 14,
-                    fontWeight: FontWeight.bold,
-                    color: showSendTextMessageInput
-                        ? null
-                        : context.appColor(AppColor.mediaForegroundMuted),
-                    shadows: [
-                      Shadow(
-                        color: context.appColor(AppColor.mediaScrim),
-                        blurRadius: 5,
-                      ),
-                    ],
+                if (showSendTextMessageInput)
+                  MediaViewerMessageInput(
+                    controller: textMessageController,
+                    group: _group,
+                    focusNode: _textMessageFocus,
+                    safeAreaBottomPadding: MediaQuery.viewPaddingOf(
+                      context,
+                    ).bottom,
+                    onSubmitted: (value) => _sendTextMessage(),
+                    onSendPressed: _sendTextMessage,
                   ),
+                if (currentMessage != null)
+                  AdditionalMessageContent(currentMessage!),
+                if (currentMedia != null && !_isOwnStory)
+                  ReactionButtons(
+                    show: showShortReactions,
+                    textInputFocused: showSendTextMessageInput,
+                    mediaViewerDistanceFromBottom:
+                        mediaViewerDistanceFromBottom,
+                    groupId: currentMessage!.groupId,
+                    messageId: currentMessage!.messageId,
+                    // A story row never shows in the chat, so a reaction to it
+                    // goes there as a message quoting the story instead.
+                    asQuotedText: _isStory,
+                    emojiKey: emojiKey,
+                    hide: () {
+                      setState(() {
+                        showShortReactions = false;
+                        showSendTextMessageInput = false;
+                        _lastTimeInputClosed = clock.now();
+                      });
+                    },
+                  ),
+                Positioned.fill(
+                  child: EmojiFloatWidget(key: emojiKey),
                 ),
-              ),
-              if (showSendTextMessageInput)
-                MediaViewerMessageInput(
-                  controller: textMessageController,
-                  group: _group,
-                  focusNode: _textMessageFocus,
-                  safeAreaBottomPadding: MediaQuery.viewPaddingOf(
-                    context,
-                  ).bottom,
-                  onSubmitted: (value) => _sendTextMessage(),
-                  onSendPressed: _sendTextMessage,
-                ),
-              if (currentMessage != null)
-                AdditionalMessageContent(currentMessage!),
-              if (currentMedia != null && !_isOwnStory)
-                ReactionButtons(
-                  show: showShortReactions,
-                  textInputFocused: showSendTextMessageInput,
-                  mediaViewerDistanceFromBottom: mediaViewerDistanceFromBottom,
-                  groupId: currentMessage!.groupId,
-                  messageId: currentMessage!.messageId,
-                  // A story row never shows in the chat, so a reaction to it
-                  // goes there as a message quoting the story instead.
-                  asQuotedText: _isStory,
-                  emojiKey: emojiKey,
-                  hide: () {
-                    setState(() {
-                      showShortReactions = false;
-                      showSendTextMessageInput = false;
-                      _lastTimeInputClosed = clock.now();
-                    });
-                  },
-                ),
-              Positioned.fill(
-                child: EmojiFloatWidget(key: emojiKey),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

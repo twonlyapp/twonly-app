@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n                INSERT INTO media_files(media_id, type, download_state, stored, has_thumbnail,\n                    created_at, created_at_month)\n                VALUES (?, 'image', 'ready', ?, ?, ?, ?)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "8b9e99ebebaaadac395b19378c0f9aa2d522e3e8767c50cd75710f9b02657763"
+}

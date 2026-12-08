@@ -47,10 +47,12 @@ async fn empty_account_tables(pool: &SqlitePool, signal: bool) -> Result<()> {
             (true, "signal_pre_keys" | "signal_signed_pre_keys" | "signal_kyber_pre_keys") => {
                 continue;
             }
+            // The direct-media API namespace is the server URL, written on
+            // every start before any account exists.
             (false, "app_metadata") => {
                 " WHERE key NOT IN ('legacy_import_complete', 'legacy_schema_version', \
                   'verification_policy_refresh', 'schema_version', \
-                  'webxdc_notification_content_restored')"
+                  'webxdc_notification_content_restored', 'direct_media_api_namespace')"
             }
             (false, "own_custom_avatar") => {
                 " WHERE webp IS NOT NULL OR sha256 IS NOT NULL OR width IS NOT NULL \
@@ -92,6 +94,16 @@ mod tests {
         sqlx::query("INSERT INTO signal_pre_keys(pre_key_id, record_bytes) VALUES (1, X'01')")
             .execute(&signal.pool)
             .await?;
+        ensure_clean(&ctx).await?;
+
+        // Written by the media upload service on every start.
+        let app = ctx.app_db.read().await.clone();
+        sqlx::query(
+            "INSERT INTO app_metadata(key, value) \
+             VALUES ('direct_media_api_namespace', 'https://api.example/api/')",
+        )
+        .execute(&app.pool)
+        .await?;
         ensure_clean(&ctx).await
     }
 

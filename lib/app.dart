@@ -372,8 +372,15 @@ class _AppMainWidgetState extends State<AppMainWidget>
 
   Future<void> _prepareRegistration() async {
     if (_preparingRegistration) return;
-    setState(() => _preparingRegistration = true);
+    _preparingRegistration = true;
     try {
+      if (await _canRegisterInPlace()) {
+        if (!mounted) return;
+        _preparingRegistration = false;
+        _openRegistration();
+        return;
+      }
+      if (!mounted) return;
       await prepareNewAccountRegistration(
         notificationTitle: 'twonly',
         notificationBody: context.lang.registeringNewAccount,
@@ -385,8 +392,26 @@ class _AppMainWidgetState extends State<AppMainWidget>
         stackTrace: stackTrace,
       );
       if (!mounted) return;
-      setState(() => _preparingRegistration = false);
+      _preparingRegistration = false;
       await showAlertDialog(context, 'Error', error.toString());
+    }
+  }
+
+  /// A first start has nothing to erase, so the wipe and restart would only
+  /// recreate the state this process already has. Recovery flows keep their
+  /// progress in key-value files that Rust does not see, so any such file
+  /// sends the user through the reset as before. `register` repeats the Rust
+  /// check, so a race here can only fail the registration, never reuse data.
+  static Future<bool> _canRegisterInPlace() async {
+    if (await KeyValueStore.get(KeyValueKeys.onboardingState) != null ||
+        await KeyValueStore.get(KeyValueKeys.backupRecoveryState) != null) {
+      return false;
+    }
+    try {
+      return await RustApi.canRegisterInPlace();
+    } catch (error, stackTrace) {
+      Log.warn('Could not check for local account data', error, stackTrace);
+      return false;
     }
   }
 
@@ -524,10 +549,6 @@ class _AppMainWidgetState extends State<AppMainWidget>
       children: [
         child,
         const AppOutdatedComp(),
-        if (_preparingRegistration) ...[
-          const ModalBarrier(dismissible: false, color: Colors.black26),
-          const Center(child: CircularProgressIndicator.adaptive()),
-        ],
       ],
     );
   }

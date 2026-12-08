@@ -772,6 +772,14 @@ impl RustApi {
         ApiRuntime::events(ctx, sink).await
     }
 
+    /// True when no local account data exists, so registration can start in
+    /// this process without erasing data and restarting the app.
+    pub async fn can_register_in_place() -> Result<bool> {
+        let ctx = Context::get_static()?;
+
+        Ok(Server::can_register_in_place(ctx).await)
+    }
+
     pub async fn register(
         username: String, proof_of_work: i64, lang_code: String, is_ios: bool,
     ) -> Result<i64> {

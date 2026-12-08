@@ -86,8 +86,8 @@ class _StoriesMapViewState extends State<StoriesMapView> {
   Future<void> _openStories(List<MemoryItem> items, int index) async {
     await Navigator.push<void>(
       context,
-      MaterialPageRoute(
-        builder: (_) => MediaViewerView.story(
+      mediaViewerRoute(
+        MediaViewerView.story(
           StorySource.map(
             items.map((item) => item.messages.first).toList(),
             initialMediaId: items[index].mediaService.mediaFile.mediaId,

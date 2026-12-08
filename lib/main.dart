@@ -34,6 +34,7 @@ import 'package:twonly/src/services/webxdc/webxdc.service.dart';
 import 'package:twonly/src/services/webxdc/webxdc_host.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/startup_guard.dart';
+import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/webxdc_app_icon.comp.dart';
 
@@ -87,6 +88,9 @@ class StartupResult {
 
 void main() {
   SentryWidgetsFlutterBinding.ensureInitialized();
+  // Fits the screen-size images the media viewers decode ahead next to the
+  // thumbnails. The default 100 MB held only about eight of them.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = viewerImageCacheBytes;
   // TextureView lets Flutter clip map previews and animate map routes.
   MapLibreMap.useHybridComposition = true;
   if (Platform.isAndroid) {

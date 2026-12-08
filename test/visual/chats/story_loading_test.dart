@@ -21,6 +21,7 @@ import 'package:twonly/src/model/protobuf/client/generated/data.pb.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
+import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer.view.dart';
@@ -176,8 +177,7 @@ void main() {
     AppEnvironment.initTesting();
   });
 
-  bool cached(String id) =>
-      cache.statusForKey(FileImage(media[id]!.tempPath)).keepAlive;
+  bool cached(String id) => isViewerImageCached(media[id]!.tempPath);
 
   String? displayed(WidgetTester tester) {
     final renderer = find.byType(MediaContentRenderer);

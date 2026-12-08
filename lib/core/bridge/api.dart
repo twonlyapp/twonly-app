@@ -366,6 +366,11 @@ class RustApi {
     profileCounter: profileCounter,
   );
 
+  /// True when no local account data exists, so registration can start in
+  /// this process without erasing data and restarting the app.
+  static Future<bool> canRegisterInPlace() =>
+      RustLib.instance.api.crateBridgeApiRustApiCanRegisterInPlace();
+
   static Future<void> changeUsername({required String username}) => RustLib
       .instance
       .api

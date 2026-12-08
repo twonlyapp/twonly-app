@@ -30,5 +30,18 @@ Future<PlatformInt64> seedMockMessages({
   transaction: transaction,
 );
 
+/// Media from a made-up contact in a chat of its own, for trying out the
+/// media viewers; see `writes::seed_media_messages`. Returns the chat's group
+/// id.
+Future<String> seedMockMediaMessages({
+  required List<MockMediaMessage> items,
+  required PlatformInt64 now,
+  required DatabaseSession transaction,
+}) => RustLib.instance.api.crateBridgeDatabaseDiagnosticsSeedMockMediaMessages(
+  items: items,
+  now: now,
+  transaction: transaction,
+);
+
 Future<void> exportDebugDatabase({required String path}) => RustLib.instance.api
     .crateBridgeDatabaseDiagnosticsExportDebugDatabase(path: path);

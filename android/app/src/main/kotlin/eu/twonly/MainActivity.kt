@@ -43,6 +43,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private val CHANNEL = "eu.twonly/photo_picker"
+    // SharedPreferences file of android-native-keyring-store's default vault.
+    private val KEYRING_VAULT = "keyring-default"
     private val emojiPaint = Paint()
     private var pendingResult: MethodChannel.Result? = null
     private val photoPickerIo = java.util.concurrent.Executors.newFixedThreadPool(4)
@@ -137,8 +139,13 @@ class MainActivity : FlutterFragmentActivity() {
                     // Rust has already stopped native owners and removed its
                     // credentials. Include preferences from the old Flutter
                     // secure-storage backend and other account-specific SDKs.
+                    // Keep the keyring vault file: its config entry must stay
+                    // paired with the Keystore key of the same name, otherwise
+                    // the next start fails with "Encryption key already exists".
                     val preferences = java.io.File(applicationInfo.dataDir, "shared_prefs")
-                    preferences.listFiles()?.filter { it.extension == "xml" }?.forEach { file ->
+                    preferences.listFiles()
+                        ?.filter { it.extension == "xml" && it.nameWithoutExtension != KEYRING_VAULT }
+                        ?.forEach { file ->
                         check(getSharedPreferences(file.nameWithoutExtension, Context.MODE_PRIVATE)
                             .edit().clear().commit()) { "Could not clear local preferences" }
                     }

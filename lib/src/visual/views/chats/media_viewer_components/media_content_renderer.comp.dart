@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:photo_view/photo_view.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/model/protobuf/client/generated/data.pb.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/components/viewer_photo.comp.dart';
+import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer_components/photo_location_overlay.comp.dart';
 import 'package:video_player/video_player.dart';
 
@@ -12,7 +13,7 @@ class MediaContentRenderer extends StatefulWidget {
   const MediaContentRenderer({
     required this.currentMedia,
     required this.videoController,
-    required this.loader,
+    this.onZoomChanged,
     this.videoFailed = false,
     this.photoLocation,
     super.key,
@@ -20,7 +21,9 @@ class MediaContentRenderer extends StatefulWidget {
 
   final MediaFileService? currentMedia;
   final VideoPlayerController? videoController;
-  final Widget loader;
+
+  /// Whether the user has zoomed into the image.
+  final ValueChanged<bool>? onZoomChanged;
   final bool videoFailed;
 
   /// The location filter's map, drawn over the media.
@@ -78,7 +81,9 @@ class _MediaContentRendererState extends State<MediaContentRenderer> {
     _imageAspectRatio = null;
     final media = widget.currentMedia;
     if (widget.photoLocation == null || media == null || !_isImage) return;
-    final stream = FileImage(
+    // The image the viewer shows, so this does not decode it a second time
+    // at full size.
+    final stream = viewerImageProvider(
       media.tempPath,
     ).resolve(ImageConfiguration.empty);
     final listener = ImageStreamListener((info, _) {
@@ -122,30 +127,22 @@ class _MediaContentRendererState extends State<MediaContentRenderer> {
           )
         else if (currentMedia != null && _isImage)
           Positioned.fill(
-            child: PhotoView(
+            child: ViewerPhotoComp(
               key: ValueKey(currentMedia.mediaFile.mediaId),
-              imageProvider: FileImage(
-                currentMedia.tempPath,
-              ),
-              loadingBuilder: (context, event) => widget.loader,
-              backgroundDecoration: const BoxDecoration(
-                color: Colors.transparent,
-              ),
-              initialScale: PhotoViewComputedScale.contained,
-              minScale: PhotoViewComputedScale.contained,
-              scaleStateChangedCallback: (state) {
-                final zoomed = state != PhotoViewScaleState.initial;
+              file: currentMedia.tempPath,
+              // Nothing while the image decodes, which takes a moment at
+              // most: the loader is for media that is still downloading.
+              onZoomChanged: (zoomed) {
                 if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
+                widget.onZoomChanged?.call(zoomed);
               },
-              errorBuilder: (context, error, stackTrace) {
-                return Center(
-                  child: Icon(
-                    Icons.broken_image_outlined,
-                    color: context.appColor(AppColor.mediaForegroundMuted),
-                    size: 64,
-                  ),
-                );
-              },
+              errorBuilder: (context) => Center(
+                child: Icon(
+                  Icons.broken_image_outlined,
+                  color: context.appColor(AppColor.mediaForegroundMuted),
+                  size: 64,
+                ),
+              ),
             ),
           ),
         if (location != null && aspectRatio != null && !_zoomed)

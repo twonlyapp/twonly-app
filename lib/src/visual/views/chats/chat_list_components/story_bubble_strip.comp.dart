@@ -4,9 +4,13 @@ import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
+import 'package:twonly/src/model/media_enums.dart';
+import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
+import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/story_map_preview.comp.dart';
 import 'package:twonly/src/visual/components/story_preview.comp.dart';
+import 'package:twonly/src/visual/helpers/viewer_image.dart';
 
 /// A contact and the item their bubble opens: the first unseen one in their
 /// active story, or its first item once all of it was seen.
@@ -117,25 +121,30 @@ class StoryBubbleStrip extends StatelessWidget {
           return Semantics(
             button: true,
             label: item.label,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: ValueKey(item.story.senderId),
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => onTap(item),
-                child: SizedBox(
-                  width: 70,
-                  child: Column(
-                    children: [
-                      _StoryBubble(story: item.story),
-                      const SizedBox(height: 4),
-                      Text(
-                        item.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    ],
+            child: Listener(
+              // Decodes the story's image while the tap completes and the
+              // viewer looks the story up.
+              onPointerDown: (_) => _precacheStory(item.story),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  key: ValueKey(item.story.senderId),
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => onTap(item),
+                  child: SizedBox(
+                    width: 70,
+                    child: Column(
+                      children: [
+                        _StoryBubble(story: item.story),
+                        const SizedBox(height: 4),
+                        Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -144,6 +153,15 @@ class StoryBubbleStrip extends StatelessWidget {
         },
       ),
     );
+  }
+
+  static void _precacheStory(StoryItem story) {
+    final media = story.mediaFile;
+    if (media.requiresAuthentication ||
+        media.downloadState != DownloadState.ready) {
+      return;
+    }
+    precacheMediaForViewer(MediaFileService(media), source: 'story tap');
   }
 }
 

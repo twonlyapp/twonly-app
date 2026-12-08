@@ -151,6 +151,7 @@ class _MemoriesPickerViewState extends State<MemoriesPickerView> {
                       galleryItem: item,
                       index: index,
                       onTap: () => _selectMemory(item),
+                      precacheOnPress: false,
                     ),
                   );
                 },

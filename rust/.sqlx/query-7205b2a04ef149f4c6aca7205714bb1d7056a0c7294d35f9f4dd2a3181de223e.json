@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            INSERT INTO groups(group_id, group_name, is_direct_chat, is_group_admin, joined_group)\n            VALUES (?, 'Mock Media', 1, 1, 1)\n            ON CONFLICT(group_id) DO UPDATE SET joined_group = 1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "7205b2a04ef149f4c6aca7205714bb1d7056a0c7294d35f9f4dd2a3181de223e"
+}

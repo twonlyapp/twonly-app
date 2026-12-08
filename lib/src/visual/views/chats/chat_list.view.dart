@@ -48,7 +48,7 @@ import 'package:twonly/src/visual/components/flame_counter.comp.dart'
     show emptyFlameState;
 import 'package:twonly/src/visual/components/notification_badge.comp.dart';
 import 'package:twonly/src/visual/components/story_preview.comp.dart';
-import 'package:twonly/src/visual/helpers/precache_file_image.dart';
+import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/views/chats/chat_list_components/empty_chat_list.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_list_components/group_list_item.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_list_components/news_btn.comp.dart';
@@ -350,9 +350,8 @@ class _ChatListViewState extends State<ChatListView>
             if (!fileService.tempPath.existsSync()) continue;
             _precachedMediaIds.add(media.mediaId);
             unawaited(
-              precacheFileImage(
+              precacheViewerImage(
                 fileService.tempPath,
-                context,
                 source: 'chat list',
               ).then((succeeded) {
                 if (!succeeded) _precachedMediaIds.remove(media.mediaId);

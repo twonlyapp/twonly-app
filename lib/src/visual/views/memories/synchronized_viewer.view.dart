@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -22,7 +23,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/delete_memories_dialog.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/sticker_preview.dialog.dart';
-import 'package:twonly/src/visual/helpers/precache_file_image.dart';
+import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor.view.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/action_button.dart';
 import 'package:twonly/src/visual/views/memories/components/flashback_viewer_actions.comp.dart';
@@ -70,7 +71,9 @@ class _SynchronizedImageViewerScreenState
   bool _isSaving = false;
   bool _isCreatingSticker = false;
   final Set<String> _storedMediaIds = {};
-  final Set<String> _precachedMediaIds = {};
+
+  /// Media whose screen-size decode is running.
+  final Set<String> _precachingMediaIds = {};
 
   late int _currentIndex;
   bool _isZoomed = false;
@@ -87,14 +90,15 @@ class _SynchronizedImageViewerScreenState
     final initialId =
         widget.galleryItems[widget.initialIndex].mediaService.mediaFile.mediaId;
     _currentlyViewedMediaIdNotifier = ValueNotifier(initialId);
-    _precachedMediaIds.add(initialId);
+    // Usually started by the grid when the finger went down already, so the
+    // image is ready by the time the opening transition lands.
+    _precacheNeighbours(_currentIndex);
 
     _horizontalPager = PageController(initialPage: widget.initialIndex);
     _verticalPager = PageController(initialPage: 1);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _verticalPager.addListener(_onVerticalScrollUpdated);
-        _precacheNeighbours(_currentIndex);
       }
     });
 
@@ -440,7 +444,6 @@ class _SynchronizedImageViewerScreenState
                           .mediaId;
                       _currentlyViewedMediaIdNotifier.value = newMediaId;
                       widget.activeMediaIdNotifier.value = newMediaId;
-                      _precachedMediaIds.add(newMediaId);
                       _precacheNeighbours(idx);
                     },
                     itemBuilder: (context, index) {
@@ -545,42 +548,51 @@ class _SynchronizedImageViewerScreenState
     );
   }
 
+  /// How many memories on each side of the current one are decoded ahead.
+  /// At screen size each takes about 12 MB of the image cache.
+  static const int _precacheRadius = 3;
+
+  /// Decodes the current memory at screen size and then its neighbours,
+  /// closest first, so swiping shows the next one without waiting. The
+  /// current one goes alone first, as the decodes share the CPU. Memories that
+  /// fell out of the cache since are decoded again.
   void _precacheNeighbours(int index) {
-    if (!mounted) return;
-
-    final indicesToPrecache = [index - 5, index + 5];
-
-    for (final idx in indicesToPrecache) {
-      if (idx >= 0 && idx < widget.galleryItems.length) {
-        final item = widget.galleryItems[idx];
-        if (item.mediaService.mediaFile.type == MediaType.video) {
-          continue;
-        }
-
-        final mediaId = item.mediaService.mediaFile.mediaId;
-        if (_precachedMediaIds.contains(mediaId)) {
-          continue;
-        }
-
-        final filePath =
-            item.mediaService.storedPath.existsSync() &&
-                item.mediaService.storedPath.lengthSync() > 0
-            ? item.mediaService.storedPath
-            : item.mediaService.tempPath.existsSync() &&
-                  item.mediaService.tempPath.lengthSync() > 0
-            ? item.mediaService.tempPath
-            : item.mediaService.thumbnailPath;
-
-        if (filePath.existsSync() && filePath.lengthSync() > 0) {
-          _precachedMediaIds.add(mediaId);
-          precacheFileImage(filePath, context, source: 'memories viewer').then((
-            succeeded,
-          ) {
-            if (!succeeded) _precachedMediaIds.remove(mediaId);
-          });
-        }
-      }
+    final current = _precache(index);
+    if (current == null) {
+      _precacheAround(index);
+    } else {
+      unawaited(
+        current.whenComplete(() {
+          // Only if the user is still there.
+          if (_currentIndex == index) _precacheAround(index);
+        }),
+      );
     }
+  }
+
+  void _precacheAround(int index) {
+    for (var distance = 1; distance <= _precacheRadius; distance++) {
+      _precache(index + distance)?.ignore();
+      _precache(index - distance)?.ignore();
+    }
+  }
+
+  /// Starts decoding the memory at [index], or returns null when there is
+  /// nothing to decode.
+  Future<void>? _precache(int index) {
+    if (!mounted || index < 0 || index >= widget.galleryItems.length) {
+      return null;
+    }
+    final media = widget.galleryItems[index].mediaService;
+    if (media.mediaFile.type == MediaType.video) return null;
+    final mediaId = media.mediaFile.mediaId;
+    if (_precachingMediaIds.contains(mediaId)) return null;
+    final file = viewerSourceFile(media);
+    if (file == null || isViewerImageCached(file)) return null;
+    _precachingMediaIds.add(mediaId);
+    return precacheViewerImage(file, source: 'memories viewer').whenComplete(
+      () => _precachingMediaIds.remove(mediaId),
+    );
   }
 }
 
