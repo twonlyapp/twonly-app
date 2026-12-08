@@ -426,6 +426,7 @@
   "notificationReactionToImage": "تفاعل {reaction} مع صورتك.",
   "notificationReactionToAudio": "تفاعل {reaction} مع رسالتك الصوتية.",
   "notificationResponse": "رد جديد{inGroup}.",
+  "notificationResponseTo": "رد على {name}{inGroup}.",
   "notificationCategoryMessageTitle": "الرسائل",
   "notificationConnectionFallback": "قد تكون لديك رسائل جديدة.",
   "groupContextMenuDeleteGroup": "سيؤدي هذا إلى حذف جميع الرسائل في هذه المحادثة نهائيًا.",

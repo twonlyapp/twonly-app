@@ -553,6 +553,7 @@
   "notificationReactionToImage": "has reacted with {reaction} to your image.",
   "notificationReactionToAudio": "has reacted with {reaction} to your audio message.",
   "notificationResponse": "has responded{inGroup}.",
+  "notificationResponseTo": "has responded to {name}{inGroup}.",
   "notificationCategoryMessageTitle": "Messages",
   "notificationConnectionFallback": "You may have new messages.",
   "groupContextMenuDeleteGroup": "This will permanently delete all messages in this chat.",

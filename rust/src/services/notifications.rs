@@ -487,6 +487,21 @@ pub(crate) async fn record_incoming_event(
             }
         }
 
+        // A reply says whom it answers: the user, or another member whose id
+        // is kept so the body can name them. A sender answering their own
+        // message, or one this device does not have, has only written a text.
+        let mut draft_content = reaction;
+        if kind == "response" {
+            let quoted = message.quote_message_id.as_deref().unwrap_or_default();
+            match message_sender(transaction, quoted).await? {
+                Some(None) => {}
+                Some(Some(quoted_sender)) if quoted_sender != from_user_id => {
+                    draft_content = Some(quoted_sender.to_string());
+                }
+                _ => kind = "text",
+            }
+        }
+
         Some(NotificationDraft {
             event_id: receipt_id.to_owned(),
             notification_id: message.sender_message_id.clone(),
@@ -494,7 +509,7 @@ pub(crate) async fn record_incoming_event(
             sender_id: from_user_id,
             message_id: Some(message.sender_message_id.clone()),
             kind,
-            content: reaction,
+            content: draft_content,
             created_at: milliseconds_to_seconds(message.timestamp),
         })
     } else if let Some(media) = content.media.as_ref() {
@@ -838,9 +853,12 @@ pub async fn pending_batch(ctx: &Arc<Context>, locale: &str) -> Result<Notificat
                COALESCE(g.is_direct_chat, 0) AS "is_direct_chat!: i64",
                n.message_id, n.kind, n.content, n.created_at,
                target_message.type AS target_message_type,
-               target_media.type AS target_media_type
+               target_media.type AS target_media_type,
+               COALESCE(NULLIF(quoted.nick_name, ''), quoted.display_name, quoted.username) AS "quoted_name?: String"
         FROM notification_outbox n
         JOIN contacts c ON c.user_id = n.sender_id
+        LEFT JOIN contacts quoted
+               ON n.kind = 'response' AND quoted.user_id = CAST(n.content AS INTEGER)
         LEFT JOIN groups g ON g.group_id = n.conversation_id
         LEFT JOIN messages target_message ON target_message.message_id = n.message_id
         LEFT JOIN media_files target_media ON target_media.media_id = target_message.media_id
@@ -1422,6 +1440,8 @@ struct PendingRow {
     created_at: i64,
     target_message_type: Option<String>,
     target_media_type: Option<String>,
+    /// For a reply to another member's message, that member's name.
+    quoted_name: Option<String>,
 }
 
 fn parse_arb(source: &str, locale: &str) -> HashMap<String, String> {
@@ -1556,6 +1576,16 @@ fn localized_body(locale: &str, row: &PendingRow) -> String {
     let key = match row.kind.as_str() {
         "text" => "notificationText",
         "mention" => "notificationMention",
+        "response" if row.content.is_some() => {
+            // Replies to another member name them. Without a name it reads
+            // as an ordinary text, never as "replied to you".
+            return match row.quoted_name.as_deref() {
+                Some(name) => translation(locale, "notificationResponseTo")
+                    .replace("{name}", name)
+                    .replace("{inGroup}", &in_group),
+                None => translation(locale, "notificationText").replace("{inGroup}", &in_group),
+            };
+        }
         "response" => "notificationResponse",
         "sticker" => "notificationSticker",
         "live_location" => "notificationLiveLocation",
@@ -1741,6 +1771,12 @@ mod tests {
         )
         .execute(&mut *tx)
         .await?;
+        sqlx::query(
+            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES \
+             ('earlier-message', 'group', NULL, 'text', 'Hello')",
+        )
+        .execute(&mut *tx)
+        .await?;
         let cases = [
             ("group", "Hi @[user:42]", false, "mention"),
             ("group", "Hi @[user:42] and @[user:42]", false, "mention"),
@@ -1835,6 +1871,102 @@ mod tests {
             cases.len() - 1
         );
         assert_eq!(pending_batch(&ctx, "en").await?.additions.len(), 1);
+        Ok(())
+    }
+
+    #[tokio::test]
+
+    async fn replies_name_the_member_whose_message_they_answer() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+        UserConfig::save_json(&ctx, r#"{"userId":42,"username":"me","displayName":"Me"}"#)?;
+        ctx.inject_test_user_id(42).await?;
+        let db = ctx.app_db.read().await.clone();
+        let mut tx = db.pool.begin().await?;
+        sqlx::query(
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (8, \
+             'bob', 1)",
+        )
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES ('group', 'Friends', \
+             0)",
+        )
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES \
+             ('mine', 'group', NULL, 'text', 'a'), ('bobs', 'group', 8, 'text', 'b'), \
+             ('alices', 'group', 7, 'text', 'c')",
+        )
+        .execute(&mut *tx)
+        .await?;
+        let cases = [
+            ("mine", "response", None),
+            ("bobs", "response", Some("8")),
+            ("alices", "text", None),
+            ("unknown", "text", None),
+        ];
+        for (index, (quoted, kind, content)) in cases.iter().enumerate() {
+            let id = format!("reply-{index}");
+            sqlx::query(
+                "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES (?, \
+                 'group', 7, 'text', 'Sure')",
+            )
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+            let message = proto::EncryptedContent {
+                group_id: Some("group".into()),
+                text_message: Some(encrypted_content::TextMessage {
+                    sender_message_id: id.clone(),
+                    text: "Sure".into(),
+                    timestamp: current_time().timestamp_millis(),
+                    quote_message_id: Some((*quoted).into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            };
+            record_incoming_event(&ctx, &mut tx, 7, &id, &message).await?;
+            let actual: (String, Option<String>) =
+                sqlx::query_as("SELECT kind, content FROM notification_outbox WHERE event_id = ?")
+                    .bind(&id)
+                    .fetch_one(&mut *tx)
+                    .await?;
+            assert_eq!(
+                actual,
+                ((*kind).into(), content.map(Into::into)),
+                "{quoted}"
+            );
+        }
+        tx.commit().await?;
+
+        let bodies = |batch: NotificationBatch| {
+            batch
+                .additions
+                .into_iter()
+                .map(|entry| entry.body)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            bodies(pending_batch(&ctx, "de").await?),
+            [
+                "hat dir in Friends geantwortet.",
+                "hat bob in Friends geantwortet.",
+                "hat eine Nachricht in Friends gesendet.",
+                "hat eine Nachricht in Friends gesendet.",
+            ]
+        );
+        assert_eq!(
+            bodies(pending_batch(&ctx, "en").await?)[..2],
+            [
+                "has responded in Friends.",
+                "has responded to bob in Friends."
+            ]
+        );
         Ok(())
     }
 
@@ -3515,6 +3647,7 @@ mod tests {
             created_at: 0,
             target_message_type: None,
             target_media_type: None,
+            quoted_name: None,
         }
     }
 

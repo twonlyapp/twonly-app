@@ -1537,6 +1537,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String notificationResponseTo(Object inGroup, Object name) {
+    return 'has responded to $name$inGroup.';
+  }
+
+  @override
   String get notificationCategoryMessageTitle => 'Messages';
 
   @override

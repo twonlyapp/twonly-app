@@ -1588,6 +1588,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String notificationResponseTo(Object inGroup, Object name) {
+    return 'رد على $name$inGroup.';
+  }
+
+  @override
   String get notificationCategoryMessageTitle => 'الرسائل';
 
   @override

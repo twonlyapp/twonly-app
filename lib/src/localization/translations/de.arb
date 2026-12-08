@@ -529,6 +529,7 @@
   "notificationReactionToImage": "hat mit {reaction} auf dein Bild reagiert.",
   "notificationReactionToAudio": "hat mit {reaction} auf deine Sprachnachricht reagiert.",
   "notificationResponse": "hat dir{inGroup} geantwortet.",
+  "notificationResponseTo": "hat {name}{inGroup} geantwortet.",
   "notificationCategoryMessageTitle": "Nachrichten",
   "notificationConnectionFallback": "Du könntest neue Nachrichten haben.",
   "groupContextMenuDeleteGroup": "Dadurch werden alle Nachrichten in diesem Chat dauerhaft gelöscht.",

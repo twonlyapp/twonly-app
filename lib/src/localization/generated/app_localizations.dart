@@ -2656,6 +2656,12 @@ abstract class AppLocalizations {
   /// **'has responded{inGroup}.'**
   String notificationResponse(Object inGroup);
 
+  /// No description provided for @notificationResponseTo.
+  ///
+  /// In en, this message translates to:
+  /// **'has responded to {name}{inGroup}.'**
+  String notificationResponseTo(Object inGroup, Object name);
+
   /// No description provided for @notificationCategoryMessageTitle.
   ///
   /// In en, this message translates to:
