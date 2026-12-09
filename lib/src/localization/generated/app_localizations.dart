@@ -6328,6 +6328,36 @@ abstract class AppLocalizations {
   /// **'Don\'t show again'**
   String get storeReviewPromptHide;
 
+  /// No description provided for @memoriesBackupReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Protect your memories'**
+  String get memoriesBackupReminderTitle;
+
+  /// No description provided for @memoriesBackupReminderDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Your plan includes the Memories Backup. Turn it on so your memories stay safe, even if you lose your phone. All end-to-end encrypted.'**
+  String get memoriesBackupReminderDesc;
+
+  /// No description provided for @memoriesBackupReminderEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on backup'**
+  String get memoriesBackupReminderEnable;
+
+  /// No description provided for @memoriesBackupReminderSeePlans.
+  ///
+  /// In en, this message translates to:
+  /// **'See plans'**
+  String get memoriesBackupReminderSeePlans;
+
+  /// No description provided for @memoriesBackupReminderHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t show again'**
+  String get memoriesBackupReminderHide;
+
   /// No description provided for @settingsProfileSubtitle.
   ///
   /// In en, this message translates to:

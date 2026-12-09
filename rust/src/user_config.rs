@@ -287,7 +287,8 @@ pub struct UserConfig {
     pub pre_selected_emojies: Option<Vec<String>>,
     #[frb(non_final)]
     pub auto_download_options: Option<HashMap<String, Vec<String>>>,
-    #[serde(default = "defaults::true_value")]
+    /// Exports Memories to the system gallery. Off by default.
+    #[serde(default)]
     #[frb(non_final)]
     pub store_media_files_in_gallery: bool,
     /// Adds the capture location to locally stored Memories and gallery
@@ -386,6 +387,10 @@ pub struct UserConfig {
     #[serde(default)]
     #[frb(non_final)]
     pub hide_memories_backup_promo: bool,
+    /// Set once the user declined the Memories Backup reminder.
+    #[serde(default)]
+    #[frb(non_final)]
+    pub hide_memories_backup_reminder: bool,
     /// Set once the user declined the trusted-friends recovery reminder.
     #[serde(default)]
     #[frb(non_final)]

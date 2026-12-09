@@ -40,6 +40,7 @@ import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/store_review_prompt.comp.dart';
 import 'package:twonly/src/visual/views/onboarding/setup.view.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/backup_reminder_sheet.comp.dart';
+import 'package:twonly/src/visual/views/settings/backup/components/memories_backup_reminder_sheet.comp.dart';
 import 'package:twonly/src/visual/views/settings/developer/database_sizes_developer.view.dart';
 import 'package:twonly/src/visual/views/settings/developer/home_widget_developer.view.dart';
 import 'package:twonly/src/visual/views/settings/developer/user_discovery_developer.view.dart';
@@ -627,6 +628,21 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
                     showBackupReminderSheet(
                       context,
                       BackupReminder.passwordlessRecovery,
+                    ),
+                  ),
+                ),
+                ListTile(
+                  title: const Text('Show Memories Backup Reminder (Free)'),
+                  onTap: () => unawaited(
+                    showMemoriesBackupReminderSheet(context, isFreePlan: true),
+                  ),
+                ),
+                ListTile(
+                  title: const Text('Show Memories Backup Reminder (Paid)'),
+                  onTap: () => unawaited(
+                    showMemoriesBackupReminderSheet(
+                      context,
+                      isFreePlan: false,
                     ),
                   ),
                 ),

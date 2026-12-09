@@ -3780,6 +3780,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storeReviewPromptHide => 'Don\'t show again';
 
   @override
+  String get memoriesBackupReminderTitle => 'Protect your memories';
+
+  @override
+  String get memoriesBackupReminderDesc =>
+      'Your plan includes the Memories Backup. Turn it on so your memories stay safe, even if you lose your phone. All end-to-end encrypted.';
+
+  @override
+  String get memoriesBackupReminderEnable => 'Turn on backup';
+
+  @override
+  String get memoriesBackupReminderSeePlans => 'See plans';
+
+  @override
+  String get memoriesBackupReminderHide => 'Don\'t show again';
+
+  @override
   String get settingsProfileSubtitle => 'Edit profile · QR code';
 
   @override

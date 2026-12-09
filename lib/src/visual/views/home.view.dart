@@ -35,6 +35,7 @@ import 'package:twonly/src/visual/views/camera/share_image_editor.view.dart';
 import 'package:twonly/src/visual/views/chats/chat_list.view.dart';
 import 'package:twonly/src/visual/views/memories/memories.view.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/backup_reminder_sheet.comp.dart';
+import 'package:twonly/src/visual/views/settings/backup/components/memories_backup_reminder_sheet.comp.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({
@@ -448,11 +449,18 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     // One sheet per app start is enough.
     if (releaseNotesShown) {
       BackupReminderPresenter.skipThisSession();
+      MemoriesBackupReminderPresenter.skipThisSession();
       StoreReviewPromptPresenter.skipThisSession();
       return;
     }
     if (!mounted) return;
     if (await BackupReminderPresenter.showIfNeeded(context)) {
+      MemoriesBackupReminderPresenter.skipThisSession();
+      StoreReviewPromptPresenter.skipThisSession();
+      return;
+    }
+    if (!mounted) return;
+    if (await MemoriesBackupReminderPresenter.showIfNeeded(context)) {
       StoreReviewPromptPresenter.skipThisSession();
     }
   }

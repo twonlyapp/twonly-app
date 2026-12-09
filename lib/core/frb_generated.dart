@@ -18585,8 +18585,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   UserConfig dco_decode_user_config(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 69)
-      throw Exception('unexpected arr length: expect 69 but see ${arr.length}');
+    if (arr.length != 70)
+      throw Exception('unexpected arr length: expect 70 but see ${arr.length}');
     return UserConfig(
       userId: dco_decode_i_64(arr[0]),
       username: dco_decode_String(arr[1]),
@@ -18647,21 +18647,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       hideChangeLog: dco_decode_bool(arr[52]),
       lastReleaseNotesVersion: dco_decode_opt_String(arr[53]),
       hideMemoriesBackupPromo: dco_decode_bool(arr[54]),
-      hidePasswordlessRecoveryReminder: dco_decode_bool(arr[55]),
-      hideWidgetShareExplainer: dco_decode_bool(arr[56]),
-      showStoreReviewPrompt: dco_decode_bool(arr[57]),
-      updateFcmToken: dco_decode_bool(arr[58]),
-      canUseLoginTokenForAuth: dco_decode_bool(arr[59]),
-      twonlySafeBackup: dco_decode_opt_box_autoadd_twonly_safe_backup(arr[60]),
-      isBackupEnabled: dco_decode_bool(arr[61]),
+      hideMemoriesBackupReminder: dco_decode_bool(arr[55]),
+      hidePasswordlessRecoveryReminder: dco_decode_bool(arr[56]),
+      hideWidgetShareExplainer: dco_decode_bool(arr[57]),
+      showStoreReviewPrompt: dco_decode_bool(arr[58]),
+      updateFcmToken: dco_decode_bool(arr[59]),
+      canUseLoginTokenForAuth: dco_decode_bool(arr[60]),
+      twonlySafeBackup: dco_decode_opt_box_autoadd_twonly_safe_backup(arr[61]),
+      isBackupEnabled: dco_decode_bool(arr[62]),
       passwordLessRecovery:
-          dco_decode_opt_box_autoadd_passwordless_recovery_config(arr[62]),
-      fcmToken: dco_decode_opt_String(arr[63]),
-      lastFcmWakeupAt: dco_decode_opt_box_autoadd_i_64(arr[64]),
-      lastServerMessageAt: dco_decode_opt_box_autoadd_i_64(arr[65]),
-      currentSetupPage: dco_decode_opt_String(arr[66]),
-      skipSetupPages: dco_decode_bool(arr[67]),
-      hasZoomed: dco_decode_bool(arr[68]),
+          dco_decode_opt_box_autoadd_passwordless_recovery_config(arr[63]),
+      fcmToken: dco_decode_opt_String(arr[64]),
+      lastFcmWakeupAt: dco_decode_opt_box_autoadd_i_64(arr[65]),
+      lastServerMessageAt: dco_decode_opt_box_autoadd_i_64(arr[66]),
+      currentSetupPage: dco_decode_opt_String(arr[67]),
+      skipSetupPages: dco_decode_bool(arr[68]),
+      hasZoomed: dco_decode_bool(arr[69]),
     );
   }
 
@@ -23430,6 +23431,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_hideChangeLog = sse_decode_bool(deserializer);
     var var_lastReleaseNotesVersion = sse_decode_opt_String(deserializer);
     var var_hideMemoriesBackupPromo = sse_decode_bool(deserializer);
+    var var_hideMemoriesBackupReminder = sse_decode_bool(deserializer);
     var var_hidePasswordlessRecoveryReminder = sse_decode_bool(deserializer);
     var var_hideWidgetShareExplainer = sse_decode_bool(deserializer);
     var var_showStoreReviewPrompt = sse_decode_bool(deserializer);
@@ -23506,6 +23508,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       hideChangeLog: var_hideChangeLog,
       lastReleaseNotesVersion: var_lastReleaseNotesVersion,
       hideMemoriesBackupPromo: var_hideMemoriesBackupPromo,
+      hideMemoriesBackupReminder: var_hideMemoriesBackupReminder,
       hidePasswordlessRecoveryReminder: var_hidePasswordlessRecoveryReminder,
       hideWidgetShareExplainer: var_hideWidgetShareExplainer,
       showStoreReviewPrompt: var_showStoreReviewPrompt,
@@ -28064,6 +28067,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.hideChangeLog, serializer);
     sse_encode_opt_String(self.lastReleaseNotesVersion, serializer);
     sse_encode_bool(self.hideMemoriesBackupPromo, serializer);
+    sse_encode_bool(self.hideMemoriesBackupReminder, serializer);
     sse_encode_bool(self.hidePasswordlessRecoveryReminder, serializer);
     sse_encode_bool(self.hideWidgetShareExplainer, serializer);
     sse_encode_bool(self.showStoreReviewPrompt, serializer);

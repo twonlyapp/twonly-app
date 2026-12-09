@@ -3863,6 +3863,22 @@ class AppLocalizationsAr extends AppLocalizations {
   String get storeReviewPromptHide => 'عدم الإظهار مرة أخرى';
 
   @override
+  String get memoriesBackupReminderTitle => 'احمِ ذكرياتك';
+
+  @override
+  String get memoriesBackupReminderDesc =>
+      'تتضمن خطتك النسخ الاحتياطي للذكريات. فعّله لتبقى ذكرياتك آمنة حتى إذا فقدت هاتفك. كل ذلك بتشفير تام بين الطرفين.';
+
+  @override
+  String get memoriesBackupReminderEnable => 'تفعيل النسخ الاحتياطي';
+
+  @override
+  String get memoriesBackupReminderSeePlans => 'عرض الخطط';
+
+  @override
+  String get memoriesBackupReminderHide => 'عدم الإظهار مرة أخرى';
+
+  @override
   String get settingsProfileSubtitle => 'تعديل الملف الشخصي · رمز QR';
 
   @override
