@@ -9,11 +9,20 @@ import 'package:twonly/src/visual/helpers/memory_map_countries.helper.dart';
 /// so the chat list needs neither a native map view nor tile requests.
 ///
 /// [points] are ordered newest first; the newest is drawn on top.
+///
+/// By default the map is a circle of diameter [size]. With [borderRadius] it
+/// is a rectangle [size] high that fills the available width instead.
 class StoryMapPreview extends StatefulWidget {
-  const StoryMapPreview({required this.points, this.size = 58, super.key});
+  const StoryMapPreview({
+    required this.points,
+    this.size = 58,
+    this.borderRadius,
+    super.key,
+  });
 
   final List<LatLng> points;
   final double size;
+  final BorderRadius? borderRadius;
 
   @override
   State<StoryMapPreview> createState() => _StoryMapPreviewState();
@@ -26,23 +35,31 @@ class _StoryMapPreviewState extends State<StoryMapPreview> {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final borderRadius = widget.borderRadius;
+    Widget clip(Widget child) => borderRadius == null
+        ? ClipOval(
+            child: SizedBox.square(dimension: widget.size, child: child),
+          )
+        : ClipRRect(
+            borderRadius: borderRadius,
+            child: SizedBox(
+              width: double.infinity,
+              height: widget.size,
+              child: child,
+            ),
+          );
     return RepaintBoundary(
-      child: ClipOval(
-        child: SizedBox.square(
-          dimension: widget.size,
-          child: FutureBuilder<List<MemoryMapCountry>>(
-            future: _countries,
-            builder: (context, snapshot) => CustomPaint(
-              painter: _StoryMapPainter(
-                countries: snapshot.data ?? const [],
-                points: widget.points,
-                // Close to the Positron and Fiord styles of the full map.
-                water: dark ? const Color(0xff38435c) : const Color(0xffc8d3d6),
-                land: dark ? const Color(0xff45516e) : const Color(0xfff4f4f1),
-                border: dark
-                    ? const Color(0xff5b6887)
-                    : const Color(0xffd5d6d0),
-              ),
+      child: clip(
+        FutureBuilder<List<MemoryMapCountry>>(
+          future: _countries,
+          builder: (context, snapshot) => CustomPaint(
+            painter: _StoryMapPainter(
+              countries: snapshot.data ?? const [],
+              points: widget.points,
+              // Close to the Positron and Fiord styles of the full map.
+              water: dark ? const Color(0xff38435c) : const Color(0xffc8d3d6),
+              land: dark ? const Color(0xff45516e) : const Color(0xfff4f4f1),
+              border: dark ? const Color(0xff5b6887) : const Color(0xffd5d6d0),
             ),
           ),
         ),

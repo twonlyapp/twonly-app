@@ -3,12 +3,14 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/core/services/stickers.dart';
 import 'package:twonly/locator.dart';
+import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/model/memory_item.model.dart';
@@ -316,7 +318,7 @@ class _SynchronizedImageViewerScreenState
     final media = widget.galleryItems[_currentIndex].mediaService;
     await media.updateFromDB();
     if (!mounted) return;
-    final mapMedia = await showModalBottomSheet<MediaFile>(
+    final action = await showModalBottomSheet<MemoryDetailsAction>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -337,9 +339,23 @@ class _SynchronizedImageViewerScreenState
             MemoryDetailsSheet(media: snapshot.data ?? media.mediaFile),
       ),
     );
-    if (!mounted || mapMedia == null) return;
+    if (!mounted || action == null) return;
     _restoreSystemUI();
-    await context.navPush(MemoriesMapView(initialMedia: mapMedia));
+    switch (action) {
+      case MemoryDetailsOpenMap(:final media):
+        await context.navPush(MemoriesMapView(initialMedia: media));
+      case MemoryDetailsOpenChat(:final group):
+        final chatRoute = Routes.chatsMessages(group.groupId);
+        final currentRoute = GoRouter.of(
+          context,
+        ).routerDelegate.currentConfiguration.uri.path;
+        if (currentRoute == chatRoute) {
+          // Opened from this very chat: close the viewer to reveal it.
+          Navigator.pop(context);
+          return;
+        }
+        await context.push(chatRoute, extra: group);
+    }
     if (mounted) {
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     }

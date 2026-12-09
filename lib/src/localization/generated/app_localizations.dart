@@ -580,6 +580,12 @@ abstract class AppLocalizations {
   /// **'Open in map'**
   String get memoryDetailsOpenMap;
 
+  /// No description provided for @memoryDetailsSavedInChats.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Saved in chat} other{Saved in chats}}'**
+  String memoryDetailsSavedInChats(int count);
+
   /// No description provided for @memoryLocationTitle.
   ///
   /// In en, this message translates to:

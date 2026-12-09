@@ -80,6 +80,14 @@
   "memoryDetailsLocationPending": "Finding capture location…",
   "memoryDetailsNoLocation": "No location recorded",
   "memoryDetailsOpenMap": "Open in map",
+  "memoryDetailsSavedInChats": "{count, plural, =1{Saved in chat} other{Saved in chats}}",
+  "@memoryDetailsSavedInChats": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "memoryLocationTitle": "Store location in Memories",
   "memoryLocationSubtitle": "Capture coordinates for Memories and gallery exports. These coordinates are never sent to contacts.",
   "liveLocationMenu": "Location",

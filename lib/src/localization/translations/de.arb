@@ -84,6 +84,7 @@
   "memoryDetailsLocationPending": "Aufnahmestandort wird ermittelt…",
   "memoryDetailsNoLocation": "Kein Standort gespeichert",
   "memoryDetailsOpenMap": "In Karte öffnen",
+  "memoryDetailsSavedInChats": "{count, plural, =1{Im Chat gespeichert} other{In Chats gespeichert}}",
   "memoryLocationTitle": "Standort in Memories speichern",
   "memoryLocationSubtitle": "Aufnahmekoordinaten für Memories und Galerie-Exporte. Diese Koordinaten werden nie an Kontakte gesendet.",
   "liveLocationMenu": "Standort",

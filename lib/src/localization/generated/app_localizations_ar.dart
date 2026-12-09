@@ -264,6 +264,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get memoryDetailsOpenMap => 'فتح في الخريطة';
 
   @override
+  String memoryDetailsSavedInChats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'محفوظ في المحادثات',
+      one: 'محفوظ في المحادثة',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get memoryLocationTitle => 'حَفْظُ المَوْقِعِ فِي الذِّكْرَيَاتِ';
 
   @override

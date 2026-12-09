@@ -82,6 +82,7 @@
   "memoryDetailsLocationPending": "جارٍ تحديد موقع الالتقاط…",
   "memoryDetailsNoLocation": "لم يتم تسجيل موقع",
   "memoryDetailsOpenMap": "فتح في الخريطة",
+  "memoryDetailsSavedInChats": "{count, plural, =1{محفوظ في المحادثة} other{محفوظ في المحادثات}}",
   "memoryLocationTitle": "حَفْظُ المَوْقِعِ فِي الذِّكْرَيَاتِ",
   "memoryLocationSubtitle": "المَوْقِعُ لِلذِّكْرَيَاتِ وَتَصْدِيرِ الصُّوَرِ إِلَى مَعْرِضِ الصُّوَرِ. لَنْ يُرْسَلَ أَبَداً إِلَى جِهَاتِ الاِتِّصَالِ.",
   "liveLocationMenu": "الموقع",

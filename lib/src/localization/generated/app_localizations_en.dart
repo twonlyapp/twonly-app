@@ -257,6 +257,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get memoryDetailsOpenMap => 'Open in map';
 
   @override
+  String memoryDetailsSavedInChats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Saved in chats',
+      one: 'Saved in chat',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get memoryLocationTitle => 'Store location in Memories';
 
   @override
