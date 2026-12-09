@@ -32,7 +32,14 @@ private struct NativeNotificationPresentation: Decodable {
 private struct NativeNotificationBatch: Decodable {
   let additions: [NativeNotificationAddition]
   let removals: [String]
+  /// Unread chats as the chat list shows them; contact requests do not count.
+  let badgeCount: Int
   let completed: Bool
+
+  enum CodingKeys: String, CodingKey {
+    case additions, removals, completed
+    case badgeCount = "badge_count"
+  }
 }
 
 private struct NativeNotificationAddition: Decodable {
@@ -155,8 +162,12 @@ final class NotificationService: UNNotificationServiceExtension {
         NSLog("Twonly wake-up had nothing to announce; suppressing the alert")
         // Without the entitlement iOS shows the placeholder anyway, so older
         // placeholders are withdrawn and at most this one stays visible.
+        // A wake-up without an alert can still change the badge, for example
+        // when the sender deleted a message the user had not opened yet.
         Self.removeDeliveredPlaceholders {
-          self.finish(with: UNNotificationContent())
+          Self.setBadge(response.batch?.badgeCount) {
+            self.finish(with: UNNotificationContent())
+          }
         }
         return
       }
@@ -182,6 +193,26 @@ final class NotificationService: UNNotificationServiceExtension {
       && request.content.userInfo["notification_group"] == nil
   }
 
+  /// Sets the app icon badge from a wake-up that shows no alert. Alerts carry
+  /// their badge in their content instead. Before iOS 16 an extension has no
+  /// API for this, and the app corrects the badge on its next launch.
+  private static func setBadge(_ count: Int?, then completion: @escaping () -> Void) {
+    guard let count else {
+      completion()
+      return
+    }
+    guard #available(iOS 16.0, *) else {
+      completion()
+      return
+    }
+    UNUserNotificationCenter.current().setBadgeCount(max(0, count)) { error in
+      if let error {
+        NSLog("Could not set the Twonly app icon badge: \(error)")
+      }
+      completion()
+    }
+  }
+
   private static func removeDeliveredPlaceholders(then completion: @escaping () -> Void) {
     let center = UNUserNotificationCenter.current()
     center.getDeliveredNotifications { delivered in
@@ -200,6 +231,7 @@ final class NotificationService: UNNotificationServiceExtension {
       let requests = delivered.map(\.request)
       self?.render(
         groups: Self.groupedAdditions(batch.additions, delivered: requests),
+        badgeCount: batch.badgeCount,
         // A real alert supersedes any placeholder that is still visible.
         placeholderIds: requests.filter(Self.isPlaceholder).map(\.identifier),
         original: original,
@@ -238,7 +270,7 @@ final class NotificationService: UNNotificationServiceExtension {
   }
 
   private func render(
-    groups: [RenderedNotification], placeholderIds: [String],
+    groups: [RenderedNotification], badgeCount: Int, placeholderIds: [String],
     original: UNNotificationContent, run: UInt64
   ) {
     guard !isCompleting else { return }
@@ -251,7 +283,7 @@ final class NotificationService: UNNotificationServiceExtension {
 
     for (index, rendered) in groups.enumerated() {
       group.enter()
-      communicationContent(for: rendered, original: original) { content in
+      communicationContent(for: rendered, badgeCount: badgeCount, original: original) { content in
         guard !self.isCompleting else {
           group.leave()
           return
@@ -307,6 +339,7 @@ final class NotificationService: UNNotificationServiceExtension {
 
   private func communicationContent(
     for rendered: RenderedNotification,
+    badgeCount: Int,
     original: UNNotificationContent,
     completion: @escaping (UNNotificationContent) -> Void
   ) {
@@ -316,8 +349,9 @@ final class NotificationService: UNNotificationServiceExtension {
     mutable.title = addition.senderName
     mutable.body = rendered.body
     mutable.threadIdentifier = addition.notificationGroup
-    // twonly shows no app icon badge; 0 also clears one left by an older build.
-    mutable.badge = 0
+    // Every alert carries the current count, so whichever iOS delivers last
+    // leaves the badge matching the chat list.
+    mutable.badge = NSNumber(value: max(0, badgeCount))
     mutable.sound = .default
     var userInfo = mutable.userInfo
     if let conversationId = addition.conversationId {
@@ -371,6 +405,7 @@ final class NotificationService: UNNotificationServiceExtension {
         // Keep our grouping and tap metadata after SiriKit enriches the alert.
         if let enriched = content.mutableCopy() as? UNMutableNotificationContent {
           enriched.title = addition.senderName
+          enriched.badge = mutable.badge
           enriched.threadIdentifier = mutable.threadIdentifier
           enriched.userInfo = mutable.userInfo
           completion(enriched)

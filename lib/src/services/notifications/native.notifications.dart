@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:twonly/core/bridge/api.dart';
 import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
+import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/log.dart';
 
 /// Taps on notifications rendered natively (Android `MessagingStyle`) arrive
@@ -28,6 +29,23 @@ class NativeNotificationService {
   static final StreamController<void> _arrivals =
       StreamController<void>.broadcast();
   static String? _visibleConversation;
+
+  /// The tables behind the chat list's unread state, which the badge mirrors:
+  /// unopened messages, their media, the listed chats and game activity shown
+  /// in place of a game card.
+  static const Set<String> _badgeTables = {
+    'messages',
+    'media_files',
+    'groups',
+    'webxdc_updates',
+  };
+
+  /// Lives for the whole process: the badge has to follow the chat list for
+  /// as long as the app runs.
+  // ignore: cancel_subscriptions
+  static StreamSubscription<List<String>>? _badgeChanges;
+  static bool _badgeRefreshRunning = false;
+  static bool _badgeRefreshQueued = false;
 
   /// Emits metadata for every native notification tapped while the app runs.
   static Stream<NativeNotificationTap> get taps => _taps.stream;
@@ -59,11 +77,12 @@ class NativeNotificationService {
   static bool opensOwnStory(String? kind) => kind == 'story_reaction';
 
   static void init() {
-    unawaited(clearBadge());
+    _startBadgeSync();
     if (!Platform.isAndroid && !Platform.isIOS) return;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'onNotificationArrived') {
         _arrivals.add(null);
+        unawaited(refreshBadgeCount());
         return;
       }
       if (call.method != 'onNotificationTapped') return;
@@ -93,16 +112,55 @@ class NativeNotificationService {
     }
   }
 
-  /// twonly shows no app icon badge on iOS. Clears one left behind by an
-  /// earlier version that still counted pending notifications.
-  static Future<void> clearBadge() async {
-    if (!Platform.isIOS || AppState.isAppInBackground) return;
+  /// Keeps the iOS app icon badge equal to the unread chats the chat list
+  /// shows. The notification service extension sets it on each push; this
+  /// covers everything the user does in the app.
+  static void _startBadgeSync() {
+    if (!Platform.isIOS || _badgeChanges != null) return;
     try {
-      await _channel.invokeMethod<void>('setBadgeCount', {_badgeCountKey: 0});
+      _badgeChanges = watchRustDatabaseChanges().listen(
+        (tables) {
+          // An empty batch means Rust could not say what changed, so the
+          // unread state has to be assumed stale as well.
+          if (tables.isNotEmpty && !tables.any(_badgeTables.contains)) return;
+          unawaited(refreshBadgeCount());
+        },
+        onError: (Object error) {
+          Log.error('Notification badge change stream failed: $error');
+        },
+      );
+    } catch (e) {
+      Log.error('Could not watch the unread state for the badge: $e');
+      return;
+    }
+    unawaited(refreshBadgeCount());
+  }
+
+  /// Reads the badge from Rust, the same number the notification service
+  /// extension uses, and writes it to the app icon. Bursts of database
+  /// changes collapse into one more read after the one in flight.
+  static Future<void> refreshBadgeCount() async {
+    if (!Platform.isIOS || AppState.isAppInBackground) return;
+    if (_badgeRefreshRunning) {
+      _badgeRefreshQueued = true;
+      return;
+    }
+    _badgeRefreshRunning = true;
+    try {
+      do {
+        _badgeRefreshQueued = false;
+        final count = await RustApi.notificationBadgeCount();
+        if (AppState.isAppInBackground) return;
+        await _channel.invokeMethod<void>('setBadgeCount', {
+          _badgeCountKey: count,
+        });
+      } while (_badgeRefreshQueued);
     } catch (e) {
       if (!AppState.isAppInBackground) {
-        Log.error('Could not clear the app icon badge: $e');
+        Log.error('Could not update the app icon badge: $e');
       }
+    } finally {
+      _badgeRefreshRunning = false;
     }
   }
 

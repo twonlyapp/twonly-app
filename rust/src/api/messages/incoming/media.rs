@@ -531,7 +531,6 @@ mod tests {
                 .fetch_one(&database.pool)
                 .await?;
         assert!(!missing_stored);
-        assert_eq!(crate::services::notifications::badge_count(&ctx).await?, 0);
         let alerts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notification_outbox")
             .fetch_one(&database.pool)
             .await?;

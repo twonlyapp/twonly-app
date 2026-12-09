@@ -63,7 +63,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
     AppState.isAppInBackground =
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
-    unawaited(NativeNotificationService.clearBadge());
+    unawaited(NativeNotificationService.refreshBadgeCount());
     // Subscribed here, for the whole app, not in a screen: a share must not
     // be lost while the home screen is rebuilt or another route replaces it.
     ShareIntentService.start();
@@ -100,7 +100,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
     if (AppState.isAppInBackground) return;
     unawaited(BackupService.resumePendingBackup());
     refreshDatabaseSubscriptions();
-    unawaited(NativeNotificationService.clearBadge());
+    unawaited(NativeNotificationService.refreshBadgeCount());
     if (userService.isUserCreated) {
       unawaited(UserService.retryPendingUpdates());
       unawaited(HomeWidgetService.pruneSupersededMedia());

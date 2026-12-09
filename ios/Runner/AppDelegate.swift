@@ -105,7 +105,7 @@ import flutter_sharing_intent
 }
 
 /// Withdraws only the native notifications whose message IDs Dart reports as
-/// opened, and keeps the app icon badge in step with them. The notification
+/// opened, and writes the app icon badge Dart computes. The notification
 /// service extension's final alert keeps APNs' request identifier, so both the
 /// identifier and our `notification_id` user-info field have to be considered.
 class NativeNotificationChannel {
@@ -208,8 +208,8 @@ class NativeNotificationChannel {
 
   /// iOS only takes an app icon badge from a notification payload, so a badge
   /// set by the notification service extension survives until the app itself
-  /// overwrites it. Dart pushes the pending event count here whenever the
-  /// notification outbox changes and on every resume.
+  /// overwrites it. Dart pushes the unread chat count here whenever the chat
+  /// list's data changes and on every resume.
   private static func setBadgeCount(_ count: Int, completion: @escaping FlutterResult) {
     let badge = max(0, count)
     guard #available(iOS 16.0, *) else {

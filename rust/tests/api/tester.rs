@@ -695,6 +695,31 @@ impl Tester {
         Ok(notifications::badge_count(&self.context).await?)
     }
 
+    /// Opens every message `sender_id` sent in the chat that is still
+    /// unopened, as reading the whole chat in the app does.
+    pub async fn open_received_messages(&self, group_id: &str, sender_id: i64) -> anyhow::Result<()> {
+        let database = self.context.app_db.read().await.clone();
+
+        let message_ids: Vec<String> = sqlx::query_scalar(
+            "SELECT message_id FROM messages
+             WHERE group_id = ? AND sender_id = ? AND opened_at IS NULL",
+        )
+        .bind(group_id)
+        .bind(sender_id)
+        .fetch_all(&database.pool)
+        .await?;
+
+        drop(database);
+
+        if !message_ids.is_empty() {
+            rust_lib_twonly::services::messages::MessageService::new(&self.context)
+                .notify_opened(sender_id, message_ids)
+                .await?;
+        }
+
+        Ok(())
+    }
+
     /// Number of rows the outbox holds for one receipt, used to prove that a
     /// redelivered envelope cannot notify twice.
     pub async fn notification_rows_for_event(&self, event_id: &str) -> anyhow::Result<i64> {

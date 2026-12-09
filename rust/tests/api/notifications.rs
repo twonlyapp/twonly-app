@@ -104,12 +104,6 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
 
         let badge_before = batch.badge_count;
 
-        assert_eq!(
-            badge_before,
-            batch.additions.len() as i64,
-            "every pending event counts toward the badge"
-        );
-
         let event_ids: Vec<String> = batch
             .additions
             .iter()
@@ -200,9 +194,10 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
 
     //
     // If the foreground chat opens a message before (or after) the native
-    // worker runs, that message must disappear from the durable batch and the
-    // badge. Its stable notification id lets the platform also withdraw an
-    // alert that was already displayed.
+    // worker runs, that message must disappear from the durable batch. Its
+    // stable notification id lets the platform also withdraw an alert that was
+    // already displayed. The badge counts chats, so it drops only once the
+    // whole chat has been read.
     //
     {
         let message_id = MessageService::new(&tester_a.context)
@@ -238,10 +233,24 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
             "an opened message must not be rendered as a notification"
         );
 
+        assert!(
+            badge_before >= 1,
+            "a chat with an unopened message must count toward the badge"
+        );
+
+        assert!(
+            after.badge_count <= badge_before,
+            "opening a message must never raise the badge"
+        );
+
+        tester_b
+            .open_received_messages(&group_id, tester_a.user_id)
+            .await?;
+
         assert_eq!(
-            after.badge_count,
+            tester_b.notification_badge_count().await?,
             badge_before - 1,
-            "opening a message must reduce the notification badge"
+            "reading every message of a chat must reduce the badge by one"
         );
     }
 
@@ -581,7 +590,8 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
 
     //
     // Opening a conversation clears it: the native layer is told which
-    // notifications to withdraw, and the badge drops.
+    // notifications to withdraw. Withdrawing alerts does not read the chat, so
+    // the badge stays until its messages are opened.
     //
     {
         let before = tester_b.notification_batch("en").await?;
@@ -621,9 +631,18 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
         );
 
         assert_eq!(
-            after.badge_count,
-            before.badge_count - removed.len() as i64,
-            "clearing a conversation must reduce the badge"
+            after.badge_count, before.badge_count,
+            "withdrawing alerts must not change the badge"
+        );
+
+        tester_b
+            .open_received_messages(&group_conversation_id, tester_a.user_id)
+            .await?;
+
+        assert_eq!(
+            tester_b.notification_badge_count().await?,
+            before.badge_count - 1,
+            "reading the group chat must reduce the badge by one"
         );
 
         // Clearing twice must not report the same notifications again.
@@ -635,8 +654,9 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
 
     //
     // The badge the running app pushes into iOS is the same number the native
-    // extension renders, and contact requests are cleared by looking at the
-    // request list rather than by opening a conversation.
+    // extension renders, and contact request alerts are cleared by looking at
+    // the request list rather than by opening a conversation. Contact requests
+    // never count toward the badge.
     //
     {
         let before = tester_b.notification_batch("en").await?;
@@ -655,8 +675,8 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
 
         assert_eq!(
             tester_b.notification_badge_count().await?,
-            before.badge_count - removed.len() as i64,
-            "acknowledging contact requests must reduce the badge"
+            before.badge_count,
+            "withdrawing contact request alerts must not change the badge"
         );
 
         assert!(tester_b
@@ -711,7 +731,14 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
 
         assert!(after.additions.is_empty());
 
-        assert_eq!(after.badge_count, badge_before);
+        // The message is stored and the chat list shows it, so the badge may
+        // count the chat; it must still agree with what the app pushes.
+        assert!(after.badge_count >= badge_before);
+
+        assert_eq!(
+            after.badge_count,
+            tester_b.notification_badge_count().await?
+        );
 
         // Unblocking restores notifications for later messages.
         tester_b
