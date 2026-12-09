@@ -873,11 +873,13 @@ impl RustApi {
             .await
     }
 
+    /// For media marked `ready` whose file the viewer could not find. Sends
+    /// nothing while a request is already pending.
     pub async fn request_media_reupload(media_id: String) -> Result<()> {
         let ctx = Context::get_static()?;
 
         crate::services::mediafiles::MediaFileService::new(ctx)
-            .request_reupload(&media_id)
+            .request_reupload_of_missing_file(&media_id)
             .await
     }
 

@@ -311,4 +311,5 @@ Future<void> postStartupTasks() async {
 
   unawaited(newsService.init());
   unawaited(BackupService.checkStartupBackupFallback());
+  unawaited(BackupService.requestMediaLostInRestore());
 }

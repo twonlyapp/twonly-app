@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT f.media_id FROM media_files f\n               WHERE f.download_state = 'ready' AND f.stored = 0\n                 AND EXISTS (\n                     SELECT 1 FROM messages m\n                     WHERE m.media_id = f.media_id AND m.sender_id IS NOT NULL\n                       AND (m.opened_at IS NULL OR m.is_widget_media = 1 OR m.is_story = 1)\n                 )",
+  "describe": {
+    "columns": [
+      {
+        "name": "media_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "media_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2a97c523418c7b943aa2664a3e0fd7169995a0bb409b03cc5ac5d4e4d68e9c1e"
+}

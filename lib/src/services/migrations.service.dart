@@ -15,6 +15,7 @@ import 'package:twonly/core/database/app/mediafiles/table.dart'
 import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/model/contact_enums.dart';
+import 'package:twonly/src/services/backup.service.dart';
 import 'package:twonly/src/services/passwordless_recovery.service.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/services/user_discovery.service.dart';
@@ -148,9 +149,17 @@ Future<void> runMigrations() async {
     await UserService.update((u) => u.appVersion = 119);
   }
 
+  if (userService.currentUser.appVersion < 120) {
+    // BUG: Received media marked as downloaded whose file was gone, as after a
+    // backup restore, was asked for again on every view but the copy sent in
+    // reply was dropped, so it never came back.
+    await BackupService.requestMediaLostInRestore(always: true);
+    await UserService.update((u) => u.appVersion = 120);
+  }
+
   if (kDebugMode) {
     assert(
-      AppState.latestAppVersionId == 119,
+      AppState.latestAppVersionId == 120,
       'Forgot to update the target version in runMigrations() after incrementing AppState.latestAppVersionId.',
     );
     assert(

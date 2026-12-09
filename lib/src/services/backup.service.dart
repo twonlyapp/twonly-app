@@ -46,6 +46,28 @@ class BackupService {
     _backupUpdateController.add(null);
   }
 
+  /// Asks the senders again for received media that is marked as downloaded
+  /// but whose file is gone, as after a backup restore, which brings back the
+  /// rows but not the files. Runs once after a restore, or when [always] is
+  /// set. A failed run stays pending for the next start.
+  static Future<void> requestMediaLostInRestore({bool always = false}) async {
+    if (!always &&
+        await KeyValueStore.get(KeyValueKeys.requestMediaLostInRestore) ==
+            null) {
+      return;
+    }
+    try {
+      await RustApi.retryPendingMediaReuploads();
+      await KeyValueStore.delete(KeyValueKeys.requestMediaLostInRestore);
+    } catch (error, stackTrace) {
+      Log.error(
+        'Could not request the media lost in a restore',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   /// Called once after startup. If startup finished while backgrounded, keep
   /// the check pending until the next visible session.
   static Future<void> checkStartupBackupFallback() async {
@@ -271,6 +293,9 @@ class BackupService {
             u.deviceId += 1;
           });
           Log.info('Bumped the device id after the recovery.');
+          // The archive brings back the media rows but not their files. Ask
+          // the senders for them once the restarted app is up.
+          await KeyValueStore.put(KeyValueKeys.requestMediaLostInRestore, {});
           await KeyValueStore.delete(
             KeyValueKeys.backupRecoveryState,
           );

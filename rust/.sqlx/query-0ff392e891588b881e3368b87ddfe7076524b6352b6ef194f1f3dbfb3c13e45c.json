@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n        SELECT m.sender_id, m.media_id, f.download_state\n        FROM messages m\n        LEFT JOIN media_files f ON f.media_id = m.media_id\n        WHERE message_id = ?\n        ",
+  "query": "\n        SELECT m.sender_id, m.media_id, f.download_state,\n               f.type AS \"media_type?\", f.stored AS \"stored?: bool\"\n        FROM messages m\n        LEFT JOIN media_files f ON f.media_id = m.media_id\n        WHERE message_id = ?\n        ",
   "describe": {
     "columns": [
       {
@@ -35,6 +35,28 @@
             "name": "download_state"
           }
         }
+      },
+      {
+        "name": "media_type?",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "name": "stored?: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "stored"
+          }
+        }
       }
     ],
     "parameters": {
@@ -43,8 +65,10 @@
     "nullable": [
       true,
       true,
+      true,
+      true,
       true
     ]
   },
-  "hash": "7eb90b44fd4140ce19db1cf4f953910faa6c32fd434dcdfb7ddc2e4d8dc5c97b"
+  "hash": "0ff392e891588b881e3368b87ddfe7076524b6352b6ef194f1f3dbfb3c13e45c"
 }

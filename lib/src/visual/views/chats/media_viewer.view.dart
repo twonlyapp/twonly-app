@@ -788,13 +788,26 @@ class _MediaViewerViewState extends State<MediaViewerView>
     }
 
     if (!currentMediaLocal.tempPath.existsSync()) {
-      Log.warn(
-        'Temp media file not found for media ID: ${currentMediaLocal.mediaFile.mediaId}',
-      );
+      final mediaId = currentMediaLocal.mediaFile.mediaId;
+      Log.warn('Temp media file not found for media ID: $mediaId');
       if (!_isOwnStory) {
-        await RustApi.requestMediaReupload(
-          mediaId: currentMediaLocal.mediaFile.mediaId,
+        await RustApi.requestMediaReupload(mediaId: mediaId);
+        if (!isCurrent()) return;
+        final refreshed = await rust_mediafiles.getMediaFile(
+          id: mediaId,
+          transaction: currentDatabaseSession(),
         );
+        if (!isCurrent()) return;
+        // The sender was asked for the file again. Wait for its copy like for
+        // any other download instead of skipping it: skipping left the media
+        // missing, and every later visit asked the sender again.
+        final message = currentMessage;
+        if (refreshed?.downloadState == DownloadState.reuploadRequested &&
+            message != null) {
+          allMediaFiles.insert(0, message);
+          _alreadyOpenedMediaIds.remove(mediaId);
+          return loadAndDownloadCurrentMedia(showTwonly: showTwonly);
+        }
       }
       return advanceToNextMediaOrExit();
     }
