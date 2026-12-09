@@ -22,7 +22,7 @@ impl GroupApi {
             .get(url(&format!("state/{group_id}")))
             .send()
             .await
-            .map_err(|e| TwonlyError::Generic(e.to_string()))?;
+            .map_err(crate::api::http::request_error)?;
 
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(None);
@@ -40,7 +40,7 @@ impl GroupApi {
                 response
                     .bytes()
                     .await
-                    .map_err(|e| TwonlyError::Generic(e.to_string()))?,
+                    .map_err(crate::api::http::request_error)?,
             )
             .map_err(|e| TwonlyError::Generic(e.to_string()))?,
         ))
@@ -102,7 +102,7 @@ impl GroupApi {
                 .body(value.encode_to_vec())
                 .send()
                 .await
-                .map_err(|e| TwonlyError::Generic(e.to_string()))?,
+                .map_err(crate::api::http::request_error)?,
         )
         .await
     }
@@ -114,7 +114,7 @@ impl GroupApi {
                 .body(value.encode_to_vec())
                 .send()
                 .await
-                .map_err(|e| TwonlyError::Generic(e.to_string()))?,
+                .map_err(crate::api::http::request_error)?,
         )
         .await
     }
@@ -124,7 +124,7 @@ impl GroupApi {
             .get(url(&format!("challenge/{}", hex::encode(public_key))))
             .send()
             .await
-            .map_err(|e| TwonlyError::Generic(e.to_string()))?;
+            .map_err(crate::api::http::request_error)?;
 
         if !response.status().is_success() {
             return Err(TwonlyError::Generic(format!(
@@ -137,7 +137,7 @@ impl GroupApi {
             .bytes()
             .await
             .map(|v| v.to_vec())
-            .map_err(|e| TwonlyError::Generic(e.to_string()))
+            .map_err(crate::api::http::request_error)
     }
 }
 
@@ -175,7 +175,7 @@ async fn update_state(value: UpdateGroupState) -> Result<()> {
             .body(value.encode_to_vec())
             .send()
             .await
-            .map_err(|e| TwonlyError::Generic(e.to_string()))?,
+            .map_err(crate::api::http::request_error)?,
     )
     .await
 }

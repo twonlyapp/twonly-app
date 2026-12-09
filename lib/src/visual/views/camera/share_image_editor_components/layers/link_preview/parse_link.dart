@@ -86,7 +86,8 @@ Future<Metadata?> getInfo(
 
     return data_;
   } catch (error) {
-    Log.warn('Error in $url response ($error)');
+    // Only the host: the rest of a link the user shares is theirs.
+    Log.warn('Link preview for ${getDomain(url)} failed ($error)');
     return info;
   }
 }

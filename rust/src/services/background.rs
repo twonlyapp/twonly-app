@@ -248,7 +248,9 @@ pub(crate) async fn run(ctx: Arc<Context>, job: Job) -> Result<RunOutcome> {
             tracing::warn!(%error, "could not replay the API outbox");
         }
 
-        if let Err(error) = DirectMediaUploadService::new(&ctx).preload_slots().await {
+        // Only when the cache runs low: the foreground connection reconciles
+        // the slot list with the server, a background wake-up only refills.
+        if let Err(error) = DirectMediaUploadService::new(&ctx).top_up_slots().await {
             tracing::warn!(%error, "could not preload direct-media upload slots");
         }
 

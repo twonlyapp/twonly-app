@@ -109,7 +109,7 @@ impl WebxdcStore {
             .get(Self::url("catalog"))
             .send()
             .await
-            .map_err(|error| TwonlyError::Generic(error.to_string()))?;
+            .map_err(crate::api::http::request_error)?;
 
         if !response.status().is_success() {
             return Err(TwonlyError::Generic(format!(
@@ -121,7 +121,7 @@ impl WebxdcStore {
         let bytes = response
             .bytes()
             .await
-            .map_err(|error| TwonlyError::Generic(error.to_string()))?;
+            .map_err(crate::api::http::request_error)?;
 
         let catalog = WebxdcCatalog::decode(bytes.as_ref())?;
 
@@ -330,7 +330,7 @@ impl WebxdcStore {
             .get(Self::url(&format!("blob/{sha256}")))
             .send()
             .await
-            .map_err(|error| TwonlyError::Generic(error.to_string()))?;
+            .map_err(crate::api::http::request_error)?;
 
         if !response.status().is_success() {
             return Err(TwonlyError::Generic(format!(
@@ -348,7 +348,7 @@ impl WebxdcStore {
         while let Some(chunk) = response
             .chunk()
             .await
-            .map_err(|error| TwonlyError::Generic(error.to_string()))?
+            .map_err(crate::api::http::request_error)?
         {
             if body.len() as i64 + chunk.len() as i64 > MAX_BUNDLE_BYTES {
                 return Err(TwonlyError::Generic("webxdc bundle is too large".into()));

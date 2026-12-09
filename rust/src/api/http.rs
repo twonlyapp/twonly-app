@@ -23,6 +23,18 @@ pub(crate) fn client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder().tls_backend_preconfigured(tls.clone())
 }
 
+/// A failed request as text that is safe to log or store. reqwest puts the
+/// full URL into an error's text, and several URLs carry a secret in their
+/// path: media download tokens, backup tokens and IDs, signed links.
+pub(crate) fn describe_error(error: reqwest::Error) -> String {
+    error.without_url().to_string()
+}
+
+/// [`describe_error`] as the app's error type.
+pub(crate) fn request_error(error: reqwest::Error) -> crate::error::TwonlyError {
+    crate::error::TwonlyError::Generic(describe_error(error))
+}
+
 /// Credentials for uploads from either Flutter or an OS-owned runtime.
 pub(crate) async fn authentication_headers(
     ctx: &crate::context::Context,
@@ -44,6 +56,28 @@ mod tests {
     #[test]
     fn builds_without_a_global_crypto_provider_or_platform_initialization() {
         super::client_builder().build().unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_failed_request_is_described_without_its_url() {
+        // A port that was just free refuses the connection.
+        let address = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap();
+        let error = super::client_builder()
+            .build()
+            .unwrap()
+            .get(format!("http://{address}/backup/archive/secret-token"))
+            .send()
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("secret-token"));
+
+        let described = super::describe_error(error);
+
+        assert!(!described.contains("secret-token"), "{described}");
+        assert!(!described.is_empty());
     }
 
     #[tokio::test]

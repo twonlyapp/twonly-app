@@ -112,10 +112,39 @@ class Log {
       // Do not log data which would be inserted into the DB.
       final paramIndex = msg.indexOf('parameters: ');
       if (paramIndex != -1) {
-        return msg.substring(0, paramIndex);
+        msg = msg.substring(0, paramIndex);
       }
     }
-    return msg;
+    return _redactUrls(msg);
+  }
+
+  static final _url = RegExp(r'\b[a-z][a-z0-9+.-]*://[^\s)"<>]+');
+  static final _secretSegment = RegExp(
+    r'^(?:[0-9a-fA-F]{32,}|[A-Za-z0-9_\-]{40,})$',
+  );
+
+  /// Errors from `package:http` and others print the URL they failed on.
+  /// Some URLs carry a capability: a backup ID or token in the path, or the
+  /// signature of a presigned upload in the query. Keep the host and the
+  /// shape of the path for diagnosis, and drop everything that can be a
+  /// secret.
+  static String _redactUrls(String msg) {
+    if (!msg.contains('://')) return msg;
+    return msg.replaceAllMapped(_url, (match) {
+      final url = match[0]!;
+      final scheme = url.indexOf('://') + 3;
+      final cut = url.indexOf(RegExp('[?#]'), scheme);
+      final base = cut == -1 ? url : url.substring(0, cut);
+      final pathStart = base.indexOf('/', scheme);
+      if (pathStart == -1) return cut == -1 ? base : '$base?<redacted>';
+      final path = base
+          .substring(pathStart)
+          .split('/')
+          .map((part) => _secretSegment.hasMatch(part) ? '<redacted>' : part)
+          .join('/');
+      final redacted = '${base.substring(0, pathStart)}$path';
+      return cut == -1 ? redacted : '$redacted?<redacted>';
+    });
   }
 
   static void error(

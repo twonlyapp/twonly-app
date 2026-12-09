@@ -337,7 +337,13 @@ impl BackupArchive {
                     )));
                 }
 
-                tracing::warn!("Backup source {} is absent", source.display());
+                // The discovery settings live in SQLite; the JSON file is only
+                // read once to upgrade older installs, so it is usually gone.
+                if file_name == "user_discovery_config.json" {
+                    tracing::debug!("Legacy backup source {} is absent", source.display());
+                } else {
+                    tracing::warn!("Backup source {} is absent", source.display());
+                }
 
                 continue;
             }

@@ -176,8 +176,20 @@ pub(crate) async fn handle_media(
         };
 
         if !awaiting_copy {
+            tracing::info!(
+                media_id,
+                state = existing.download_state.as_deref().unwrap_or("none"),
+                "ignored media sent again; the copy here is intact"
+            );
+
             return Ok(());
         }
+
+        tracing::info!(
+            media_id,
+            previous_state = existing.download_state.as_deref().unwrap_or("none"),
+            "accepted media sent again; downloading it"
+        );
 
         sqlx::query!(
             r#"UPDATE media_files SET type = ?, download_state = 'pending',
@@ -234,6 +246,15 @@ pub(crate) async fn handle_media(
     )
     .execute(&mut **t)
     .await?;
+
+    tracing::info!(
+        media_id,
+        message_id = media.sender_message_id,
+        media_type,
+        is_story,
+        widget_only,
+        "received media"
+    );
 
     let opened_timestamp = chrono::Utc::now().timestamp_millis();
 

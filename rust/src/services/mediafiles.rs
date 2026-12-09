@@ -323,6 +323,8 @@ impl MediaFileService {
 
         let encrypted_path = self.encrypted_path(&media.media_id, &media.media_type);
 
+        let started = std::time::Instant::now();
+
         if !encrypted_path.exists() && !self.fetch_encrypted(&media, &encrypted_path).await? {
             return Ok(());
         }
@@ -350,6 +352,13 @@ impl MediaFileService {
                 return Ok(());
             }
         }
+
+        tracing::info!(
+            media_id,
+            media_type = media.media_type,
+            elapsed_ms = started.elapsed().as_millis() as u64,
+            "media download finished"
+        );
 
         if let Err(error) = MediaUploadService::new(&self.ctx)
             .create_story_thumbnail(media_id)
@@ -622,6 +631,12 @@ impl MediaFileService {
         .await?;
 
         drop(database);
+
+        tracing::info!(
+            media_id,
+            senders = targets.len(),
+            "requesting a media reupload"
+        );
 
         for target in targets {
             let content = EncryptedContent {

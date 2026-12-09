@@ -404,11 +404,14 @@ class BackupService {
         },
       );
     } catch (e) {
-      Log.warn('Error fetching backup: $e');
+      // The URL holds the backup's ID or token, and a ClientException prints
+      // it as part of its text.
+      final reason = e is http.ClientException ? e.message : '$e';
+      Log.warn('Error fetching backup: $reason');
       return (null, RecoveryError.noInternet);
     }
 
-    Log.info('Backup downlaod status: ${response.statusCode}');
+    Log.info('Backup download status: ${response.statusCode}');
 
     switch (response.statusCode) {
       case 200:

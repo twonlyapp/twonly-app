@@ -796,7 +796,7 @@ async fn download_cloud_payload(
         .get(url)
         .send()
         .await
-        .map_err(|e| format!("download: {e}"))?;
+        .map_err(|e| format!("download: {}", crate::api::http::describe_error(e)))?;
     if !response.status().is_success() {
         return Err(format!("download status {}", response.status()));
     }
@@ -810,7 +810,7 @@ async fn download_cloud_payload(
     while let Some(chunk) = response
         .chunk()
         .await
-        .map_err(|e| format!("download: {e}"))?
+        .map_err(|e| format!("download: {}", crate::api::http::describe_error(e)))?
     {
         // Enforce the limit even without Content-Length, before buffering
         // another chunk. Subtraction avoids overflowing a length sum.

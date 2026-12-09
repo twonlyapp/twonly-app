@@ -11,6 +11,51 @@ void main() {
   late Completer<SentryEvent> captured;
   late bool previousErrorTracking;
 
+  group('filterLogMessage', () {
+    const token =
+        'f91a8282e05d614aa0012a52534c9338086bd9e3f51a4c8ee33650a2ce1eb0f3';
+
+    test('drops tokens from URL paths and keeps the rest', () {
+      expect(
+        Log.filterLogMessage(
+          'ClientException: Connection reset, '
+          'uri=https://api.twonly.eu/api/backup/archive/00000000075E6D5A/$token',
+        ),
+        'ClientException: Connection reset, '
+        'uri=https://api.twonly.eu/api/backup/archive/00000000075E6D5A/<redacted>',
+      );
+    });
+
+    test('drops query strings, which carry presigned signatures', () {
+      expect(
+        Log.filterLogMessage(
+          'failed (https://s3.example.com/bucket/object?X-Amz-Signature=abc&X-Amz-Credential=def)',
+        ),
+        'failed (https://s3.example.com/bucket/object?<redacted>)',
+      );
+      expect(
+        Log.filterLogMessage('see https://example.com?session=abc'),
+        'see https://example.com?<redacted>',
+      );
+    });
+
+    test('leaves URLs without secrets and other text alone', () {
+      const plain =
+          'Connection established uri=wss://api.twonly.eu/api/client attempt=1';
+      expect(Log.filterLogMessage(plain), plain);
+      expect(Log.filterLogMessage('no url here'), 'no url here');
+    });
+
+    test('still drops SQLite parameters', () {
+      expect(
+        Log.filterLogMessage(
+          'SqliteException: constraint failed, parameters: secret, https://x.y/$token',
+        ),
+        'SqliteException: constraint failed, ',
+      );
+    });
+  });
+
   test('log markers follow Flutter visibility', () async {
     final lines = <String>[];
     try {
