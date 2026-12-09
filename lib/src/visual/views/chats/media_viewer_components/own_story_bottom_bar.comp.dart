@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:twonly/core/bridge/database/stories.dart' as rust_stories;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
-import 'package:twonly/src/model/database_snapshots.dart';
-import 'package:twonly/src/utils/database/database_watch.dart';
+import 'package:twonly/src/model/own_story_status.dart';
+import 'package:twonly/src/visual/components/own_story_status.comp.dart';
+import 'package:twonly/src/visual/components/reactions_builder.comp.dart';
 import 'package:twonly/src/visual/elements/my_icon_button.element.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer_components/story_viewers.bottom_sheet.dart';
 
-/// What the media viewer offers under one of the user's own story items: who
-/// has seen it, and taking it down early.
+/// What the media viewer offers under one of the user's own story items: how
+/// far it got (uploading, received by how many, seen by how many), the
+/// reactions to it, and taking it down early.
 class OwnStoryBottomBar extends StatelessWidget {
   const OwnStoryBottomBar({
     required this.mediaFile,
@@ -32,31 +33,82 @@ class OwnStoryBottomBar extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        StreamBuilder<List<StoryViewer>>(
-          stream: watchRustDatabase(
-            (control) => rust_stories
-                .watchStoryViewers(media: media.mediaId, control: control)
-                .map(storyViewers),
-          ),
-          builder: (context, snapshot) {
-            final seen = (snapshot.data ?? const [])
-                .where((viewer) => viewer.openedAt != null)
-                .length;
-            return MyIconButton(
-              variant: MyIconButtonVariant.secondary,
-              // The item stays on screen behind the list, so showing it
-              // again only needs the list to close, which it does itself.
-              onPressed: () => showStoryViewers(context, media),
-              icon: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const FaIcon(FontAwesomeIcons.eye, size: 18),
-                  const SizedBox(width: 8),
-                  Text('$seen'),
-                ],
+        OwnStoryStatusBuilder(
+          mediaFile: media,
+          builder: (context, status, viewers) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Where the upload is; once the server has the item, only
+              // developers still see how many received it.
+              if (showOwnStoryStatus(status)) ...[
+                MyIconButton(
+                  variant: MyIconButtonVariant.secondary,
+                  onPressed: () => showStoryViewers(context, media),
+                  icon: Semantics(
+                    label: ownStoryStatusText(context, status),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          OwnStoryStatusIcon(status, size: 16),
+                          if (status.phase == OwnStoryPhase.sent &&
+                              status.recipients > 0) ...[
+                            const SizedBox(width: 6),
+                            Text('${status.received}/${status.recipients}'),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              MyIconButton(
+                variant: MyIconButtonVariant.secondary,
+                // The item stays on screen behind the list, so showing it
+                // again only needs the list to close, which it does itself.
+                onPressed: () => showStoryViewers(context, media),
+                icon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const FaIcon(FontAwesomeIcons.eye, size: 18),
+                    const SizedBox(width: 8),
+                    Text('${status.opened}'),
+                  ],
+                ),
               ),
-            );
-          },
+              // Reactions stay with the story rather than going to the
+              // chats, so this is where they show; the list says who.
+              ReactionsBuilder(
+                messageIds: [
+                  for (final viewer in viewers) viewer.message.messageId,
+                ],
+                builder: (context, reactions) {
+                  final received = [
+                    for (final reaction in reactions)
+                      if (reaction.senderId != null) reaction,
+                  ];
+                  if (received.isEmpty) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 10),
+                    child: MyIconButton(
+                      key: const ValueKey('own-story-reactions'),
+                      variant: MyIconButtonVariant.secondary,
+                      onPressed: () => showStoryViewers(context, media),
+                      icon: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${reactionEmojisByCount(received).take(2).join()}'
+                          ' ${received.length}',
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
         const SizedBox(width: 10),
         MyIconButton(

@@ -292,7 +292,9 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   }
 
   void _openNotification({String? conversationId, String? kind}) {
-    if (conversationId != null &&
+    if (NativeNotificationService.opensOwnStory(kind)) {
+      routerProvider.go(Routes.chatsOwnStory);
+    } else if (conversationId != null &&
         NativeNotificationService.opensConversation(kind)) {
       routerProvider.go(Routes.chatsMessages(conversationId));
     }

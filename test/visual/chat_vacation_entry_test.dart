@@ -37,13 +37,14 @@ List<int> _vacation({
   required DateTime startsAt,
   required DateTime endsAt,
   String icon = '⛵',
-}) => (AdditionalMessageData()
-      ..type = AdditionalMessageData_Type.VACATION
-      ..vacation = (VacationData()
-        ..startsAtMs = Int64(startsAt.millisecondsSinceEpoch)
-        ..endsAtMs = Int64(endsAt.millisecondsSinceEpoch)
-        ..icon = icon))
-    .writeToBuffer();
+}) =>
+    (AdditionalMessageData()
+          ..type = AdditionalMessageData_Type.VACATION
+          ..vacation = (VacationData()
+            ..startsAtMs = Int64(startsAt.millisecondsSinceEpoch)
+            ..endsAtMs = Int64(endsAt.millisecondsSinceEpoch)
+            ..icon = icon))
+        .writeToBuffer();
 
 BubbleInfo _info() => BubbleInfo()
   ..text = ''
@@ -94,7 +95,9 @@ void main() {
 
     final lastDay = DateFormat.MMMEd('en').format(DateTime(2026, 5, 6));
     expect(
-      find.text('On vacation until $lastDay. The flames are frozen until then.'),
+      find.text(
+        'On vacation until $lastDay. The flames are frozen until then.',
+      ),
       findsOneWidget,
     );
     expect(emoji('⛵'), findsOneWidget);

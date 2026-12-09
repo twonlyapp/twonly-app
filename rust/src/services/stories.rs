@@ -60,9 +60,13 @@ pub(crate) async fn message_is_expired(
     }))
 }
 
-/// "All contacts" reaches only existing chats with an exchange in the last
-/// month.
-pub const STORY_AUDIENCE_RECENT_EXCHANGE_SECONDS: i64 = 30 * 24 * 60 * 60;
+/// A contact with this many of our messages still waiting for them has
+/// stopped fetching. A story would only add to the pile, so it skips them.
+pub const STORY_MAX_PENDING_MESSAGES: i64 = 100;
+
+/// "All contacts" reaches at most this many: those who wrote or sent
+/// something most recently.
+pub const STORY_ALL_MAX_RECIPIENTS: usize = 100;
 
 /// A story is announced only between people who sent each other a text or
 /// media message within this long.
@@ -95,33 +99,58 @@ pub struct StoryAudience {
     pub contact_group_ids: Vec<i64>,
 }
 
-/// The contacts `audience` reaches, in ascending order. Blocked and deleted
-/// contacts are left out, as are group members who left. "All contacts" also
-/// requires an existing direct chat with a text or media exchange in 30 days.
+/// The contacts `audience` reaches, in ascending order. Only accepted
+/// contacts count; blocked, hidden and deleted ones are left out, as are
+/// group members who left. So are contacts who look inactive: those with
+/// [`STORY_MAX_PENDING_MESSAGES`] of our messages still waiting for them, or
+/// whose mailbox the server currently refuses to fill.
 pub(crate) async fn resolve_audience(
     t: &mut Transaction<'_, Sqlite>, audience: &StoryAudience, now: i64,
 ) -> Result<Vec<i64>> {
-    let reachable = sqlx::query_scalar!(
-        r#"SELECT c.user_id FROM contacts c
+    // How recently each contact was active: the last text or media message
+    // in the direct chat, either way. It outlives the messages themselves.
+    let mut reachable = sqlx::query!(
+        r#"SELECT c.user_id,
+                  (SELECT MAX(g.last_text_or_media_at) FROM groups g
+                   JOIN group_members gm ON gm.group_id = g.group_id
+                   WHERE gm.contact_id = c.user_id AND g.is_direct_chat = 1
+                  ) AS "last_active?: i64"
+           FROM contacts c
            WHERE c.accepted = 1 AND c.blocked = 0
              AND c.deleted_by_user = 0 AND c.account_deleted = 0
-             AND (? = 0 OR EXISTS (
-                 SELECT 1 FROM groups g
-                 JOIN group_members gm ON gm.group_id = g.group_id
-                 WHERE gm.contact_id = c.user_id AND g.is_direct_chat = 1
-                   AND g.last_text_or_media_at > ?
-             ))"#,
-        audience.all,
-        now - STORY_AUDIENCE_RECENT_EXCHANGE_SECONDS
+             AND (SELECT COUNT(*) FROM receipts r WHERE r.contact_id = c.user_id) < ?
+             AND NOT EXISTS (
+                 SELECT 1 FROM contact_send_backoff b
+                 WHERE b.contact_id = c.user_id AND b.retry_at > ?
+             )"#,
+        STORY_MAX_PENDING_MESSAGES,
+        now
     )
     .fetch_all(&mut **t)
     .await?
     .into_iter()
-    .collect::<BTreeSet<i64>>();
+    .map(|row| (row.user_id, row.last_active))
+    .collect::<Vec<_>>();
 
     if audience.all {
-        return Ok(reachable.into_iter().collect());
+        // The most recently active first; who never wrote comes last.
+        reachable.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+
+        let mut recent = reachable
+            .into_iter()
+            .take(STORY_ALL_MAX_RECIPIENTS)
+            .map(|(user_id, _)| user_id)
+            .collect::<Vec<_>>();
+
+        recent.sort_unstable();
+
+        return Ok(recent);
     }
+
+    let reachable = reachable
+        .into_iter()
+        .map(|(user_id, _)| user_id)
+        .collect::<BTreeSet<i64>>();
 
     let mut members = BTreeSet::new();
 
@@ -157,8 +186,8 @@ pub(crate) async fn resolve_audience(
 }
 
 /// The 1:1 chats a story sent to `audience` would go to right now, one per
-/// contact it reaches. Explicit contact groups can include chats not created
-/// yet, by the id they will get. "All contacts" only includes existing chats.
+/// contact it reaches, including chats not created yet by the id they will
+/// get.
 pub async fn audience_chats(ctx: &Arc<Context>, audience: &StoryAudience) -> Result<Vec<String>> {
     let user_id = ctx.user_id().await?;
 
@@ -178,11 +207,30 @@ pub async fn audience_chats(ctx: &Arc<Context>, audience: &StoryAudience) -> Res
 }
 
 /// The 1:1 chat a story row for `contact_id` is filed under, created if the
-/// two never wrote to each other.
+/// two never wrote to each other. See [`hidden_direct_chat`].
 pub(crate) async fn direct_chat(
     ctx: &Context, t: &mut Transaction<'_, Sqlite>, contact_id: i64,
 ) -> Result<String> {
     let group_id = Group::direct_chat_id(ctx.user_id().await?, contact_id);
+
+    let contact = Contact::get_contact_by_id(t, contact_id)
+        .await?
+        .ok_or_else(|| TwonlyError::Generic(format!("contact {contact_id} does not exist")))?;
+
+    hidden_direct_chat(ctx, t, contact).await?;
+
+    Ok(group_id)
+}
+
+/// Creates the 1:1 chat with `contact` if there is none, hidden from the chat
+/// list. A story needs a chat to file its rows under, but is no conversation:
+/// the chat shows up once one of the two writes or sends something, which
+/// the `chat_message_unarchive` trigger takes care of. An existing chat is
+/// left as it is, archived or not.
+pub(crate) async fn hidden_direct_chat(
+    ctx: &Context, t: &mut Transaction<'_, Sqlite>, contact: Contact,
+) -> Result<()> {
+    let group_id = Group::direct_chat_id(ctx.user_id().await?, contact.user_id);
 
     let exists = sqlx::query_scalar!(
         r#"SELECT EXISTS(SELECT 1 FROM groups WHERE group_id = ?) AS "exists!: bool""#,
@@ -191,15 +239,20 @@ pub(crate) async fn direct_chat(
     .fetch_one(&mut **t)
     .await?;
 
-    if !exists {
-        let contact = Contact::get_contact_by_id(t, contact_id)
-            .await?
-            .ok_or_else(|| TwonlyError::Generic(format!("contact {contact_id} does not exist")))?;
-
-        Group::create_direct_chat(ctx, t, contact).await?;
+    if exists {
+        return Ok(());
     }
 
-    Ok(group_id)
+    Group::create_direct_chat(ctx, t, contact).await?;
+
+    sqlx::query!(
+        "UPDATE groups SET deleted_content = 1 WHERE group_id = ?",
+        group_id,
+    )
+    .execute(&mut **t)
+    .await?;
+
+    Ok(())
 }
 
 /// Removes story rows that are no longer a story. A row some message quotes is
@@ -616,9 +669,11 @@ mod tests {
             contact_group_ids: groups.to_vec(),
         };
 
+        // Everybody accepted who is not blocked (2), hidden (3) or gone (5);
+        // a pending request (4) is no contact yet.
         assert_eq!(
             resolve_audience(&mut t, &resolve(true, &[]), 1_000_000_000).await?,
-            Vec::<i64>::new()
+            vec![1, 6, 7, 8]
         );
 
         // Blocked (2) and not accepted (4) members stay out, and so does the
@@ -644,18 +699,16 @@ mod tests {
 
     #[tokio::test]
 
-    async fn all_contacts_requires_a_direct_exchange_within_thirty_days() -> Result<()> {
+    async fn a_story_skips_contacts_who_look_inactive() -> Result<()> {
         let (_directory, ctx) = context().await?;
 
         let now = 1_000_000_000;
-
-        let cutoff = now - STORY_AUDIENCE_RECENT_EXCHANGE_SECONDS;
 
         let database = ctx.app_db.read().await.clone();
 
         let mut t = database.pool.begin().await?;
 
-        for contact_id in 1..=10 {
+        for contact_id in 1..=6 {
             sqlx::query("INSERT INTO contacts(user_id, username, accepted) VALUES (?, ?, 1)")
                 .bind(contact_id)
                 .bind(format!("contact-{contact_id}"))
@@ -663,45 +716,34 @@ mod tests {
                 .await?;
         }
 
-        // No chat (1), no exchange (2), expired exchange (3), exact cutoff (4),
-        // just inside (5), outside the notification window (6), recent (7),
-        // recent but unreachable (8, 9), and only a shared group (10).
-        for (contact_id, last_exchange) in [
-            (2, None),
-            (3, Some(cutoff - 1)),
-            (4, Some(cutoff)),
-            (5, Some(cutoff + 1)),
-            (6, Some(now - 21 * 24 * 60 * 60)),
-            (7, Some(now - 60)),
-            (8, Some(now - 60)),
-            (9, Some(now - 60)),
+        // One short of the limit (2) still gets it, at the limit (3) not.
+        for (contact_id, pending) in [
+            (2, STORY_MAX_PENDING_MESSAGES - 1),
+            (3, STORY_MAX_PENDING_MESSAGES),
         ] {
-            let group_id = direct_chat(&ctx, &mut t, contact_id).await?;
-
-            sqlx::query("UPDATE groups SET last_text_or_media_at = ? WHERE group_id = ?")
-                .bind(last_exchange)
-                .bind(group_id)
+            for index in 0..pending {
+                sqlx::query(
+                    "INSERT INTO receipts(receipt_id, contact_id, message) VALUES (?, ?, x'00')",
+                )
+                .bind(format!("{contact_id}-{index}"))
+                .bind(contact_id)
                 .execute(&mut *t)
                 .await?;
+            }
         }
 
-        sqlx::query("UPDATE contacts SET blocked = 1 WHERE user_id = 8")
-            .execute(&mut *t)
-            .await?;
-
-        sqlx::query("UPDATE contacts SET accepted = 0 WHERE user_id = 9")
-            .execute(&mut *t)
-            .await?;
-
+        // The server refuses to fill one mailbox (4) for now; for the other
+        // (5) the wait is over.
         sqlx::query(
-            "INSERT INTO groups(group_id, group_name, last_text_or_media_at) VALUES ('trip', \
-             'Trip', ?)",
+            "INSERT INTO contact_send_backoff(contact_id, attempts, retry_at) VALUES (4, 1, ?), \
+             (5, 1, ?)",
         )
-        .bind(now)
+        .bind(now + 60)
+        .bind(now - 60)
         .execute(&mut *t)
         .await?;
 
-        sqlx::query("INSERT INTO group_members(group_id, contact_id) VALUES ('trip', 10)")
+        sqlx::query("UPDATE contacts SET blocked = 1 WHERE user_id = 6")
             .execute(&mut *t)
             .await?;
 
@@ -710,7 +752,192 @@ mod tests {
             contact_group_ids: vec![],
         };
 
-        assert_eq!(resolve_audience(&mut t, &all, now).await?, vec![5, 6, 7]);
+        // Neither an existing chat nor a recent exchange is needed.
+        assert_eq!(resolve_audience(&mut t, &all, now).await?, vec![1, 2, 5]);
+
+        // The same holds for explicit story groups.
+        sqlx::query(
+            "INSERT INTO contact_groups(id, name, text_color, background_color, share_stories) \
+             VALUES (1, 'Close', 0, 0, 1)",
+        )
+        .execute(&mut *t)
+        .await?;
+
+        for contact_id in [1, 3, 4] {
+            sqlx::query(
+                "INSERT INTO contact_group_members(contact_group_id, user_id) VALUES (1, ?)",
+            )
+            .bind(contact_id)
+            .execute(&mut *t)
+            .await?;
+        }
+
+        let close = StoryAudience {
+            all: false,
+            contact_group_ids: vec![1],
+        };
+
+        assert_eq!(resolve_audience(&mut t, &close, now).await?, vec![1]);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+
+    async fn all_contacts_reaches_the_most_recently_active() -> Result<()> {
+        let (_directory, ctx) = context().await?;
+
+        let now = 1_000_000_000;
+
+        let database = ctx.app_db.read().await.clone();
+
+        let mut t = database.pool.begin().await?;
+
+        let total = STORY_ALL_MAX_RECIPIENTS as i64 + 5;
+
+        // Contact n last wrote n seconds before now; the last five never did.
+        for contact_id in 1..=total {
+            sqlx::query("INSERT INTO contacts(user_id, username, accepted) VALUES (?, ?, 1)")
+                .bind(contact_id)
+                .bind(format!("contact-{contact_id}"))
+                .execute(&mut *t)
+                .await?;
+
+            let group_id = direct_chat(&ctx, &mut t, contact_id).await?;
+
+            let last_active =
+                (contact_id <= STORY_ALL_MAX_RECIPIENTS as i64 - 2).then_some(now - contact_id);
+
+            sqlx::query("UPDATE groups SET last_text_or_media_at = ? WHERE group_id = ?")
+                .bind(last_active)
+                .bind(group_id)
+                .execute(&mut *t)
+                .await?;
+        }
+
+        let all = StoryAudience {
+            all: true,
+            contact_group_ids: vec![],
+        };
+
+        let reached = resolve_audience(&mut t, &all, now).await?;
+
+        // Everybody active, then the lowest ids of those who never wrote.
+        let mut expected: Vec<i64> = (1..=STORY_ALL_MAX_RECIPIENTS as i64 - 2).collect();
+
+        expected.extend([
+            STORY_ALL_MAX_RECIPIENTS as i64 - 1,
+            STORY_ALL_MAX_RECIPIENTS as i64,
+        ]);
+
+        assert_eq!(reached, expected);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+
+    async fn saving_a_story_brings_its_chat_back() -> Result<()> {
+        let (_directory, ctx) = context().await?;
+
+        execute(
+            &ctx,
+            &[
+                "INSERT INTO groups(group_id, group_name, is_direct_chat, archived, \
+                 deleted_content) VALUES ('chat', 'a', 1, 1, 1)",
+                "INSERT INTO messages(message_id, group_id, type, is_story) VALUES ('story', \
+                 'chat', 'media', 1)",
+                "INSERT INTO messages(message_id, group_id, type, is_story, media_stored) VALUES \
+                 ('other', 'chat', 'media', 1, 0)",
+            ],
+        )
+        .await?;
+
+        let database = ctx.app_db.read().await.clone();
+
+        let state = || async {
+            sqlx::query_as::<_, (i64, i64)>(
+                "SELECT archived, deleted_content FROM groups WHERE group_id = 'chat'",
+            )
+            .fetch_one(&database.pool)
+            .await
+        };
+
+        // Receiving and opening it changes nothing.
+        execute(
+            &ctx,
+            &["UPDATE messages SET opened_at = 1 WHERE message_id = 'story'"],
+        )
+        .await?;
+
+        assert_eq!(state().await?, (1, 1));
+
+        execute(
+            &ctx,
+            &["UPDATE messages SET media_stored = 1 WHERE message_id = 'story'"],
+        )
+        .await?;
+
+        assert_eq!(state().await?, (0, 0));
+
+        Ok(())
+    }
+
+    #[tokio::test]
+
+    async fn a_chat_made_for_a_story_stays_out_of_the_chat_list() -> Result<()> {
+        let (_directory, ctx) = context().await?;
+
+        execute(
+            &ctx,
+            &["INSERT INTO contacts(user_id, username, accepted) VALUES (1, 'a', 1), (2, 'b', 1)"],
+        )
+        .await?;
+
+        let database = ctx.app_db.read().await.clone();
+
+        let mut t = database.pool.begin().await?;
+
+        // An existing chat keeps its state, archived or not.
+        let existing = Group::direct_chat_id(42, 2);
+
+        sqlx::query(
+            "INSERT INTO groups(group_id, group_name, is_direct_chat, archived) VALUES (?, 'b', \
+             1, 1)",
+        )
+        .bind(&existing)
+        .execute(&mut *t)
+        .await?;
+
+        let created = direct_chat(&ctx, &mut t, 1).await?;
+
+        assert_eq!(direct_chat(&ctx, &mut t, 2).await?, existing);
+
+        let states: Vec<(String, i64, i64)> = sqlx::query_as(
+            "SELECT group_id, archived, deleted_content FROM groups ORDER BY group_id = ?",
+        )
+        .bind(&existing)
+        .fetch_all(&mut *t)
+        .await?;
+
+        assert_eq!(states, vec![(created.clone(), 0, 1), (existing, 1, 0)]);
+
+        // Writing in it brings it into the list.
+        sqlx::query(
+            "INSERT INTO messages(message_id, group_id, type, content) VALUES ('hi', ?, 'text', \
+             'hi')",
+        )
+        .bind(&created)
+        .execute(&mut *t)
+        .await?;
+
+        let hidden: i64 =
+            sqlx::query_scalar("SELECT deleted_content FROM groups WHERE group_id = ?")
+                .bind(&created)
+                .fetch_one(&mut *t)
+                .await?;
+
+        assert_eq!(hidden, 0);
 
         Ok(())
     }
@@ -735,8 +962,11 @@ mod tests {
             contact_group_ids: vec![],
         };
 
-        // "All" never proposes a new chat, while explicit story groups may.
-        assert!(audience_chats(&ctx, &everybody).await?.is_empty());
+        // Chats that do not exist yet count by the id they will get.
+        assert_eq!(
+            audience_chats(&ctx, &everybody).await?,
+            vec![Group::direct_chat_id(42, 1), Group::direct_chat_id(42, 77)]
+        );
 
         execute(
             &ctx,
@@ -758,18 +988,6 @@ mod tests {
             audience_chats(&ctx, &explicit).await?,
             vec![Group::direct_chat_id(42, 1), Group::direct_chat_id(42, 77)]
         );
-
-        let database = ctx.app_db.read().await.clone();
-
-        let mut t = database.pool.begin().await?;
-
-        let group_id = direct_chat(&ctx, &mut t, 1).await?;
-
-        Group::record_text_or_media(&mut t, &group_id, chrono::Utc::now().timestamp()).await?;
-
-        t.commit().await?;
-
-        assert_eq!(audience_chats(&ctx, &everybody).await?, vec![group_id]);
 
         Ok(())
     }

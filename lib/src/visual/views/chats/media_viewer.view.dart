@@ -30,6 +30,7 @@ import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/notifications/native.notifications.dart';
 import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
+import 'package:twonly/src/utils/database/own_story_messages.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
@@ -49,6 +50,7 @@ import 'package:twonly/src/visual/views/chats/media_viewer_components/own_story_
 import 'package:twonly/src/visual/views/chats/media_viewer_components/photo_location_overlay.comp.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer_components/reaction_buttons.comp.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer_components/story_expiry_timer.dart';
+import 'package:twonly/src/visual/views/chats/media_viewer_components/story_progress_bar.comp.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer_components/twonly_present_overlay.comp.dart';
 import 'package:video_player/video_player.dart';
 
@@ -151,6 +153,14 @@ class _MediaViewerViewState extends State<MediaViewerView>
   StreamSubscription<MediaFile?>? downloadStateListener;
 
   List<StoredMessage> allMediaFiles = [];
+
+  /// How many items the story had when it was opened, including those
+  /// before the one it started at.
+  int _storyItemCount = 0;
+
+  /// Which of them shows now: those not shown yet are left in
+  /// [allMediaFiles].
+  int get _storyItemIndex => _storyItemCount - allMediaFiles.length - 1;
   StreamSubscription<List<StoredMessage>>? _subscription;
   final textMessageController = MentionEditingController();
   final _textMessageFocus = FocusNode();
@@ -298,27 +308,9 @@ class _MediaViewerViewState extends State<MediaViewerView>
               .map(ownStoryItems),
         );
       })().first;
-      final activeItems = items.where((item) => item.isActiveAt(now)).toList();
-      final rows = activeItems.isEmpty
-          ? const <StoredMessage>[]
-          : await rust_messages.listMessages(
-              input: db_messages.MessageQuery(
-                filter: db_messages.MessageFilter.mediaIds,
-                ids: activeItems.map((item) => item.mediaFile.mediaId).toList(),
-                nowMs: clock.now().millisecondsSinceEpoch,
-              ),
-              transaction: currentDatabaseSession(),
-            );
-      final byMediaId = <String, StoredMessage>{};
-      for (final row in rows) {
-        if (row.isStory && row.senderId == null && row.mediaId != null) {
-          byMediaId.putIfAbsent(row.mediaId!, () => row);
-        }
-      }
-      for (final item in activeItems) {
-        final row = byMediaId[item.mediaFile.mediaId];
-        if (row != null) playlist.add(row);
-      }
+      playlist = await ownStoryMessages(
+        items.where((item) => item.isActiveAt(now)).toList(),
+      );
       if (mounted) _currentMediaSender = context.lang.storyMine;
     } else {
       final contactId = story.contactId!;
@@ -359,6 +351,7 @@ class _MediaViewerViewState extends State<MediaViewerView>
     }
     if (!mounted) return;
     setState(() {
+      _storyItemCount = playlist.length;
       allMediaFiles = playlist.isEmpty ? [] : playlist.sublist(start);
     });
     await loadAndDownloadCurrentMedia();
@@ -589,7 +582,8 @@ class _MediaViewerViewState extends State<MediaViewerView>
       imageSaved = false;
       _showDownloadingLoader = false;
       _mediaZoomed = false;
-      progress.value = 0;
+      // A story video counts down what is left to play, so it starts full.
+      progress.value = _isStory ? 1 : 0;
       showSendTextMessageInput = false;
     });
 
@@ -1248,10 +1242,24 @@ class _MediaViewerViewState extends State<MediaViewerView>
                     currentMedia?.mediaFile.downloadState !=
                         DownloadState.ready)
                   Positioned.fill(child: _downloadLoader()),
-                // A story image has no clock to show; a video still shows how far
-                // it has played.
+                // A story with several items shows them as segments along the
+                // top, a video filling its own as it plays.
+                if (_isStory && _storyItemCount > 1 && currentMessage != null)
+                  Positioned(
+                    top: 4,
+                    left: 10,
+                    right: 10,
+                    child: StoryProgressBar(
+                      count: _storyItemCount,
+                      current: _storyItemIndex.clamp(0, _storyItemCount - 1),
+                      remaining: videoController == null ? null : progress,
+                    ),
+                  ),
+                // A story image has no clock to show; a lone story video still
+                // shows how far it has played.
                 if ((canBeSeenUntil != null || progress.value >= 0) &&
-                    !(_isStory && videoController == null))
+                    !(_isStory &&
+                        (videoController == null || _storyItemCount > 1)))
                   Positioned(
                     right: 20,
                     top: 27,
@@ -1274,7 +1282,7 @@ class _MediaViewerViewState extends State<MediaViewerView>
                     ),
                   ),
                 Positioned(
-                  top: 10,
+                  top: _isStory && _storyItemCount > 1 ? 14 : 10,
                   left: showSendTextMessageInput ? 0 : null,
                   right: showSendTextMessageInput ? 0 : 15,
                   child: Text(
@@ -1316,9 +1324,6 @@ class _MediaViewerViewState extends State<MediaViewerView>
                         mediaViewerDistanceFromBottom,
                     groupId: currentMessage!.groupId,
                     messageId: currentMessage!.messageId,
-                    // A story row never shows in the chat, so a reaction to it
-                    // goes there as a message quoting the story instead.
-                    asQuotedText: _isStory,
                     emojiKey: emojiKey,
                     hide: () {
                       setState(() {

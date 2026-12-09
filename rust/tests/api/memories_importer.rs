@@ -2,10 +2,10 @@
 //!
 //! The page runs for real in a headless browser (driven by the page repo's
 //! `tests/e2e/page-driver.mjs`) on a synthetic Snapchat export made by its
-//! `tests/helpers/make-snapchat-fixture.mjs`. This test is the app: it registers a
-//! paid account, claims the page's QR link with the app's own sealing code,
-//! lets the page upload, then discovers, checks and decrypts every imported
-//! memory and compares it with the fixture's `expected.json`.
+//! `tests/helpers/make-snapchat-fixture.mjs`. This test is the app: it
+//! registers a paid account, claims the page's QR link with the app's own
+//! sealing code, lets the page upload, then discovers, checks and decrypts
+//! every imported memory and compares it with the fixture's `expected.json`.
 //!
 //! Run it through the page repo's `tests/e2e/full-stack.sh` (against the dev
 //! server by default), which serves the page and sets:
@@ -169,7 +169,10 @@ async fn memories_importer_end_to_end() -> anyhow::Result<()> {
         env("TWONLY_IMPORTER_E2E_FIXTURE"),
         env("TWONLY_IMPORTER_E2E_DRIVER"),
     ) else {
-        eprintln!("memories_importer_end_to_end skipped: run it through twonly-memories-import/tests/e2e/full-stack.sh");
+        eprintln!(
+            "memories_importer_end_to_end skipped: run it through \
+             twonly-memories-import/tests/e2e/full-stack.sh"
+        );
         return Ok(());
     };
     let fixture = std::path::PathBuf::from(fixture);
@@ -221,7 +224,8 @@ async fn memories_importer_end_to_end() -> anyhow::Result<()> {
             matches!(other, ServerResult::Ok(_))
         ),
     }
-    // The page shows the account the server saw claim, not a name from the envelope.
+    // The page shows the account the server saw claim, not a name from the
+    // envelope.
     let account = driver.expect("ACCOUNT ", Duration::from_secs(60)).await?;
     assert_eq!(account, format!("@{}", tester.username));
 
@@ -266,8 +270,8 @@ async fn memories_importer_end_to_end() -> anyhow::Result<()> {
     for item in &importable {
         let row: (String, String, String, Option<f64>, Option<f64>, i64, i64) = sqlx::query_as(
             "SELECT m.media_id, m.type, m.cloud_state, m.location_latitude, m.location_longitude, \
-             m.has_thumbnail, m.stored FROM media_files m JOIN imported_memories i ON i.media_id = \
-             m.media_id WHERE m.created_at = ? AND i.importer_id = ? AND i.source = 'snapchat'",
+             m.has_thumbnail, m.stored FROM media_files m JOIN imported_memories i ON i.media_id \
+             = m.media_id WHERE m.created_at = ? AND i.importer_id = ? AND i.source = 'snapchat'",
         )
         .bind(item.created_at)
         .bind(&claimed.import_id)

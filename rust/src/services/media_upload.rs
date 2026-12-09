@@ -3119,8 +3119,9 @@ mod tests {
 
     #[tokio::test]
 
-    async fn all_contacts_story_sends_only_to_recent_chats_without_creating_chats(
-    ) -> anyhow::Result<()> {
+    /// A story to all contacts reaches every contact, also those without a
+    /// chat or a recent exchange, and leaves the chat list exactly as it was.
+    async fn all_contacts_story_leaves_the_chat_list_alone() -> anyhow::Result<()> {
         let temp = tempfile::tempdir()?;
 
         let ctx = Context::init_for_testing(temp.path().join("database"), temp.path().join("data"))
@@ -3198,24 +3199,40 @@ mod tests {
                 .fetch_all(&database.pool)
                 .await?;
 
-        assert_eq!(recipients, vec![Group::direct_chat_id(42, 7)]);
+        let mut recipients = recipients;
 
-        let groups: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM groups")
-            .fetch_one(&database.pool)
-            .await?;
+        recipients.sort();
 
-        assert_eq!(groups, 3, "a broadcast must not create chats");
+        let mut expected: Vec<String> = (7..=10)
+            .map(|contact_id| Group::direct_chat_id(42, contact_id))
+            .collect();
 
-        let chat_states: Vec<(i64, i64, i64)> =
-            sqlx::query_as("SELECT archived, deleted_content, last_message_exchange FROM groups")
-                .fetch_all(&database.pool)
-                .await?;
+        expected.sort();
+
+        assert_eq!(recipients, expected);
+
+        let chat_states: Vec<(i64, i64, i64)> = sqlx::query_as(
+            "SELECT archived, deleted_content, last_message_exchange FROM groups WHERE group_id \
+             != ?",
+        )
+        .bind(Group::direct_chat_id(42, 10))
+        .fetch_all(&database.pool)
+        .await?;
 
         assert_eq!(
             chat_states,
             vec![(1, 1, 123); 3],
             "broadcasting a story must not unarchive, restore or reorder chats"
         );
+
+        // The chat made for the contact who had none stays out of the list.
+        let hidden: (i64, i64) =
+            sqlx::query_as("SELECT archived, deleted_content FROM groups WHERE group_id = ?")
+                .bind(Group::direct_chat_id(42, 10))
+                .fetch_one(&database.pool)
+                .await?;
+
+        assert_eq!(hidden, (0, 1), "a chat made for a story must stay hidden");
 
         let last_exchange: i64 =
             sqlx::query_scalar("SELECT last_text_or_media_at FROM groups WHERE group_id = ?")

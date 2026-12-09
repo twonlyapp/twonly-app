@@ -1386,6 +1386,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selectMembers => 'Select members';
 
   @override
+  String get selectAllContacts => 'Select all';
+
+  @override
+  String get deselectAllContacts => 'Deselect all';
+
+  @override
   String get selectGroupName => 'Select group name';
 
   @override
@@ -3549,6 +3555,23 @@ class AppLocalizationsEn extends AppLocalizations {
       zero: 'No views yet',
     );
     return '$_temp0';
+  }
+
+  @override
+  String get storyStatusUploading => 'Uploading';
+
+  @override
+  String get storyStatusUploadLimit => 'Upload limit reached';
+
+  @override
+  String get storyStatusFileLimit => 'File too large';
+
+  @override
+  String get storyStatusSent => 'Sent, not received yet';
+
+  @override
+  String storyStatusReceived(int received, int count) {
+    return 'Received by $received of $count';
   }
 
   @override

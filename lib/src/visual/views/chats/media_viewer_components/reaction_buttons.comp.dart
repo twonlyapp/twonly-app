@@ -9,6 +9,7 @@ import 'package:twonly/locator.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/animate_icon.comp.dart';
 import 'package:twonly/src/visual/components/emoji_picker.bottom.dart';
+import 'package:twonly/src/visual/components/reactions_builder.comp.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layer_data.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer_components/emoji_reactions_row.comp.dart';
 
@@ -21,7 +22,6 @@ class ReactionButtons extends StatefulWidget {
     required this.groupId,
     required this.emojiKey,
     required this.hide,
-    this.asQuotedText = false,
     super.key,
   });
 
@@ -32,9 +32,6 @@ class ReactionButtons extends StatefulWidget {
   final String messageId;
   final String groupId;
   final void Function() hide;
-
-  /// Send the emoji as a message quoting the target instead of a reaction.
-  final bool asQuotedText;
 
   @override
   State<ReactionButtons> createState() => _ReactionButtonsState();
@@ -112,85 +109,95 @@ class _ReactionButtonsState extends State<ReactionButtons> {
           child: Container(
             color: Colors.transparent,
             padding: const EdgeInsets.symmetric(vertical: 32),
-            child: Column(
-              children: [
-                if (secondRowEmojis.isNotEmpty)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: secondRowEmojis
-                        .map(
+            child: ReactionsBuilder(
+              messageIds: [widget.messageId],
+              builder: (context, reactions) {
+                final selected = {
+                  for (final reaction in reactions)
+                    if (reaction.senderId == null) reaction.emoji,
+                };
+                return Column(
+                  children: [
+                    if (secondRowEmojis.isNotEmpty)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: secondRowEmojis
+                            .map(
+                              (emoji) => EmojiReactionWidget(
+                                messageId: widget.messageId,
+                                groupId: widget.groupId,
+                                hide: widget.hide,
+                                show: _renderAnimations,
+                                emoji: emoji as String,
+                                emojiKey: widget.emojiKey,
+                                selected: selected.contains(emoji),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    if (secondRowEmojis.isNotEmpty) const SizedBox(height: 15),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        ...firstRowEmojis.map(
                           (emoji) => EmojiReactionWidget(
                             messageId: widget.messageId,
                             groupId: widget.groupId,
                             hide: widget.hide,
                             show: _renderAnimations,
-                            emoji: emoji as String,
+                            emoji: emoji,
                             emojiKey: widget.emojiKey,
-                            asQuotedText: widget.asQuotedText,
+                            selected: selected.contains(emoji),
                           ),
-                        )
-                        .toList(),
-                  ),
-                if (secondRowEmojis.isNotEmpty) const SizedBox(height: 15),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    ...firstRowEmojis.map(
-                      (emoji) => EmojiReactionWidget(
-                        messageId: widget.messageId,
-                        groupId: widget.groupId,
-                        hide: widget.hide,
-                        show: _renderAnimations,
-                        emoji: emoji,
-                        emojiKey: widget.emojiKey,
-                        asQuotedText: widget.asQuotedText,
-                      ),
-                    ),
-                    GestureDetector(
-                      key: _keyEmojiPicker,
-                      onTap: () async {
-                        final layer =
-                            // ignore: inference_failure_on_function_invocation
-                            await showModalBottomSheet(
-                                  isScrollControlled: true,
-                                  context: context,
-                                  backgroundColor: context.color.surface,
-                                  builder: (context) {
-                                    return const EmojiPickerBottom();
-                                  },
-                                )
-                                as EmojiLayerData?;
-                        if (layer == null || !mounted) return;
-                        await sendReaction(
-                          widget.groupId,
-                          widget.messageId,
-                          layer.text,
-                          asQuotedText: widget.asQuotedText,
-                        );
-                        if (!mounted) return;
-                        widget.emojiKey.currentState?.spawn(
-                          getGlobalOffset(_keyEmojiPicker),
-                          layer.text,
-                        );
-                        widget.hide();
-                      },
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: context.color.surfaceContainer.withAlpha(100),
-                          borderRadius: BorderRadius.circular(12),
                         ),
-                        padding: const EdgeInsets.all(8),
-                        child: const FaIcon(
-                          FontAwesomeIcons.ellipsisVertical,
-                          size: 24,
+                        GestureDetector(
+                          key: _keyEmojiPicker,
+                          onTap: () async {
+                            final layer =
+                                // ignore: inference_failure_on_function_invocation
+                                await showModalBottomSheet(
+                                      isScrollControlled: true,
+                                      context: context,
+                                      backgroundColor: context.color.surface,
+                                      builder: (context) {
+                                        return const EmojiPickerBottom();
+                                      },
+                                    )
+                                    as EmojiLayerData?;
+                            if (layer == null || !mounted) return;
+                            await sendReaction(
+                              widget.groupId,
+                              widget.messageId,
+                              layer.text,
+                            );
+                            if (!mounted) return;
+                            widget.emojiKey.currentState?.spawn(
+                              getGlobalOffset(_keyEmojiPicker),
+                              layer.text,
+                            );
+                            widget.hide();
+                          },
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: context.color.surfaceContainer.withAlpha(
+                                100,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            padding: const EdgeInsets.all(8),
+                            child: const FaIcon(
+                              FontAwesomeIcons.ellipsisVertical,
+                              size: 24,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ],
-                ),
-              ],
+                );
+              },
             ),
           ),
         ),

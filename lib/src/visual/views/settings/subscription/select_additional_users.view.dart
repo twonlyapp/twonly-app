@@ -1,5 +1,3 @@
-// ignore_for_file: parameter_assignments
-
 import 'dart:async';
 import 'dart:collection';
 
@@ -17,7 +15,6 @@ import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
 import 'package:twonly/src/visual/context_menu/user.context_menu.dart';
 import 'package:twonly/src/visual/decorations/input_text.decoration.dart';
-import 'package:twonly/src/visual/elements/contact_chip.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 
 class SelectAdditionalUsers extends StatefulWidget {
@@ -160,43 +157,10 @@ class _SelectAdditionalUsers extends State<SelectAdditionalUsers> {
                 Expanded(
                   child: ListView.builder(
                     restorationId: 'new_message_users_list',
-                    itemCount:
-                        contacts.length + (selectedUsers.isEmpty ? 0 : 2),
+                    // The checkboxes show who is selected; no list of chips
+                    // above repeats it.
+                    itemCount: contacts.length,
                     itemBuilder: (context, i) {
-                      if (selectedUsers.isNotEmpty) {
-                        final selected = selectedUsers.toList();
-                        if (i == 0) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 18),
-                            constraints: const BoxConstraints(
-                              maxHeight: 150,
-                            ),
-                            child: SingleChildScrollView(
-                              child: LayoutBuilder(
-                                builder: (context, constraints) {
-                                  return Wrap(
-                                    spacing: 8,
-                                    children: selected.map((w) {
-                                      final contact = allContacts.firstWhere(
-                                        (t) => t.userId == w,
-                                      );
-                                      return ContactChip(
-                                        key: ValueKey(contact.userId),
-                                        contact: contact,
-                                        onTap: toggleSelectedUser,
-                                      );
-                                    }).toList(),
-                                  );
-                                },
-                              ),
-                            ),
-                          );
-                        }
-                        if (i == 1) {
-                          return const Divider();
-                        }
-                        i -= 2;
-                      }
                       final user = contacts[i];
                       return UserContextMenu(
                         key: ValueKey(user.userId),

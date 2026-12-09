@@ -2428,6 +2428,18 @@ abstract class AppLocalizations {
   /// **'Select members'**
   String get selectMembers;
 
+  /// No description provided for @selectAllContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get selectAllContacts;
+
+  /// No description provided for @deselectAllContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Deselect all'**
+  String get deselectAllContacts;
+
   /// No description provided for @selectGroupName.
   ///
   /// In en, this message translates to:
@@ -5949,6 +5961,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =0{No views yet} =1{1 view} other{{count} views}}'**
   String storyViews(int count);
+
+  /// No description provided for @storyStatusUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading'**
+  String get storyStatusUploading;
+
+  /// No description provided for @storyStatusUploadLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload limit reached'**
+  String get storyStatusUploadLimit;
+
+  /// No description provided for @storyStatusFileLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'File too large'**
+  String get storyStatusFileLimit;
+
+  /// No description provided for @storyStatusSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent, not received yet'**
+  String get storyStatusSent;
+
+  /// No description provided for @storyStatusReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received by {received} of {count}'**
+  String storyStatusReceived(int received, int count);
 
   /// No description provided for @sticker.
   ///

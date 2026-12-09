@@ -18,14 +18,14 @@ pub(crate) async fn handle_reaction(
     // A delayed reaction may outlive the message's deletion timer. There is
     // nothing to update once that row is gone, but the receipt must still be
     // acknowledged so the reliable mailbox does not retry it forever.
-    let target_chat = sqlx::query_scalar!(
-        "SELECT group_id FROM messages WHERE message_id = ?",
+    let target = sqlx::query!(
+        r#"SELECT group_id, is_story AS "is_story!: bool" FROM messages WHERE message_id = ?"#,
         &reaction.target_message_id
     )
     .fetch_optional(&mut **t)
     .await?;
 
-    let Some(target_chat) = target_chat else {
+    let Some(target) = target else {
         tracing::info!(
             from_user_id,
             group_id,
@@ -39,7 +39,7 @@ pub(crate) async fn handle_reaction(
     // Membership was checked for the chat the reaction names, and message IDs
     // are unique across all chats, so the target has to be in that chat too.
     // Otherwise a member of one chat could react to a message in another.
-    if target_chat != group_id {
+    if target.group_id != group_id {
         tracing::warn!(
             from_user_id,
             group_id,
@@ -69,8 +69,9 @@ pub(crate) async fn handle_reaction(
 
         // A peer resending its queue repeats reactions this device already
         // shows. Moving the chat up for one would put it first with nothing
-        // new in it.
-        if inserted {
+        // new in it. The same holds for a reaction to a story: it shows on
+        // the story, not in the chat.
+        if inserted && !target.is_story {
             Group::increase_last_message_exchange_to_now(t, group_id).await?;
         }
     }

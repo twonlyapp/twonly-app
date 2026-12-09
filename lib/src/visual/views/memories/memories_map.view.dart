@@ -233,7 +233,9 @@ class _MemoriesMapViewState extends State<MemoriesMapView> {
       mediaId: item.mediaService.mediaFile.mediaId,
       latitude: location?.latitude ?? double.nan,
       longitude: location?.longitude ?? double.nan,
-      senderId: message.senderId,
+      // The user's own story items have no sender; their own ID keeps
+      // them apart from contacts' and gives them the user's avatar.
+      senderId: message.senderId ?? userService.currentUser.userId,
     );
   }
 
@@ -291,7 +293,9 @@ class _MemoriesMapViewState extends State<MemoriesMapView> {
 
   Future<ui.Codec> _avatarCodec(int sender) async {
     try {
-      final path = await PerformanceTracking.resolveAvatar(sender);
+      final path = sender == userService.currentUser.userId
+          ? await RustApi.currentUserAvatarPath()
+          : await PerformanceTracking.resolveAvatar(sender);
       if (path != null) {
         return await ui.instantiateImageCodec(await File(path).readAsBytes());
       }

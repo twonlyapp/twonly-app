@@ -37,7 +37,8 @@ class NativeNotificationService {
   static Stream<void> get arrivals => _arrivals.stream;
 
   /// Messages and activity in a chat open their conversation. Incoming media,
-  /// stories and contact requests stay on the chat overview.
+  /// stories and contact requests stay on the chat overview. A reaction to
+  /// the user's story opens the story, see [opensOwnStory].
   static bool opensConversation(String? kind) =>
       kind == 'text' ||
       kind == 'mention' ||
@@ -48,12 +49,14 @@ class NativeNotificationService {
       kind == 'vacation_end' ||
       kind == 'webxdc' ||
       kind == 'story_reply' ||
-      kind == 'story_reaction' ||
       kind == 'reaction' ||
       kind == 'stored_media' ||
       kind == 'reopened_media' ||
       kind == 'stored_story' ||
       kind == 'added_to_group';
+
+  /// A reaction to the user's story is shown on the story, not in a chat.
+  static bool opensOwnStory(String? kind) => kind == 'story_reaction';
 
   static void init() {
     unawaited(clearBadge());

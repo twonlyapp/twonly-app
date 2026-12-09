@@ -486,6 +486,8 @@
   "groups": "Gruppen",
   "newGroup": "Neue Gruppe",
   "selectMembers": "Mitglieder auswählen",
+  "selectAllContacts": "Alle auswählen",
+  "deselectAllContacts": "Alle abwählen",
   "selectGroupName": "Gruppennamen wählen",
   "groupNameInput": "Gruppennamen",
   "contactGroupNamePlaceholder": "Namen hier eingeben",
@@ -1338,6 +1340,21 @@
   "storyViews": "{count, plural, =0{Noch keine Aufrufe} =1{1 Aufruf} other{{count} Aufrufe}}",
   "@storyViews": {
     "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storyStatusUploading": "Wird hochgeladen",
+  "storyStatusUploadLimit": "Upload-Limit erreicht",
+  "storyStatusFileLimit": "Datei zu groß",
+  "storyStatusSent": "Gesendet, noch nicht empfangen",
+  "storyStatusReceived": "Von {received} von {count} empfangen",
+  "@storyStatusReceived": {
+    "placeholders": {
+      "received": {
+        "type": "int"
+      },
       "count": {
         "type": "int"
       }

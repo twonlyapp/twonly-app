@@ -2172,6 +2172,61 @@ mod tests {
         Ok(())
     }
 
+    /// A reaction to the user's story stays with the story: it is stored, but
+    /// does not move the chat it came through up the list.
+    #[tokio::test]
+    async fn a_story_reaction_does_not_move_its_chat_up() -> Result<()> {
+        let (_directory, ctx) = chats().await?;
+        let database = ctx.app_db.read().await.clone();
+        let direct = Group::direct_chat_id(42, 7);
+        sqlx::query(
+            "INSERT INTO messages(message_id, group_id, sender_id, type, media_id, is_story) \
+             VALUES ('my-story', ?1, NULL, 'media', 'my-file', 1)",
+        )
+        .bind(&direct)
+        .execute(&database.pool)
+        .await?;
+        sqlx::query("UPDATE groups SET last_message_exchange = 1")
+            .execute(&database.pool)
+            .await?;
+        let react = |message_id: &str| proto::EncryptedContent {
+            group_id: Some(direct.clone()),
+            reaction: Some(proto::encrypted_content::Reaction {
+                target_message_id: message_id.into(),
+                emoji: "🔥".into(),
+                remove: false,
+            }),
+            ..Default::default()
+        };
+        let last_exchange = || {
+            let database = database.clone();
+            let direct = direct.clone();
+            async move {
+                sqlx::query_scalar::<_, i64>(
+                    "SELECT last_message_exchange FROM groups WHERE group_id = ?",
+                )
+                .bind(direct)
+                .fetch_one(&database.pool)
+                .await
+            }
+        };
+
+        from(&ctx, 7, react("my-story")).await?;
+        let stored: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM reactions WHERE message_id = 'my-story' AND sender_id = 7",
+        )
+        .fetch_one(&database.pool)
+        .await?;
+        assert_eq!(stored, 1);
+        assert_eq!(last_exchange().await?, 1);
+
+        // A reaction to a chat message still does.
+        from(&ctx, 7, react("my-text")).await?;
+        assert!(last_exchange().await? > 1);
+
+        Ok(())
+    }
+
     /// A member the group server has taken out no longer posts into the group.
     /// Their message waits here instead, and goes through once a refresh shows
     /// that our record of them was stale. Their own leaving still shows.

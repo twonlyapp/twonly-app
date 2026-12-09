@@ -16,22 +16,28 @@ import 'package:twonly/src/visual/elements/my_chip.element.dart';
 import 'package:twonly/src/visual/views/camera/share_image_contact_selection_components/first_seen_order.dart';
 import 'package:twonly/src/visual/views/contact/contact_group_settings.view.dart';
 
-/// The explicitly selected contact groups that receive a story. Kept by the
-/// editor, so the choice survives a trip back to it.
+/// Who receives a story: all contacts, or the explicitly selected contact
+/// groups. Kept by the editor, so the choice survives a trip back to it.
 class StoryTarget {
   final Set<int> contactGroupIds = {};
 
-  bool get isEmpty => contactGroupIds.isEmpty;
+  /// All contacts instead of [contactGroupIds]; the two do not combine.
+  bool all = false;
+
+  bool get isEmpty => !all && contactGroupIds.isEmpty;
 
   void clear() {
+    all = false;
     contactGroupIds.clear();
   }
 
   stories.StoryAudience? toAudience() => isEmpty
       ? null
       : stories.StoryAudience(
-          all: false,
-          contactGroupIds: Int64List.fromList(contactGroupIds.toList()),
+          all: all,
+          contactGroupIds: Int64List.fromList(
+            all ? const [] : contactGroupIds.toList(),
+          ),
         );
 }
 
@@ -126,6 +132,14 @@ class _StoryTargetSelectorState extends State<StoryTargetSelector> {
   void _toggleGroup(ContactGroup contactGroup) {
     final ids = widget.target.contactGroupIds;
     if (!ids.remove(contactGroup.id)) ids.add(contactGroup.id);
+    widget.target.all = false;
+    _changed();
+  }
+
+  void _toggleAll() {
+    final target = widget.target;
+    target.all = !target.all;
+    if (target.all) target.contactGroupIds.clear();
     _changed();
   }
 
@@ -134,7 +148,9 @@ class _StoryTargetSelectorState extends State<StoryTargetSelector> {
       const ContactGroupSettingsView(initialShareStories: true),
     );
     if (id is int && mounted) {
-      widget.target.contactGroupIds.add(id);
+      widget.target
+        ..all = false
+        ..contactGroupIds.add(id);
       _changed();
     }
   }
@@ -184,6 +200,15 @@ class _StoryTargetSelectorState extends State<StoryTargetSelector> {
               scrollDirection: Axis.horizontal,
               padding: inset,
               children: [
+                // Everybody who still fetches messages; inactive contacts are
+                // left out, and no chat moves in the chat list.
+                MyChip(
+                  key: const ValueKey('story-target-all'),
+                  label: Text(context.lang.shareImageStoryAll),
+                  selected: target.all,
+                  onTap: _toggleAll,
+                ),
+                const SizedBox(width: 8),
                 for (final contactGroup in _contactGroups) ...[
                   MyChip(
                     label: Text(

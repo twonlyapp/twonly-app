@@ -1437,6 +1437,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get selectMembers => 'اختر الأعضاء';
 
   @override
+  String get selectAllContacts => 'تحديد الكل';
+
+  @override
+  String get deselectAllContacts => 'إلغاء تحديد الكل';
+
+  @override
   String get selectGroupName => 'اختر اسم المجموعة';
 
   @override
@@ -3626,6 +3632,23 @@ class AppLocalizationsAr extends AppLocalizations {
       zero: 'لا مشاهدات بعد',
     );
     return '$_temp0';
+  }
+
+  @override
+  String get storyStatusUploading => 'جارٍ الرفع';
+
+  @override
+  String get storyStatusUploadLimit => 'تم بلوغ حد الرفع';
+
+  @override
+  String get storyStatusFileLimit => 'الملف كبير جدًا';
+
+  @override
+  String get storyStatusSent => 'أُرسلت، لم تُستلم بعد';
+
+  @override
+  String storyStatusReceived(int received, int count) {
+    return 'استلمها $received من $count';
   }
 
   @override

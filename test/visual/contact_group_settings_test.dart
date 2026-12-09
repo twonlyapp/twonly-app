@@ -28,6 +28,7 @@ import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/camera/share_image_contact_selection_components/story_target_selector.comp.dart';
 import 'package:twonly/src/visual/views/contact/contact_group_settings.view.dart';
+import 'package:twonly/src/visual/views/groups/group_create_select_members.view.dart';
 import 'package:twonly/src/visual/views/settings/chat/contact_groups.view.dart';
 import 'package:twonly/src/visual/views/shared/select_contacts.view.dart';
 
@@ -275,8 +276,9 @@ void main() {
         ),
       ),
     );
-    expect(find.text('All contacts'), findsNothing);
-    expect(find.byType(MyChip), findsOneWidget);
+    // "All contacts" and the button for a new group.
+    expect(find.text('All contacts'), findsOneWidget);
+    expect(find.byType(MyChip), findsNWidgets(2));
     expect(target.isEmpty, isTrue);
 
     await tester.tap(find.text('New story group'));
@@ -324,7 +326,20 @@ void main() {
       api.storyAudiences.last.contactGroupIds.map((id) => id.toInt()),
       [saved.id],
     );
-    expect(find.text('All contacts'), findsNothing);
+    expect(target.all, isFalse);
+
+    // "All contacts" replaces the groups, and a group replaces it again.
+    await tester.tap(find.text('All contacts'));
+    await settle(tester);
+    expect(target.all, isTrue);
+    expect(target.contactGroupIds, isEmpty);
+    expect(api.storyAudiences.last.all, isTrue);
+    expect(api.storyAudiences.last.contactGroupIds, isEmpty);
+
+    await tester.tap(find.text('Close friends'));
+    await settle(tester);
+    expect(target.all, isFalse);
+    expect(target.contactGroupIds, [saved.id]);
 
     await tester.tap(find.text('Close friends'));
     await settle(tester);
@@ -375,6 +390,60 @@ void main() {
     expect(members, isEmpty);
   });
 
+  testWidgets('select all toggles every listed contact but no chat group', (
+    tester,
+  ) async {
+    await pumpEditor(tester);
+    final toggle = find.byKey(const ValueKey('select-all-contacts'));
+    expect(find.text('Select all'), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pump();
+    for (final name in ['Alice', 'Bob', 'Carol', 'Old team']) {
+      expect(selected(tester, name), isTrue, reason: name);
+    }
+    expect(find.text('Deselect all'), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pump();
+    for (final name in ['Alice', 'Bob', 'Carol']) {
+      expect(selected(tester, name), isFalse, reason: name);
+    }
+    expect(selected(tester, 'Old team'), isTrue);
+
+    // Only the contacts the search leaves in the list are selected.
+    await tester.enterText(find.byType(TextField), 'car');
+    await settle(tester);
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '');
+    await settle(tester);
+    expect(selected(tester, 'Carol'), isTrue);
+    expect(selected(tester, 'Alice'), isFalse);
+    expect(selected(tester, 'Bob'), isFalse);
+  });
+
+  testWidgets('select all in a group picker skips members already in it', (
+    tester,
+  ) async {
+    await pumpView(tester, const GroupCreateSelectMembersView(groupId: 'team'));
+    await pumpNative(
+      tester,
+      until: () =>
+          memberTile('Carol').evaluate().isNotEmpty &&
+          selected(tester, 'Alice') &&
+          selected(tester, 'Bob'),
+    );
+    final toggle = find.byKey(const ValueKey('select-all-contacts'));
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(selected(tester, 'Carol'), isTrue);
+    expect(find.text('Deselect all'), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(selected(tester, 'Carol'), isFalse);
+    expect(selected(tester, 'Alice'), isTrue);
+    expect(selected(tester, 'Bob'), isTrue);
+  });
+
   testWidgets(
     'the default contact picker preserves locked contacts, limits and its result',
     (tester) async {
@@ -411,6 +480,8 @@ void main() {
         until: () => memberTile('Carol').evaluate().isNotEmpty,
       );
       await settle(tester);
+      // A limited picker cannot take everyone.
+      expect(find.byKey(const ValueKey('select-all-contacts')), findsNothing);
       expect(selected(tester, 'Alice'), isTrue);
       await tester.tap(memberTile('Alice'));
       expect(selected(tester, 'Alice'), isTrue);

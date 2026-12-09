@@ -1,8 +1,10 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/visual/components/animate_icon.comp.dart';
+import 'package:twonly/src/visual/components/reactions_builder.comp.dart';
 import 'package:twonly/src/visual/elements/my_icon_button.element.dart';
 
 /// Extracted bottom navigation bar widget to provide subtree isolation.
@@ -81,14 +83,34 @@ class MediaViewerBottomNavigationBar extends StatelessWidget {
                 : const FaIcon(FontAwesomeIcons.floppyDisk, size: 20),
           ),
         const SizedBox(width: 10),
-        IconButton(
-          icon: _emojiGridIcon,
-          onPressed: onToggleReactions,
-          style: ButtonStyle(
-            padding: WidgetStateProperty.all<EdgeInsets>(
-              const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
-            ),
-          ),
+        // Shows the user's latest reaction to the item instead, so a story
+        // they reacted to says so when they see it again.
+        ReactionsBuilder(
+          messageIds: [?currentMessage?.messageId],
+          builder: (context, reactions) {
+            final own = reactions.firstWhereOrNull(
+              (reaction) => reaction.senderId == null,
+            );
+            return IconButton(
+              icon: own == null
+                  ? _emojiGridIcon
+                  : SizedBox.square(
+                      dimension: 30,
+                      child: Center(
+                        child: Text(
+                          own.emoji,
+                          style: const TextStyle(fontSize: 24),
+                        ),
+                      ),
+                    ),
+              onPressed: onToggleReactions,
+              style: ButtonStyle(
+                padding: WidgetStateProperty.all<EdgeInsets>(
+                  const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
+                ),
+              ),
+            );
+          },
         ),
         const SizedBox(width: 10),
         MyIconButton(

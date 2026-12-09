@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart' show listEquals, mapEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -35,6 +36,7 @@ import 'package:twonly/core/database/app/reactions/table.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
+import 'package:twonly/src/model/own_story_status.dart';
 import 'package:twonly/src/providers/purchases.provider.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/performance_tracking.service.dart';
@@ -607,6 +609,18 @@ class _ChatListViewState extends State<ChatListView>
     );
   }
 
+  /// What the own story bubble reports: an item still uploading, else one
+  /// whose upload failed, newest first. Null once all of them are out.
+  static OwnStoryStatus? _pendingOwnStoryStatus(List<OwnStoryItem> items) {
+    final statuses = items.reversed
+        .map((item) => OwnStoryStatus.of(item.mediaFile))
+        .toList();
+    return statuses.firstWhereOrNull((status) => status.inProgress) ??
+        statuses.firstWhereOrNull(
+          (status) => status.phase == OwnStoryPhase.failed,
+        );
+  }
+
   /// Puts the avatar back when the oldest own story item runs out.
   void _scheduleOwnStoryExpiry() {
     final active = _activeOwnStories
@@ -763,16 +777,22 @@ class _ChatListViewState extends State<ChatListView>
       (p) => p.plan,
     );
     final storyBubbles = _storyBubbles;
+    final activeOwnStories = _activeOwnStories;
     final storyMapPoints = [
-      for (final story in locatedStories(
-        _storiesByGroup.values.expand((stories) => stories),
-        clock.now(),
-      ))
-        if (storyLocation(story.message) case final location?)
-          LatLng(location.latitude, location.longitude),
+      for (final location in [
+        ...locatedStories(
+          _storiesByGroup.values.expand((stories) => stories),
+          clock.now(),
+        ).map((story) => storyLocation(story.message)),
+        ...activeOwnStories.reversed.map(
+          (story) => storyMetadataLocation(story.additionalMessageData),
+        ),
+      ])
+        if (location != null) LatLng(location.latitude, location.longitude),
     ];
     final hasStoryMap = storyMapPoints.isNotEmpty;
-    final hasStoryStrip = storyBubbles.isNotEmpty || hasStoryMap;
+    final hasStoryStrip =
+        storyBubbles.isNotEmpty || hasStoryMap || activeOwnStories.isNotEmpty;
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -781,7 +801,7 @@ class _ChatListViewState extends State<ChatListView>
               child: GestureDetector(
                 // The profile is where the user's own story is followed.
                 onTap: () => context.push(Routes.settingsProfile),
-                child: switch (_activeOwnStories.lastOrNull) {
+                child: switch (activeOwnStories.lastOrNull) {
                   // While the user has a story, it replaces their avatar.
                   final OwnStoryItem newest => StoryPreview(
                     mediaFile: newest.mediaFile,
@@ -902,6 +922,12 @@ class _ChatListViewState extends State<ChatListView>
                       if (index == 0) {
                         return StoryBubbleStrip(
                           items: storyBubbles,
+                          ownStory: activeOwnStories.lastOrNull,
+                          ownStoryStatus: _pendingOwnStoryStatus(
+                            activeOwnStories,
+                          ),
+                          onOwnStoryTap: () =>
+                              context.push(Routes.chatsOwnStory),
                           mapPoints: storyMapPoints,
                           onMapTap: hasStoryMap
                               ? () => Navigator.push<void>(

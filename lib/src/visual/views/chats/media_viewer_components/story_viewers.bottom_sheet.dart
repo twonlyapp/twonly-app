@@ -5,6 +5,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/database/stories.dart' as rust_stories;
 import 'package:twonly/core/bridge/stories.dart' as stories;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
+import 'package:twonly/core/database/app/reactions/table.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
 import 'package:twonly/src/utils/contact_name.dart';
@@ -13,6 +14,8 @@ import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
+import 'package:twonly/src/visual/components/own_story_status.comp.dart';
+import 'package:twonly/src/visual/components/reactions_builder.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/story_preview.comp.dart';
 
@@ -152,10 +155,18 @@ class _StoryViewersBottomSheetState extends State<StoryViewersBottomSheet> {
                 30,
                 16 + MediaQuery.paddingOf(context).bottom,
               ),
-              sliver: SliverList.builder(
-                itemCount: listed.length,
-                itemBuilder: (context, index) =>
-                    _viewerRow(listed[index], showReceipts: showReceipts),
+              sliver: ReactionsBuilder(
+                messageIds: [
+                  for (final viewer in _viewers) viewer.message.messageId,
+                ],
+                builder: (context, reactions) => SliverList.builder(
+                  itemCount: listed.length,
+                  itemBuilder: (context, index) => _viewerRow(
+                    listed[index],
+                    showReceipts: showReceipts,
+                    reactions: reactions,
+                  ),
+                ),
               ),
             ),
           ],
@@ -192,10 +203,27 @@ class _StoryViewersBottomSheetState extends State<StoryViewersBottomSheet> {
                 ),
               ),
               Expanded(
-                child: Text(
-                  context.lang.storyViews(views),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium,
+                child: Column(
+                  children: [
+                    Text(
+                      context.lang.storyViews(views),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    OwnStoryStatusBuilder(
+                      mediaFile: widget.mediaFile,
+                      builder: (context, status, _) =>
+                          showOwnStoryStatus(status)
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: OwnStoryStatusLine(
+                                status,
+                                style: _secondary,
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
                 ),
               ),
               IconButton(
@@ -210,48 +238,69 @@ class _StoryViewersBottomSheetState extends State<StoryViewersBottomSheet> {
     ),
   );
 
-  Widget _viewerRow(StoryViewer viewer, {required bool showReceipts}) =>
-      Padding(
-        key: ValueKey(viewer.message.messageId),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            AvatarIcon(contactId: viewer.contact.userId),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                getContactDisplayName(viewer.contact),
-                style: const TextStyle(fontSize: 17),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+  /// [reactions] are those to the whole item; the row shows the ones this
+  /// viewer sent.
+  Widget _viewerRow(
+    StoryViewer viewer, {
+    required bool showReceipts,
+    required List<StoredReaction> reactions,
+  }) {
+    final emojis = reactionEmojisByCount([
+      for (final reaction in reactions)
+        if (reaction.messageId == viewer.message.messageId &&
+            reaction.senderId == viewer.contact.userId)
+          reaction,
+    ]);
+    return Padding(
+      key: ValueKey(viewer.message.messageId),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          AvatarIcon(contactId: viewer.contact.userId),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              getContactDisplayName(viewer.contact),
+              style: const TextStyle(fontSize: 17),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
+          ),
+          if (emojis.isNotEmpty) ...[
             const SizedBox(width: 8),
-            if (showReceipts)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  _receipt(
-                    FontAwesomeIcons.check,
-                    context.lang.received,
-                    viewer.receivedAt,
-                  ),
-                  const SizedBox(height: 2),
-                  _receipt(
-                    FontAwesomeIcons.eye,
-                    context.lang.opened,
-                    viewer.openedAt,
-                  ),
-                ],
-              )
-            else
-              Text(
-                formatRelativeDateTime(context, viewer.openedAt),
-                style: _secondary,
-              ),
+            Text(
+              emojis.join(),
+              key: ValueKey('reactions-${viewer.message.messageId}'),
+              style: const TextStyle(fontSize: 18),
+            ),
           ],
-        ),
-      );
+          const SizedBox(width: 8),
+          if (showReceipts)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                _receipt(
+                  FontAwesomeIcons.check,
+                  context.lang.received,
+                  viewer.receivedAt,
+                ),
+                const SizedBox(height: 2),
+                _receipt(
+                  FontAwesomeIcons.eye,
+                  context.lang.opened,
+                  viewer.openedAt,
+                ),
+              ],
+            )
+          else
+            Text(
+              formatRelativeDateTime(context, viewer.openedAt),
+              style: _secondary,
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _receipt(FaIconData icon, String label, DateTime? at) => Row(
     mainAxisSize: MainAxisSize.min,

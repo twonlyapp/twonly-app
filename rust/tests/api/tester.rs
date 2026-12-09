@@ -815,8 +815,8 @@ impl Tester {
             let database = self.context.app_db.read().await.clone();
 
             let state = sqlx::query!(
-                "SELECT last_chat_opened, last_type_indicator FROM group_members WHERE group_id \
-                 = ? AND contact_id = ?",
+                "SELECT last_chat_opened, last_type_indicator FROM group_members WHERE group_id = \
+                 ? AND contact_id = ?",
                 group_id,
                 contact_id,
             )
