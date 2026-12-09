@@ -303,6 +303,7 @@ Future<void> postStartupTasks() async {
   Log.info('Post startup started.');
   unawaited(WebxdcHost.warmUpForRecentGames());
   unawaited(WebxdcService.preloadApps().then(precacheWebxdcAppIcons));
+  unawaited(WebxdcService.clearDeletedOrigins());
   unawaited(MemoriesService.prewarmCache());
 
   unawaited(HomeWidgetService.pruneSupersededMedia());

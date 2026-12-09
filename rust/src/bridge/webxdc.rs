@@ -361,6 +361,21 @@ pub async fn delete_instance(instance_id: String) -> Result<Option<String>> {
     WebxdcService::new(ctx).delete_instance(&instance_id).await
 }
 
+/// Origins of deleted instances whose web storage the platform layer still has
+/// to clear, including instances deleted while Flutter was not running.
+pub async fn pending_origin_cleanups() -> Result<Vec<String>> {
+    let ctx = crate::context::Context::get_static()?;
+
+    WebxdcService::new(ctx).pending_origin_cleanups().await
+}
+
+/// Marks an origin from [`pending_origin_cleanups`] as cleared.
+pub async fn origin_cleaned(origin: String) -> Result<()> {
+    let ctx = crate::context::Context::get_static()?;
+
+    WebxdcService::new(ctx).origin_cleaned(&origin).await
+}
+
 /// Current members of the instance's chat; no account identifiers leave Rust.
 pub async fn members(instance_id: String) -> Result<String> {
     let ctx = crate::context::Context::get_static()?;

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT origin_token FROM webxdc_origin_cleanups",
+  "describe": {
+    "columns": [
+      {
+        "name": "origin_token",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "webxdc_origin_cleanups",
+            "name": "origin_token"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fb10c9789b829029535724d3ea98f06d3aa88a54d3b5d1c98de71a24b151c940"
+}

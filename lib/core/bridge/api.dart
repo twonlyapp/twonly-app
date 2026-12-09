@@ -672,9 +672,10 @@ class RustApi {
     kind: kind,
   );
 
-  /// The number of pending notification events. iOS cannot derive its app
-  /// icon badge from the delivered alerts, so the running app pushes this
-  /// into `UNUserNotificationCenter` whenever the outbox changes.
+  /// The iOS app icon badge: unread chats as the chat list shows them, not
+  /// counting pending contact requests. iOS cannot derive a badge on its own, so the
+  /// running app pushes this into `UNUserNotificationCenter` whenever the
+  /// chat list's data changes.
   static Future<PlatformInt64> notificationBadgeCount() =>
       RustLib.instance.api.crateBridgeApiRustApiNotificationBadgeCount();
 

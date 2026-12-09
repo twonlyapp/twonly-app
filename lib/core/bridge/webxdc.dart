@@ -123,6 +123,15 @@ Future<String?> deleteInstance({required String instanceId}) => RustLib
     .api
     .crateBridgeWebxdcDeleteInstance(instanceId: instanceId);
 
+/// Origins of deleted instances whose web storage the platform layer still has
+/// to clear, including instances deleted while Flutter was not running.
+Future<List<String>> pendingOriginCleanups() =>
+    RustLib.instance.api.crateBridgeWebxdcPendingOriginCleanups();
+
+/// Marks an origin from [`pending_origin_cleanups`] as cleared.
+Future<void> originCleaned({required String origin}) =>
+    RustLib.instance.api.crateBridgeWebxdcOriginCleaned(origin: origin);
+
 /// Current members of the instance's chat; no account identifiers leave Rust.
 Future<String> members({required String instanceId}) =>
     RustLib.instance.api.crateBridgeWebxdcMembers(instanceId: instanceId);

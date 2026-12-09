@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM webxdc_origin_cleanups WHERE origin_token = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "75c96b3609445eb65c0438df5e4512b9c0a48db1bed01da59307772502bb9ba4"
+}
