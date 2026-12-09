@@ -1024,12 +1024,23 @@ class _MediaViewerViewState extends State<MediaViewerView>
     if (!mounted) return;
     final media = currentMedia;
     final msg = currentMessage;
-    if (media == null || msg == null) return;
+    if (media == null) return;
+    if (msg == null && !_isOwnStory) return;
 
     setState(() {
       imageSaving = true;
     });
     await media.storeMediaFile();
+    // The user's own story item only goes to their memories: there is no
+    // sender to tell that it was kept.
+    if (msg == null || _isOwnStory) {
+      if (!mounted) return;
+      setState(() {
+        imageSaved = true;
+        imageSaving = false;
+      });
+      return;
+    }
     await rust_messages.updateMessages(
       id: msg.messageId,
       byMedia: false,
@@ -1070,6 +1081,9 @@ class _MediaViewerViewState extends State<MediaViewerView>
         key: mediaWidgetKey,
         mediaFile: currentMedia?.mediaFile,
         onDeleted: advanceToNextMediaOrExit,
+        saving: imageSaving,
+        saved: imageSaved,
+        onSave: currentMedia == null ? null : onPressedSaveToGallery,
       );
     }
     return MediaViewerBottomNavigationBar(

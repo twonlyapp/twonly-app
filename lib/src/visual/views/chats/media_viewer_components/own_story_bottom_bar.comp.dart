@@ -9,15 +9,27 @@ import 'package:twonly/src/visual/views/chats/media_viewer_components/story_view
 
 /// What the media viewer offers under one of the user's own story items: how
 /// far it got (uploading, received by how many, seen by how many), the
-/// reactions to it, and taking it down early.
+/// reactions to it, saving it to the memories and taking it down early.
 class OwnStoryBottomBar extends StatelessWidget {
   const OwnStoryBottomBar({
     required this.mediaFile,
     required this.onDeleted,
+    this.onSave,
+    this.saving = false,
+    this.saved = false,
     super.key,
   });
 
   final MediaFile? mediaFile;
+
+  /// Saves the item to the memories; without it there is no save button.
+  final VoidCallback? onSave;
+
+  /// Whether a save started by [onSave] is still running.
+  final bool saving;
+
+  /// Whether [onSave] finished for the item on screen.
+  final bool saved;
 
   /// Called once the item is gone, so the viewer can move on.
   final Future<void> Function() onDeleted;
@@ -111,6 +123,23 @@ class OwnStoryBottomBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
+        if (onSave != null) ...[
+          MyIconButton(
+            key: const ValueKey('own-story-save'),
+            variant: MyIconButtonVariant.secondary,
+            onPressed: saving ? null : onSave,
+            icon: saving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+                  )
+                : saved
+                ? const Icon(Icons.check)
+                : const FaIcon(FontAwesomeIcons.floppyDisk, size: 20),
+          ),
+          const SizedBox(width: 10),
+        ],
         MyIconButton(
           variant: MyIconButtonVariant.secondary,
           onPressed: () => _delete(context, media),

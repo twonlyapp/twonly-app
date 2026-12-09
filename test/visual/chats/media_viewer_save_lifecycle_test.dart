@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twonly/core/bridge/database.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/messages/table.dart';
+import 'package:twonly/core/database/app/stories/table.dart';
 import 'package:twonly/core/frb_generated.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/model/protobuf/client/generated/messages.pb.dart'
@@ -33,6 +34,11 @@ class _GalleryApi implements RustLibApi {
     required MessageQuery input,
     required DatabaseWatch control,
   }) => const Stream.empty();
+  @override
+  Stream<OwnStories> crateBridgeDatabaseStoriesWatchOwnStories({
+    required int cutoff,
+    required DatabaseWatch control,
+  }) => StreamController<OwnStories>().stream; // Stays loading.
   @override
   Future<void> crateBridgeDatabaseMessagesUpdateMessages({
     required String id,
@@ -149,6 +155,34 @@ void main() {
     // ignore: avoid_dynamic_calls
     return state.onPressedSaveToGallery as Future<void> Function();
   }
+
+  testWidgets('saving an own story item only stores the media', (
+    tester,
+  ) async {
+    media = _PendingMedia();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        home: const MediaViewerView.story(StorySource.own()),
+      ),
+    );
+    final dynamic state = tester.state(find.byType(MediaViewerView));
+    // ignore: avoid_dynamic_calls, cascade_invocations
+    state.currentMedia = media;
+    // ignore: avoid_dynamic_calls
+    final save = state.onPressedSaveToGallery as Future<void> Function();
+
+    final saving = save();
+    expect(media.saves, 1);
+    media.stored.complete();
+    await saving;
+
+    // ignore: avoid_dynamic_calls
+    expect(state.imageSaved, isTrue);
+    expect(api.storedMessages, isEmpty);
+    expect(api.receipts, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('a save callback after disposal does nothing', (tester) async {
     final save = await mountViewer(tester);

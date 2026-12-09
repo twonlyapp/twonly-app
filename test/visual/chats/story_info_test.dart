@@ -5,6 +5,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/core/frb_generated.dart';
@@ -402,6 +403,44 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(api.deleted, ['story']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the viewer toolbar saves the own story item again', (
+    tester,
+  ) async {
+    var saves = 0;
+    Widget bar({bool saving = false, bool saved = false}) => OwnStoryBottomBar(
+      mediaFile: media,
+      onDeleted: () async {},
+      onSave: () => saves++,
+      saving: saving,
+      saved: saved,
+    );
+    final save = find.byKey(const ValueKey('own-story-save'));
+
+    await pump(tester, bar());
+    expect(
+      find.descendant(of: save, matching: find.byType(FaIcon)),
+      findsOneWidget,
+    );
+    await tester.tap(save);
+    expect(saves, 1);
+
+    // A running save cannot be started twice.
+    await pump(tester, bar(saving: true));
+    expect(
+      find.descendant(
+        of: save,
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(save);
+    expect(saves, 1);
+
+    await pump(tester, bar(saved: true));
+    expect(find.byIcon(Icons.check), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
