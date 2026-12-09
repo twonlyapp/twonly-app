@@ -6,6 +6,7 @@ import 'package:twonly/locator.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layer_data.dart';
+import 'package:twonly/src/visual/views/camera/share_image_editor_components/layers/background.layer.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layers/filters/datetime_filter.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layers/filters/flashback_filter.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layers/filters/image_filter.dart';
@@ -18,10 +19,15 @@ class FilterLayer extends StatefulWidget {
 
   const FilterLayer({
     required this.layerData,
+    this.background,
     super.key,
     // this.onUpdate,
   });
   final FilterLayerData layerData;
+
+  /// The photo below the filters. The carousel covers it, so pinching the
+  /// carousel with two fingers zooms, moves and rotates the photo.
+  final BackgroundLayerData? background;
 
   @override
   State<FilterLayer> createState() => _FilterLayerState();
@@ -165,39 +171,46 @@ class _FilterLayerState extends State<FilterLayer> {
     return Stack(
       children: [
         Positioned.fill(
-          child: PageView.builder(
-            controller: pageController,
-            itemCount: pages.length + 2, // Add two for the duplicated pages
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                return pages.last; // Show the last page
-              } else if (index == pages.length + 1) {
-                return pages.first; // Show the first page
-              } else {
-                final page = pages[index - 1];
-                // The editable map sits above the carousel so dragging or pinching
-                // it cannot be claimed by the carousel's swipe gesture.
-                return page is LocationFilter ? const FilterSkeleton() : page;
-              }
-            },
-            onPageChanged: (index) {
-              setState(() {
-                widget.layerData.page = index;
-                _syncLocationSelection();
-              });
-              if (index == 0) {
-                // If the user swipes to the first duplicated page, jump to the last page
-                pageController.jumpToPage(pages.length);
-              } else if (index == pages.length + 1) {
-                // If the user swipes to the last duplicated page, jump to the first page
-                pageController.jumpToPage(1);
-              }
-            },
+          child: BackgroundTransformGestures(
+            layerData: widget.background,
+            child: _buildCarousel(),
           ),
         ),
         if (widget.layerData.locationSelected)
           Positioned.fill(child: LocationFilter(layerData: widget.layerData)),
       ],
+    );
+  }
+
+  Widget _buildCarousel() {
+    return PageView.builder(
+      controller: pageController,
+      itemCount: pages.length + 2, // Add two for the duplicated pages
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return pages.last; // Show the last page
+        } else if (index == pages.length + 1) {
+          return pages.first; // Show the first page
+        } else {
+          final page = pages[index - 1];
+          // The editable map sits above the carousel so dragging or pinching
+          // it cannot be claimed by the carousel's swipe gesture.
+          return page is LocationFilter ? const FilterSkeleton() : page;
+        }
+      },
+      onPageChanged: (index) {
+        setState(() {
+          widget.layerData.page = index;
+          _syncLocationSelection();
+        });
+        if (index == 0) {
+          // If the user swipes to the first duplicated page, jump to the last page
+          pageController.jumpToPage(pages.length);
+        } else if (index == pages.length + 1) {
+          // If the user swipes to the last duplicated page, jump to the first page
+          pageController.jumpToPage(1);
+        }
+      },
     );
   }
 }

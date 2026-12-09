@@ -24,20 +24,13 @@ class LayersViewer extends StatelessWidget {
       alignment: Alignment.center,
       children: [
         ...layers.whereType<BackgroundLayerData>().map((layerItem) {
-          if (!layerItem.isEditing) {
-            return BackgroundLayer(
-              key: layerItem.key,
-              layerData: layerItem,
-              onUpdate: onUpdate,
-            );
-          } else {
-            return Container();
-          }
+          return BackgroundLayer(key: layerItem.key, layerData: layerItem);
         }),
         ...layers.whereType<FilterLayerData>().map((layerItem) {
           return FilterLayer(
             key: layerItem.key,
             layerData: layerItem,
+            background: layers.whereType<BackgroundLayerData>().firstOrNull,
           );
         }),
         ...layers
@@ -83,17 +76,6 @@ class LayersViewer extends StatelessWidget {
               }
               return Container();
             }),
-        ...layers.whereType<BackgroundLayerData>().map((layerItem) {
-          if (layerItem.isEditing) {
-            return BackgroundLayer(
-              key: layerItem.key,
-              layerData: layerItem,
-              onUpdate: onUpdate,
-            );
-          } else {
-            return Container();
-          }
-        }),
       ],
     );
   }

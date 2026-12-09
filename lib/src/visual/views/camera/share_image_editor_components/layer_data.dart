@@ -41,6 +41,39 @@ class BackgroundLayerData extends Layer {
   });
   ImageItem image;
   bool imageLoaded = false;
+
+  /// How the user zoomed, moved and rotated the image with two fingers.
+  final ValueNotifier<BackgroundTransform> transform = ValueNotifier(
+    BackgroundTransform.identity,
+  );
+
+  bool get isTransformed => transform.value != BackgroundTransform.identity;
+}
+
+/// Places the background image relative to its contained, centered position.
+@immutable
+class BackgroundTransform {
+  const BackgroundTransform({
+    this.offset = Offset.zero,
+    this.scale = 1,
+    this.rotation = 0,
+  });
+
+  static const identity = BackgroundTransform();
+
+  final Offset offset;
+  final double scale;
+  final double rotation;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BackgroundTransform &&
+      other.offset == offset &&
+      other.scale == scale &&
+      other.rotation == rotation;
+
+  @override
+  int get hashCode => Object.hash(offset, scale, rotation);
 }
 
 class LinkPreviewLayerData extends Layer {
