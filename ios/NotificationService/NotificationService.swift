@@ -153,7 +153,11 @@ final class NotificationService: UNNotificationServiceExtension {
         // notification filtering entitlement, empty content drops the push
         // instead of showing its "You got a new message" placeholder.
         NSLog("Twonly wake-up had nothing to announce; suppressing the alert")
-        self.finish(with: UNNotificationContent())
+        // Without the entitlement iOS shows the placeholder anyway, so older
+        // placeholders are withdrawn and at most this one stays visible.
+        Self.removeDeliveredPlaceholders {
+          self.finish(with: UNNotificationContent())
+        }
         return
       }
       self.render(batch: batch, original: request.content, run: run)
@@ -161,15 +165,43 @@ final class NotificationService: UNNotificationServiceExtension {
   }
 
   override func serviceExtensionTimeWillExpire() {
-    deliverFallback(reason: "notification service extension timed out", operation: "notification_expired")
+    // No time is left to look up delivered notifications here.
+    deliverFallback(
+      reason: "notification service extension timed out",
+      operation: "notification_expired",
+      removingPlaceholders: false
+    )
+  }
+
+  /// A push iOS shows with its original "You got a new message" text, either
+  /// because the worker had nothing to announce or because it failed. Real
+  /// alerts always carry `notification_group`; locally scheduled ones have no
+  /// push trigger. Keep in sync with `NativeNotificationChannel.isPlaceholder`.
+  private static func isPlaceholder(_ request: UNNotificationRequest) -> Bool {
+    return request.trigger is UNPushNotificationTrigger
+      && request.content.userInfo["notification_group"] == nil
+  }
+
+  private static func removeDeliveredPlaceholders(then completion: @escaping () -> Void) {
+    let center = UNUserNotificationCenter.current()
+    center.getDeliveredNotifications { delivered in
+      let ids = delivered.map(\.request).filter(isPlaceholder).map(\.identifier)
+      if !ids.isEmpty {
+        center.removeDeliveredNotifications(withIdentifiers: ids)
+      }
+      completion()
+    }
   }
 
   private func render(batch: NativeNotificationBatch, original: UNNotificationContent, run: UInt64) {
     guard !isCompleting else { return }
     let center = UNUserNotificationCenter.current()
     center.getDeliveredNotifications { [weak self] delivered in
+      let requests = delivered.map(\.request)
       self?.render(
-        groups: Self.groupedAdditions(batch.additions, delivered: delivered.map(\.request)),
+        groups: Self.groupedAdditions(batch.additions, delivered: requests),
+        // A real alert supersedes any placeholder that is still visible.
+        placeholderIds: requests.filter(Self.isPlaceholder).map(\.identifier),
         original: original,
         run: run
       )
@@ -206,14 +238,15 @@ final class NotificationService: UNNotificationServiceExtension {
   }
 
   private func render(
-    groups: [RenderedNotification], original: UNNotificationContent, run: UInt64
+    groups: [RenderedNotification], placeholderIds: [String],
+    original: UNNotificationContent, run: UInt64
   ) {
     guard !isCompleting else { return }
     let center = UNUserNotificationCenter.current()
     let group = DispatchGroup()
     let stateLock = NSLock()
     var deliveredEventIds: [String] = []
-    var replacedRequestIds: [String] = []
+    var replacedRequestIds: [String] = placeholderIds
     var finalContent: UNNotificationContent = original
 
     for (index, rendered) in groups.enumerated() {
@@ -381,10 +414,22 @@ final class NotificationService: UNNotificationServiceExtension {
   private func deliverFallback(
     reason: String,
     operation: String = "notification_processing",
-    presentation: NativeNotificationPresentation? = nil
+    presentation: NativeNotificationPresentation? = nil,
+    removingPlaceholders: Bool = true
   ) {
     NativeErrorReporting.failure(operation)
     NSLog("Delivering Twonly wake-up fallback notification: \(reason)")
+    // The fallback is a placeholder itself, so it replaces older ones.
+    if removingPlaceholders {
+      Self.removeDeliveredPlaceholders {
+        self.deliverFallbackContent(presentation: presentation)
+      }
+    } else {
+      deliverFallbackContent(presentation: presentation)
+    }
+  }
+
+  private func deliverFallbackContent(presentation: NativeNotificationPresentation?) {
     finishLock.lock()
     let fallback = fallbackContent
     finishLock.unlock()

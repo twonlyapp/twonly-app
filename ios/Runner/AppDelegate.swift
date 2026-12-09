@@ -17,6 +17,7 @@ import flutter_sharing_intent
   ) -> Bool {
     NativeErrorReporting.startIfAllowed()
     UNUserNotificationCenter.current().delegate = self
+    NativeNotificationChannel.observeAppActivation()
     // Must happen before launching finishes: BGTaskScheduler refuses an
     // identifier registered any later.
     BackgroundWork.register()
@@ -89,7 +90,10 @@ import flutter_sharing_intent
   ) {
     NSLog("userNotificationCenter:willPresent")
     DispatchQueue.main.async {
-      if NativeNotificationChannel.handleArrival(notification) {
+      // A placeholder carries nothing the open app does not already show.
+      let suppress = NativeNotificationChannel.handleArrival(notification)
+        || NativeNotificationChannel.isPlaceholder(notification.request)
+      if suppress {
         center.removeDeliveredNotifications(withIdentifiers: [notification.request.identifier])
         completionHandler([])
         return
@@ -110,6 +114,37 @@ class NativeNotificationChannel {
   private static let badgeCountKey = "badge_count"
   private static var channel: FlutterMethodChannel?
   private static var visibleConversationId: String?
+  private static var activationObserver: NSObjectProtocol?
+
+  /// A push iOS shows with its original "You got a new message" text, because
+  /// the notification service extension had nothing to announce (we lack the
+  /// notification filtering entitlement) or failed. Real alerts always carry
+  /// `notification_group`; locally scheduled ones have no push trigger. Keep
+  /// in sync with `NotificationService.isPlaceholder`.
+  static func isPlaceholder(_ request: UNNotificationRequest) -> Bool {
+    return request.trigger is UNPushNotificationTrigger
+      && request.content.userInfo["notification_group"] == nil
+  }
+
+  /// Opening twonly shows whatever a placeholder announced, so all of them go.
+  static func observeAppActivation() {
+    guard activationObserver == nil else { return }
+    activationObserver = NotificationCenter.default.addObserver(
+      forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+    ) { _ in
+      removeDeliveredPlaceholders()
+    }
+  }
+
+  private static func removeDeliveredPlaceholders() {
+    let center = UNUserNotificationCenter.current()
+    center.getDeliveredNotifications { delivered in
+      let ids = delivered.map(\.request).filter(isPlaceholder).map(\.identifier)
+      if !ids.isEmpty {
+        center.removeDeliveredNotifications(withIdentifiers: ids)
+      }
+    }
+  }
 
   /// Foreground APNs delivery may follow Flutter's outbox cleanup. Suppress
   /// chat activity here as well, preserving media opened in the media viewer.
