@@ -4,7 +4,6 @@ import 'package:app_links/app_links.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_sharing_intent/model/sharing_file.dart' show SharedFile;
 import 'package:provider/provider.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
@@ -14,12 +13,12 @@ import 'package:twonly/src/constants/keyvalue.keys.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/localization/generated/app_localizations.dart';
 import 'package:twonly/src/model/json/onboarding_state.model.dart';
-import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/providers/routing.provider.dart';
 import 'package:twonly/src/providers/settings.provider.dart';
 import 'package:twonly/src/services/backup.service.dart';
 import 'package:twonly/src/services/home_widget.service.dart';
 import 'package:twonly/src/services/intent/links.intent.dart';
+import 'package:twonly/src/services/intent/share_intent.service.dart';
 import 'package:twonly/src/services/notifications/native.notifications.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
@@ -65,6 +64,9 @@ class _AppState extends State<App> with WidgetsBindingObserver {
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
     unawaited(NativeNotificationService.clearBadge());
+    // Subscribed here, for the whole app, not in a screen: a share must not
+    // be lost while the home screen is rebuilt or another route replaces it.
+    ShareIntentService.start();
     // This stays subscribed on routes that do not contain a home view, such
     // as settings. The home view consumes the sender after navigation/unlock.
     _widgetLinkSub = AppLinks().uriLinkStream.listen((uri) {
@@ -200,7 +202,6 @@ class _AppMainWidgetState extends State<AppMainWidget>
   late int _initialPage;
 
   StreamSubscription<Uri>? _deepLinkSub;
-  StreamSubscription<List<SharedFile>>? _intentStreamSub;
   StreamSubscription<String>? _emailTokenSub;
 
   /// Fetched and solved in the background while onboarding is shown, so a
@@ -216,38 +217,18 @@ class _AppMainWidgetState extends State<AppMainWidget>
     Log.info('AppWidgetState: initState started');
     initAsync();
 
-    void handleShareLink(Uri uri) {
-      HomeViewState.pendingSharedLink = uri;
-      routerProvider.go(Routes.home);
-      HomeViewState.streamHomeViewPageIndex.add(1);
-      HomeViewState.streamSharedLink.add(uri);
-    }
-
     Future<void> handleIncomingUrl(Uri uri) async {
       if (!mounted) return;
       Log.info('Handling incoming link: ${uri.scheme}://${uri.host}');
       if (!await handleIntentUrl(context, uri)) {
         if (uri.scheme.startsWith('http')) {
-          handleShareLink(uri);
+          ShareIntentService.deliver(IncomingLink(uri));
         }
       }
     }
 
     // Subscribe to all events (initial link and further)
     _deepLinkSub = AppLinks().uriLinkStream.listen(handleIncomingUrl);
-
-    void handleShareMedia(String path, MediaType type) {
-      HomeViewState.pendingSharedMedia = (path, type);
-      routerProvider.go(Routes.home);
-      HomeViewState.streamHomeViewPageIndex.add(0);
-      HomeViewState.streamSharedMedia.add((path, type));
-    }
-
-    _intentStreamSub = initIntentStreams(
-      context,
-      handleIncomingUrl,
-      handleShareMedia,
-    );
   }
 
   bool get _isBackground => switch (WidgetsBinding.instance.lifecycleState) {
@@ -557,7 +538,6 @@ class _AppMainWidgetState extends State<AppMainWidget>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _deepLinkSub?.cancel();
-    _intentStreamSub?.cancel();
     _emailTokenSub?.cancel();
     super.dispose();
   }

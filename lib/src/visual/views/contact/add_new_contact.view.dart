@@ -30,6 +30,7 @@ import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
+import 'package:twonly/src/visual/components/link_trust_dialog.comp.dart';
 import 'package:twonly/src/visual/components/profile_qr_code.comp.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
@@ -219,11 +220,10 @@ class _SearchUsernameView extends State<AddNewUserView> {
     if (widget.publicKey != null &&
         mounted &&
         widget.publicKey!.equals(userdata.publicIdentityKey)) {
-      final markAsVerified = await showAlertDialog(
+      final markAsVerified = await LinkTrustDialog.show(
         context,
-        context.lang.linkFromUsername(username),
-        context.lang.linkFromUsernameLong,
-        customOk: context.lang.gotLinkFromFriend,
+        title: context.lang.linkFromUsername(username),
+        message: context.lang.linkFromUsernameLong,
       );
       if (markAsVerified) {
         await rust_key_verifications.changeKeyVerification(

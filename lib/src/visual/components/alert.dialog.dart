@@ -9,37 +9,28 @@ Future<bool> showAlertDialog(
   String? customCancel,
   bool scrollable = false,
 }) async {
-  final Widget okButton = TextButton(
-    child: Text(customOk ?? context.lang.ok),
-    onPressed: () {
-      Navigator.pop(context, true);
-    },
-  );
+  final okText = customOk ?? context.lang.ok;
+  final cancelText = customCancel ?? context.lang.cancel;
 
-  final Widget cancelButton = TextButton(
-    child: Text(customCancel ?? context.lang.cancel),
-    onPressed: () {
-      Navigator.pop(context, false);
-    },
-  );
-
-  // set up the AlertDialog
-  final alert = AlertDialog(
-    scrollable: scrollable,
-    title: Text(title),
-    content: (content == null) ? null : Text(content),
-    actions: [
-      cancelButton,
-      okButton,
-    ],
-  );
-
-  // show the dialog
   return await showDialog<bool>(
         context: context,
-        builder: (context) {
-          return alert;
-        },
+        // The buttons pop with the dialog's own context: the caller's context
+        // may be gone by the time a button is pressed.
+        builder: (dialogContext) => AlertDialog(
+          scrollable: scrollable,
+          title: Text(title),
+          content: (content == null) ? null : Text(content),
+          actions: [
+            TextButton(
+              child: Text(cancelText),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+            ),
+            TextButton(
+              child: Text(okText),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+            ),
+          ],
+        ),
       ) ??
       false;
 }
