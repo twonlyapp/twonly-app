@@ -127,6 +127,20 @@ static STALE_MEMBERSHIP_REFRESHES: LazyLock<Mutex<HashMap<String, Instant>>> =
 const STALE_MEMBERSHIP_REFRESH_INTERVAL: Duration = Duration::from_secs(300);
 
 /// Records a refresh and reports whether it should be fetched at all.
+/// The members `group_id` currently counts, as sending does: a row without a
+/// state predates the states and is a member.
+async fn active_member_ids(pool: &sqlx::SqlitePool, group_id: &str) -> Result<BTreeSet<i64>> {
+    Ok(sqlx::query_scalar::<_, i64>(
+        "SELECT contact_id FROM group_members \
+         WHERE group_id = ? AND (member_state IS NULL OR member_state != 'leftGroup')",
+    )
+    .bind(group_id)
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .collect())
+}
+
 fn claim_stale_membership_refresh(group_id: &str) -> bool {
     let mut refreshes = match STALE_MEMBERSHIP_REFRESHES.lock() {
         Ok(refreshes) => refreshes,
@@ -590,6 +604,14 @@ impl GroupService {
             return Ok(false);
         }
 
+        // Taken under the group lock, so the comparison below sees only what
+        // this refresh changed.
+        let active_before = {
+            let database = self.ctx.app_db.read().await.clone();
+
+            active_member_ids(&database.pool, &group_id).await?
+        };
+
         let server = GroupApi::fetch_group_state(&group_id).await?;
 
         let database = self.ctx.app_db.read().await.clone();
@@ -605,6 +627,17 @@ impl GroupService {
             .await?;
 
         t.commit().await?;
+
+        if let Err(error) = self
+            .release_messages_from_new_members(&database.pool, &group_id, &active_before)
+            .await
+        {
+            tracing::warn!(
+                group_id,
+                %error,
+                "could not retry messages from new group members"
+            );
+        }
 
         // An OS upload may already hold an immutable manifest from before
         // this membership change. Abandon it before rebuilding its recipients.
@@ -651,6 +684,44 @@ impl GroupService {
         });
 
         Ok(updated)
+    }
+
+    /// Retries, right away, what members this refresh listed for the first
+    /// time sent before this device knew them.
+    ///
+    /// The inbound membership check parks a message from a sender the group
+    /// does not list yet, rather than refusing it: someone added to a group
+    /// usually receives the invitation and the first messages in one mailbox
+    /// page, before the refresh that names the other members has run. Their
+    /// backoff would hold those messages for a minute or more; the refresh
+    /// that settles the question releases them instead.
+    async fn release_messages_from_new_members(
+        &self, pool: &sqlx::SqlitePool, group_id: &str, active_before: &BTreeSet<i64>,
+    ) -> Result<()> {
+        let active_after = active_member_ids(pool, group_id).await?;
+
+        let now = current_time().timestamp();
+
+        let mut released = 0;
+
+        for member in active_after.difference(active_before) {
+            released += crate::database::app::receipts::table::Receipt::release_parked_from(
+                pool, *member, now,
+            )
+            .await?;
+        }
+
+        if released > 0 {
+            tracing::info!(
+                group_id,
+                released,
+                "retrying messages parked until their senders joined the group"
+            );
+
+            crate::api::messages::incoming::spawn_parked_message_retry(&self.ctx);
+        }
+
+        Ok(())
     }
 
     /// Applies a group state that has already been fetched. Database work
@@ -1294,6 +1365,26 @@ impl GroupService {
             group_id,
             contact_id,
             "a group public key arrived from someone who is not a member; refreshing the group \
+             state"
+        );
+
+        Self::spawn_state_refresh(ctx, Some(group_id));
+    }
+
+    /// Settles a message from someone the group, as this device knows it, does
+    /// not list. Their message is parked meanwhile; a refresh that lists them
+    /// retries it at once, see [`Self::release_messages_from_new_members`].
+    /// The sender decides how often this runs, so it shares the interval of
+    /// [`Self::spawn_stale_membership_refresh`].
+    pub fn spawn_unlisted_sender_refresh(ctx: &Arc<Context>, group_id: String, contact_id: i64) {
+        if !claim_stale_membership_refresh(&group_id) {
+            return;
+        }
+
+        tracing::info!(
+            group_id,
+            contact_id,
+            "a message arrived from someone the group does not list yet; refreshing the group \
              state"
         );
 

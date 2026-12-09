@@ -3,6 +3,7 @@ package eu.twonly.directmedia
 import android.app.Application
 import android.app.Notification
 import android.app.ForegroundServiceStartNotAllowedException
+import android.app.BackgroundServiceStartNotAllowedException
 import android.content.Context
 import androidx.work.Data
 import androidx.work.ForegroundUpdater
@@ -41,6 +42,26 @@ class MediaWorkerForegroundTest {
             })
             assertEquals(allowed, worker.setForegroundWhenAllowed(ForegroundInfo(1, Notification())))
         }
+    }
+
+    @Test
+    fun backgroundServiceRestrictionAlsoAllowsOrdinaryWork() {
+        val worker = worker(Data.EMPTY, ForegroundUpdater { _, _, _ ->
+            Futures.immediateFailedFuture<Void>(BackgroundServiceStartNotAllowedException("background start"))
+        })
+        assertFalse(worker.setForegroundWhenAllowed(ForegroundInfo(1, Notification())))
+    }
+
+    @Test
+    fun unrelatedPromotionErrorsAreNotSwallowed() {
+        val failure = SecurityException("missing permission")
+        val worker = worker(Data.EMPTY, ForegroundUpdater { _, _, _ ->
+            Futures.immediateFailedFuture<Void>(failure)
+        })
+        val thrown = assertThrows(java.util.concurrent.ExecutionException::class.java) {
+            worker.setForegroundWhenAllowed(ForegroundInfo(1, Notification()))
+        }
+        assertSame(failure, thrown.cause)
     }
 
     private fun worker(input: Data, foregroundUpdater: ForegroundUpdater): DirectMediaUploadWorker {

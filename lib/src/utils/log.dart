@@ -147,10 +147,13 @@ class Log {
     });
   }
 
+  /// [diagnostics] carries fixed operation states, flags and counts. Keep user
+  /// content, identifiers, paths and URLs out of this structured context.
   static void error(
     Object? messageInput, {
     Object? error,
     StackTrace? stackTrace,
+    Map<String, Object?>? diagnostics,
     bool onlyIfSentryEnabled = false,
   }) {
     if (!AppState.allowErrorTrackingViaSentry && onlyIfSentryEnabled) {
@@ -176,10 +179,17 @@ class Log {
       Sentry.captureException(
         exception,
         stackTrace: stackTrace ?? StackTrace.current,
-        withScope: (scope) => scope.setContexts('log', {'message': message}),
+        withScope: (scope) {
+          scope.setContexts('log', {'message': message});
+          if (diagnostics != null) scope.setContexts('operation', diagnostics);
+        },
       );
     }
-    Logger(_getCallerSourceCodeFilename()).shout(message, error, stackTrace);
+    Logger(_getCallerSourceCodeFilename()).shout(
+      diagnostics == null ? message : '$message diagnostics=$diagnostics',
+      error,
+      stackTrace,
+    );
   }
 
   static void warn(
@@ -189,6 +199,24 @@ class Log {
   ]) {
     final message = filterLogMessage('$messageInput');
     Logger(_getCallerSourceCodeFilename()).warning(message, error, stackTrace);
+  }
+
+  /// Records a small state transition locally and in consented crash reports.
+  /// Use the same state-only values as [error]'s diagnostics.
+  static void breadcrumb(
+    String message, {
+    required String category,
+    Map<String, Object?>? data,
+  }) {
+    // Log directly, not through info(): the caller lookup reads a fixed stack
+    // depth and would otherwise attribute every breadcrumb to this file.
+    Logger(
+      _getCallerSourceCodeFilename(),
+    ).fine(filterLogMessage(data == null ? message : '$message $data'));
+    if (!AppState.allowErrorTrackingViaSentry) return;
+    Sentry.addBreadcrumb(
+      Breadcrumb(message: message, category: category, data: data),
+    );
   }
 
   static void info(

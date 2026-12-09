@@ -96,9 +96,27 @@ async fn test_group_membership_error_healing() -> anyhow::Result<()> {
         .wait_for_group_exists(&group_id, group_name)
         .await?;
 
-    // Wait a brief moment for group join to be acknowledged, then ensure queued
-    // receipts are retransmitted
-    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    // Tester B accepts Tester A's messages again once the group server's
+    // state, applied after the invitation, lists Tester A.
+    tester_b
+        .wait_for_group_member(&group_id, tester_a.user_id)
+        .await?;
+
+    // Tester A holds the refused message for its resend window, so that it
+    // follows the invitation instead of overtaking it. Let that window run
+    // out instead of waiting the two minutes a real client would.
+    {
+        let db_a = tester_a.context.app_db.read().await.clone();
+
+        sqlx::query(
+            "UPDATE receipts SET last_retry = 0, ack_by_server_at = 0 \
+             WHERE message_id = ? AND contact_id = ?",
+        )
+        .bind(&msg_id)
+        .bind(tester_b.user_id)
+        .execute(&db_a.pool)
+        .await?;
+    }
 
     let _ = rust_lib_twonly::api::messages::incoming::messages::retransmit_queued_receipts(
         &tester_a.context,

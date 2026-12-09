@@ -233,7 +233,12 @@ class MemoriesCloudService {
       }
       limitReached.value = overLimit;
     } catch (e) {
-      Log.error('Error in MemoriesCloudService.checkUploads: $e');
+      if (isBackgroundCancellation(e)) {
+        // The queue is durable and the periodic worker tries again on resume.
+        Log.info('Memory uploads deferred until the app resumes');
+      } else {
+        Log.error('Error in MemoriesCloudService.checkUploads: $e');
+      }
     } finally {
       _currentProgress = null;
       _isProcessing = false;

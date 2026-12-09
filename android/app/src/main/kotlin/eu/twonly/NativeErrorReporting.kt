@@ -83,9 +83,7 @@ object NativeErrorReporting {
 
     /** Rust responses may contain SQL, paths or user data. Report only a fixed
      * category, and keep lifecycle cancellation as an ordinary retry. */
-    fun rustFailure(context: Context, operation: String, error: String?) {
-        if (!isAllowed(context)) return
-        val reason = when (error) {
+    internal fun failureReason(error: String?): String = when (error) {
             "Database operation cancelled; retry when active",
             "Native database admission cancelled",
             "Database operation deferred until foreground",
@@ -99,8 +97,30 @@ object NativeErrorReporting {
             "background maintenance panicked",
             "notification worker panicked",
             "notification finalization panicked" -> "panic"
-            else -> "unknown"
-        }
+            else -> if (error == null) "unknown" else when (sqlitePrimaryCode(error)) {
+                5 -> "database_locked"
+                9 -> "database_interrupted"
+                13 -> "storage_full"
+                26 -> "database_not_readable"
+                else -> when {
+                    error.startsWith("API error code ") -> "api_error"
+                    error.startsWith("error sending request") || error == "Not connected" ||
+                        error == "API request timed out" -> "network"
+                    else -> "unknown"
+                }
+            }
+    }
+
+    private val sqliteCode = Regex("""error returned from database: \(code: (\d+)\)""")
+
+    /** sqlx reports SQLite's extended result code (e.g. 517 for a busy
+     * snapshot); its low byte is the primary code the categories are keyed on. */
+    private fun sqlitePrimaryCode(error: String): Int? =
+        sqliteCode.find(error)?.groupValues?.get(1)?.toIntOrNull()?.and(0xff)
+
+    fun rustFailure(context: Context, operation: String, error: String?, diagnostics: Map<String, Any> = emptyMap()) {
+        if (!isAllowed(context)) return
+        val reason = failureReason(error)
         if (reason == "cancelled" ||
             (operation == "notification_finalize" && reason == "notification_run_closed")) {
             breadcrumb(context, "${operation}_cancelled")
@@ -109,6 +129,7 @@ object NativeErrorReporting {
         Sentry.withScope { scope ->
             scope.setTag("native_operation", operation)
             scope.setTag("native_failure_reason", reason)
+            if (diagnostics.isNotEmpty()) scope.setContexts("native_worker", diagnostics)
             scope.setFingerprint(listOf("native-background", operation, reason))
             Sentry.captureMessage("Native background operation failed: $operation ($reason)", SentryLevel.ERROR)
         }

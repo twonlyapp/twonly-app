@@ -246,6 +246,26 @@ impl Receipt {
         Ok(attempts)
     }
 
+    /// Makes the messages parked from `from_user_id` due now, for when what
+    /// they failed on has just been resolved instead of at their next backoff.
+    /// A message waiting for its sender to be accepted keeps waiting for that,
+    /// and the attempt count is untouched. Returns how many became due.
+    pub async fn release_parked_from(
+        pool: &sqlx::SqlitePool, from_user_id: i64, now: i64,
+    ) -> Result<u64> {
+        Ok(sqlx::query(
+            "UPDATE received_receipts SET pending_retry_at = ? \
+             WHERE pending_plaintext IS NOT NULL AND pending_waits_for_acceptance = 0 \
+               AND pending_from_user_id = ? AND COALESCE(pending_retry_at, 0) > ?",
+        )
+        .bind(now)
+        .bind(from_user_id)
+        .bind(now)
+        .execute(pool)
+        .await?
+        .rows_affected())
+    }
+
     /// The parked messages whose next attempt is due: failed ones once their
     /// backoff has passed, and those that waited for a sender who has since
     /// been accepted, or blocked, which drops them. Oldest first, so a chat

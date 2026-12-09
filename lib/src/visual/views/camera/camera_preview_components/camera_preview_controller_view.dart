@@ -622,6 +622,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
         mc.cameraController!.value.isRecordingVideo) {
       return;
     }
+    Log.breadcrumb('camera_recording_start', category: 'camera.lifecycle');
     setState(() {
       mc.isVideoRecording = true;
     });
@@ -684,6 +685,15 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
         ? null
         : clock.now().difference(startedAt);
     final recordingSize = mc.cameraController?.value.previewSize;
+    Log.breadcrumb(
+      'camera_recording_stop',
+      category: 'camera.lifecycle',
+      data: {
+        'duration_ms': recordedFor?.inMilliseconds,
+        'locked': _videoRecordingLocked,
+        'forced': force,
+      },
+    );
 
     await mc.setFlashMode(FlashMode.off);
 
@@ -702,10 +712,12 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       mc.isSharePreviewIsShown = true;
     });
 
+    var previewPaused = false;
     try {
       final videoPath = await mc.cameraController?.stopVideoRecording();
       if (videoPath == null) return;
       await mc.cameraController?.pausePreview();
+      previewPaused = true;
       final videoFile = File(videoPath.path);
       // Read before the editor takes the file over, and tell the budget what
       // this device really writes so the next recording is measured, not
@@ -726,14 +738,53 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       if (await pushMediaEditor(null, videoFile)) {
         return;
       }
-    } on CameraException catch (e) {
-      _showCameraException(e);
+    } on CameraException catch (e, stackTrace) {
+      _showCameraException(e, stackTrace, 'stop_recording');
       return;
+    } finally {
+      // pushMediaEditor clears the guard as soon as the editor returns, so a
+      // guard still set here means the editor never opened (failed writer,
+      // missing media service, copy error). Resume the preview paused for it
+      // and release the guard so the shutter and camera lifecycle work again.
+      if (mounted && mc.isSharePreviewIsShown) {
+        if (previewPaused) await _resumePreviewAfterFailedHandoff();
+        if (mounted) setState(() => mc.isSharePreviewIsShown = false);
+      }
     }
   }
 
-  void _showCameraException(dynamic e) {
-    Log.error('$e');
+  Future<void> _resumePreviewAfterFailedHandoff() async {
+    try {
+      await mc.cameraController?.resumePreview();
+    } on CameraException catch (e, stackTrace) {
+      // The controller may have been closed meanwhile; the next camera
+      // selection starts a fresh preview anyway.
+      Log.warn('Could not resume the camera preview', e, stackTrace);
+    }
+  }
+
+  void _showCameraException(
+    Object e, [
+    StackTrace? stackTrace,
+    String operation = 'start_recording',
+  ]) {
+    final camera = mc.cameraController;
+    Log.error(
+      'Camera operation failed',
+      error: e,
+      stackTrace: stackTrace,
+      diagnostics: {
+        'stage': operation,
+        'initialized': camera?.value.isInitialized,
+        'recording': camera?.value.isRecordingVideo,
+        'streaming_images': camera?.value.isStreamingImages,
+        'preview_paused': camera?.value.isPreviewPaused,
+        'resolution': camera?.resolutionPreset.name,
+        'lens': camera?.description.lensDirection.name,
+        'lifecycle': WidgetsBinding.instance.lifecycleState?.name,
+        'mounted': mounted,
+      },
+    );
     if (mounted) showSnackbar(context, 'Error: $e');
   }
 

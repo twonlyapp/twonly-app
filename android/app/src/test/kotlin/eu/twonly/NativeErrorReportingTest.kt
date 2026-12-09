@@ -140,4 +140,28 @@ class NativeErrorReportingTest {
         NativeErrorReporting.rustFailure(context, "media_preparation", "background maintenance panicked")
         assertTrue(events.isEmpty())
     }
+
+    @Test
+    fun databaseAndTransportFailuresCarrySafeCategoriesAndWorkerState() {
+        NativeErrorReporting.setEnabled(context, true)
+        for ((error, reason) in listOf(
+            "error returned from database: (code: 5) database is locked" to "database_locked",
+            "error returned from database: (code: 517) database is locked" to "database_locked",
+            "error returned from database: (code: 261) database is locked" to "database_locked",
+            "error returned from database: (code: 3594) disk I/O error" to "unknown",
+            "error returned from database: (code: 9) interrupted" to "database_interrupted",
+            "error returned from database: (code: 13) database or disk is full" to "storage_full",
+            "error returned from database: (code: 26) file is not a database" to "database_not_readable",
+            "API error code 500 private-response" to "api_error",
+            "error sending request for url (https://private.example/secret)" to "network",
+        )) {
+            val diagnostics = mapOf("attempt" to 2, "elapsed_ms" to 900L, "batch_present" to false)
+            NativeErrorReporting.rustFailure(context, "notification_processing", error, diagnostics)
+            val event = events.last()
+            assertEquals(reason, event.getTag("native_failure_reason"))
+            assertEquals(diagnostics, event.contexts["native_worker"])
+            assertFalse(event.message!!.formatted!!.contains("private"))
+            assertFalse(event.message!!.formatted!!.contains("secret"))
+        }
+    }
 }

@@ -1436,6 +1436,26 @@ async fn handle_encrypted_inner(
         }
     }
 
+    // Someone writing to a group this device has joined, but whom it does not
+    // list. Membership comes only from the group server, through a refresh
+    // that runs after an invitation is accepted, so a new member regularly
+    // gets the invitation and the first messages in one mailbox page, before
+    // that refresh. Refusing such a message bounced it back to the sender,
+    // who re-invited us and resent it only after their resend window, hours
+    // later if they had gone offline meanwhile. It is parked here instead,
+    // and the refresh that lists the sender retries it at once. A sender the
+    // server does not list either is no member: their message is retried
+    // with the usual backoff and dropped after the last attempt. A group this
+    // device does not have still answers with the membership error below,
+    // which makes the sender invite us again.
+    if !is_member && is_joined_group(t, &group_id).await? {
+        GroupService::spawn_unlisted_sender_refresh(ctx, group_id.clone(), from_user_id);
+
+        return Err(TwonlyError::Generic(format!(
+            "user {from_user_id} is not yet listed in group {group_id}"
+        )));
+    }
+
     groups::ensure_group_member(t, from_user_id, &group_id).await?;
 
     // A member who left, or was removed, no longer writes to the group. Their
@@ -1505,6 +1525,20 @@ async fn handle_encrypted_inner(
     )))
 }
 
+/// Whether this device holds `group_id` as a group it has not left. A group
+/// still waiting for its first state refresh counts: that refresh is what
+/// lists the other members.
+async fn is_joined_group(t: &mut Transaction<'_, Sqlite>, group_id: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar::<_, i64>(
+        "SELECT EXISTS(SELECT 1 FROM groups \
+         WHERE group_id = ? AND is_direct_chat = 0 AND left_group = 0)",
+    )
+    .bind(group_id)
+    .fetch_one(&mut **t)
+    .await?
+        != 0)
+}
+
 /// Whether `update` is its sender telling the group that they left: a member
 /// leaving, or an admin removing themselves.
 fn announces_own_departure(
@@ -1524,6 +1558,140 @@ mod recovery_tests;
 mod tests {
 
     use super::*;
+
+    fn group_text(group_id: &str, message_id: &str) -> proto::EncryptedContent {
+        proto::EncryptedContent {
+            group_id: Some(group_id.into()),
+            text_message: Some(proto::encrypted_content::TextMessage {
+                sender_message_id: message_id.into(),
+                text: "hello".into(),
+                timestamp: chrono::Utc::now().timestamp_millis(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_sender_the_group_does_not_list_yet_is_parked_not_refused() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+        crate::api::ApiRuntime::close(&ctx).await?;
+        ctx.key_manager.lock().await.user_id = Some(42);
+        let database = ctx.app_db.read().await.clone();
+        for statement in [
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (9, 'bob', 1)",
+            "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES ('new', 'New', 0)",
+            "INSERT INTO group_members(group_id, contact_id) VALUES ('new', 7)",
+        ] {
+            sqlx::query(statement).execute(&database.pool).await?;
+        }
+
+        // A group this device has joined but whose state does not list the
+        // sender yet: held for the refresh, with nothing sent back.
+        let mut t = database.pool.begin().await?;
+        let error = process_encrypted_or_queue_error(
+            &ctx,
+            &mut t,
+            9,
+            "unlisted",
+            group_text("new", "unlisted-text"),
+        )
+        .await
+        .expect_err("an unlisted sender's message must be parked");
+        assert!(error.to_string().contains("not yet listed"), "{error}");
+        let replies: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM receipts")
+            .fetch_one(&mut *t)
+            .await?;
+        assert_eq!(replies, 0, "no membership error goes back to the sender");
+        t.rollback().await?;
+
+        // A group this device does not have still answers with the membership
+        // error, which makes the sender invite us again.
+        let mut t = database.pool.begin().await?;
+        let delivery = process_encrypted_or_queue_error(
+            &ctx,
+            &mut t,
+            9,
+            "missing",
+            group_text("missing", "missing-text"),
+        )
+        .await?;
+        assert_eq!(delivery, Delivery::Withhold);
+        let replies: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM receipts WHERE contact_id = 9")
+            .fetch_one(&mut *t)
+            .await?;
+        assert_eq!(replies, 1);
+        t.rollback().await?;
+
+        // A listed member's message is stored as before.
+        let mut t = database.pool.begin().await?;
+        process_encrypted_or_queue_error(&ctx, &mut t, 7, "listed", group_text("new", "ok"))
+            .await?;
+        let stored: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM messages WHERE message_id = 'ok'")
+                .fetch_one(&mut *t)
+                .await?;
+        assert_eq!(stored, 1);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn releasing_a_sender_makes_only_their_failed_parked_messages_due() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+        let database = ctx.app_db.read().await.clone();
+        // Bob is not accepted yet, so his message that waits for that stays
+        // waiting whatever its retry time says.
+        sqlx::query(
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (9, 'bob', 0)",
+        )
+        .execute(&database.pool)
+        .await?;
+        let now = 1_000_000;
+        for (receipt_id, from, waits_for_acceptance) in [
+            ("bob-failed", 9, 0),
+            ("bob-unaccepted", 9, 1),
+            ("alice-failed", 7, 0),
+        ] {
+            sqlx::query(
+                "INSERT INTO received_receipts(receipt_id, created_at, pending_plaintext, \
+                 pending_from_user_id, pending_attempts, pending_retry_at, \
+                 pending_waits_for_acceptance) VALUES (?, ?, x'00', ?, 1, ?, ?)",
+            )
+            .bind(receipt_id)
+            .bind(now)
+            .bind(from)
+            .bind(now + 60)
+            .bind(waits_for_acceptance)
+            .execute(&database.pool)
+            .await?;
+        }
+
+        assert_eq!(
+            Receipt::release_parked_from(&database.pool, 9, now).await?,
+            1
+        );
+
+        let due: Vec<String> = Receipt::due_parked(&database.pool, now)
+            .await?
+            .into_iter()
+            .map(|parked| parked.receipt_id)
+            .collect();
+        assert_eq!(due, ["bob-failed"]);
+
+        let attempts: i64 = sqlx::query_scalar(
+            "SELECT pending_attempts FROM received_receipts WHERE receipt_id = 'bob-failed'",
+        )
+        .fetch_one(&database.pool)
+        .await?;
+        assert_eq!(attempts, 1, "releasing is not another failed attempt");
+        Ok(())
+    }
 
     #[tokio::test]
     async fn blocked_media_does_not_create_a_request_or_wait_for_acceptance() -> Result<()> {

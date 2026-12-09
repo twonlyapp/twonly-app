@@ -128,6 +128,7 @@ enum BackgroundWork {
 
   private static func run(_ task: BGProcessingTask, backup: Bool = false) {
     let label = backup ? "backup" : "outbox_flush"
+    let started = ProcessInfo.processInfo.systemUptime
     NativeErrorReporting.breadcrumb("\(label)_started")
     // Register before queueing: expiration while waiting must cancel this run,
     // and a late expiration must never cancel a replacement worker.
@@ -187,7 +188,15 @@ enum BackgroundWork {
       let ok = result?["ok"] as? Bool ?? false
       let pending = (result?["pending_uploads"] as? Bool ?? false)
         || (result?["pending_messages"] as? Bool ?? false)
-      if !ok { NativeErrorReporting.failure(label, error: result?["error"] as? String) }
+      if !ok {
+        NativeErrorReporting.failure(label, error: result?["error"] as? String, diagnostics: [
+          "elapsed_ms": Int((ProcessInfo.processInfo.systemUptime - started) * 1000),
+          "response_present": json != nil,
+          "response_valid": result != nil,
+          "error_present": result?["error"] is String,
+          "pending_work": pending,
+        ])
+      }
       NativeErrorReporting.breadcrumb("\(label)_finished")
       // Keep a rolling reservation: as long as anything is unsent, there is a
       // scheduled chance to send it.
@@ -303,6 +312,7 @@ private enum DatabaseExecutionCoordinator {
   private static var assertion = UIBackgroundTaskIdentifier.invalid
   private static var nextLease: UInt64 = 1
   private static var leases: [UInt64: UInt64] = [:]
+  private static var leaseStarts: [UInt64: TimeInterval] = [:]
   private static var expired = false
   private static var observers: [NSObjectProtocol] = []
 
@@ -340,12 +350,14 @@ private enum DatabaseExecutionCoordinator {
     let lease = nextLease
     nextLease &+= 1
     leases[lease] = operation ?? 0
+    leaseStarts[lease] = ProcessInfo.processInfo.systemUptime
     return lease
   }
 
   static func end(_ lease: UInt64) {
     dispatchPrecondition(condition: .onQueue(.main))
     guard leases.removeValue(forKey: lease) != nil else { return }
+    leaseStarts.removeValue(forKey: lease)
     if leases.isEmpty { endAssertion() }
   }
 
@@ -369,7 +381,11 @@ private enum DatabaseExecutionCoordinator {
     // lease still open here means iOS is about to suspend us with App Group
     // locks held, which it answers with a 0xdead10cc kill.
     if !leases.isEmpty {
-      NativeErrorReporting.failure("database_cleanup_outlived_assertion")
+      let oldest = leaseStarts.values.min() ?? ProcessInfo.processInfo.systemUptime
+      NativeErrorReporting.failure("database_cleanup_outlived_assertion", diagnostics: [
+        "active_leases": leases.count,
+        "oldest_lease_ms": Int((ProcessInfo.processInfo.systemUptime - oldest) * 1000),
+      ])
     }
     cancelDatabaseOperations()
     // Expiration is an emergency terminal event, not extra cleanup time.

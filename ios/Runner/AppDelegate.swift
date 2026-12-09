@@ -332,12 +332,11 @@ class AccountResetChannel {
             userInfo: [NSLocalizedDescriptionKey: "The shared files could not be cleared"])
         }
         for file in try FileManager.default.contentsOfDirectory(
-          at: directory, includingPropertiesForKeys: nil) {
-          // iOS owns the container's Library directory. Our share extension
-          // writes its pending attachments directly into the container root.
-          if file.lastPathComponent != "Library" {
-            try FileManager.default.removeItem(at: file)
-          }
+          at: directory, includingPropertiesForKeys: nil)
+        where !AccountResetChannel.isOwnedBySystem(file.lastPathComponent) {
+          // Our share extension writes its pending attachments directly into
+          // the container root.
+          try FileManager.default.removeItem(at: file)
         }
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
@@ -349,6 +348,13 @@ class AccountResetChannel {
           message: error.localizedDescription, details: nil))
       }
     }
+  }
+
+  /// iOS owns the container's Library directory and the container manager's
+  /// `.com.apple.mobile_container_manager.metadata.plist` in its root; the app
+  /// may not remove either, so a reset that tries to fails on every device.
+  static func isOwnedBySystem(_ name: String) -> Bool {
+    name == "Library" || name.hasPrefix(".com.apple.")
   }
 }
 

@@ -140,8 +140,30 @@ enum NativeErrorReporting {
          "Notification cleanup panicked":
       return "panic"
     default:
+      if let error {
+        switch sqlitePrimaryCode(error) {
+        case 5: return "database_locked"
+        case 9: return "database_interrupted"
+        case 13: return "storage_full"
+        case 26: return "database_not_readable"
+        default: break
+        }
+        if error.hasPrefix("API error code ") { return "api_error" }
+        if error.hasPrefix("error sending request") || error == "Not connected"
+          || error == "API request timed out" { return "network" }
+      }
       return "unknown"
     }
+  }
+
+  /// sqlx reports SQLite's extended result code (e.g. 517 for a busy
+  /// snapshot); its low byte is the primary code the categories are keyed on.
+  private static func sqlitePrimaryCode(_ error: String) -> Int? {
+    let prefix = "error returned from database: (code: "
+    guard let start = error.range(of: prefix)?.upperBound else { return nil }
+    let digits = error[start...].prefix { $0.isASCII && $0.isNumber }
+    guard let code = Int(digits) else { return nil }
+    return code & 0xff
   }
 
   static func isDeferredFailure(_ operation: String, error: String?) -> Bool {
@@ -152,17 +174,19 @@ enum NativeErrorReporting {
       || (operation == "notification_finalize" && reason == "notification_run_closed")
   }
 
-  static func failure(_ operation: String, error: String? = nil) {
+  static func failure(_ operation: String, error: String? = nil, diagnostics: [String: Any] = [:]) {
     if isDeferredFailure(operation, error: error) {
       warning("\(operation)_cancelled")
       return
     }
-    guard isAllowed else { return }
     let reason = failureReason(error)
+    NSLog("Twonly background failure: %@ reason=%@ diagnostics=%@", operation, reason, diagnostics.description)
+    guard isAllowed else { return }
     SentrySDK.capture(message: "Native background operation failed: \(operation)") { scope in
       scope.setLevel(.error)
       scope.setTag(value: operation, key: "native_operation")
       scope.setTag(value: reason, key: "native_failure_reason")
+      if !diagnostics.isEmpty { scope.setContext(value: diagnostics, key: "native_worker") }
       scope.setFingerprint(["native-background", operation, reason])
     }
     // Extensions can be reclaimed as soon as the alert handler returns.

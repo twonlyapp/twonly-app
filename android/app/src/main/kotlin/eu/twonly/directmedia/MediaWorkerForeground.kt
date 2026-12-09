@@ -1,6 +1,6 @@
 package eu.twonly.directmedia
 
-import android.app.ForegroundServiceStartNotAllowedException
+import android.app.ServiceStartNotAllowedException
 import android.os.Build
 import android.util.Log
 import androidx.work.ForegroundInfo
@@ -19,7 +19,7 @@ internal fun Worker.setForegroundWhenAllowed(info: ForegroundInfo): Boolean {
     } catch (error: Exception) {
         val cause = if (error is ExecutionException) error.cause else error
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            cause !is ForegroundServiceStartNotAllowedException) {
+            cause !is ServiceStartNotAllowedException) {
             throw error
         }
         Log.i("TwonlyMediaTransfer", "Foreground start restricted; continuing as background work")

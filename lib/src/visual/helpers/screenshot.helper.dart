@@ -27,16 +27,16 @@ class ScreenshotImageHelper {
     if (imageBytesFuture != null) {
       try {
         return imageBytes = await imageBytesFuture;
-      } catch (e) {
-        Log.warn('Could not resolve imageBytesFuture: $e');
+      } catch (e, stackTrace) {
+        Log.warn('Could not resolve editor image bytes', e, stackTrace);
         return null;
       }
     }
     if (file != null) {
       try {
         return imageBytes = await file!.readAsBytes();
-      } catch (e) {
-        Log.warn('Could not read bytes from file: $e');
+      } catch (e, stackTrace) {
+        Log.warn('Could not read editor image file', e, stackTrace);
         return null;
       }
     }

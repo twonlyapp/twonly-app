@@ -132,6 +132,22 @@ async fn test_connect_to_dev_server() -> anyhow::Result<()> {
             Some("<svg height='100' width='100'><circle cx='50' cy='50' r='40'/></svg>".into()),
         )?;
 
+        // Tester B accepts usernames only from the server, at most once per
+        // contact every five minutes, and it already looked Tester A up when
+        // the contact request arrived. Let that cooldown run out, so the
+        // rename's claim below triggers the server refresh right away instead
+        // of after the five minutes a real client would wait.
+        {
+            let db_b = tester_b.context.app_db.read().await.clone();
+
+            sqlx::query(
+                "UPDATE contact_metadata_refreshes SET next_attempt_at = 0 WHERE contact_id = ?",
+            )
+            .bind(tester_a.user_id)
+            .execute(&db_b.pool)
+            .await?;
+        }
+
         // 2. Instead of directly sending the profile, we send a text message.
         // The sender_profile_counter is incremented in user.json, so the text message
         // will carry a higher counter, prompting Tester B to request a profile update.
@@ -429,6 +445,11 @@ async fn test_connect_to_dev_server() -> anyhow::Result<()> {
             .await?;
 
         tracing::info!("tester_d added to existing group");
+
+        // No wait for Tester D to learn the other members: D lists them only
+        // after the group state refresh that follows the invitation, and a
+        // message that arrives before then must be held and delivered once
+        // the refresh lists its sender, not refused.
 
         // 3. Send a text message in the group
         let group_msg_id = MessageService::new(&tester_a.context)

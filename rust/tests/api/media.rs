@@ -2,7 +2,8 @@ use super::{init_tracing, Tester};
 use prost::Message as _;
 use rust_lib_twonly::api::messages::outgoing::send_c2c_message_to_contact;
 use rust_lib_twonly::api::proto::client::{self as proto, encrypted_content};
-use rust_lib_twonly::bridge::api::ApiConnectionState;
+use rust_lib_twonly::api::Server;
+use rust_lib_twonly::bridge::api::{ApiConnectionState, ServerResult};
 use rust_lib_twonly::database::app::groups::native::Group;
 use rust_lib_twonly::services::contacts::ContactService;
 use rust_lib_twonly::services::mediafiles::MediaFileService;
@@ -18,6 +19,31 @@ async fn create_authenticated_tester() -> anyhow::Result<Tester> {
     tester.wait_until(ApiConnectionState::Authenticated).await?;
 
     Ok(tester)
+}
+
+/// Sends a hand-built media envelope the way a finished upload hands it to
+/// the server. The fixture's download tokens were never uploaded, so the
+/// socket path's availability probe would rightly drop them as gone; the real
+/// app only takes that path to resend media whose upload already exists.
+async fn deliver_media_envelope(
+    sender: &Tester, contact_id: i64, content: &proto::EncryptedContent,
+) -> anyhow::Result<()> {
+    let body = send_c2c_message_to_contact()
+        .ctx(&sender.context)
+        .contact_id(contact_id)
+        .encrypted_content(content.encode_to_vec())
+        .only_return_encrypted_data(true)
+        .call()
+        .await?
+        .ok_or_else(|| anyhow::anyhow!("no envelope was prepared for {contact_id}"))?;
+
+    let ServerResult::Ok(()) =
+        Server::send_text_message(&sender.context, contact_id, body, false).await?
+    else {
+        anyhow::bail!("the server refused the media envelope for {contact_id}");
+    };
+
+    Ok(())
 }
 
 #[tokio::test]
@@ -127,12 +153,7 @@ async fn test_media_lifecycle_actions_and_reupload() -> anyhow::Result<()> {
         ..Default::default()
     };
 
-    send_c2c_message_to_contact()
-        .ctx(&tester_a.context)
-        .contact_id(tester_b.user_id)
-        .encrypted_content(media_content.encode_to_vec())
-        .call()
-        .await?;
+    deliver_media_envelope(&tester_a, tester_b.user_id, &media_content).await?;
 
     // Wait until Tester B has the message and media record in DB
     let mut media_id_on_b = String::new();
@@ -250,12 +271,7 @@ async fn test_media_lifecycle_actions_and_reupload() -> anyhow::Result<()> {
         ..Default::default()
     };
 
-    send_c2c_message_to_contact()
-        .ctx(&tester_a.context)
-        .contact_id(tester_b.user_id)
-        .encrypted_content(reupload_content.encode_to_vec())
-        .call()
-        .await?;
+    deliver_media_envelope(&tester_a, tester_b.user_id, &reupload_content).await?;
 
     // The reupload replaces the capability B holds for this attachment.
     tester_b

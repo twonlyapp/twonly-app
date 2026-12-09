@@ -21,6 +21,7 @@ dependencies:
     path: packages/camera/camera_avfoundation
     custom_changes: true
     custom_changes_description: Downscale and throttle rear-camera QR analysis frames.
+      Include writer status and native error codes when finishing a recording fails.
   exif:
     git: https://github.com/bigflood/dartexif.git
     dependencies:
@@ -53,7 +54,8 @@ dependencies:
       path: packages/camera/camera_android_camerax
       custom_changes: true
       custom_changes_description: Use lower-resolution rear-camera QR analysis frames
-        and allow repeated preview surface cleanup.
+        and allow repeated preview surface cleanup. Reject camera provider callbacks
+        after engine detachment before the Pigeon codec tries to encode them.
     commit: b4f7d807a822a8ce327aae21353ac2217e928f6d
   flutter_sharing_intent:
     git: https://github.com/bhagat-techind/flutter_sharing_intent.git

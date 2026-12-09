@@ -138,10 +138,16 @@ String formatJoinedAt(BuildContext context, DateTime joinedAt) {
   return context.lang.contactJoinedYearsAgo(days ~/ 365);
 }
 
+bool _authenticationInProgress = false;
+
 Future<bool> authenticateUser(
   String localizedReason, {
   bool force = true,
 }) async {
+  // Each protected action needs its own successful prompt. A second tap must
+  // neither start another native prompt nor reuse the first action's result.
+  if (_authenticationInProgress) return false;
+  _authenticationInProgress = true;
   try {
     final auth = LocalAuthentication();
     final didAuthenticate = await auth.authenticate(
@@ -152,7 +158,8 @@ Future<bool> authenticateUser(
     }
   } on LocalAuthException catch (e) {
     if (e.code == LocalAuthExceptionCode.userCanceled ||
-        e.code == LocalAuthExceptionCode.systemCanceled) {
+        e.code == LocalAuthExceptionCode.systemCanceled ||
+        e.code == LocalAuthExceptionCode.authInProgress) {
       return false;
     }
     Log.error(e.toString());
@@ -167,6 +174,8 @@ Future<bool> authenticateUser(
     // Catch unexpected platform exceptions (e.g. PlatformException) that
     // would otherwise propagate and leave callers in a broken state.
     Log.error('Unexpected authentication error: $e');
+  } finally {
+    _authenticationInProgress = false;
   }
   return false;
 }

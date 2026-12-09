@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:twonly/globals.dart';
 import 'package:twonly/src/utils/log.dart';
@@ -139,6 +140,36 @@ void main() {
     expect(event.contexts['log'], {'message': 'Archive backup upload failed.'});
   });
 
+  test('operation diagnostics reach both the event and local log', () async {
+    final error = StateError('camera initialization failed');
+    final records = <String>[];
+    final subscription = Logger.root.onRecord.listen(
+      (record) => records.add(record.message),
+    );
+    try {
+      Log.error(
+        'Camera setup failed',
+        error: error,
+        diagnostics: {
+          'stage': 'set_zoom',
+          'elapsed_ms': 75,
+          'initialized': true,
+        },
+      );
+      final event = await captured.future;
+      expect(event.throwable, same(error));
+      expect(event.contexts['operation'], {
+        'stage': 'set_zoom',
+        'elapsed_ms': 75,
+        'initialized': true,
+      });
+      expect(records.single, contains('stage: set_zoom'));
+      expect(records.single, contains('elapsed_ms: 75'));
+    } finally {
+      await subscription.cancel();
+    }
+  });
+
   test('preserves exceptions passed as the log message', () async {
     final error = StateError('Backup unavailable');
     Log.error(error);
@@ -146,6 +177,21 @@ void main() {
     final event = await captured.future;
     expect(event.throwable, same(error));
     expect(event.exceptions!.single.type, 'StateError');
+  });
+
+  test('camera transitions are retained as crash breadcrumbs', () async {
+    Log.breadcrumb(
+      'camera_setup_started',
+      category: 'camera.lifecycle',
+      data: {'lens': 'back'},
+    );
+    Log.error('Camera setup failed');
+    final event = await captured.future;
+    final crumb = event.breadcrumbs!.singleWhere(
+      (b) => b.message == 'camera_setup_started',
+    );
+    expect(crumb.category, 'camera.lifecycle');
+    expect(crumb.data, {'lens': 'back'});
   });
 
   test('message-only errors retain their message and caller stack', () async {

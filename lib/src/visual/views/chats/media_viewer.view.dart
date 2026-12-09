@@ -171,6 +171,7 @@ class _MediaViewerViewState extends State<MediaViewerView>
   int _storyPreloadGeneration = 0;
 
   bool _isTransitioning = false;
+  bool _advanceDeferred = false;
 
   /// The chat replies go to. For a contact's story it is the direct chat the
   /// story rows are filed under, looked up once the story is loaded.
@@ -247,6 +248,11 @@ class _MediaViewerViewState extends State<MediaViewerView>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _advanceDeferred) {
+      _advanceDeferred = false;
+      unawaitedRustCall(advanceToNextMediaOrExit(), 'Resume media advance');
+      return;
+    }
     if (state == AppLifecycleState.resumed &&
         _mediaLoadDeferred &&
         allMediaFiles.isNotEmpty) {
@@ -424,7 +430,8 @@ class _MediaViewerViewState extends State<MediaViewerView>
   }
 
   Future<void> advanceToNextMediaOrExit() async {
-    if (_isTransitioning) return;
+    if (!mounted || _isTransitioning) return;
+    _advanceDeferred = false;
     _isTransitioning = true;
 
     try {
@@ -467,6 +474,13 @@ class _MediaViewerViewState extends State<MediaViewerView>
       } else {
         await loadAndDownloadCurrentMedia();
       }
+    } catch (error) {
+      if (!isBackgroundCancellation(error)) rethrow;
+      _advanceDeferred = true;
+      nextMediaTimer?.cancel();
+      progressTimer?.cancel();
+      _storyExpiryTimer.cancel();
+      Log.info('Media advance deferred until the app resumes');
     } finally {
       if (mounted) _isTransitioning = false;
     }

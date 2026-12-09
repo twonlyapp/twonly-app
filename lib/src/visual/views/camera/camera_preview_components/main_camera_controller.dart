@@ -157,6 +157,14 @@ class MainCameraController {
   }
 
   Future<void> closeCamera() async {
+    Log.breadcrumb(
+      'camera_close',
+      category: 'camera.lifecycle',
+      data: {
+        'initialized': cameraController?.value.isInitialized,
+        'recording': cameraController?.value.isRecordingVideo,
+      },
+    );
     _cameraSessionId++;
     contactsVerified = {};
     scannedNewProfiles = {};
@@ -272,6 +280,17 @@ class MainCameraController {
       );
 
       var assignedToGlobal = false;
+      var stage = 'initialize';
+      final started = Stopwatch()..start();
+      Log.breadcrumb(
+        'camera_setup_started',
+        category: 'camera.lifecycle',
+        data: {
+          'lens': controller.description.lensDirection.name,
+          'resolution': resolution.name,
+          'audio_enabled': hasMic,
+        },
+      );
       try {
         try {
           await controller.initialize();
@@ -281,6 +300,7 @@ class MainCameraController {
             'Initial camera format initialization failed ($e), trying fallback format...',
           );
           await disposeCameraController(controller);
+          stage = 'initialize_fallback';
           controller = CameraController(
             AppEnvironment.cameras[cameraId],
             resolution,
@@ -302,6 +322,7 @@ class MainCameraController {
         }
 
         if (controller.description.lensDirection != CameraLensDirection.front) {
+          stage = 'start_image_stream';
           await controller.startImageStream(_processCameraImage);
         }
         if (sessionId != _cameraSessionId) {
@@ -309,6 +330,7 @@ class MainCameraController {
           return;
         }
 
+        stage = 'set_zoom';
         await controller.setZoomLevel(selectedCameraDetails.scaleFactor);
         if (sessionId != _cameraSessionId) {
           await disposeCameraController(controller);
@@ -325,6 +347,7 @@ class MainCameraController {
         // crops harder than the `.standard` level1 maps to without matching
         // the preview any better, so iOS stays where it was. Both fall back
         // down the levels, and finally to off, on a camera without the mode.
+        stage = 'set_stabilization';
         await controller.setVideoStabilizationMode(
           Platform.isAndroid
               ? VideoStabilizationMode.level2
@@ -337,11 +360,35 @@ class MainCameraController {
 
         cameraController = controller;
         assignedToGlobal = true;
-      } catch (e) {
+        Log.breadcrumb(
+          'camera_setup_finished',
+          category: 'camera.lifecycle',
+          data: {
+            'elapsed_ms': started.elapsedMilliseconds,
+          },
+        );
+      } catch (e, stackTrace) {
         if (e is CameraException) {
-          Log.warn('Camera initialization failed (CameraException): $e');
+          Log.warn(
+            'Camera initialization failed at $stage after ${started.elapsedMilliseconds}ms',
+            e,
+            stackTrace,
+          );
         } else {
-          Log.error('Error initializing camera: $e');
+          Log.error(
+            'Error initializing camera',
+            error: e,
+            stackTrace: stackTrace,
+            diagnostics: {
+              'stage': stage,
+              'lens': controller.description.lensDirection.name,
+              'resolution': resolution.name,
+              'audio_enabled': hasMic,
+              'initialized': controller.value.isInitialized,
+              'session_current': sessionId == _cameraSessionId,
+              'elapsed_ms': started.elapsedMilliseconds,
+            },
+          );
         }
         if (!assignedToGlobal) {
           await disposeCameraController(controller);

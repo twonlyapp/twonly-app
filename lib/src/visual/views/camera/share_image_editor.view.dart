@@ -348,9 +348,22 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
   }
 
   Future<void> loadImage(ScreenshotImageHelper screenshotImage) async {
+    final started = Stopwatch()..start();
+    final source = screenshotImage.image != null
+        ? 'decoded'
+        : screenshotImage.imageBytes != null
+        ? 'bytes'
+        : screenshotImage.imageBytesFuture != null
+        ? 'future'
+        : screenshotImage.file != null
+        ? 'file'
+        : 'none';
+    var stage = 'read_source';
+    int? byteCount;
     try {
       if (screenshotImage.image == null) {
         final imageBytes = await screenshotImage.getBytes();
+        byteCount = imageBytes?.length;
         if (!mounted) return;
         if (imageBytes == null || imageBytes.isEmpty) {
           throw const FormatException('Image data is missing or empty');
@@ -358,6 +371,7 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
         Log.info(
           'Decoding editor ${media.type.name}: ${imageBytes.length} bytes',
         );
+        stage = 'decode';
         final image = await decodeImageFromList(imageBytes);
         if (!mounted) {
           image.dispose();
@@ -367,6 +381,7 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
       }
       if (!mounted) return;
       // Validate before persisting a draft, and observe storage failures too.
+      stage = 'store_draft';
       await mediaWriter.storeAsDraft(screenshotImage);
       if (!mounted) return;
       currentImage.load(screenshotImage);
@@ -386,6 +401,15 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
         'Could not load editor image',
         error: error,
         stackTrace: stackTrace,
+        diagnostics: {
+          'stage': stage,
+          'source': source,
+          'byte_count': byteCount,
+          'media_type': media.type.name,
+          'shared_from_gallery': widget.sharedFromGallery,
+          'elapsed_ms': started.elapsedMilliseconds,
+          'mounted': mounted,
+        },
       );
       if (mounted) {
         setState(() {
