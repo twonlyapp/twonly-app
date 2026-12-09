@@ -279,7 +279,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get liveLocationExplanation =>
-      'Teile deinen aktuellen Standort in diesem Chat. Alle Mitglieder dieser Gruppe können ihn sehen. Nur dein letzter Standort wird gespeichert.';
+      'Teile deinen aktuellen Standort in diesem Chat. Alle Mitglieder dieser Gruppe können ihn und deine letzten Positionen sehen, damit sie erkennen, in welche Richtung du unterwegs bist. Nach dem Ende wird nur dein letzter Standort gespeichert.';
 
   @override
   String get liveLocationDuration => 'Teilen für';
@@ -333,6 +333,30 @@ class AppLocalizationsDe extends AppLocalizations {
       'Teilen konnte nicht gestartet werden. Erlaube Standort und Mitteilungen und versuche es erneut.';
 
   @override
+  String get liveLocationNotificationsTitle => 'Benachrichtigungen erlauben';
+
+  @override
+  String get liveLocationNotificationsBody =>
+      'Während du deinen Standort teilst, zeigt twonly eine Benachrichtigung an. Dein Handy braucht sie, damit das Teilen im Hintergrund weiterläuft, und du kannst das Teilen dort jederzeit beenden.';
+
+  @override
+  String get liveLocationNotificationsAllow => 'Erlauben';
+
+  @override
+  String get liveLocationNotificationsSettings => 'Einstellungen öffnen';
+
+  @override
+  String get liveLocationNotificationsDenied =>
+      'Für den Live-Standort braucht twonly Benachrichtigungen. Du kannst sie in den Einstellungen erlauben.';
+
+  @override
+  String get liveLocationDisabledTitle => 'Standort ist ausgeschaltet';
+
+  @override
+  String get liveLocationDisabledBody =>
+      'Schalte den Standort auf deinem Handy ein, damit twonly ermitteln kann, wo du bist.';
+
+  @override
   String get liveLocationStopFailed =>
       'Teilen konnte nicht beendet werden. Bitte versuche es erneut.';
 
@@ -341,6 +365,57 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get liveLocationEnded => 'Standortfreigabe beendet';
+
+  @override
+  String get liveLocationShowOwn => 'Meinen Standort anzeigen';
+
+  @override
+  String get liveLocationFollow => 'Geteiltem Standort folgen';
+
+  @override
+  String get liveLocationOwnUnavailable =>
+      'Erlaube den genauen Standort, um zu sehen, wo du auf der Karte bist.';
+
+  @override
+  String get navigateTo => 'Navigieren';
+
+  @override
+  String get navigationAppUnavailable =>
+      'Keine Navigations-App konnte diesen Standort öffnen.';
+
+  @override
+  String get liveLocationLive => 'Live';
+
+  @override
+  String get liveLocationYours => 'Dein Live-Standort';
+
+  @override
+  String get liveLocationUpdatedJustNow => 'gerade aktualisiert';
+
+  @override
+  String liveLocationUpdatedSecondsAgo(int count) {
+    return 'vor $count s aktualisiert';
+  }
+
+  @override
+  String liveLocationUpdatedMinutesAgo(int count) {
+    return 'vor $count Min. aktualisiert';
+  }
+
+  @override
+  String liveLocationUpdatedAt(String time) {
+    return 'um $time aktualisiert';
+  }
+
+  @override
+  String liveLocationUntil(String time, String remaining) {
+    return 'Bis $time · noch $remaining';
+  }
+
+  @override
+  String liveLocationDistance(String distance) {
+    return '$distance entfernt';
+  }
 
   @override
   String liveLocationLastUpdate(String time) {

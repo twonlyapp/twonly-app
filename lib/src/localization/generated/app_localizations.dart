@@ -619,7 +619,7 @@ abstract class AppLocalizations {
   /// No description provided for @liveLocationExplanation.
   ///
   /// In en, this message translates to:
-  /// **'Share your current location in this chat. Everyone in this group can see it. Only your latest location is kept.'**
+  /// **'Share your current location in this chat. Everyone in this group can see it and your last few positions, so they can tell which way you are heading. When sharing ends, only your last location is kept.'**
   String get liveLocationExplanation;
 
   /// No description provided for @liveLocationDuration.
@@ -682,6 +682,48 @@ abstract class AppLocalizations {
   /// **'Could not start sharing. Allow location and notifications, then try again.'**
   String get liveLocationStartFailed;
 
+  /// No description provided for @liveLocationNotificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow notifications'**
+  String get liveLocationNotificationsTitle;
+
+  /// No description provided for @liveLocationNotificationsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'While you share your location, twonly shows a notification. Your phone needs it to keep sharing in the background, and you can stop sharing from it at any time.'**
+  String get liveLocationNotificationsBody;
+
+  /// No description provided for @liveLocationNotificationsAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get liveLocationNotificationsAllow;
+
+  /// No description provided for @liveLocationNotificationsSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get liveLocationNotificationsSettings;
+
+  /// No description provided for @liveLocationNotificationsDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Live location needs notifications. You can allow them in the settings.'**
+  String get liveLocationNotificationsDenied;
+
+  /// No description provided for @liveLocationDisabledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is turned off'**
+  String get liveLocationDisabledTitle;
+
+  /// No description provided for @liveLocationDisabledBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on location on your phone so twonly can find where you are.'**
+  String get liveLocationDisabledBody;
+
   /// No description provided for @liveLocationStopFailed.
   ///
   /// In en, this message translates to:
@@ -699,6 +741,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Location sharing ended'**
   String get liveLocationEnded;
+
+  /// No description provided for @liveLocationShowOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'Show my location'**
+  String get liveLocationShowOwn;
+
+  /// No description provided for @liveLocationFollow.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow shared location'**
+  String get liveLocationFollow;
+
+  /// No description provided for @liveLocationOwnUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow precise location to see where you are on the map.'**
+  String get liveLocationOwnUnavailable;
+
+  /// No description provided for @navigateTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigate'**
+  String get navigateTo;
+
+  /// No description provided for @navigationAppUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No navigation app could open this location.'**
+  String get navigationAppUnavailable;
+
+  /// No description provided for @liveLocationLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get liveLocationLive;
+
+  /// No description provided for @liveLocationYours.
+  ///
+  /// In en, this message translates to:
+  /// **'Your live location'**
+  String get liveLocationYours;
+
+  /// No description provided for @liveLocationUpdatedJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'updated just now'**
+  String get liveLocationUpdatedJustNow;
+
+  /// No description provided for @liveLocationUpdatedSecondsAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'updated {count} s ago'**
+  String liveLocationUpdatedSecondsAgo(int count);
+
+  /// No description provided for @liveLocationUpdatedMinutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'updated {count} min ago'**
+  String liveLocationUpdatedMinutesAgo(int count);
+
+  /// No description provided for @liveLocationUpdatedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'updated at {time}'**
+  String liveLocationUpdatedAt(String time);
+
+  /// No description provided for @liveLocationUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {time} · {remaining} left'**
+  String liveLocationUntil(String time, String remaining);
+
+  /// No description provided for @liveLocationDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} away'**
+  String liveLocationDistance(String distance);
 
   /// No description provided for @liveLocationLastUpdate.
   ///

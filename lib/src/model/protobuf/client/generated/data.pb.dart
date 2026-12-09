@@ -635,6 +635,7 @@ class LiveLocationData extends $pb.GeneratedMessage {
     $core.double? accuracy,
     $core.bool? stopped,
     $fixnum.Int64? fixTimestampMs,
+    $core.Iterable<LiveLocationPoint>? history,
   }) {
     final result = create();
     if (sessionId != null) result.sessionId = sessionId;
@@ -646,6 +647,7 @@ class LiveLocationData extends $pb.GeneratedMessage {
     if (accuracy != null) result.accuracy = accuracy;
     if (stopped != null) result.stopped = stopped;
     if (fixTimestampMs != null) result.fixTimestampMs = fixTimestampMs;
+    if (history != null) result.history.addAll(history);
     return result;
   }
 
@@ -670,6 +672,8 @@ class LiveLocationData extends $pb.GeneratedMessage {
     ..aD(7, _omitFieldNames ? '' : 'accuracy')
     ..aOB(8, _omitFieldNames ? '' : 'stopped')
     ..aInt64(9, _omitFieldNames ? '' : 'fixTimestampMs')
+    ..pPM<LiveLocationPoint>(10, _omitFieldNames ? '' : 'history',
+        subBuilder: LiveLocationPoint.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -771,6 +775,88 @@ class LiveLocationData extends $pb.GeneratedMessage {
   $core.bool hasFixTimestampMs() => $_has(8);
   @$pb.TagNumber(9)
   void clearFixTimestampMs() => $_clearField(9);
+
+  /// Earlier points, oldest first, so receivers can show the direction of
+  /// travel. Older clients ignore this field.
+  @$pb.TagNumber(10)
+  $pb.PbList<LiveLocationPoint> get history => $_getList(9);
+}
+
+class LiveLocationPoint extends $pb.GeneratedMessage {
+  factory LiveLocationPoint({
+    $core.double? latitude,
+    $core.double? longitude,
+    $fixnum.Int64? fixTimestampMs,
+  }) {
+    final result = create();
+    if (latitude != null) result.latitude = latitude;
+    if (longitude != null) result.longitude = longitude;
+    if (fixTimestampMs != null) result.fixTimestampMs = fixTimestampMs;
+    return result;
+  }
+
+  LiveLocationPoint._();
+
+  factory LiveLocationPoint.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory LiveLocationPoint.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LiveLocationPoint',
+      createEmptyInstance: create)
+    ..aD(1, _omitFieldNames ? '' : 'latitude')
+    ..aD(2, _omitFieldNames ? '' : 'longitude')
+    ..aInt64(3, _omitFieldNames ? '' : 'fixTimestampMs')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LiveLocationPoint clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LiveLocationPoint copyWith(void Function(LiveLocationPoint) updates) =>
+      super.copyWith((message) => updates(message as LiveLocationPoint))
+          as LiveLocationPoint;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static LiveLocationPoint create() => LiveLocationPoint._();
+  @$core.override
+  LiveLocationPoint createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static LiveLocationPoint getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<LiveLocationPoint>(create);
+  static LiveLocationPoint? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.double get latitude => $_getN(0);
+  @$pb.TagNumber(1)
+  set latitude($core.double value) => $_setDouble(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLatitude() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLatitude() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.double get longitude => $_getN(1);
+  @$pb.TagNumber(2)
+  set longitude($core.double value) => $_setDouble(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLongitude() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLongitude() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get fixTimestampMs => $_getI64(2);
+  @$pb.TagNumber(3)
+  set fixTimestampMs($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFixTimestampMs() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFixTimestampMs() => $_clearField(3);
 }
 
 /// A small, self-contained sticker. Keeping the bytes beside the text message

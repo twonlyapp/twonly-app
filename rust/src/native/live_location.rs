@@ -54,7 +54,11 @@ fn run(directory: String, request: String, source: crate::log::LogSource) -> Str
 
                 let session = live_location::state(&ctx).await?;
 
-                Ok(serde_json::json!({"ok":true,"session":session}))
+                Ok(serde_json::json!({
+                    "ok": true,
+                    "session": session,
+                    "interval_ms": live_location::update_interval_ms(),
+                }))
             },
         )
     }));

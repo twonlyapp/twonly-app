@@ -277,7 +277,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get liveLocationExplanation =>
-      'Share your current location in this chat. Everyone in this group can see it. Only your latest location is kept.';
+      'Share your current location in this chat. Everyone in this group can see it and your last few positions, so they can tell which way you are heading. When sharing ends, only your last location is kept.';
 
   @override
   String get liveLocationDuration => 'Share for';
@@ -331,6 +331,30 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not start sharing. Allow location and notifications, then try again.';
 
   @override
+  String get liveLocationNotificationsTitle => 'Allow notifications';
+
+  @override
+  String get liveLocationNotificationsBody =>
+      'While you share your location, twonly shows a notification. Your phone needs it to keep sharing in the background, and you can stop sharing from it at any time.';
+
+  @override
+  String get liveLocationNotificationsAllow => 'Allow';
+
+  @override
+  String get liveLocationNotificationsSettings => 'Open settings';
+
+  @override
+  String get liveLocationNotificationsDenied =>
+      'Live location needs notifications. You can allow them in the settings.';
+
+  @override
+  String get liveLocationDisabledTitle => 'Location is turned off';
+
+  @override
+  String get liveLocationDisabledBody =>
+      'Turn on location on your phone so twonly can find where you are.';
+
+  @override
   String get liveLocationStopFailed =>
       'Could not stop sharing. Please try again.';
 
@@ -339,6 +363,57 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get liveLocationEnded => 'Location sharing ended';
+
+  @override
+  String get liveLocationShowOwn => 'Show my location';
+
+  @override
+  String get liveLocationFollow => 'Follow shared location';
+
+  @override
+  String get liveLocationOwnUnavailable =>
+      'Allow precise location to see where you are on the map.';
+
+  @override
+  String get navigateTo => 'Navigate';
+
+  @override
+  String get navigationAppUnavailable =>
+      'No navigation app could open this location.';
+
+  @override
+  String get liveLocationLive => 'Live';
+
+  @override
+  String get liveLocationYours => 'Your live location';
+
+  @override
+  String get liveLocationUpdatedJustNow => 'updated just now';
+
+  @override
+  String liveLocationUpdatedSecondsAgo(int count) {
+    return 'updated $count s ago';
+  }
+
+  @override
+  String liveLocationUpdatedMinutesAgo(int count) {
+    return 'updated $count min ago';
+  }
+
+  @override
+  String liveLocationUpdatedAt(String time) {
+    return 'updated at $time';
+  }
+
+  @override
+  String liveLocationUntil(String time, String remaining) {
+    return 'Until $time · $remaining left';
+  }
+
+  @override
+  String liveLocationDistance(String distance) {
+    return '$distance away';
+  }
 
   @override
   String liveLocationLastUpdate(String time) {

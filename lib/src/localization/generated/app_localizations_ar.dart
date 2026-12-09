@@ -284,7 +284,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get liveLocationExplanation =>
-      'شارك موقعك الحالي في هذه المحادثة. يمكن لجميع أعضاء هذه المجموعة رؤيته. يُحفظ أحدث موقع فقط.';
+      'شارك موقعك الحالي في هذه المحادثة. يمكن لجميع أعضاء هذه المجموعة رؤيته ورؤية مواقعك القليلة الأخيرة لمعرفة اتجاهك. عند انتهاء المشاركة، يُحفظ آخر موقع فقط.';
 
   @override
   String get liveLocationDuration => 'مدة المشاركة';
@@ -332,6 +332,30 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذر بدء المشاركة. اسمح بالوصول إلى الموقع والإشعارات ثم حاول مجددًا.';
 
   @override
+  String get liveLocationNotificationsTitle => 'السماح بالإشعارات';
+
+  @override
+  String get liveLocationNotificationsBody =>
+      'أثناء مشاركة موقعك، يعرض twonly إشعارًا. يحتاجه هاتفك لمواصلة المشاركة في الخلفية، ويمكنك إيقاف المشاركة منه في أي وقت.';
+
+  @override
+  String get liveLocationNotificationsAllow => 'سماح';
+
+  @override
+  String get liveLocationNotificationsSettings => 'فتح الإعدادات';
+
+  @override
+  String get liveLocationNotificationsDenied =>
+      'يحتاج الموقع المباشر إلى الإشعارات. يمكنك السماح بها من الإعدادات.';
+
+  @override
+  String get liveLocationDisabledTitle => 'الموقع متوقف';
+
+  @override
+  String get liveLocationDisabledBody =>
+      'شغّل الموقع على هاتفك حتى يتمكن twonly من تحديد مكانك.';
+
+  @override
   String get liveLocationStopFailed => 'تعذر إيقاف المشاركة. حاول مجددًا.';
 
   @override
@@ -339,6 +363,57 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get liveLocationEnded => 'انتهت مشاركة الموقع';
+
+  @override
+  String get liveLocationShowOwn => 'عرض موقعي';
+
+  @override
+  String get liveLocationFollow => 'متابعة الموقع المشارك';
+
+  @override
+  String get liveLocationOwnUnavailable =>
+      'اسمح بالموقع الدقيق لترى مكانك على الخريطة.';
+
+  @override
+  String get navigateTo => 'الاتجاهات';
+
+  @override
+  String get navigationAppUnavailable =>
+      'لم يتمكن أي تطبيق ملاحة من فتح هذا الموقع.';
+
+  @override
+  String get liveLocationLive => 'مباشر';
+
+  @override
+  String get liveLocationYours => 'موقعك المباشر';
+
+  @override
+  String get liveLocationUpdatedJustNow => 'تم التحديث للتو';
+
+  @override
+  String liveLocationUpdatedSecondsAgo(int count) {
+    return 'تم التحديث قبل $count ث';
+  }
+
+  @override
+  String liveLocationUpdatedMinutesAgo(int count) {
+    return 'تم التحديث قبل $count د';
+  }
+
+  @override
+  String liveLocationUpdatedAt(String time) {
+    return 'تم التحديث في $time';
+  }
+
+  @override
+  String liveLocationUntil(String time, String remaining) {
+    return 'حتى $time · متبقٍ $remaining';
+  }
+
+  @override
+  String liveLocationDistance(String distance) {
+    return 'على بُعد $distance';
+  }
 
   @override
   String liveLocationLastUpdate(String time) {

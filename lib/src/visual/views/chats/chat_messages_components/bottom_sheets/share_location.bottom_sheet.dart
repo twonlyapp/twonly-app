@@ -1,9 +1,14 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:twonly/core/bridge/live_location.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/src/services/live_location.service.dart';
+import 'package:twonly/src/services/permission_requests.dart';
+import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/components/alert.dialog.dart';
+import 'package:twonly/src/visual/components/location_enabled.dialog.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 
 class ShareLocationView extends StatefulWidget {
@@ -55,10 +60,57 @@ class _ShareLocationViewState extends State<ShareLocationView> {
     if (picked != null && mounted) setState(() => _duration = picked);
   }
 
+  /// Sharing runs with a notification the phone requires to keep it going in
+  /// the background. Explain that before the system prompt. Once the system
+  /// stops showing its prompt, only the settings can change the permission.
+  Future<bool> _ensureNotifications() async {
+    var status = await Permission.notification.status;
+    if (status.isGranted || !mounted) return status.isGranted;
+    final settingsOnly = status.isPermanentlyDenied;
+    final lang = context.lang;
+    final confirmed = await showAlertDialog(
+      context,
+      lang.liveLocationNotificationsTitle,
+      lang.liveLocationNotificationsBody,
+      customOk: settingsOnly
+          ? lang.liveLocationNotificationsSettings
+          : lang.liveLocationNotificationsAllow,
+    );
+    if (!confirmed) return false;
+    if (settingsOnly) {
+      await openAppSettings();
+      return false;
+    }
+    status =
+        (await requestPermissions([
+          Permission.notification,
+        ]))[Permission.notification] ??
+        status;
+    if (status.isGranted) return true;
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(lang.liveLocationNotificationsDenied),
+          action: SnackBarAction(
+            label: lang.liveLocationNotificationsSettings,
+            onPressed: openAppSettings,
+          ),
+        ),
+      );
+    }
+    return false;
+  }
+
   Future<void> _start() async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
+      if (!await ensureLocationEnabled(context) ||
+          !mounted ||
+          !await _ensureNotifications() ||
+          !mounted) {
+        return;
+      }
       await LiveLocationService.start(
         groupId: widget.group.groupId,
         durationSeconds: _duration,
@@ -67,7 +119,8 @@ class _ShareLocationViewState extends State<ShareLocationView> {
         stopLabel: context.lang.liveLocationStop,
       );
       if (mounted) Navigator.pop(context);
-    } on Object {
+    } on Object catch (error) {
+      Log.error('Could not start live location: $error');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.lang.liveLocationStartFailed)),

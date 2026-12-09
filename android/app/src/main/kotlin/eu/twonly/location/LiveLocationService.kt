@@ -41,6 +41,8 @@ class LiveLocationService : Service(), LocationListener {
     private var stopping = false
     private var busy = false
     private var lastTickAt = 0L
+    /** Rust shortens this while receivers confirm updates, i.e. are online. */
+    private var intervalMs = SLOW_INTERVAL_MS
     private val tick = object : Runnable {
         override fun run() {
             if (stopping) return
@@ -61,11 +63,16 @@ class LiveLocationService : Service(), LocationListener {
                     val response = runCatching { JSONObject(NativeLiveLocationBridge.run(filesDir.absolutePath, request.toString())) }.getOrNull()
                     main.post {
                         busy = false
-                        if (sessionId == id && !stopping && response?.optBoolean("ok") == true && response.isNull("session")) finishSharing()
+                        if (sessionId != id || stopping || response?.optBoolean("ok") != true) return@post
+                        if (response.isNull("session")) {
+                            finishSharing()
+                            return@post
+                        }
+                        setInterval(response.optLong("interval_ms", SLOW_INTERVAL_MS))
                     }
                 }
             }
-            main.postDelayed(this, 30_000)
+            main.postDelayed(this, intervalMs)
         }
     }
     private val expire = Runnable { finishSharing() }
@@ -95,6 +102,7 @@ class LiveLocationService : Service(), LocationListener {
         expiresAt = deadline
         stopping = false
         lastTickAt = 0
+        intervalMs = SLOW_INTERVAL_MS
         val title = intent?.getStringExtra("title") ?: preferences.getString("title", "Sharing live location")!!
         val body = intent?.getStringExtra("body") ?: preferences.getString("body", "Your current location is being shared")!!
         val stop = intent?.getStringExtra("stop") ?: preferences.getString("stop", "Stop sharing")!!
@@ -113,11 +121,9 @@ class LiveLocationService : Service(), LocationListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
         manager = getSystemService(LocationManager::class.java)
         for (provider in NativeLocation.enabledProviders(manager!!)) {
-            runCatching {
-                manager?.getLastKnownLocation(provider)?.let(::onLocationChanged)
-                manager?.requestLocationUpdates(provider, 30_000, 0f, this, Looper.getMainLooper())
-            }
+            runCatching { manager?.getLastKnownLocation(provider)?.let(::onLocationChanged) }
         }
+        requestUpdates()
         main.removeCallbacks(tick)
         main.post(tick)
         main.removeCallbacks(expire)
@@ -130,11 +136,29 @@ class LiveLocationService : Service(), LocationListener {
             if (latest == null || location.time >= latest!!.time) latest = Location(location)
             // Location callbacks also drive the cadence while the display is
             // off, without holding a wake lock for the entire sharing period.
-            if (!busy && System.currentTimeMillis() - lastTickAt >= 30_000) {
+            if (!busy && System.currentTimeMillis() - lastTickAt >= intervalMs) {
                 main.removeCallbacks(tick)
                 main.post(tick)
             }
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun requestUpdates() {
+        val manager = manager ?: return
+        runCatching { manager.removeUpdates(this) }
+        for (provider in NativeLocation.enabledProviders(manager)) {
+            runCatching { manager.requestLocationUpdates(provider, intervalMs, 0f, this, Looper.getMainLooper()) }
+        }
+    }
+
+    private fun setInterval(value: Long) {
+        val next = value.coerceIn(FAST_INTERVAL_MS, SLOW_INTERVAL_MS)
+        if (next == intervalMs || stopping) return
+        intervalMs = next
+        requestUpdates()
+        main.removeCallbacks(tick)
+        main.postDelayed(tick, (lastTickAt + intervalMs - System.currentTimeMillis()).coerceAtLeast(0))
     }
 
     private fun finishSharing() {
@@ -171,6 +195,8 @@ class LiveLocationService : Service(), LocationListener {
 
     companion object {
         private const val CHANNEL = "twonly_live_location"
+        private const val SLOW_INTERVAL_MS = 30_000L
+        private const val FAST_INTERVAL_MS = 10_000L
         private const val NOTIFICATION = 0x747730
         private const val PREFERENCES = "live_location_service"
         private const val STOP = "eu.twonly.STOP_LIVE_LOCATION"

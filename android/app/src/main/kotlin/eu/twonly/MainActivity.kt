@@ -245,6 +245,17 @@ class MainActivity : FlutterFragmentActivity() {
                 result.success(NativeLocation.hasPrecisePermission())
                 return@setMethodCallHandler
             }
+            if (call.method == "isLocationEnabled") {
+                val manager = getSystemService(android.location.LocationManager::class.java)
+                result.success(manager != null && androidx.core.location.LocationManagerCompat.isLocationEnabled(manager))
+                return@setMethodCallHandler
+            }
+            if (call.method == "openLocationSettings") {
+                result.success(runCatching {
+                    startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                }.isSuccess)
+                return@setMethodCallHandler
+            }
             if (call.method != "requestPrecisePermission") {
                 result.notImplemented()
                 return@setMethodCallHandler

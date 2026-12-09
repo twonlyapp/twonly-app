@@ -36,7 +36,7 @@ class LocationMetadataService with WidgetsBindingObserver {
     try {
       if (!_isForeground || !userService.isUserCreated) return;
       if (!usesLocation(userService.currentUser)) return;
-      if (!await _hasPermission()) return;
+      if (!await hasPrecisePermission()) return;
       if (!_isForeground) return;
       await RustApi.prewarmMemoryLocation();
     } on Object catch (error) {
@@ -54,7 +54,17 @@ class LocationMetadataService with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) unawaited(_warmUp());
   }
 
-  static Future<bool> _hasPermission() async =>
+  /// Whether location is switched on for the whole device. A granted
+  /// permission alone does not deliver a position while it is off.
+  static Future<bool> isLocationEnabled() async =>
+      await _channel.invokeMethod<bool>('isLocationEnabled') ?? true;
+
+  /// The system's location switch on Android, the app's settings on iOS.
+  static Future<bool> openLocationSettings() async =>
+      await _channel.invokeMethod<bool>('openLocationSettings') ?? false;
+
+  /// Checks without ever opening a permission sheet.
+  static Future<bool> hasPrecisePermission() async =>
       await _channel.invokeMethod<bool>('hasPrecisePermission') ?? false;
 
   /// Opens the native permission sheet only after the user enables the switch.

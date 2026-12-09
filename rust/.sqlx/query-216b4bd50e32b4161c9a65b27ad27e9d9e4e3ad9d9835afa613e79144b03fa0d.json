@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(SELECT 1 FROM live_location_outbox WHERE receipt_id = ?1)\n                   OR EXISTS(SELECT 1 FROM receipts r\n                             JOIN live_location_targets lt ON lt.message_id = r.message_id\n                             WHERE r.receipt_id = ?1) AS \"live_location!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "live_location!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "216b4bd50e32b4161c9a65b27ad27e9d9e4e3ad9d9835afa613e79144b03fa0d"
+}

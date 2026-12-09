@@ -86,7 +86,7 @@
   "memoriesMenu": "Memories",
   "memoriesLoadFailed": "The memory could not be loaded.",
   "liveLocationTitle": "Live location",
-  "liveLocationExplanation": "Share your current location in this chat. Everyone in this group can see it. Only your latest location is kept.",
+  "liveLocationExplanation": "Share your current location in this chat. Everyone in this group can see it and your last few positions, so they can tell which way you are heading. When sharing ends, only your last location is kept.",
   "liveLocationDuration": "Share for",
   "liveLocationMinutes": "{count, plural, =1{1 minute} other{{count} minutes}}",
   "@liveLocationMinutes": {
@@ -121,9 +121,67 @@
   "liveLocationAlreadySharing": "Your location is already being shared in this chat.",
   "liveLocationNotificationBody": "Your current location is being shared. Tap Stop sharing to end it.",
   "liveLocationStartFailed": "Could not start sharing. Allow location and notifications, then try again.",
+  "liveLocationNotificationsTitle": "Allow notifications",
+  "liveLocationNotificationsBody": "While you share your location, twonly shows a notification. Your phone needs it to keep sharing in the background, and you can stop sharing from it at any time.",
+  "liveLocationNotificationsAllow": "Allow",
+  "liveLocationNotificationsSettings": "Open settings",
+  "liveLocationNotificationsDenied": "Live location needs notifications. You can allow them in the settings.",
+  "liveLocationDisabledTitle": "Location is turned off",
+  "liveLocationDisabledBody": "Turn on location on your phone so twonly can find where you are.",
   "liveLocationStopFailed": "Could not stop sharing. Please try again.",
   "liveLocationWaiting": "Waiting for location…",
   "liveLocationEnded": "Location sharing ended",
+  "liveLocationShowOwn": "Show my location",
+  "liveLocationFollow": "Follow shared location",
+  "liveLocationOwnUnavailable": "Allow precise location to see where you are on the map.",
+  "navigateTo": "Navigate",
+  "navigationAppUnavailable": "No navigation app could open this location.",
+  "liveLocationLive": "Live",
+  "liveLocationYours": "Your live location",
+  "liveLocationUpdatedJustNow": "updated just now",
+  "liveLocationUpdatedSecondsAgo": "updated {count} s ago",
+  "@liveLocationUpdatedSecondsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "liveLocationUpdatedMinutesAgo": "updated {count} min ago",
+  "@liveLocationUpdatedMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "liveLocationUpdatedAt": "updated at {time}",
+  "@liveLocationUpdatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "liveLocationUntil": "Until {time} · {remaining} left",
+  "@liveLocationUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "liveLocationDistance": "{distance} away",
+  "@liveLocationDistance": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
   "liveLocationLastUpdate": "Last update: {time}",
   "@liveLocationLastUpdate": {
     "placeholders": {
