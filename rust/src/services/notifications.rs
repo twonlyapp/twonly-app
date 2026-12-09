@@ -748,6 +748,11 @@ pub(crate) async fn record_incoming_event(
 /// Reconcile old outbox rows and events recorded after their message was
 /// opened or deleted. Deleted messages can no longer be acknowledged in the
 /// UI, so their alerts must not keep inflating the badge.
+///
+/// Only a message the user received is opened by the user. On one of the
+/// user's own messages `opened_at` says a recipient opened it, which is what
+/// happens to a story just before someone reacts to it: the reaction's alert
+/// points at that story and was cleared before it could be shown.
 async fn clear_stale_messages(database: &Arc<AppDatabase>) -> Result<()> {
     let cleared_at = current_time().timestamp();
 
@@ -769,6 +774,7 @@ async fn clear_stale_messages(database: &Arc<AppDatabase>) -> Result<()> {
                         messages.is_deleted_from_sender = 1
                         OR (
                             messages.opened_at IS NOT NULL
+                            AND messages.sender_id IS NOT NULL
                             AND notification_outbox.kind IN ('text', 'response', 'mention', 'sticker', 'live_location', 'image', 'video', 'audio', 'twonly', 'webxdc', 'story', 'story_reply', 'story_reaction')
                         )
                     )
@@ -4055,6 +4061,81 @@ mod tests {
                 ("stored_story".into(), None),
             ]
         );
+
+        Ok(())
+    }
+
+    /// Someone reacting to the user's story has opened it first, so the story
+    /// row is already marked opened when the reaction lands. That mark is the
+    /// viewer's, not the user's, and must not swallow the reaction's alert.
+    #[tokio::test]
+
+    async fn a_reaction_to_an_opened_own_story_is_still_announced() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+
+        UserConfig::save_json(
+            &ctx,
+            r#"{"userId":42,"username":"ben","displayName":"Ben"}"#,
+        )?;
+
+        let database = ctx.app_db.read().await.clone();
+
+        let mut tx = database.pool.begin().await?;
+
+        for statement in [
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'anna', 1)",
+            "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES ('d', 'Anna', 1)",
+            "INSERT INTO messages(message_id, group_id, type, is_story, opened_at) VALUES \
+             ('mine', 'd', 'media', 1, 1)",
+            "INSERT INTO messages(message_id, group_id, sender_id, type, content, opened_at) \
+             VALUES ('read', 'd', 7, 'text', '🔥', 1)",
+        ] {
+            sqlx::query(sqlx::AssertSqlSafe(statement))
+                .execute(&mut *tx)
+                .await?;
+        }
+
+        let reaction = proto::EncryptedContent {
+            group_id: Some("d".into()),
+            reaction: Some(encrypted_content::Reaction {
+                target_message_id: "mine".into(),
+                emoji: "🔥".into(),
+                remove: false,
+            }),
+            ..Default::default()
+        };
+
+        record_incoming_event(&ctx, &mut tx, 7, "r1", &reaction).await?;
+
+        // An emoji reply the user has already read stays cleared.
+        let reply = proto::EncryptedContent {
+            group_id: Some("d".into()),
+            text_message: Some(encrypted_content::TextMessage {
+                sender_message_id: "read".into(),
+                text: "🔥".into(),
+                quote_message_id: Some("mine".into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+
+        record_incoming_event(&ctx, &mut tx, 7, "r2", &reply).await?;
+
+        tx.commit().await?;
+
+        let batch = pending_batch(&ctx, "en").await?;
+
+        let kinds: Vec<(&str, Option<&str>)> = batch
+            .additions
+            .iter()
+            .map(|addition| (addition.kind.as_str(), addition.message_id.as_deref()))
+            .collect();
+
+        assert_eq!(kinds, vec![("story_reaction", Some("mine"))]);
 
         Ok(())
     }

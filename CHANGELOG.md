@@ -2,7 +2,11 @@
 
 ## 0.8.3
 
+- Improve: Story reactions and your own story view
+- Improve: Live location, media viewer and photo cropping
+- Improve: App performance
 - Fix: Ensure new account registrations start with a clean state
+- Fix: Notifications on iOS and sharing from other apps
 
 ## 0.8.2
 
