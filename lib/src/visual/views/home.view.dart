@@ -113,6 +113,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     _mainCameraController.setState = () {
       if (mounted) setState(() {});
     };
+    _mainCameraController.pinchZoomActive.addListener(_onCameraPinchChanged);
 
     _homeViewPageIndexSub = streamHomeViewPageIndex.stream.listen((index) {
       if (_homeViewPageController.hasClients) {
@@ -413,9 +414,37 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     _disableCameraTimer?.cancel();
     _storeReviewTimer?.cancel();
     _offsetRatioNotifier.dispose();
+    _mainCameraController.pinchZoomActive.removeListener(
+      _onCameraPinchChanged,
+    );
     _mainCameraController.setState = null;
     _mainCameraController.closeCamera();
     super.dispose();
+  }
+
+  /// Locks the page swipe while two fingers pinch the camera, see the
+  /// physics in [build].
+  void _onCameraPinchChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (!_mainCameraController.pinchZoomActive.value) return;
+    // The first finger may have slid the pages a little before the second
+    // one landed. The lock stops that drag where it is, without snapping, so
+    // the camera page is brought back in full once the lock applies.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_mainCameraController.pinchZoomActive.value ||
+          !_homeViewPageController.hasClients) {
+        return;
+      }
+      if (_homeViewPageController.page != 1) {
+        _homeViewPageController.animateToPage(
+          1,
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOut,
+        );
+      }
+    });
   }
 
   bool _isViewActive() {
@@ -641,7 +670,11 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
             child: Positioned.fill(
               child: CustomScrollView(
                 scrollDirection: Axis.horizontal,
-                physics: const PageScrollPhysics(),
+                // Dropping the drag ability also ends a swipe already under
+                // way, so the pinch's fingers no longer move the pages.
+                physics: _mainCameraController.pinchZoomActive.value
+                    ? const NeverScrollableScrollPhysics()
+                    : const PageScrollPhysics(),
                 controller: _homeViewPageController,
                 scrollCacheExtent: _startPreloading
                     ? const ScrollCacheExtent.viewport(1)

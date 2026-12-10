@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:camera/camera.dart';
 import 'package:clock/clock.dart';
@@ -158,6 +159,14 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
   bool _videoRecordingLocked = false;
   Duration _currentMaxRecordingTime = Duration.zero;
 
+  /// Where each finger on the camera is, for the two-finger pinch zoom.
+  final Map<int, Offset> _pinchPointers = {};
+
+  /// Distance between the two pinching fingers when the pinch was last
+  /// measured from, or null while no pinch zooms.
+  double? _pinchStartSpan;
+  double _pinchStartScale = 1;
+
   DateTime _currentTime = clock.now();
   final GlobalKey keyTriggerButton = GlobalKey();
   final GlobalKey keyLockButton = GlobalKey();
@@ -256,6 +265,14 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     unawaited(_userUpdates?.cancel());
     _videoRecordingTimer?.cancel();
     _deInitVolumeControl();
+    _pinchPointers.clear();
+    if (mc.pinchZoomActive.value) {
+      // Not right away: the tree is locked while widgets are disposed, and
+      // the home view rebuilds on this change.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        mc.pinchZoomActive.value = false;
+      });
+    }
     super.dispose();
   }
 
@@ -330,6 +347,76 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     setState(() {
       mc.selectedCameraDetails.scaleFactor = newScale;
     });
+  }
+
+  bool get _canPinchZoom {
+    final controller = mc.cameraController;
+    return widget.isVisible &&
+        controller != null &&
+        controller.value.isInitialized &&
+        mc.selectedCameraDetails.isZoomAble &&
+        !mc.isSharePreviewIsShown &&
+        // While the shutter is held for a recording, that finger zooms.
+        !(mc.isVideoRecording && !_videoRecordingLocked);
+  }
+
+  void _onPinchPointerDown(PointerDownEvent event) {
+    _pinchPointers[event.pointer] = event.position;
+    _restartPinch();
+  }
+
+  void _onPinchPointerMove(PointerMoveEvent event) {
+    if (!_pinchPointers.containsKey(event.pointer)) return;
+    _pinchPointers[event.pointer] = event.position;
+    final startSpan = _pinchStartSpan;
+    if (startSpan == null || !_canPinchZoom) return;
+    final details = mc.selectedCameraDetails;
+    final scale = (_pinchStartScale * _pinchSpan() / startSpan).clamp(
+      details.minAvailableZoom,
+      details.maxAvailableZoom,
+    );
+    if (scale == details.scaleFactor) return;
+    setState(() => details.scaleFactor = scale);
+    unawaited(_applyZoom(scale));
+  }
+
+  void _onPinchPointerGone(PointerEvent event) {
+    if (_pinchPointers.remove(event.pointer) == null) return;
+    _restartPinch();
+  }
+
+  /// Measures the pinch again from the fingers now down, so a finger joining
+  /// or leaving continues the zoom from where it is instead of jumping.
+  void _restartPinch() {
+    if (!mounted) return;
+    final pinching = _pinchPointers.length >= 2;
+    mc.pinchZoomActive.value = pinching;
+    if (pinching && _canPinchZoom) {
+      _pinchStartSpan = max(_pinchSpan(), 1);
+      _pinchStartScale = mc.selectedCameraDetails.scaleFactor;
+    } else {
+      _pinchStartSpan = null;
+    }
+  }
+
+  /// Distance between the first two fingers on the camera.
+  double _pinchSpan() {
+    final points = _pinchPointers.values.take(2).toList();
+    return (points[0] - points[1]).distance;
+  }
+
+  /// Hands each zoom level to the camera straight away. Not one call after
+  /// the other: on Android a call only completes once the zoom has reached a
+  /// frame, several frames later, so waiting for it made the zoom trail the
+  /// fingers. CameraX keeps only the newest request and cancels older ones.
+  Future<void> _applyZoom(double level) async {
+    final controller = mc.cameraController;
+    if (controller == null || !controller.value.isInitialized) return;
+    try {
+      await controller.setZoomLevel(level);
+    } on CameraException catch (e) {
+      Log.warn('Failed to set zoom level: $e');
+    }
   }
 
   Future<Uint8List?> loadAndDeletePictureFromFile(XFile picture) async {
@@ -550,6 +637,15 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
           }
         }
       }
+    }
+
+    if (_pinchStartSpan != null) {
+      // The pinch zooms meanwhile. Following it keeps the zoom from jumping
+      // when this finger takes over again after the other one lifts.
+      // ignore: avoid_dynamic_calls
+      _basePanY = details.localPosition.dy as double;
+      _baseScaleFactor = mc.selectedCameraDetails.scaleFactor;
+      return;
     }
 
     setState(() {
@@ -817,6 +913,21 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
 
   @override
   Widget build(BuildContext context) {
+    // Raw pointer events take no part in the gesture arena: the pinch is
+    // seen wherever the fingers land, while the swipe between the home pages,
+    // tap to focus and the shutter keep their own gestures. Kept above every
+    // branch below, so a rebuild mid-pinch does not lose its fingers.
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _onPinchPointerDown,
+      onPointerMove: _onPinchPointerMove,
+      onPointerUp: _onPinchPointerGone,
+      onPointerCancel: _onPinchPointerGone,
+      child: _buildCamera(context),
+    );
+  }
+
+  Widget _buildCamera(BuildContext context) {
     if (mc.selectedCameraDetails.cameraId >= AppEnvironment.cameras.length ||
         mc.cameraController == null) {
       if (widget.isVisible &&

@@ -104,6 +104,11 @@ class MainCameraController {
 
   bool isVideoRecording = false;
 
+  /// True while two or more fingers rest on the camera for a pinch zoom. The
+  /// home view stops its page swipe for that time, so a pinch never slides
+  /// over to the chats or the memories.
+  final ValueNotifier<bool> pinchZoomActive = ValueNotifier(false);
+
   /// Set by the home view while its pages slide, so no frame is decoded for
   /// QR codes during a swipe. Codes are only shown on the settled camera page.
   bool qrScanningPaused = false;
@@ -491,6 +496,8 @@ class MainCameraController {
   }
 
   Future<void> onTapDown(TapDownDetails details) async {
+    // A finger of a pinch is not a tap to focus.
+    if (pinchZoomActive.value) return;
     final box =
         cameraPreviewKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null) return;
