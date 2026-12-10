@@ -691,9 +691,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'هَلْ قَرَأْتَ الأَسْئِلَةَ الأَكْثَرَ تَكْرَاراً حَتَّى الآنَ؟';
 
   @override
-  String get contactUsEmojis => 'مَا شُعُورُكَ؟ (اِخْتِيَارِيٌّ)';
-
-  @override
   String get contactUsSelectOption => 'يُرْجَى تَحْدِيدُ خِيَارٍ';
 
   @override

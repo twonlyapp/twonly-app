@@ -1228,12 +1228,6 @@ abstract class AppLocalizations {
   /// **'Have you read our FAQ yet?'**
   String get contactUsFaq;
 
-  /// No description provided for @contactUsEmojis.
-  ///
-  /// In en, this message translates to:
-  /// **'How do you feel? (optional)'**
-  String get contactUsEmojis;
-
   /// No description provided for @contactUsSelectOption.
   ///
   /// In en, this message translates to:

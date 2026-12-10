@@ -675,9 +675,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contactUsFaq => 'Have you read our FAQ yet?';
 
   @override
-  String get contactUsEmojis => 'How do you feel? (optional)';
-
-  @override
   String get contactUsSelectOption => 'Please select an option';
 
   @override

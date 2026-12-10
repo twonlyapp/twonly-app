@@ -9,6 +9,9 @@ import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_card.element.dart';
+import 'package:twonly/src/visual/elements/my_chip.element.dart';
+import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/views/settings/help/contact_us/submit_message.view.dart';
 import 'package:twonly/src/visual/views/settings/help/faq.view.dart';
 
@@ -23,7 +26,6 @@ class _ContactUsState extends State<ContactUsView> {
   final TextEditingController _controller = TextEditingController();
   bool isLoading = false;
   bool includeDebugLog = true;
-  int? _selectedFeedback;
   String? _selectedReason;
   final FeedbackService _feedbackService = FeedbackService();
   FeedbackDebugLog? _debugLog;
@@ -78,7 +80,6 @@ $feedback
 ----------
 Reason: ${_selectedReason ?? "Other"}
 Locale: $locale
-Emoji: ${FeedbackEmojiRow.getEmoji(_selectedFeedback)}
 Device info: $phoneModel
 twonly Version: ${packageInfo.version}
 twonly Package: ${packageInfo.packageName}
@@ -119,127 +120,107 @@ $debugLogToken
         appBar: AppBar(
           title: Text(context.lang.settingsHelpContactUs),
         ),
-        body: Padding(
-          padding: const EdgeInsets.all(16),
-          child: ListView(
-            children: [
-              Text(context.lang.contactUsMessageTitle),
-              const SizedBox(height: 5),
-              TextField(
-                controller: _controller,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  hintText: context.lang.contactUsYourMessage,
-                  border: const OutlineInputBorder(),
-                ),
-                minLines: 5,
-                maxLines: 10,
-              ),
-              const SizedBox(height: 5),
-              Text(
-                context.lang.contactUsMessage,
-                textAlign: TextAlign.left,
-                style: const TextStyle(
-                  fontSize: 10,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(context.lang.contactUsReason),
-              const SizedBox(height: 5),
-              DropdownButton<String>(
-                hint: Text(context.lang.contactUsSelectOption),
-                underline: const SizedBox.shrink(),
-                value: _selectedReason,
-                onChanged: (newValue) {
-                  setState(() {
-                    _selectedReason = newValue;
-                  });
-                },
-                items: reasons.map<DropdownMenuItem<String>>((reason) {
-                  return DropdownMenuItem<String>(
-                    value: reason,
-                    child: Text(reason),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 20),
-              Text(context.lang.contactUsEmojis),
-              const SizedBox(height: 5),
-              FeedbackEmojiRow(
-                selectedFeedback: _selectedFeedback,
-                onFeedbackChanged: (newValue) {
-                  setState(() {
-                    _selectedFeedback = newValue;
-                  });
-                },
-              ),
-              const SizedBox(height: 20),
-              IncludeDebugLog(
-                isChecked: includeDebugLog,
-                onChanged: (value) {
-                  setState(() {
-                    includeDebugLog = value;
-                  });
-                },
-              ),
-            ],
-          ),
-        ),
-        bottomNavigationBar: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 40),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              GestureDetector(
-                onTap: () => context.push(Routes.settingsHelpFaq),
-                child: Text(
-                  context.lang.contactUsFaq,
-                  style: TextStyle(
-                    color: context.appColor(AppColor.info),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            MyCard(
+              icon: FontAwesomeIcons.circleQuestion,
+              title: context.lang.contactUsFaq,
+              onTap: () => context.push(Routes.settingsHelpFaq),
+            ),
+            _SectionLabel(context.lang.contactUsReason),
+            _ReasonGrid(
+              reasons: reasons,
+              selected: _selectedReason,
+              onSelected: (reason) => setState(() => _selectedReason = reason),
+            ),
+            _SectionLabel(context.lang.contactUsMessageTitle),
+            MyInput(
+              controller: _controller,
+              hintText: context.lang.contactUsYourMessage,
+              textCapitalization: TextCapitalization.sentences,
+              keyboardType: TextInputType.multiline,
+              minLines: 5,
+              maxLines: 10,
+              dense: true,
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: FaIcon(
+                      FontAwesomeIcons.circleInfo,
+                      size: 12,
+                      color: context.color.onSurfaceVariant,
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      context.lang.contactUsMessage,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.color.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              MyButton(
-                variant: MyButtonVariant.primaryDense,
-                onPressed: isLoading
-                    ? null
-                    : () async {
-                        final fullMessage = await _getFeedbackText();
-                        if (!context.mounted || fullMessage == null) return;
+            ),
+            const SizedBox(height: 24),
+            IncludeDebugLog(
+              isChecked: includeDebugLog,
+              onChanged: (value) {
+                setState(() {
+                  includeDebugLog = value;
+                });
+              },
+            ),
+          ],
+        ),
+        bottomNavigationBar: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: MyButton(
+            onPressed: isLoading
+                ? null
+                : () async {
+                    final fullMessage = await _getFeedbackText();
+                    if (!context.mounted || fullMessage == null) return;
 
-                        final feedbackSend = await context.navPush(
-                          SubmitMessage(
-                            fullMessage: fullMessage,
-                            debugLog: _debugLog,
-                          ),
-                        );
+                    final feedbackSend = await context.navPush(
+                      SubmitMessage(
+                        fullMessage: fullMessage,
+                        debugLog: _debugLog,
+                      ),
+                    );
 
-                        if (feedbackSend == true && context.mounted) {
-                          Navigator.pop(context);
-                        }
-                      },
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isLoading)
-                      SizedBox(
-                        height: 12,
-                        width: 12,
-                        child: CircularProgressIndicator.adaptive(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation(
-                            context.color.onPrimary,
-                          ),
-                        ),
-                      )
-                    else
-                      const FaIcon(FontAwesomeIcons.angleRight, size: 14),
-                    const SizedBox(width: 8),
-                    Text(context.lang.next),
-                  ],
-                ),
-              ),
-            ],
+                    if (feedbackSend == true && context.mounted) {
+                      Navigator.pop(context);
+                    }
+                  },
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(context.lang.next),
+                const SizedBox(width: 10),
+                if (isLoading)
+                  SizedBox(
+                    height: 16,
+                    width: 16,
+                    child: CircularProgressIndicator.adaptive(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation(
+                        context.color.onSurface.withValues(alpha: 0.38),
+                      ),
+                    ),
+                  )
+                else
+                  const FaIcon(FontAwesomeIcons.arrowRight, size: 16),
+              ],
+            ),
           ),
         ),
       ),
@@ -247,7 +228,76 @@ $debugLogToken
   }
 }
 
-class IncludeDebugLog extends StatefulWidget {
+/// The reasons as a compact grid: the first one, the longest label and the
+/// most common reason, takes a full row; the rest sit two to a row.
+class _ReasonGrid extends StatelessWidget {
+  const _ReasonGrid({
+    required this.reasons,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<String> reasons;
+  final String? selected;
+  final ValueChanged<String> onSelected;
+
+  static const _gap = 8.0;
+
+  Widget _chip(String reason) => MyChip(
+    label: Text(reason, maxLines: 1, overflow: TextOverflow.ellipsis),
+    selected: selected == reason,
+    onTap: () => onSelected(reason),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[
+      Row(children: [Expanded(child: _chip(reasons.first))]),
+      for (var i = 1; i < reasons.length; i += 2)
+        Row(
+          children: [
+            Expanded(child: _chip(reasons[i])),
+            const SizedBox(width: _gap),
+            Expanded(
+              child: i + 1 < reasons.length
+                  ? _chip(reasons[i + 1])
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+    ];
+    return Column(
+      children: [
+        for (final (index, row) in rows.indexed) ...[
+          if (index > 0) const SizedBox(height: _gap),
+          row,
+        ],
+      ],
+    );
+  }
+}
+
+/// A small heading above each block of the form.
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 28, 4, 12),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.bold,
+          color: context.color.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
+class IncludeDebugLog extends StatelessWidget {
   const IncludeDebugLog({
     required this.isChecked,
     required this.onChanged,
@@ -257,109 +307,31 @@ class IncludeDebugLog extends StatefulWidget {
   final void Function(bool) onChanged;
 
   @override
-  State<IncludeDebugLog> createState() => _IncludeDebugLogState();
-}
-
-class _IncludeDebugLogState extends State<IncludeDebugLog> {
-  @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Checkbox.adaptive(
-          value: widget.isChecked,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          onChanged: (value) {
-            if (value != null) {
-              widget.onChanged(value);
-            }
-          },
-        ),
-        Text(context.lang.contactUsIncludeLog),
-        const SizedBox(width: 20),
-        GestureDetector(
-          onTap: () => context.navPush(
-            const FaqView(
-              questionId: 'debug-log',
+    return MyCard(
+      icon: FontAwesomeIcons.bug,
+      title: context.lang.contactUsIncludeLog,
+      onTap: () => onChanged(!isChecked),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: context.lang.contactUsWhatsThat,
+            visualDensity: VisualDensity.compact,
+            color: context.color.onSurfaceVariant,
+            icon: const FaIcon(FontAwesomeIcons.circleQuestion, size: 18),
+            onPressed: () => context.navPush(
+              const FaqView(
+                questionId: 'debug-log',
+              ),
             ),
           ),
-          child: Text(
-            context.lang.contactUsWhatsThat,
-            style: TextStyle(
-              color: context.appColor(AppColor.info),
-            ),
+          Switch.adaptive(
+            value: isChecked,
+            onChanged: onChanged,
           ),
-        ),
-      ],
-    );
-  }
-}
-
-class FeedbackEmojiRow extends StatelessWidget {
-  const FeedbackEmojiRow({
-    required this.selectedFeedback,
-    required this.onFeedbackChanged,
-    super.key,
-  });
-  final int? selectedFeedback;
-  final ValueChanged<int?> onFeedbackChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        _buildEmojiButton(context, 5, Icons.sentiment_very_satisfied),
-        _buildEmojiButton(context, 4, Icons.sentiment_satisfied),
-        _buildEmojiButton(context, 3, Icons.sentiment_neutral),
-        _buildEmojiButton(context, 2, Icons.sentiment_dissatisfied),
-        _buildEmojiButton(context, 1, Icons.sentiment_very_dissatisfied),
-      ],
-    );
-  }
-
-  static String getEmoji(int? value) {
-    if (value == null) return '';
-    switch (value) {
-      case 5:
-        return '😄';
-      case 4:
-        return '😊';
-      case 3:
-        return '😐';
-      case 2:
-        return '😕';
-      case 1:
-        return '😞';
-      default:
-        return '❓';
-    }
-  }
-
-  Widget _buildEmojiButton(BuildContext context, int value, IconData icon) {
-    final isSelected = selectedFeedback == value;
-
-    return GestureDetector(
-      onTap: () {
-        onFeedbackChanged(value);
-      },
-      child: Icon(
-        icon,
-        size: 40,
-        color: _getColorForValue(context, value, isSelected),
+        ],
       ),
     );
-  }
-
-  Color _getColorForValue(BuildContext context, int value, bool isSelected) {
-    if (isSelected) {
-      if (value == 5) {
-        return context.appColor(AppColor.success);
-      } else if (value > 1) {
-        return context.appColor(AppColor.warning);
-      } else {
-        return context.color.error;
-      }
-    } else {
-      return context.color.onSurfaceVariant;
-    }
   }
 }
