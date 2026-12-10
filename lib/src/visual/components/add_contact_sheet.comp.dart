@@ -71,7 +71,7 @@ class AddContactSheet extends StatelessWidget {
                         width: 2,
                       ),
                     ),
-                    child: const AvatarIcon(fontSize: 42),
+                    child: const ClipOval(child: AvatarIcon(fontSize: 42)),
                   ),
                   const SizedBox(height: 16),
                   Text(
