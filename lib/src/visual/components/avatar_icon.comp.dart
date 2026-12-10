@@ -124,6 +124,9 @@ class _AvatarIconState extends State<AvatarIcon> with WidgetsBindingObserver {
       File(path),
       width: _avatarSize,
       height: _avatarSize,
+      // A new path (a new profile counter) keeps the old picture until the
+      // new one is decoded, instead of drawing nothing in between.
+      gaplessPlayback: true,
       errorBuilder: errorBuilder,
     );
     if (!_isPhotoAvatar(path)) return image;
@@ -161,8 +164,16 @@ class _AvatarIconState extends State<AvatarIcon> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(_refreshAvatarFiles());
-      if (widget.myAvatar) {
+      // Resolving succeeded avatars again is left to the refresh that the
+      // reopened database sends to _avatarChanges. Doing it here as well ran
+      // every avatar twice, while the chat list ran its own queries.
+      _retryAttempt = 0;
+      for (final contact in _avatarContacts) {
+        if (_failedAvatarKeys.contains(_avatarCacheKey(contact))) {
+          unawaited(_renderAvatarPng(contact));
+        }
+      }
+      if (widget.myAvatar && _myAvatarPath == null) {
         _myAvatarRetryAttempt = 0;
         unawaited(_updateMyAvatar());
       }

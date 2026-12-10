@@ -83,6 +83,10 @@ class _ChatListViewState extends State<ChatListView>
   Timer? _collectTimeout;
   bool _appVisible = true;
   final _flameRefresh = StreamController<void>.broadcast();
+
+  /// Restarts the watches whose query captured the current time, since they
+  /// now outlive a stay in the background.
+  final _clockRefresh = StreamController<void>.broadcast();
   StreamSubscription<Map<String, FlameState>>? _flamesSub;
   Map<String, FlameState> _flamesByGroup = {};
   Timer? _flameDayTimer;
@@ -168,19 +172,24 @@ class _ChatListViewState extends State<ChatListView>
       final wasWatching = _watching;
       _appVisible = true;
       _syncWatchActivity();
-      if (wasWatching && _watching) _flameRefresh.add(null);
+      if (wasWatching && _watching) {
+        _flameRefresh.add(null);
+        _clockRefresh.add(null);
+      }
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
+      // The watches stay subscribed: Rust parks them while the pools are
+      // suspended and requeries them as soon as the pools reopen. Restarting
+      // all of them on resume showed the old list for a few hundred ms.
       _appVisible = false;
-      _syncWatchActivity();
     }
   }
 
   void _syncWatchActivity() {
-    if (!widget.active || !_appVisible) {
+    if (!widget.active) {
       _stopWatches();
-    } else if (!_watching && (widget.settled || _loading)) {
+    } else if (!_watching && _appVisible && (widget.settled || _loading)) {
       // Restarting while the list slides in would rerun every summary query
       // and rebuild the list during the swipe, so the last state stays on
       // screen until it settles. A list that never loaded starts right away
@@ -397,14 +406,17 @@ class _ChatListViewState extends State<ChatListView>
           _apply(() => _contactsByGroup = next);
         });
     _unopenedMessagesSub =
-        watchRustDatabase(
-          (control) => rust_messages.watchMessages(
-            input: db_messages.MessageQuery(
-              filter: db_messages.MessageFilter.unopened,
-              nowMs: clock.now().millisecondsSinceEpoch,
+        restartDatabaseWatch(
+          () => watchRustDatabase(
+            (control) => rust_messages.watchMessages(
+              input: db_messages.MessageQuery(
+                filter: db_messages.MessageFilter.unopened,
+                nowMs: clock.now().millisecondsSinceEpoch,
+              ),
+              control: control,
             ),
-            control: control,
           ),
+          _clockRefresh.stream,
         ).listen((
           messages,
         ) {
@@ -434,14 +446,17 @@ class _ChatListViewState extends State<ChatListView>
           _apply(() => _lastReactionByGroup = reactions);
         });
     _latestMessagesSub =
-        watchRustDatabase(
-          (control) => rust_messages.watchMessages(
-            input: db_messages.MessageQuery(
-              filter: db_messages.MessageFilter.latestByGroup,
-              nowMs: clock.now().millisecondsSinceEpoch,
+        restartDatabaseWatch(
+          () => watchRustDatabase(
+            (control) => rust_messages.watchMessages(
+              input: db_messages.MessageQuery(
+                filter: db_messages.MessageFilter.latestByGroup,
+                nowMs: clock.now().millisecondsSinceEpoch,
+              ),
+              control: control,
             ),
-            control: control,
           ),
+          _clockRefresh.stream,
         ).listen((
           messages,
         ) {
@@ -538,7 +553,7 @@ class _ChatListViewState extends State<ChatListView>
           },
         );
     _storiesSub =
-        (() {
+        restartDatabaseWatch(() {
           final cutoff =
               clock.now().subtract(maxStoryLifetime).millisecondsSinceEpoch ~/
               1000;
@@ -547,7 +562,7 @@ class _ChatListViewState extends State<ChatListView>
                 .watchReceivedStories(cutoff: cutoff, control: control)
                 .map(receivedStoryItems),
           );
-        })().listen((items) {
+        }, _clockRefresh.stream).listen((items) {
           if (!mounted || !_watching) return;
           final byGroup = <String, List<StoryItem>>{};
           for (final item in items) {
@@ -563,7 +578,7 @@ class _ChatListViewState extends State<ChatListView>
       setState(() => _alwaysShowStories = next);
     });
     _ownStoriesSub =
-        (() {
+        restartDatabaseWatch(() {
           final cutoff =
               clock.now().subtract(maxStoryLifetime).millisecondsSinceEpoch ~/
               1000;
@@ -572,7 +587,7 @@ class _ChatListViewState extends State<ChatListView>
                 .watchOwnStories(cutoff: cutoff, control: control)
                 .map(ownStoryItems),
           );
-        })().listen((items) {
+        }, _clockRefresh.stream).listen((items) {
           if (!mounted || !_watching) return;
           _apply(() => _ownStories = items);
           _scheduleOwnStoryExpiry();
@@ -733,6 +748,7 @@ class _ChatListViewState extends State<ChatListView>
     WidgetsBinding.instance.removeObserver(this);
     _stopWatches();
     unawaited(_flameRefresh.close());
+    unawaited(_clockRefresh.close());
     _hasContacts.dispose();
     _badgeCount.dispose();
     super.dispose();
@@ -793,6 +809,21 @@ class _ChatListViewState extends State<ChatListView>
     final hasStoryMap = storyMapPoints.isNotEmpty;
     final hasStoryStrip =
         storyBubbles.isNotEmpty || hasStoryMap || activeOwnStories.isNotEmpty;
+    // Lets the list move a row to its new index instead of rebuilding every
+    // row whose index shifted (a chat jumping to the top, the story strip or
+    // the pinned divider appearing). Rebuilt rows decoded their avatars again,
+    // which made all of them flicker.
+    final firstChatRow = hasStoryStrip ? 1 : 0;
+    final firstUnpinnedRow =
+        firstChatRow +
+        _groupsPinned.length +
+        (_groupsPinned.isNotEmpty ? 1 : 0);
+    final rowByGroupId = <String, int>{
+      for (final (i, group) in _groupsPinned.indexed)
+        group.groupId: firstChatRow + i,
+      for (final (i, group) in _groupsNotPinned.indexed)
+        group.groupId: firstUnpinnedRow + i,
+    };
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -911,6 +942,8 @@ class _ChatListViewState extends State<ChatListView>
               Expanded(
                 child: ListView.builder(
                   key: const PageStorageKey('chat-list'),
+                  findChildIndexCallback: (key) =>
+                      key is ValueKey<String> ? rowByGroupId[key.value] : null,
                   itemCount:
                       (hasStoryStrip ? 1 : 0) +
                       _groupsPinned.length +

@@ -70,6 +70,14 @@ where
                 tokio::select! {
                     _ = cancellation.cancelled() => return Ok(()),
                     _ = lifecycle_check.tick() => continue,
+                    // Foreground activation calls refresh_watches() once the
+                    // reopened pools are ready. A watch parked here by a
+                    // background write must requery then, not on its next
+                    // tick, or the resumed app shows stale rows for a moment.
+                    change = changes.recv() => match change {
+                        Err(RecvError::Closed) => break 'evaluate,
+                        _ => continue,
+                    },
                 }
             }
 
