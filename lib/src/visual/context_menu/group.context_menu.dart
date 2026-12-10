@@ -81,10 +81,11 @@ class GroupContextMenu extends StatelessWidget {
           title: context.lang.delete,
           icon: FontAwesomeIcons.trashCan,
           onTap: () async {
-            final ok = await showAlertDialog(
+            final ok = await showDestructiveConfirmDialog(
               navigator.context,
-              navigator.context.lang.deleteTitle,
-              navigator.context.lang.groupContextMenuDeleteGroup,
+              title: navigator.context.lang.deleteChatHistoryTitle,
+              body: navigator.context.lang.groupContextMenuDeleteGroup,
+              confirmLabel: navigator.context.lang.delete,
             );
             if (ok) {
               await rust_messages.clearChatMessages(

@@ -954,14 +954,61 @@ class AppLocalizationsDe extends AppLocalizations {
   String get toggleFlashLight => 'Taschenlampe umschalten';
 
   @override
-  String userFound(Object username) {
-    return '$username gefunden';
-  }
-
-  @override
   String userFoundBody(String username) {
     return 'Möchtest du dich mit $username vernetzen?';
   }
+
+  @override
+  String addContactSheetBody(String username) {
+    return 'Sende $username eine Anfrage. Sobald sie angenommen wird, könnt ihr Ende-zu-Ende-verschlüsselt chatten und Bilder teilen.';
+  }
+
+  @override
+  String get addContactSendRequest => 'Anfrage senden';
+
+  @override
+  String get searchUsernameIsSelf => 'Das ist dein eigener Benutzername';
+
+  @override
+  String searchUsernameAlreadyFriend(String username) {
+    return '$username ist bereits dein Freund';
+  }
+
+  @override
+  String searchUsernameAlreadyRequested(String username) {
+    return 'Du hast $username bereits angefragt';
+  }
+
+  @override
+  String searchUsernameRequestedYou(String username) {
+    return '$username hat dir bereits eine Anfrage gesendet. Du kannst sie unten annehmen.';
+  }
+
+  @override
+  String get addFriendActionShare => 'Profil teilen';
+
+  @override
+  String get addFriendActionMyQr => 'Mein QR-Code';
+
+  @override
+  String get addFriendActionScan => 'QR-Code scannen';
+
+  @override
+  String get addFriendEmptyTitle => 'Finde deine Freunde';
+
+  @override
+  String get addFriendEmptyBody =>
+      'Suche nach einem Benutzernamen, scanne einen QR-Code oder teile dein Profil. Anfragen und Vorschläge erscheinen hier.';
+
+  @override
+  String get openRequestsIncomingSubtitle =>
+      'Möchte dich als Freund hinzufügen';
+
+  @override
+  String get contactActionDecline => 'Ablehnen';
+
+  @override
+  String get friendSuggestionsHide => 'Vorschlag ausblenden';
 
   @override
   String get errorInternalError =>
@@ -1066,9 +1113,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get memoriesEmpty =>
       'Sobald du Bilder oder Videos speicherst, landen sie hier in deinen Erinnerungen.';
-
-  @override
-  String get deleteTitle => 'Bist du dir sicher?';
 
   @override
   String get deleteOkBtnForAll => 'Für alle löschen';
@@ -1651,6 +1695,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get groupContextMenuDeleteGroup =>
       'Dadurch werden alle Nachrichten in diesem Chat dauerhaft gelöscht.';
+
+  @override
+  String get deleteChatHistoryTitle => 'Nachrichtenverlauf löschen?';
 
   @override
   String get groupYouAreNowLongerAMember =>

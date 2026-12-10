@@ -19,7 +19,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/utils/qr.utils.dart';
-import 'package:twonly/src/visual/components/add_contact_dialog.comp.dart';
+import 'package:twonly/src/visual/components/add_contact_sheet.comp.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/verification_failure_dialog.comp.dart';
@@ -677,7 +677,7 @@ class MainCameraController {
               final context = cameraPreviewKey.currentContext;
               if (profile != null && context != null && context.mounted) {
                 unawaited(HapticFeedback.heavyImpact());
-                final shouldRequest = await AddContactDialog.show(
+                final shouldRequest = await AddContactSheet.show(
                   context,
                   profile.username,
                 );

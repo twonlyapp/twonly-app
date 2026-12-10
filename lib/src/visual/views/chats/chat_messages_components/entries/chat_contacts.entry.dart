@@ -18,7 +18,7 @@ import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
-import 'package:twonly/src/visual/components/add_contact_dialog.comp.dart';
+import 'package:twonly/src/visual/components/add_contact_sheet.comp.dart';
 import 'package:twonly/src/visual/elements/better_text.element.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/chat_unknown.entry.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/common.dart';
@@ -164,7 +164,16 @@ class _ContactRowState extends State<_ContactRow> {
       });
 
       if (!mounted) return;
-      final shouldRequest = await AddContactDialog.show(context, username);
+      final shouldRequest = await AddContactSheet.show(
+        context,
+        username,
+        joinedAt: userdata.joinedAt == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(
+                userdata.joinedAt! * Duration.millisecondsPerSecond,
+                isUtc: true,
+              ),
+      );
       if (shouldRequest != true) return;
 
       setState(() {

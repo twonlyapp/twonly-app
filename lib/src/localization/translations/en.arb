@@ -410,7 +410,6 @@
   "stickerSelectionHint": "Move or resize the frame around the part you want as a sticker.",
   "stickerCreating": "Creating sticker…",
   "toggleFlashLight": "Toggle the flash light",
-  "userFound": "{username} found",
   "userFoundBody": "Do you want to connect with {username}?",
   "@userFoundBody": {
     "placeholders": {
@@ -419,6 +418,48 @@
       }
     }
   },
+  "addContactSheetBody": "Send {username} a friend request. Once they accept, you can chat and share pictures, end-to-end encrypted.",
+  "@addContactSheetBody": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "addContactSendRequest": "Send request",
+  "searchUsernameIsSelf": "That is your own username",
+  "searchUsernameAlreadyFriend": "{username} is already your friend",
+  "@searchUsernameAlreadyFriend": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "searchUsernameAlreadyRequested": "You already sent {username} a request",
+  "@searchUsernameAlreadyRequested": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "searchUsernameRequestedYou": "{username} already sent you a request. You can accept it below.",
+  "@searchUsernameRequestedYou": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "addFriendActionShare": "Share profile",
+  "addFriendActionMyQr": "My QR code",
+  "addFriendActionScan": "Scan QR code",
+  "addFriendEmptyTitle": "Find your friends",
+  "addFriendEmptyBody": "Search for a username, scan a QR code or share your profile. Requests and suggestions will show up here.",
+  "openRequestsIncomingSubtitle": "Wants to add you as a friend",
+  "contactActionDecline": "Decline",
+  "friendSuggestionsHide": "Hide suggestion",
   "errorInternalError": "The server is currently not available. Please try again later.",
   "errorInvalidInvitationCode": "The invitation code you provided is invalid. Please check the code and try again.",
   "errorUsernameAlreadyTaken": "The username is already taken.",
@@ -450,7 +491,6 @@
   "galleryExportSuccess": "Successfully saved in the Gallery.",
   "galleryCancel": "Cancel",
   "memoriesEmpty": "As soon as you save pictures or videos, they end up here in your memories.",
-  "deleteTitle": "Are you sure?",
   "deleteOkBtnForAll": "Delete for all",
   "memoriesRemovedLocallySnackbar": "{count, plural, =1 {Removed from this device, still backed up in the cloud} other {Removed {count} items from this device, still backed up in the cloud}}",
   "memoriesDeleteSnackbarSuccess": "{count, plural, =1 {Deleted 1 item successfully} other {Deleted {count} items successfully}}",
@@ -624,6 +664,7 @@
   "notificationCategoryMessageTitle": "Messages",
   "notificationConnectionFallback": "You may have new messages.",
   "groupContextMenuDeleteGroup": "This will permanently delete all messages in this chat.",
+  "deleteChatHistoryTitle": "Delete message history?",
   "groupYouAreNowLongerAMember": "You are no longer part of this group.",
   "groupNetworkIssue": "Network issue. Try again later.",
   "leaveGroupSelectOtherAdminTitle": "Select another admin",

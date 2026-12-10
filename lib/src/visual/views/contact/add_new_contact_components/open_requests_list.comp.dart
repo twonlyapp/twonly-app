@@ -13,9 +13,8 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
-import 'package:twonly/src/visual/elements/headline.element.dart';
-import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/contact/add_new_contact_components/friend_suggestions.comp.dart';
+import 'package:twonly/src/visual/views/contact/add_new_contact_components/request_card.comp.dart';
 
 class OpenRequestsListComp extends StatelessWidget {
   const OpenRequestsListComp({
@@ -26,189 +25,163 @@ class OpenRequestsListComp extends StatelessWidget {
   final List<Contact> contacts;
   final AnnouncedUsersWithRelations relations;
 
-  List<Widget> sendRequestActions(BuildContext context, Contact contact) {
-    return [
-      Text(context.lang.searchUserNamePending),
-      IconButton(
-        style: IconButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        constraints: const BoxConstraints(),
-        icon: const Icon(Icons.close, size: 18),
-        onPressed: () async {
-          const update = ContactPatch(deletedByUser: true);
-          await rust_contacts.updateContact(
-            id: contact.userId,
-            patch: update,
-            transaction: currentDatabaseSession(),
-          );
-        },
-      ),
-    ];
+  Future<void> _cancelRequest(Contact contact) async {
+    const update = ContactPatch(deletedByUser: true);
+    await rust_contacts.updateContact(
+      id: contact.userId,
+      patch: update,
+      transaction: currentDatabaseSession(),
+    );
   }
 
-  List<Widget> requestedActions(BuildContext context, Contact contact) {
-    return [
-      SizedBox(
-        height: 26,
-        child: FilledButton(
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 4,
-            ),
-          ).merge(secondaryGreyButtonStyle(context)),
-          child: Row(
-            children: [
-              Icon(
-                Icons.person_off_rounded,
-                color: context.color.error,
-              ),
-              Text(
-                context.lang.contactActionBlock,
-                style: const TextStyle(fontSize: 10),
-              ),
-            ],
+  Future<void> _block(BuildContext context, Contact contact) async {
+    final block = await showAlertDialog(
+      context,
+      context.lang.contactBlockTitle(getContactDisplayName(contact)),
+      context.lang.contactBlockBody,
+    );
+    if (block && context.mounted) {
+      await rust_contacts.updateContact(
+        id: contact.userId,
+        patch: const ContactPatch(blocked: true),
+        transaction: currentDatabaseSession(),
+      );
+    }
+  }
+
+  Future<void> _accept(Contact contact) async {
+    await rust_contacts.updateContact(
+      id: contact.userId,
+      patch: const ContactPatch(accepted: true, requested: false),
+      transaction: currentDatabaseSession(),
+    );
+    await rust_groups.createDirectGroup(
+      contact: contact.userId,
+      ownId: userService.currentUser.userId,
+      patch: GroupPatch(groupName: getContactDisplayName(contact)),
+      transaction: currentDatabaseSession(),
+    );
+    await RustApi.sendEncryptedContent(
+      contactId: contact.userId,
+      content: EncryptedContent(
+        contactRequest: EncryptedContent_ContactRequest(
+          type: EncryptedContent_ContactRequest_Type.ACCEPT,
+        ),
+      ).writeToBuffer(),
+      onlySendIfNoReceiptsAreOpen: false,
+      onlyReturnEncryptedData: false,
+      blocking: true,
+    );
+    await RustApi.sendContactProfile(contactId: contact.userId);
+  }
+
+  Future<void> _decline(Contact contact) async {
+    await RustApi.sendEncryptedContent(
+      contactId: contact.userId,
+      content: EncryptedContent(
+        contactRequest: EncryptedContent_ContactRequest(
+          type: EncryptedContent_ContactRequest_Type.REJECT,
+        ),
+      ).writeToBuffer(),
+      onlySendIfNoReceiptsAreOpen: false,
+      onlyReturnEncryptedData: false,
+      blocking: true,
+    );
+    await rust_contacts.updateContact(
+      id: contact.userId,
+      patch: const ContactPatch(
+        accepted: false,
+        requested: false,
+        deletedByUser: true,
+      ),
+      transaction: currentDatabaseSession(),
+    );
+  }
+
+  Widget _subtitle(BuildContext context, Contact contact) {
+    final style = TextStyle(
+      fontSize: 12,
+      height: 1.3,
+      color: context.color.onSurfaceVariant,
+    );
+    if (!contact.requested) {
+      return Row(
+        children: [
+          Icon(Icons.schedule_rounded, size: 14, color: style.color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(context.lang.searchUserNamePending, style: style),
           ),
-          onPressed: () async {
-            final block = await showAlertDialog(
-              context,
-              context.lang.contactBlockTitle(getContactDisplayName(contact)),
-              context.lang.contactBlockBody,
-            );
-            if (block) {
-              const update = ContactPatch(blocked: true);
-              if (context.mounted) {
-                await rust_contacts.updateContact(
-                  id: contact.userId,
-                  patch: update,
-                  transaction: currentDatabaseSession(),
-                );
-              }
-            }
-          },
-        ),
-      ),
-      const SizedBox(width: 9),
-      SizedBox(
-        height: 26,
-        child: FilledButton(
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.only(right: 8, left: 4),
-          ).merge(secondaryGreyButtonStyle(context)),
-          child: Row(
-            children: [
-              Icon(Icons.check, color: context.appColor(AppColor.success)),
-              Text(
-                context.lang.contactActionAccept,
-                style: const TextStyle(fontSize: 10),
-              ),
-            ],
+        ],
+      );
+    }
+    for (final relation in relations.entries) {
+      if (relation.key.announcedUserId == contact.userId) {
+        return RichText(
+          text: TextSpan(
+            children: buildFriendsListText(context, relation.value),
+            style: style,
           ),
-          onPressed: () async {
-            await rust_contacts.updateContact(
-              id: contact.userId,
-              patch: const ContactPatch(accepted: true, requested: false),
-              transaction: currentDatabaseSession(),
-            );
-            await rust_groups.createDirectGroup(
-              contact: contact.userId,
-              ownId: userService.currentUser.userId,
-              patch: GroupPatch(groupName: getContactDisplayName(contact)),
-              transaction: currentDatabaseSession(),
-            );
-            await RustApi.sendEncryptedContent(
-              contactId: contact.userId,
-              content: EncryptedContent(
-                contactRequest: EncryptedContent_ContactRequest(
-                  type: EncryptedContent_ContactRequest_Type.ACCEPT,
-                ),
-              ).writeToBuffer(),
-              onlySendIfNoReceiptsAreOpen: false,
-              onlyReturnEncryptedData: false,
-              blocking: true,
-            );
-            await RustApi.sendContactProfile(contactId: contact.userId);
-          },
-        ),
-      ),
-      IconButton(
-        style: IconButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        constraints: const BoxConstraints(),
-        icon: const Icon(Icons.close, size: 18),
-        onPressed: () async {
-          await RustApi.sendEncryptedContent(
-            contactId: contact.userId,
-            content: EncryptedContent(
-              contactRequest: EncryptedContent_ContactRequest(
-                type: EncryptedContent_ContactRequest_Type.REJECT,
-              ),
-            ).writeToBuffer(),
-            onlySendIfNoReceiptsAreOpen: false,
-            onlyReturnEncryptedData: false,
-            blocking: true,
-          );
-          await rust_contacts.updateContact(
-            id: contact.userId,
-            patch: const ContactPatch(
-              accepted: false,
-              requested: false,
-              deletedByUser: true,
-            ),
-            transaction: currentDatabaseSession(),
-          );
-        },
-      ),
-    ];
+        );
+      }
+    }
+    return Text(context.lang.openRequestsIncomingSubtitle, style: style);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (contacts.isEmpty) return Container();
+    if (contacts.isEmpty) return const SizedBox.shrink();
+    // Requests waiting for an answer come before the ones the user sent.
+    final sorted = [
+      ...contacts.where((c) => c.requested),
+      ...contacts.where((c) => !c.requested),
+    ];
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 20),
-        HeadLineComp(
+        RequestSectionHeader(
           context.lang.searchUsernameNewFollowerTitle,
+          count: contacts.length,
         ),
-        ...contacts.map((contact) {
-          Widget? subtitle;
-          for (final relation in relations.entries) {
-            if (relation.key.announcedUserId == contact.userId) {
-              subtitle = RichText(
-                text: TextSpan(
-                  children: buildFriendsListText(context, relation.value),
-                  style: const TextStyle(fontSize: 11),
-                ),
-              );
-
-              break;
-            }
-          }
-          return ListTile(
+        ...sorted.map((contact) {
+          final incoming = contact.requested;
+          return RequestCard(
             key: ValueKey(contact.userId),
-            contentPadding: EdgeInsets.zero,
+            avatar: AvatarIcon(contactId: contact.userId, fontSize: 22),
             title: Row(
               children: [
-                Text(substringBy(contact.username, 25)),
-                const SizedBox(width: 3),
+                Flexible(child: Text(contact.username)),
+                const SizedBox(width: 4),
                 VerificationBadgeComp(contact: contact),
               ],
             ),
-            subtitle: subtitle,
-            leading: AvatarIcon(
-              contactId: contact.userId,
-              fontSize: 17,
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: contact.requested
-                  ? requestedActions(context, contact)
-                  : sendRequestActions(context, contact),
-            ),
+            subtitle: _subtitle(context, contact),
+            onDismiss: incoming ? null : () => _cancelRequest(contact),
+            actions: incoming
+                ? [
+                    Expanded(
+                      child: RequestCardButton(
+                        primary: true,
+                        icon: const Icon(Icons.check_rounded),
+                        label: context.lang.contactActionAccept,
+                        onPressed: () => _accept(contact),
+                      ),
+                    ),
+                    Expanded(
+                      child: RequestCardButton(
+                        icon: const Icon(Icons.close_rounded),
+                        label: context.lang.contactActionDecline,
+                        onPressed: () => _decline(contact),
+                      ),
+                    ),
+                    RequestCardButton(
+                      icon: const Icon(Icons.block_rounded),
+                      label: context.lang.contactActionBlock,
+                      foregroundColor: context.color.error,
+                      onPressed: () => _block(context, contact),
+                    ),
+                  ]
+                : const [],
           );
         }),
       ],

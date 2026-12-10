@@ -1714,17 +1714,95 @@ abstract class AppLocalizations {
   /// **'Toggle the flash light'**
   String get toggleFlashLight;
 
-  /// No description provided for @userFound.
-  ///
-  /// In en, this message translates to:
-  /// **'{username} found'**
-  String userFound(Object username);
-
   /// No description provided for @userFoundBody.
   ///
   /// In en, this message translates to:
   /// **'Do you want to connect with {username}?'**
   String userFoundBody(String username);
+
+  /// No description provided for @addContactSheetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Send {username} a friend request. Once they accept, you can chat and share pictures, end-to-end encrypted.'**
+  String addContactSheetBody(String username);
+
+  /// No description provided for @addContactSendRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Send request'**
+  String get addContactSendRequest;
+
+  /// No description provided for @searchUsernameIsSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'That is your own username'**
+  String get searchUsernameIsSelf;
+
+  /// No description provided for @searchUsernameAlreadyFriend.
+  ///
+  /// In en, this message translates to:
+  /// **'{username} is already your friend'**
+  String searchUsernameAlreadyFriend(String username);
+
+  /// No description provided for @searchUsernameAlreadyRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'You already sent {username} a request'**
+  String searchUsernameAlreadyRequested(String username);
+
+  /// No description provided for @searchUsernameRequestedYou.
+  ///
+  /// In en, this message translates to:
+  /// **'{username} already sent you a request. You can accept it below.'**
+  String searchUsernameRequestedYou(String username);
+
+  /// No description provided for @addFriendActionShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share profile'**
+  String get addFriendActionShare;
+
+  /// No description provided for @addFriendActionMyQr.
+  ///
+  /// In en, this message translates to:
+  /// **'My QR code'**
+  String get addFriendActionMyQr;
+
+  /// No description provided for @addFriendActionScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR code'**
+  String get addFriendActionScan;
+
+  /// No description provided for @addFriendEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Find your friends'**
+  String get addFriendEmptyTitle;
+
+  /// No description provided for @addFriendEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Search for a username, scan a QR code or share your profile. Requests and suggestions will show up here.'**
+  String get addFriendEmptyBody;
+
+  /// No description provided for @openRequestsIncomingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wants to add you as a friend'**
+  String get openRequestsIncomingSubtitle;
+
+  /// No description provided for @contactActionDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get contactActionDecline;
+
+  /// No description provided for @friendSuggestionsHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide suggestion'**
+  String get friendSuggestionsHide;
 
   /// No description provided for @errorInternalError.
   ///
@@ -1911,12 +1989,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'As soon as you save pictures or videos, they end up here in your memories.'**
   String get memoriesEmpty;
-
-  /// No description provided for @deleteTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Are you sure?'**
-  String get deleteTitle;
 
   /// No description provided for @deleteOkBtnForAll.
   ///
@@ -2811,6 +2883,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This will permanently delete all messages in this chat.'**
   String get groupContextMenuDeleteGroup;
+
+  /// No description provided for @deleteChatHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete message history?'**
+  String get deleteChatHistoryTitle;
 
   /// No description provided for @groupYouAreNowLongerAMember.
   ///

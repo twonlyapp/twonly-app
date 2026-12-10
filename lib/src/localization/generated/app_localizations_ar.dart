@@ -969,14 +969,60 @@ class AppLocalizationsAr extends AppLocalizations {
   String get toggleFlashLight => 'تَشْغِيلُ مَصْبَاحِ الوَمْضِ وَإِيقَافُهُ';
 
   @override
-  String userFound(Object username) {
-    return 'تَمَّ العُثُورُ عَلَى $username';
-  }
-
-  @override
   String userFoundBody(String username) {
     return 'هَلْ تُرِيدُ الاِتِّصَالَ بِـ$username؟';
   }
+
+  @override
+  String addContactSheetBody(String username) {
+    return 'أرسل طلب صداقة إلى $username. بمجرد قبوله، يمكنكما الدردشة ومشاركة الصور بتشفير تام بين الطرفين.';
+  }
+
+  @override
+  String get addContactSendRequest => 'إرسال الطلب';
+
+  @override
+  String get searchUsernameIsSelf => 'هذا هو اسم المستخدم الخاص بك';
+
+  @override
+  String searchUsernameAlreadyFriend(String username) {
+    return '$username صديقك بالفعل';
+  }
+
+  @override
+  String searchUsernameAlreadyRequested(String username) {
+    return 'لقد أرسلت طلبًا إلى $username بالفعل';
+  }
+
+  @override
+  String searchUsernameRequestedYou(String username) {
+    return 'أرسل $username طلبًا إليك بالفعل. يمكنك قبوله أدناه.';
+  }
+
+  @override
+  String get addFriendActionShare => 'مشاركة الملف';
+
+  @override
+  String get addFriendActionMyQr => 'رمز QR الخاص بي';
+
+  @override
+  String get addFriendActionScan => 'مسح رمز QR';
+
+  @override
+  String get addFriendEmptyTitle => 'ابحث عن أصدقائك';
+
+  @override
+  String get addFriendEmptyBody =>
+      'ابحث عن اسم مستخدم أو امسح رمز QR أو شارك ملفك الشخصي. ستظهر الطلبات والاقتراحات هنا.';
+
+  @override
+  String get openRequestsIncomingSubtitle => 'يريد إضافتك كصديق';
+
+  @override
+  String get contactActionDecline => 'رفض';
+
+  @override
+  String get friendSuggestionsHide => 'إخفاء الاقتراح';
 
   @override
   String get errorInternalError =>
@@ -1087,9 +1133,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get memoriesEmpty =>
       'بِمُجَرَّدِ حَفْظِكَ لِلصُّوَرِ أَوْ مَقَاطِعِ المَرْئِيَّاتِ سَتَجِدُهَا هُنَا فِي ذِكْرَيَاتِكَ.';
-
-  @override
-  String get deleteTitle => 'هَلْ أَنْتَ مُتَأَكِّدٌ؟';
 
   @override
   String get deleteOkBtnForAll => 'حَذْفٌ لِلْجَمِيعِ';
@@ -1690,6 +1733,9 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get groupContextMenuDeleteGroup =>
       'سيؤدي هذا إلى حذف جميع الرسائل في هذه المحادثة نهائيًا.';
+
+  @override
+  String get deleteChatHistoryTitle => 'حذف سجل الرسائل؟';
 
   @override
   String get groupYouAreNowLongerAMember => 'لم تعد عضوًا في هذه المجموعة.';
