@@ -2601,6 +2601,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subscriptionManage => 'إدارة الاشتراك';
 
   @override
+  String get subscriptionPlanUnavailable =>
+      'هذه الخطة غير متاحة حاليًا في بلد متجر التطبيقات أو متجر Play الخاص بك.';
+
+  @override
   String get dragToZoom => 'اسحب للتكبير';
 
   @override

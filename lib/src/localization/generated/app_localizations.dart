@@ -4342,6 +4342,12 @@ abstract class AppLocalizations {
   /// **'Manage subscription'**
   String get subscriptionManage;
 
+  /// No description provided for @subscriptionPlanUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This plan is currently not available in your App Store or Play Store country.'**
+  String get subscriptionPlanUnavailable;
+
   /// No description provided for @dragToZoom.
   ///
   /// In en, this message translates to:

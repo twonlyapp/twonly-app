@@ -39,6 +39,13 @@ class _SubscriptionViewState extends State<SubscriptionView> {
   void initState() {
     super.initState();
     unawaited(initAsync());
+    // The products are loaded once at startup. Ask the store again if that
+    // came back empty, so a temporary failure does not hide the plans forever.
+    final purchases = context.read<PurchasesProvider>();
+    if (purchases.products.isEmpty &&
+        purchases.storeState != StoreState.loading) {
+      unawaited(purchases.reloadProducts());
+    }
   }
 
   Future<void> initAsync() async {
@@ -351,6 +358,7 @@ class _PlanCardState extends State<PlanCard> {
   Widget build(BuildContext context) {
     final products = context.watch<PurchasesProvider>().products;
     final currentPlan = context.watch<PurchasesProvider>().plan;
+    final storeState = context.watch<PurchasesProvider>().storeState;
     PurchasableProduct? yearlyProduct;
     PurchasableProduct? monthlyProduct;
 
@@ -471,6 +479,11 @@ class _PlanCardState extends State<PlanCard> {
                   child: Text(context.lang.subscriptionManage),
                 ),
               if (widget.onPurchase != null &&
+                  monthlyProduct == null &&
+                  yearlyProduct == null &&
+                  !isPayingUser(currentPlan))
+                _PlanUnavailable(loading: storeState == StoreState.loading),
+              if (widget.onPurchase != null &&
                   monthlyProduct != null &&
                   !isPayingUser(currentPlan)) ...[
                 const SizedBox(height: 8),
@@ -543,6 +556,48 @@ class _PlanCardState extends State<PlanCard> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Shown in place of the purchase buttons when the store returned no product
+/// for a plan, so the card does not just end without explanation.
+class _PlanUnavailable extends StatelessWidget {
+  const _PlanUnavailable({required this.loading});
+
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          context.lang.subscriptionPlanUnavailable,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: context.color.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 8),
+        MyButton(
+          variant: MyButtonVariant.secondaryMiddle,
+          onPressed: () => context.read<PurchasesProvider>().reloadProducts(),
+          child: Text(context.lang.retry),
+        ),
+      ],
     );
   }
 }

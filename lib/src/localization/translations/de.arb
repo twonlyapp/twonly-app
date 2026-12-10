@@ -917,6 +917,7 @@
   "subscriptionPledgeNoAdsDesc": "twonly wird niemals Werbung anzeigen oder deine privaten Daten verkaufen.",
   "subscriptionPledgeSubtitle": "Keine Werbung. Volle Privatsphäre.",
   "subscriptionManage": "Abonnement verwalten",
+  "subscriptionPlanUnavailable": "Dieser Plan ist in deinem App Store oder Play Store Land derzeit nicht verfügbar.",
   "dragToZoom": "Zum Zoomen ziehen",
   "onboardingProfileSelectionTitle": "Wähle deinen\nSetup-Weg",
   "onboardingProfileSelectionSubtitle": "Wähle aus, wie du deine Sicherheits- und Privatsphäre-Einstellungen konfigurieren möchtest.",

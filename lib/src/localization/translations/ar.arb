@@ -707,6 +707,7 @@
   "subscriptionPledgeNoAdsDesc": "لن يعرض twonly إعلانات أبدًا ولن يبيع بياناتك الخاصة.",
   "subscriptionPledgeSubtitle": "بلا إعلانات. خصوصية تامة.",
   "subscriptionManage": "إدارة الاشتراك",
+  "subscriptionPlanUnavailable": "هذه الخطة غير متاحة حاليًا في بلد متجر التطبيقات أو متجر Play الخاص بك.",
   "dragToZoom": "اسحب للتكبير",
   "onboardingProfileSelectionTitle": "اختر\nطريقة الإعداد",
   "onboardingProfileSelectionSubtitle": "اختر كيف تريد ضبط إعدادات الأمان والخصوصية.",

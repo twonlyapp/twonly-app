@@ -2571,6 +2571,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get subscriptionManage => 'Abonnement verwalten';
 
   @override
+  String get subscriptionPlanUnavailable =>
+      'Dieser Plan ist in deinem App Store oder Play Store Land derzeit nicht verfügbar.';
+
+  @override
   String get dragToZoom => 'Zum Zoomen ziehen';
 
   @override
