@@ -7,9 +7,11 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:twonly/core/bridge.dart' show FlameState;
+import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/stories.dart' as stories;
+import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
 import 'package:twonly/locator.dart';
@@ -93,6 +95,10 @@ class _ShareImageView extends State<ShareImageView> {
   bool hideArchivedUsers = true;
   final TextEditingController searchUserName = TextEditingController();
   late StreamSubscription<List<Group>> allGroupSub;
+  late final StreamSubscription<int> _contactsCountSub;
+
+  /// Accepted contacts. Null until the database answered.
+  int? _contactCount;
   String lastQuery = '';
   int _updateGroupsGeneration = 0;
   Map<String, FlameState> _flameStates = {};
@@ -109,6 +115,13 @@ class _ShareImageView extends State<ShareImageView> {
           widget.mediaFileService.mediaFile.type == MediaType.video);
 
   bool get _hasStory => _storyPossible && !_storyTarget.isEmpty;
+
+  /// Without a chat and without a contact neither a chat nor a story can
+  /// reach anyone, so the screen only invites to add friends. A contact whose
+  /// chat was deleted can still get a story.
+  bool get _hasRecipients => _allGroups.isNotEmpty || (_contactCount ?? 0) > 0;
+
+  bool get _storyShown => _storyPossible && _hasRecipients;
 
   bool get _canSend =>
       canSendSharedMedia(
@@ -164,6 +177,16 @@ class _ShareImageView extends State<ShareImageView> {
       _filterUsers(lastQuery);
     });
 
+    _contactsCountSub =
+        watchRustDatabase(
+          (control) => rust_contacts.watchContactsCount(
+            metric: db_contacts.ContactCount.accepted,
+            control: control,
+          ),
+        ).listen((count) {
+          if (mounted) setState(() => _contactCount = count);
+        });
+
     unawaited(initAsync());
     if (_storyPossible) {
       unawaited(_loadAvailability());
@@ -211,6 +234,7 @@ class _ShareImageView extends State<ShareImageView> {
   void dispose() {
     _expiryTimer?.cancel();
     unawaited(allGroupSub.cancel());
+    unawaited(_contactsCountSub.cancel());
     searchUserName.dispose();
     super.dispose();
   }
@@ -436,7 +460,7 @@ class _ShareImageView extends State<ShareImageView> {
                 SliverToBoxAdapter(
                   child: Column(
                     children: [
-                      if (_storyPossible) ...[
+                      if (_storyShown) ...[
                         ContactGroupShortcutRow(
                           selectedGroupIds: widget.selectedGroupIds,
                           updateSelectedGroupIds: updateSelectedGroupIds,
@@ -548,7 +572,7 @@ class _ShareImageView extends State<ShareImageView> {
         ),
       ),
       floatingActionButtonAnimator: FloatingActionButtonAnimator.noAnimation,
-      floatingActionButton: _allGroups.isEmpty && !_storyPossible
+      floatingActionButton: _allGroups.isEmpty && !_storyShown
           ? null
           : SizedBox(
               height: 168,
