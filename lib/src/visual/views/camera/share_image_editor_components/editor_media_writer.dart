@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:flutter/scheduler.dart';
+
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
@@ -7,6 +9,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/editor_layer_stack.dart';
+import 'package:twonly/src/visual/views/camera/share_image_editor_components/layers/background.layer.dart';
 
 /// Turns the edited layer stack into the files the upload/gallery code expects.
 ///
@@ -52,22 +55,62 @@ class EditorMediaWriter {
     requestRebuild();
 
     try {
-      // Give the frame without editor controls time to reach the boundary.
-      await Future<void>.delayed(const Duration(milliseconds: 80));
-      final image = await screenshotController.capture(pixelRatio: pixelRatio);
-      if (image == null) {
+      // The frame without editor controls has been painted once this
+      // completes, and the capture renders that frame's layers.
+      await SchedulerBinding.instance.endOfFrame;
+      final capture = await screenshotController.capture(
+        pixelRatio: pixelRatio,
+      );
+      if (capture == null) {
         Log.warn('screenshotController did not return image bytes');
+        return null;
       }
-      return image;
+      return await _overBackground(capture, pixelRatio);
     } finally {
       layerStack.setCustomButtonsVisible(visible: true);
       requestRebuild();
     }
   }
 
+  /// A screenshot taken before the photo reached the screen would be
+  /// transparent where the photo belongs. Painting the photo underneath from
+  /// memory rules that out and leaves a complete screenshot unchanged.
+  Future<ScreenshotImageHelper> _overBackground(
+    ScreenshotImageHelper capture,
+    double pixelRatio,
+  ) async {
+    final captured = capture.image;
+    final background = layerStack.background;
+    final photo = background?.image.image?.image;
+    final canvasSize = screenshotController.size;
+    if (captured == null || photo == null || canvasSize == null) {
+      return capture;
+    }
+    try {
+      final composed = await composeOverBackground(
+        capture: captured,
+        canvasSize: canvasSize,
+        pixelRatio: pixelRatio,
+        background: photo,
+        transform: background!.transform.value,
+      );
+      captured.dispose();
+      return ScreenshotImageHelper(image: composed);
+    } on Object catch (error, stackTrace) {
+      Log.error(
+        'Could not paint the photo under the editor screenshot',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return capture;
+    }
+  }
+
   /// Writes the edited media to disk, replacing any previously written
   /// temporary/overlay files.
   Future<ScreenshotImageHelper?> storeImageAsOriginal(double pixelRatio) async {
+    // The draft writes the same file, so it must not land after the export.
+    await _draftWrite;
     Uint8List? gifBytes;
     ScreenshotImageHelper? image;
     if (media.type == MediaType.gif) {
@@ -117,10 +160,26 @@ class EditorMediaWriter {
     }
   }
 
-  /// Persists the unedited image so it can be restored as a draft in case the
-  /// app is restarted while the editor is open.
-  Future<void> storeAsDraft(ScreenshotImageHelper screenshotImage) async {
-    final imageBytes = await screenshotImage.getBytes();
-    await mediaService.originalPath.writeAsBytes(imageBytes!);
+  Future<void>? _draftWrite;
+
+  /// Persists the unedited image in the background so it can be restored as a
+  /// draft in case the app is restarted while the editor is open. A camera
+  /// photo first has to be PNG encoded, which is too slow to wait for before
+  /// the editor becomes usable. [storeImageAsOriginal] waits for it.
+  void storeAsDraft(ScreenshotImageHelper screenshotImage) {
+    _draftWrite = _writeDraft(screenshotImage);
+  }
+
+  Future<void> _writeDraft(ScreenshotImageHelper screenshotImage) async {
+    try {
+      final imageBytes = await screenshotImage.getBytes();
+      if (imageBytes == null || imageBytes.isEmpty) {
+        Log.warn('Could not store editor draft: image bytes are empty');
+        return;
+      }
+      await mediaService.originalPath.writeAsBytes(imageBytes);
+    } on Object catch (error, stackTrace) {
+      Log.warn('Could not store editor draft', error, stackTrace);
+    }
   }
 }

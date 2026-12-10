@@ -624,6 +624,62 @@ fn opaque_bounds(image: &image::RgbaImage) -> Option<(u32, u32, u32, u32)> {
     found.then_some((min_x, min_y, max_x, max_y))
 }
 
+/// Encodes the editor's pixels (straight, not premultiplied, RGBA) as a
+/// lossless PNG. Flutter's own PNG encoder compresses at zlib's default level
+/// and takes several hundred milliseconds for a full screen photo on a phone,
+/// while this file is only an intermediate that [compress_for_send] or
+/// [store_image_losslessly] reads back. Fast compression keeps every pixel and
+/// is many times quicker. Fully opaque images, which camera photos are, drop
+/// the alpha channel, which saves a quarter of the data to compress.
+pub(crate) fn encode_rgba_png(rgba: Vec<u8>, width: u32, height: u32) -> Result<Vec<u8>> {
+    use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+    use image::{ExtendedColorType, ImageEncoder};
+
+    let started = Instant::now();
+
+    let expected = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|pixels| pixels.checked_mul(4))
+        .ok_or_else(|| TwonlyError::Generic("editor image is too large".into()))?;
+
+    if width == 0 || height == 0 || rgba.len() != expected {
+        return Err(TwonlyError::Generic(format!(
+            "editor image has {} bytes, expected {expected} for {width}x{height}",
+            rgba.len()
+        )));
+    }
+
+    let opaque = rgba.chunks_exact(4).all(|pixel| pixel[3] == u8::MAX);
+
+    let (pixels, color) = if opaque {
+        let rgb: Vec<u8> = rgba
+            .chunks_exact(4)
+            .flat_map(|pixel| [pixel[0], pixel[1], pixel[2]])
+            .collect();
+
+        (rgb, ExtendedColorType::Rgb8)
+    } else {
+        (rgba, ExtendedColorType::Rgba8)
+    };
+
+    let mut png = Vec::with_capacity(pixels.len() / 2);
+
+    PngEncoder::new_with_quality(&mut png, CompressionType::Fast, FilterType::Adaptive)
+        .write_image(&pixels, width, height, color)
+        .map_err(|error| TwonlyError::Generic(format!("png encoding failed: {error}")))?;
+
+    tracing::info!(
+        width,
+        height,
+        opaque,
+        png_bytes = png.len(),
+        encode_ms = elapsed_ms(started),
+        "editor png encode timing"
+    );
+
+    Ok(png)
+}
+
 /// The destination is often the file being read elsewhere, so it is replaced in
 /// one step rather than being briefly truncated.
 fn write_atomically(destination: &Path, bytes: &[u8]) -> Result<()> {
@@ -981,5 +1037,48 @@ mod tests {
         std::fs::write(&path, b"not an image").unwrap();
 
         assert!(thumbnail_blurhash(&path).is_err());
+    }
+
+    #[test]
+
+    fn editor_png_keeps_every_pixel_and_alpha() {
+        let image = RgbaImage::from_fn(97, 61, |x, y| {
+            Rgba([
+                (x * 3) as u8,
+                (y * 5) as u8,
+                (x ^ y) as u8,
+                ((x + y) % 256) as u8,
+            ])
+        });
+
+        let png = encode_rgba_png(image.as_raw().clone(), 97, 61).unwrap();
+
+        let decoded = image::load_from_memory(&png).unwrap();
+
+        assert!(decoded.color().has_alpha());
+
+        assert_eq!(decoded.to_rgba8(), image);
+    }
+
+    #[test]
+
+    fn opaque_editor_png_drops_only_the_alpha_channel() {
+        let image = RgbaImage::from_fn(64, 48, |x, y| Rgba([x as u8, y as u8, 200, 255]));
+
+        let png = encode_rgba_png(image.as_raw().clone(), 64, 48).unwrap();
+
+        let decoded = image::load_from_memory(&png).unwrap();
+
+        assert!(!decoded.color().has_alpha());
+
+        assert_eq!(decoded.to_rgba8(), image);
+    }
+
+    #[test]
+
+    fn editor_png_rejects_a_buffer_that_does_not_match_its_size() {
+        assert!(encode_rgba_png(vec![0; 4 * 10], 4, 4).is_err());
+
+        assert!(encode_rgba_png(Vec::new(), 0, 0).is_err());
     }
 }

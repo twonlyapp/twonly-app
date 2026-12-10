@@ -490,6 +490,18 @@ class RustApi {
   static Future<StickerOutput> encodeEditedSticker({required List<int> png}) =>
       RustLib.instance.api.crateBridgeApiRustApiEncodeEditedSticker(png: png);
 
+  /// Encodes editor pixels (straight RGBA, as Flutter's `rawStraightRgba`
+  /// returns them) as a lossless PNG, much faster than Flutter's encoder.
+  static Future<Uint8List> encodeRgbaPng({
+    required List<int> rgba,
+    required int width,
+    required int height,
+  }) => RustLib.instance.api.crateBridgeApiRustApiEncodeRgbaPng(
+    rgba: rgba,
+    width: width,
+    height: height,
+  );
+
   /// Path to a contact's avatar PNG, rendered from the stored SVG if it is
   /// missing. Returns `None` when the contact has no avatar at all.
   static Future<String?> ensureAvatarPng({required PlatformInt64 contactId}) =>
@@ -806,6 +818,8 @@ class RustApi {
         username: username,
       );
 
+  /// For media marked `ready` whose file the viewer could not find. Sends
+  /// nothing while a request is already pending.
   static Future<void> requestMediaReupload({required String mediaId}) => RustLib
       .instance
       .api

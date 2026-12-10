@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
@@ -383,10 +384,15 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       return;
     }
 
-    final image = await mc.screenshotController.capture(
-      pixelRatio: MediaQuery.of(context).devicePixelRatio,
-    );
+    final image = await _captureCameraPicture();
     if (!mounted) return;
+    if (image == null) {
+      // Opening the editor would show and send an empty picture. Give the
+      // shutter back instead so the user can simply take it again.
+      await _resumePreviewAfterFailedHandoff();
+      if (mounted) setState(() => mc.isSharePreviewIsShown = false);
+      return;
+    }
 
     final shouldReturn = await pushMediaEditor(image, null);
     if (!mounted || shouldReturn) {
@@ -395,6 +401,27 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     setState(() {
       mc.isSharePreviewIsShown = false;
     });
+  }
+
+  /// The camera picture is a screenshot of the preview. A preview that has
+  /// not reached the layer tree yet captures as transparent pixels, which the
+  /// editor (laid over the paused preview) would not even reveal. Such a
+  /// capture is taken again on a later frame and never handed on.
+  Future<ScreenshotImageHelper?> _captureCameraPicture() async {
+    const attempts = 5;
+    for (var attempt = 1; attempt <= attempts; attempt++) {
+      final image = await mc.screenshotController.capture(
+        pixelRatio: MediaQuery.of(context).devicePixelRatio,
+      );
+      if (!mounted) return null;
+      if (image != null && await image.showsOpaquePicture()) return image;
+      image?.image?.dispose();
+      Log.warn('Camera capture $attempt of $attempts was transparent');
+      await SchedulerBinding.instance.endOfFrame;
+      if (!mounted) return null;
+    }
+    Log.error('Camera capture stayed transparent, picture not taken');
+    return null;
   }
 
   Future<bool> pushMediaEditor(

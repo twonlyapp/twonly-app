@@ -5,6 +5,7 @@ import 'dart:ui' as io;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:twonly/core/bridge/api.dart';
 import 'package:twonly/src/utils/log.dart';
 
 class ScreenshotImageHelper {
@@ -20,7 +21,50 @@ class ScreenshotImageHelper {
   Future<Uint8List>? imageBytesFuture;
   File? file;
 
-  Future<Uint8List?> getBytes() async {
+  /// Encoding [image] takes long enough to be noticeable, so callers asking at
+  /// the same time share one encode.
+  Future<Uint8List?>? _pendingBytes;
+  Future<ByteData?>? _pixels;
+
+  /// The straight (not premultiplied) RGBA pixels of [image]. Reading them
+  /// back is cheap compared to encoding, and they are kept until [getBytes]
+  /// encoded them, so checking a capture does not read it twice.
+  Future<ByteData?> pixels() {
+    final image = this.image;
+    if (image == null) return Future.value();
+    return _pixels ??= image.toByteData(
+      format: io.ImageByteFormat.rawStraightRgba,
+    );
+  }
+
+  /// Whether [image] really holds a picture: a camera capture fills its whole
+  /// area with opaque pixels, one taken before the preview was painted is
+  /// transparent. Checks a grid of pixels, not every one.
+  Future<bool> showsOpaquePicture() async {
+    final image = this.image;
+    final pixels = await this.pixels();
+    if (image == null || pixels == null) return false;
+    const grid = 32;
+    var opaque = 0;
+    for (var row = 0; row < grid; row++) {
+      final y = ((row + 0.5) * image.height / grid).floor();
+      for (var column = 0; column < grid; column++) {
+        final x = ((column + 0.5) * image.width / grid).floor();
+        if (pixels.getUint8((y * image.width + x) * 4 + 3) == 255) opaque++;
+      }
+    }
+    // A real capture is opaque everywhere; allow a few odd pixels.
+    return opaque >= grid * grid * 0.95;
+  }
+
+  Future<Uint8List?> getBytes() {
+    if (imageBytes != null) return Future.value(imageBytes);
+    return _pendingBytes ??= _loadBytes().whenComplete(
+      () => _pendingBytes = null,
+    );
+  }
+
+  Future<Uint8List?> _loadBytes() async {
     if (imageBytes != null) {
       return imageBytes;
     }
@@ -40,12 +84,37 @@ class ScreenshotImageHelper {
         return null;
       }
     }
+    final image = this.image;
     if (image == null) return null;
-    final img = await image!.toByteData(format: io.ImageByteFormat.png);
+    final started = Stopwatch()..start();
+    try {
+      final pixels = await this.pixels();
+      final readbackMs = started.elapsedMilliseconds;
+      if (pixels != null) {
+        final png = await RustApi.encodeRgbaPng(
+          rgba: pixels.buffer.asUint8List(
+            pixels.offsetInBytes,
+            pixels.lengthInBytes,
+          ),
+          width: image.width,
+          height: image.height,
+        );
+        Log.info(
+          'Encoded ${image.width}x${image.height} editor image in '
+          '${started.elapsedMilliseconds} ms ($readbackMs ms reading pixels)',
+        );
+        _pixels = null;
+        return imageBytes = png;
+      }
+    } catch (e, stackTrace) {
+      Log.warn('Fast PNG encode failed, using Flutter', e, stackTrace);
+    }
+    final img = await image.toByteData(format: io.ImageByteFormat.png);
     if (img == null) {
       Log.warn('Got no image');
       return null;
     }
+    _pixels = null;
     return imageBytes = img.buffer.asUint8List();
   }
 }
@@ -55,6 +124,12 @@ class ScreenshotController {
     _containerKey = GlobalKey();
   }
   late GlobalKey _containerKey;
+
+  /// The logical size of the captured area, null while it is not laid out.
+  Size? get size {
+    final box = _containerKey.currentContext?.findRenderObject();
+    return box is RenderBox && box.hasSize ? box.size : null;
+  }
 
   /// Where [key]'s widget sits in the captured area, in fractions of its
   /// width and height, or null while either is not laid out.

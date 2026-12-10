@@ -40,7 +40,6 @@ class BackgroundLayerData extends Layer {
     required this.image,
   });
   ImageItem image;
-  bool imageLoaded = false;
 
   /// How the user zoomed, moved and rotated the image with two fingers.
   final ValueNotifier<BackgroundTransform> transform = ValueNotifier(

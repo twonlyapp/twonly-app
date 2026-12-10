@@ -44,9 +44,10 @@ class EditorLayerStack {
 
   bool get canRedo => _undone.isNotEmpty;
 
-  bool get isBackgroundLoaded {
+  /// The photo being edited, null for videos and while it is still loading.
+  BackgroundLayerData? get background {
     final first = _layers.firstOrNull;
-    return first is BackgroundLayerData && first.imageLoaded;
+    return first is BackgroundLayerData ? first : null;
   }
 
   /// The untouched background image, but only when nothing was drawn on top of

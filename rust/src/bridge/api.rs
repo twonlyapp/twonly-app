@@ -216,6 +216,16 @@ impl RustApi {
             .map_err(|error| TwonlyError::Generic(format!("sticker edit task failed: {error}")))?
     }
 
+    /// Encodes editor pixels (straight RGBA, as Flutter's `rawStraightRgba`
+    /// returns them) as a lossless PNG, much faster than Flutter's encoder.
+    pub async fn encode_rgba_png(rgba: Vec<u8>, width: u32, height: u32) -> Result<Vec<u8>> {
+        crate::database::lifecycle::spawn_blocking(move || {
+            crate::services::media_codec::encode_rgba_png(rgba, width, height)
+        })
+        .await
+        .map_err(|error| TwonlyError::Generic(format!("png encoding task failed: {error}")))?
+    }
+
     pub async fn rotate_sticker(webp: Vec<u8>) -> Result<StickerOutput> {
         crate::database::lifecycle::spawn_blocking(move || stickers::rotate(&webp))
             .await

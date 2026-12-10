@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layer_data.dart';
@@ -20,43 +21,89 @@ class BackgroundLayer extends StatefulWidget {
 
 class _BackgroundLayerState extends State<BackgroundLayer> {
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      widget.layerData.imageLoaded = true;
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
     final scImage = widget.layerData.image.image;
     if (scImage == null || scImage.image == null) return Container();
     return Stack(
       children: [
         Positioned.fill(
-          child: ClipRect(
-            child: ValueListenableBuilder<BackgroundTransform>(
-              valueListenable: widget.layerData.transform,
-              builder: (context, transform, child) => Transform(
-                alignment: Alignment.center,
-                transform: Matrix4.identity()
-                  ..translateByDouble(
-                    transform.offset.dx,
-                    transform.offset.dy,
-                    0,
-                    1,
-                  )
-                  ..rotateZ(transform.rotation)
-                  ..scaleByDouble(transform.scale, transform.scale, 1, 1),
-                child: child,
-              ),
-              child: CustomPaint(painter: UiImagePainter(scImage.image!)),
+          child: CustomPaint(
+            painter: BackgroundImagePainter(
+              scImage.image!,
+              widget.layerData.transform,
             ),
           ),
         ),
       ],
     );
   }
+}
+
+/// Paints [image] contained and centered in [size], zoomed, moved and rotated
+/// around the center by [transform] and clipped to [size]. The editor shows
+/// the photo with this and the export paints it again with it, so the two
+/// always line up.
+void paintBackgroundImage(
+  Canvas canvas,
+  Size size,
+  ui.Image image,
+  BackgroundTransform transform,
+) {
+  final center = size.center(Offset.zero);
+  canvas
+    ..save()
+    ..clipRect(Offset.zero & size)
+    ..translate(
+      center.dx + transform.offset.dx,
+      center.dy + transform.offset.dy,
+    )
+    ..rotate(transform.rotation)
+    ..scale(transform.scale)
+    ..translate(-center.dx, -center.dy);
+  UiImagePainter(image).paint(canvas, size);
+  canvas.restore();
+}
+
+class BackgroundImagePainter extends CustomPainter {
+  BackgroundImagePainter(this.image, this.transform)
+    : super(repaint: transform);
+
+  final ui.Image image;
+  final ValueListenable<BackgroundTransform> transform;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      paintBackgroundImage(canvas, size, image, transform.value);
+
+  @override
+  bool shouldRepaint(covariant BackgroundImagePainter oldDelegate) =>
+      image != oldDelegate.image || transform != oldDelegate.transform;
+}
+
+/// Draws [capture], a screenshot of the editor, over the photo of
+/// [background] painted again from memory. Where the screenshot shows the
+/// photo it is opaque and the result is the screenshot pixel for pixel. If the
+/// photo was not painted into the screenshot yet, it still ends up in the
+/// export instead of a transparent hole.
+Future<ui.Image> composeOverBackground({
+  required ui.Image capture,
+  required Size canvasSize,
+  required double pixelRatio,
+  required ui.Image background,
+  required BackgroundTransform transform,
+}) {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)
+    ..save()
+    ..scale(pixelRatio);
+  paintBackgroundImage(canvas, canvasSize, background, transform);
+  canvas
+    ..restore()
+    ..drawImage(capture, Offset.zero, Paint());
+  final picture = recorder.endRecording();
+  return picture
+      .toImage(capture.width, capture.height)
+      .whenComplete(picture.dispose);
 }
 
 /// Lets the user zoom, move and rotate the background image with two fingers
