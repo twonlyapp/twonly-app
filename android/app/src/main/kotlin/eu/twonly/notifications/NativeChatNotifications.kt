@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.LocusIdCompat
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -48,6 +49,15 @@ private fun conversationShortcutIcon(context: Context, avatar: Bitmap): IconComp
     )
 }
 
+/** The avatar the app itself shows for a contact or group without one. */
+internal fun defaultConversationAvatar(context: Context, isGroup: Boolean): Bitmap =
+    requireNotNull(
+        ContextCompat.getDrawable(
+            context,
+            if (isGroup) R.drawable.notification_group_avatar else R.drawable.notification_default_avatar,
+        ),
+    ).toBitmap()
+
 internal fun buildNativeChatNotification(
     context: Context,
     additions: List<NativeNotificationAddition>,
@@ -61,8 +71,7 @@ internal fun buildNativeChatNotification(
     } else {
         latest.senderName
     }
-    // A missing avatar means the contact has none; never retain a removed one,
-    // and never substitute a placeholder for it.
+    // A missing avatar means the contact has none; never retain a removed one.
     val senders = ordered.groupBy(NativeNotificationAddition::senderId).mapValues { (id, entries) ->
         val icon = entries.last().avatarPath?.let(BitmapFactory::decodeFile)
             ?.let(IconCompat::createWithBitmap)
@@ -80,11 +89,13 @@ internal fun buildNativeChatNotification(
         context, notificationId, intent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
+    // Android's conversation layout draws an empty circle without an avatar,
+    // so show the same default avatar the app shows for this conversation.
     val conversationAvatar = if (latest.isGroup) {
         latest.conversationAvatarPath?.let(BitmapFactory::decodeFile)
     } else {
         senders.getValue(latest.senderId).icon?.loadDrawable(context)?.toBitmap()
-    }
+    } ?: defaultConversationAvatar(context, latest.isGroup)
     val builder = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_launcher_foreground)
         .setContentTitle(conversationTitle)
@@ -119,9 +130,7 @@ internal fun buildNativeChatNotification(
             try {
                 val shortcut = ShortcutInfoCompat.Builder(context, nativeNotificationKey(latest))
                     .setShortLabel(conversationTitle)
-                    .apply {
-                        conversationAvatar?.let { setIcon(conversationShortcutIcon(context, it)) }
-                    }
+                    .setIcon(conversationShortcutIcon(context, conversationAvatar))
                     .setPersons(messages.mapNotNull { it.person }.distinctBy { it.key }.toTypedArray())
                     .setLongLived(true)
                     .setLocusId(LocusIdCompat(nativeNotificationKey(latest)))

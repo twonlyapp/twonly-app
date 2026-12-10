@@ -280,14 +280,21 @@ class NativeChatNotificationsTest {
         assertEquals(Color.BLUE, largeIcon.getPixel(0, 0))
     }
 
+    /** Without an avatar, the conversation shows the app's default one instead of an empty circle. */
+    private fun assertDefaultAvatar(notification: Notification, isGroup: Boolean) {
+        // NotificationCompat scales the large icon down, while the shortcut
+        // icon the conversation layout shows keeps the original bitmap.
+        assertNotNull(notification.getLargeIcon())
+        assertTrue(defaultConversationAvatar(context, isGroup).sameAs(shortcutAvatar(notification)))
+    }
+
     @Test
-    fun duplicateDeliveryReplacesAnEntryAndMissingAvatarsShowNone() {
+    fun duplicateDeliveryReplacesAnEntryAndMissingAvatarsShowTheDefault() {
         post(event("message", avatar = "/missing/avatar.png"))
         val notification = post(event("message", time = 2, avatar = null))
         assertEquals(1, style(notification).messages.size)
         assertNull(style(notification).messages.single().person?.icon)
-        assertNull(notification.getLargeIcon())
-        assertNull(ReflectionHelpers.callInstanceMethod<Icon?>(shortcut(notification), "getIcon"))
+        assertDefaultAvatar(notification, isGroup = false)
     }
 
     @Test
@@ -296,9 +303,15 @@ class NativeChatNotificationsTest {
         post(event("first", avatar = avatar.path))
         val notification = post(event("second", time = 2, avatar = null))
         assertNull(style(notification).messages.last().person?.icon)
-        assertNull(notification.getLargeIcon())
-        assertNull(ReflectionHelpers.callInstanceMethod<Icon?>(shortcut(notification), "getIcon"))
+        assertDefaultAvatar(notification, isGroup = false)
         assertEquals(1, context.getSystemService(ShortcutManager::class.java).dynamicShortcuts.size)
+    }
+
+    @Test
+    fun aGroupWithoutAnAvatarShowsTheDefaultGroupAvatar() {
+        val notification = post(event("message", chat = "group", group = true, avatar = null))
+        assertDefaultAvatar(notification, isGroup = true)
+        assertFalse(defaultConversationAvatar(context, true).sameAs(defaultConversationAvatar(context, false)))
     }
 
     @Test
