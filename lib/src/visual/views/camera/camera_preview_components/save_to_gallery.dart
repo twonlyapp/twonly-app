@@ -36,92 +36,90 @@ class SaveToGalleryButtonState extends State<SaveToGalleryButton> {
 
   @override
   Widget build(BuildContext context) {
-    final isEnabled = !widget.isLoading && !_imageSaving;
     return MyButton(
       variant: MyButtonVariant.secondaryMiddle,
-      onPressed: isEnabled
-          ? () async {
-              setState(() {
-                _imageSaving = true;
-              });
-              try {
-                if (widget.storeImageAsOriginal != null) {
-                  await widget.storeImageAsOriginal!();
-                }
+      isLoading: widget.isLoading || _imageSaving,
+      onPressed: () async {
+        setState(() {
+          _imageSaving = true;
+        });
+        try {
+          if (widget.storeImageAsOriginal != null) {
+            await widget.storeImageAsOriginal!();
+          }
 
-                // Location lookup completes asynchronously after capture. Read
-                // the current row so exporting keeps that fix and capture time.
-                await widget.mediaService.updateFromDB();
-                final capture = widget.mediaService.mediaFile;
+          // Location lookup completes asynchronously after capture. Read
+          // the current row so exporting keeps that fix and capture time.
+          await widget.mediaService.updateFromDB();
+          final capture = widget.mediaService.mediaFile;
 
-                final newMediaFile = await rust_mediafiles.upsertMediaFile(
-                  patch: MediaFilePatch(
-                    type: widget.mediaService.mediaFile.type.name,
-                    createdAt: databaseSeconds(capture.createdAt),
-                    locationLatitude: NullableReal(
-                      value: capture.locationLatitude,
-                    ),
-                    locationLongitude: NullableReal(
-                      value: capture.locationLongitude,
-                    ),
-                    locationAccuracy: NullableReal(
-                      value: capture.locationAccuracy,
-                    ),
-                    locationStatus: NullableText(value: capture.locationStatus),
-                    locationDeadlineAt: NullableInt(
-                      value: capture.locationDeadlineAt,
-                    ),
-                    removeAudio: NullableInt(
-                      value: databaseNullableFlag(
-                        widget.mediaService.mediaFile.removeAudio,
-                      ),
-                    ),
-                    trimStartMs: NullableInt(
-                      value: widget.mediaService.mediaFile.trimStartMs,
-                    ),
-                    trimEndMs: NullableInt(
-                      value: widget.mediaService.mediaFile.trimEndMs,
-                    ),
-                    stored: false,
-                  ),
-                  transaction: currentDatabaseSession(),
-                );
+          final newMediaFile = await rust_mediafiles.upsertMediaFile(
+            patch: MediaFilePatch(
+              type: widget.mediaService.mediaFile.type.name,
+              createdAt: databaseSeconds(capture.createdAt),
+              locationLatitude: NullableReal(
+                value: capture.locationLatitude,
+              ),
+              locationLongitude: NullableReal(
+                value: capture.locationLongitude,
+              ),
+              locationAccuracy: NullableReal(
+                value: capture.locationAccuracy,
+              ),
+              locationStatus: NullableText(value: capture.locationStatus),
+              locationDeadlineAt: NullableInt(
+                value: capture.locationDeadlineAt,
+              ),
+              removeAudio: NullableInt(
+                value: databaseNullableFlag(
+                  widget.mediaService.mediaFile.removeAudio,
+                ),
+              ),
+              trimStartMs: NullableInt(
+                value: widget.mediaService.mediaFile.trimStartMs,
+              ),
+              trimEndMs: NullableInt(
+                value: widget.mediaService.mediaFile.trimEndMs,
+              ),
+              stored: false,
+            ),
+            transaction: currentDatabaseSession(),
+          );
 
-                final newService = MediaFileService(newMediaFile);
+          final newService = MediaFileService(newMediaFile);
 
-                await RustApi.initializeMemoryLocation(
-                  mediaId: newMediaFile.mediaId,
-                );
+          await RustApi.initializeMemoryLocation(
+            mediaId: newMediaFile.mediaId,
+          );
 
-                if (widget.mediaService.originalPath.existsSync()) {
-                  await widget.mediaService.originalPath.copy(
-                    newService.originalPath.path,
-                  );
-                } else if (widget.mediaService.tempPath.existsSync()) {
-                  await widget.mediaService.tempPath.copy(
-                    newService.tempPath.path,
-                  );
-                }
-                if (widget.mediaService.overlayImagePath.existsSync()) {
-                  await widget.mediaService.overlayImagePath.copy(
-                    newService.overlayImagePath.path,
-                  );
-                }
-                await newService.storeMediaFile();
-                if (mounted) {
-                  setState(() {
-                    _imageSaved = newService.mediaFile.stored;
-                  });
-                }
-              } finally {
-                if (mounted) {
-                  setState(() {
-                    _imageSaving = false;
-                  });
-                }
-              }
-            }
-          : null,
+          if (widget.mediaService.originalPath.existsSync()) {
+            await widget.mediaService.originalPath.copy(
+              newService.originalPath.path,
+            );
+          } else if (widget.mediaService.tempPath.existsSync()) {
+            await widget.mediaService.tempPath.copy(
+              newService.tempPath.path,
+            );
+          }
+          if (widget.mediaService.overlayImagePath.existsSync()) {
+            await widget.mediaService.overlayImagePath.copy(
+              newService.overlayImagePath.path,
+            );
+          }
+          await newService.storeMediaFile();
+          if (mounted) {
+            setState(() {
+              _imageSaved = newService.mediaFile.stored;
+            });
+          }
+        } finally {
+          if (mounted) {
+            setState(() {
+              _imageSaving = false;
+            });
+          }
+        }
+      },
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

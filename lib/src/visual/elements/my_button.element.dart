@@ -21,6 +21,7 @@ class MyButton extends StatefulWidget {
     required this.onPressed,
     this.onLongPress,
     this.variant = MyButtonVariant.primary,
+    this.isLoading = false,
     super.key,
   });
 
@@ -29,6 +30,10 @@ class MyButton extends StatefulWidget {
   final VoidCallback? onLongPress;
   final MyButtonVariant variant;
 
+  /// Ignores taps while keeping the enabled colors, so short loading phases
+  /// do not flash the disabled style.
+  final bool isLoading;
+
   @override
   State<MyButton> createState() => _MyButtonState();
 }
@@ -36,7 +41,10 @@ class MyButton extends StatefulWidget {
 class _MyButtonState extends State<MyButton> {
   @override
   Widget build(BuildContext context) {
-    final isEnabled = widget.onPressed != null || widget.onLongPress != null;
+    final isEnabled =
+        widget.isLoading ||
+        widget.onPressed != null ||
+        widget.onLongPress != null;
     final colors = context.color;
     final disabledBgColor = colors.surfaceContainerHighest;
     final disabledFgColor = colors.onSurface.withValues(alpha: 0.38);
@@ -236,8 +244,8 @@ class _MyButtonState extends State<MyButton> {
           );
 
     return ReactiveTapFeedback(
-      onTap: widget.onPressed,
-      onLongPress: widget.onLongPress,
+      onTap: widget.isLoading ? null : widget.onPressed,
+      onLongPress: widget.isLoading ? null : widget.onLongPress,
       child: AbsorbPointer(
         child: childButton,
       ),

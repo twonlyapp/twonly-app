@@ -7,10 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:twonly/core/bridge.dart' show FlameState;
+import 'package:twonly/core/bridge/database/contact_groups.dart'
+    as rust_contact_groups;
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/stories.dart' as stories;
+import 'package:twonly/core/database/app/contact_groups/table.dart';
 import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
@@ -25,6 +28,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
+import 'package:twonly/src/visual/components/contact_groups.comp.dart';
 import 'package:twonly/src/visual/components/contact_request_badge.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
@@ -96,6 +100,15 @@ class _ShareImageView extends State<ShareImageView> {
   final TextEditingController searchUserName = TextEditingController();
   late StreamSubscription<List<Group>> allGroupSub;
   late final StreamSubscription<int> _contactsCountSub;
+  late final StreamSubscription<Map<String, int>> _directContactsSub;
+  late final StreamSubscription<Map<int, List<ContactGroup>>> _userLabelsSub;
+  late final StreamSubscription<Map<String, List<ContactGroup>>>
+  _groupLabelsSub;
+
+  /// The contact of each direct chat, to find the labels of its chat.
+  Map<String, int> _directContactByGroup = {};
+  Map<int, List<ContactGroup>> _labelsByUser = {};
+  Map<String, List<ContactGroup>> _labelsByGroup = {};
 
   /// Accepted contacts. Null until the database answered.
   int? _contactCount;
@@ -187,6 +200,43 @@ class _ShareImageView extends State<ShareImageView> {
           if (mounted) setState(() => _contactCount = count);
         });
 
+    _directContactsSub =
+        watchRustDatabase(
+              (control) => rust_groups.watchChatListContacts(control: control),
+            )
+            .map((rows) => {for (final row in rows) row.groupId: row.userId})
+            .listen(
+              (contacts) {
+                if (mounted) setState(() => _directContactByGroup = contacts);
+              },
+            );
+    _userLabelsSub =
+        watchRustDatabase(
+              (control) => rust_contact_groups.watchContactGroupLabels(
+                forUsers: true,
+                control: control,
+              ),
+            )
+            .map((labels) => _groupLabels(labels, (member) => member.userId!))
+            .listen(
+              (labels) {
+                if (mounted) setState(() => _labelsByUser = labels);
+              },
+            );
+    _groupLabelsSub =
+        watchRustDatabase(
+              (control) => rust_contact_groups.watchContactGroupLabels(
+                forUsers: false,
+                control: control,
+              ),
+            )
+            .map((labels) => _groupLabels(labels, (member) => member.groupId!))
+            .listen(
+              (labels) {
+                if (mounted) setState(() => _labelsByGroup = labels);
+              },
+            );
+
     unawaited(initAsync());
     if (_storyPossible) {
       unawaited(_loadAvailability());
@@ -194,6 +244,29 @@ class _ShareImageView extends State<ShareImageView> {
         if (mounted && _hasStory) setState(() {});
       });
     }
+  }
+
+  static Map<K, List<ContactGroup>> _groupLabels<K>(
+    ContactGroupLabels labels,
+    K Function(ContactGroupMember member) keyOf,
+  ) {
+    final groups = {for (final group in labels.groups) group.id: group};
+    final result = <K, List<ContactGroup>>{};
+    for (final member in labels.members) {
+      final group = groups[member.contactGroupId];
+      if (group == null) continue;
+      result.putIfAbsent(keyOf(member), () => []).add(group);
+    }
+    return result;
+  }
+
+  /// Labels of a chat: those of the contact for direct chats, those of the
+  /// group itself otherwise.
+  List<ContactGroup> _labelsFor(Group group) {
+    if (!group.isDirectChat) return _labelsByGroup[group.groupId] ?? const [];
+    final userId = _directContactByGroup[group.groupId];
+    if (userId == null) return const [];
+    return _labelsByUser[userId] ?? const [];
   }
 
   Future<void> _loadAvailability() async {
@@ -235,6 +308,9 @@ class _ShareImageView extends State<ShareImageView> {
     _expiryTimer?.cancel();
     unawaited(allGroupSub.cancel());
     unawaited(_contactsCountSub.cancel());
+    unawaited(_directContactsSub.cancel());
+    unawaited(_userLabelsSub.cancel());
+    unawaited(_groupLabelsSub.cancel());
     searchUserName.dispose();
     super.dispose();
   }
@@ -565,6 +641,7 @@ class _ShareImageView extends State<ShareImageView> {
                     _otherUsers,
                     selectedGroupIds: widget.selectedGroupIds,
                     updateSelectedGroupIds: _updateSelectedGroupIdsInList,
+                    labelsFor: _labelsFor,
                   ),
               ],
             ],
@@ -649,11 +726,13 @@ class UserList extends StatelessWidget {
     this.groups, {
     required this.selectedGroupIds,
     required this.updateSelectedGroupIds,
+    this.labelsFor,
     super.key,
   });
   final void Function(String, bool) updateSelectedGroupIds;
   final List<Group> groups;
   final HashSet<String> selectedGroupIds;
+  final List<ContactGroup> Function(Group group)? labelsFor;
 
   @override
   Widget build(BuildContext context) {
@@ -662,6 +741,7 @@ class UserList extends StatelessWidget {
         childCount: groups.length,
         (context, i) {
           final group = groups[i];
+          final labels = labelsFor?.call(group) ?? const <ContactGroup>[];
           return ListTile(
             key: ValueKey(group.groupId),
             title: Row(
@@ -673,6 +753,9 @@ class UserList extends StatelessWidget {
                 ),
               ],
             ),
+            subtitle: labels.isEmpty
+                ? null
+                : ContactGroupBadges(contactGroups: labels),
             leading: AvatarIcon(
               group: group,
               fontSize: 15,
