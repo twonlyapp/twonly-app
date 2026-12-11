@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
@@ -67,16 +66,12 @@ class _PickerApi extends NativeTestApi {
 }
 
 void main() {
-  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Group group;
 
   setUpAll(() async {
     AppEnvironment.initTesting();
     await initializeNativeDatabase(api: _PickerApi());
-    binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('simform_audio_waveforms'),
-      (_) async => null,
-    );
   });
   tearDownAll(RustLib.dispose);
 

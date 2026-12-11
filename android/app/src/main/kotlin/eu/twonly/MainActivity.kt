@@ -118,6 +118,10 @@ class MainActivity : FlutterFragmentActivity() {
             flutterEngine.plugins.add(ErrorReportingChannel())
         }
 
+        if (!flutterEngine.plugins.has(eu.twonly.media.VoiceRecorderChannel::class.java)) {
+            flutterEngine.plugins.add(eu.twonly.media.VoiceRecorderChannel())
+        }
+
         if (!flutterEngine.plugins.has(eu.twonly.notifications.PlayServicesChannel::class.java)) {
             flutterEngine.plugins.add(eu.twonly.notifications.PlayServicesChannel())
         }

@@ -367,6 +367,13 @@ impl MediaFileService {
             tracing::warn!(media_id, %error, "could not create the story thumbnail");
         }
 
+        if media.media_type == "audio" {
+            if let Err(error) = self.audio_waveform(media_id).await {
+                // The chat extracts it again when it shows the message.
+                tracing::warn!(media_id, %error, "could not extract the voice message waveform");
+            }
+        }
+
         let is_widget = sqlx::query_scalar!(
             "SELECT is_widget_media FROM media_files WHERE media_id = ?",
             media_id
@@ -773,6 +780,9 @@ impl MediaFileService {
             base.join("stored").join(format!("{media_id}.{extension}")),
             base.join("stored")
                 .join(format!("{media_id}.thumbnail.webp")),
+            base.join("tmp").join(format!("{media_id}.waveform.bin")),
+            base.join("tmp").join(format!("{media_id}.waveform.partial")),
+            base.join("tmp").join(format!("{media_id}.levels.bin")),
         ]
     }
 
@@ -794,6 +804,62 @@ impl MediaFileService {
 
     pub(crate) fn thumbnail_path(&self, media_id: &str) -> PathBuf {
         self.media_path("stored", media_id, ".thumbnail", "webp")
+    }
+
+    /// The bars of a voice message, see [`crate::native::audio`].
+    pub(crate) fn waveform_path(&self, media_id: &str) -> PathBuf {
+        self.media_path("tmp", media_id, ".waveform", "bin")
+    }
+
+    /// Returns the waveform of a voice message, extracting it on first use.
+    /// `None` while the audio file is not on disk yet.
+    ///
+    /// Downloads extract it right away, so a message received in the
+    /// background can be played without waiting for the decoder. Sent and
+    /// older messages extract it here the first time a chat shows them.
+    pub(crate) async fn audio_waveform(&self, media_id: &str) -> Result<Option<Vec<u8>>> {
+        let path = self.waveform_path(media_id);
+
+        match std::fs::read(&path) {
+            Ok(waveform) if !waveform.is_empty() => return Ok(Some(waveform)),
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+
+        let source = self.temp_path(media_id, "audio");
+
+        if !source.exists() {
+            return Ok(None);
+        }
+
+        let scratch = self.media_path("tmp", media_id, ".levels", "bin");
+
+        let started = std::time::Instant::now();
+
+        let waveform = crate::database::lifecycle::spawn_blocking(move || {
+            crate::native::audio::extract_waveform(&source, &scratch)
+        })
+        .await
+        .map_err(|error| TwonlyError::Generic(error.to_string()))??;
+
+        // The download and an open chat may extract the same message at once;
+        // renaming keeps a reader from ever seeing half a file.
+        let partial = self.media_path("tmp", media_id, ".waveform", "partial");
+
+        Self::ensure_parent(&partial)?;
+
+        std::fs::write(&partial, &waveform)?;
+
+        std::fs::rename(&partial, &path)?;
+
+        tracing::info!(
+            media_id,
+            elapsed_ms = started.elapsed().as_millis() as u64,
+            "voice message waveform extracted"
+        );
+
+        Ok(Some(waveform))
     }
 
     pub(crate) fn original_path(&self, media_id: &str, media_type: &str) -> PathBuf {

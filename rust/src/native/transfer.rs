@@ -56,6 +56,8 @@ pub(crate) mod android {
 
     const VIDEO_CODEC_CLASS: &str = "eu/twonly/media/NativeVideoCodec";
 
+    const AUDIO_CODEC_CLASS: &str = "eu/twonly/media/NativeAudioCodec";
+
     const GALLERY_CLASS: &str = "eu/twonly/media/NativeGallery";
 
     const LOCATION_CLASS: &str = "eu/twonly/location/NativeLocation";
@@ -69,6 +71,8 @@ pub(crate) mod android {
     static MEDIA_CODEC: OnceLock<CachedClass> = OnceLock::new();
 
     static VIDEO_CODEC: OnceLock<CachedClass> = OnceLock::new();
+
+    static AUDIO_CODEC: OnceLock<CachedClass> = OnceLock::new();
 
     static GALLERY: OnceLock<CachedClass> = OnceLock::new();
 
@@ -100,6 +104,7 @@ pub(crate) mod android {
                 (PREPARE_CLASS, &PREPARE),
                 (MEDIA_CODEC_CLASS, &MEDIA_CODEC),
                 (VIDEO_CODEC_CLASS, &VIDEO_CODEC),
+                (AUDIO_CODEC_CLASS, &AUDIO_CODEC),
                 (GALLERY_CLASS, &GALLERY),
                 (LOCATION_CLASS, &LOCATION),
             ] {
@@ -154,6 +159,10 @@ pub(crate) mod android {
 
     pub(crate) fn video_codec_class() -> Result<&'static CachedClass> {
         cached_class(&VIDEO_CODEC, VIDEO_CODEC_CLASS)
+    }
+
+    pub(crate) fn audio_codec_class() -> Result<&'static CachedClass> {
+        cached_class(&AUDIO_CODEC, AUDIO_CODEC_CLASS)
     }
 
     pub(crate) fn gallery_class() -> Result<&'static CachedClass> {

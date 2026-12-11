@@ -883,6 +883,17 @@ impl RustApi {
             .await
     }
 
+    /// The bars of a voice message's waveform, 0 to 255 each. Extracted on
+    /// first use and kept next to the audio file; `None` while the audio file
+    /// is not downloaded yet.
+    pub async fn load_audio_waveform(media_id: String) -> Result<Option<Vec<u8>>> {
+        let ctx = Context::get_static()?;
+
+        crate::services::mediafiles::MediaFileService::new(ctx)
+            .audio_waveform(&media_id)
+            .await
+    }
+
     /// For media marked `ready` whose file the viewer could not find. Sends
     /// nothing while a request is already pending.
     pub async fn request_media_reupload(media_id: String) -> Result<()> {

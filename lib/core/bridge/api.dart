@@ -658,6 +658,14 @@ class RustApi {
     verificationData: verificationData,
   );
 
+  /// The bars of a voice message's waveform, 0 to 255 each. Extracted on
+  /// first use and kept next to the audio file; `None` while the audio file
+  /// is not downloaded yet.
+  static Future<Uint8List?> loadAudioWaveform({required String mediaId}) =>
+      RustLib.instance.api.crateBridgeApiRustApiLoadAudioWaveform(
+        mediaId: mediaId,
+      );
+
   static Future<FrbPlanBalance> loadPlanBalance() =>
       RustLib.instance.api.crateBridgeApiRustApiLoadPlanBalance();
 

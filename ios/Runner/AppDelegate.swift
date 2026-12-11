@@ -66,6 +66,7 @@ import flutter_sharing_intent
     NativeErrorReportingChannel.register(with: engineBridge.pluginRegistry)
     NativeBackupScheduleChannel.register(with: engineBridge.pluginRegistry)
     NativeAudioSessionChannel.register(with: engineBridge.pluginRegistry)
+    NativeVoiceRecorderChannel.register(with: engineBridge.pluginRegistry)
   }
 
   override func userNotificationCenter(
@@ -275,9 +276,9 @@ class NativeNotificationChannel {
   }
 }
 
-/// The audio_waveforms player keeps the default `.soloAmbient` category, which
-/// is muted by the silent switch. Dart switches to `.playback` right before a
-/// voice message starts, so merely showing one does not stop other apps' audio.
+/// Dart activates `.playback` right before a voice message starts, so it plays
+/// while the silent switch is on. Preparing a player does not activate the
+/// session, so merely showing a voice message does not stop other apps' audio.
 enum NativeAudioSessionChannel {
   static func register(with registry: FlutterPluginRegistry) {
     guard let registrar = registry.registrar(forPlugin: "TwonlyAudioSession") else {

@@ -1,7 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
-import 'package:audio_waveforms/audio_waveforms.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/locator.dart';
@@ -15,6 +16,7 @@ import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/common.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/friendly_message_time.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/message_send_state_icon.dart';
+import 'package:video_player/video_player.dart';
 
 class ChatAudioEntry extends StatefulWidget {
   const ChatAudioEntry({
@@ -123,6 +125,7 @@ class _ChatAudioEntryState extends State<ChatAudioEntry> {
                     ? (_hasTempFile
                           ? InChatAudioPlayer(
                               path: mediaService.tempPath.path,
+                              mediaId: mediaService.mediaFile.mediaId,
                               message: message,
                               foregroundColor: info.textColor,
                               trailing: messageTime,
@@ -144,6 +147,7 @@ class _ChatAudioEntryState extends State<ChatAudioEntry> {
 class InChatAudioPlayer extends StatefulWidget {
   const InChatAudioPlayer({
     required this.path,
+    required this.mediaId,
     required this.message,
     required this.foregroundColor,
     this.trailing,
@@ -151,6 +155,7 @@ class InChatAudioPlayer extends StatefulWidget {
   });
 
   final String path;
+  final String mediaId;
   final StoredMessage message;
   final Color foregroundColor;
 
@@ -168,31 +173,14 @@ class _InChatAudioPlayerState extends State<InChatAudioPlayer> {
   static const double _cursorHeight = 20;
   static const double _playSlotWidth = 34;
   static const List<double> _rates = [1, 1.5, 2, 0.5];
-  PlayerWaveStyle get _waveStyle => PlayerWaveStyle(
-    spacing: 4,
-    waveThickness: 2.5,
-    scaleFactor: 80,
-    showSeekLine: false,
-    fixedWaveColor: widget.foregroundColor.withValues(alpha: 0.45),
-    liveWaveColor: widget.foregroundColor,
-    backgroundColor: widget.foregroundColor.withAlpha(0),
-  );
 
   AudioPlayback? _playback;
-  final List<StreamSubscription<dynamic>> _subscriptions = [];
 
   /// Width available for the waveform next to the play button and the time.
   double _waveWidth = _maxWaveWidth;
 
-  int _position = 0;
-  int _duration = 0;
-  bool _isPlaying = false;
-
-  /// The cursor is only shown once the message was started.
-  bool get _showCursor => _isPlaying || _position > 0;
-
-  double get _progress =>
-      _duration <= 0 ? 0 : (_position / _duration).clamp(0.0, 1.0);
+  /// Where a drag over the waveform points, while the user is dragging.
+  double? _dragProgress;
 
   @override
   void didChangeDependencies() {
@@ -209,67 +197,20 @@ class _InChatAudioPlayerState extends State<InChatAudioPlayer> {
     // be interrupted by that.
     final playback = AudioPlaybackService.instance.attach(
       widget.path,
-      noOfSamples: _waveStyle.getSamplesForWidth(_waveWidth) - 1,
+      mediaId: widget.mediaId,
     );
     _playback = playback;
-    _isPlaying = playback.isPlaying;
-    _duration = playback.controller.maxDuration;
-
-    _subscriptions.add(
-      playback.controller.onPlayerStateChanged.listen((state) {
-        if (!mounted) return;
-        setState(() => _isPlaying = state == PlayerState.playing);
-      }),
-    );
-    _subscriptions.add(
-      playback.controller.onCurrentDurationChanged.listen((duration) {
-        if (!mounted) return;
-        setState(() => _position = duration);
-      }),
-    );
-    _subscriptions.add(
-      playback.controller.onCompletion.listen((_) {
-        if (!mounted) return;
-        setState(() {
-          _isPlaying = false;
-          _position = 0;
-        });
-        unawaited(
-          playback.controller.seekTo(0).then((_) {
-            // A last duration update may still arrive after the completion.
-            if (mounted) setState(() => _position = 0);
-          }),
-        );
-      }),
-    );
-
-    unawaited(_restoreState(playback));
+    unawaited(_showWaveformWhenLoaded(playback));
   }
 
-  /// Restores duration and position, which are already known when the player
-  /// was prepared by a previous instance of this widget.
-  Future<void> _restoreState(AudioPlayback playback) async {
-    await playback.ready;
-    if (!mounted) return;
-    final position = await playback.controller.getDuration(
-      DurationType.current,
-    );
-    if (!mounted) return;
-    final started =
-        playback.isPlaying ||
-        playback.controller.playerState == PlayerState.paused;
-    setState(() {
-      _duration = playback.controller.maxDuration;
-      _position = started && position > 0 ? position : 0;
-      _isPlaying = playback.isPlaying;
-    });
+  Future<void> _showWaveformWhenLoaded(AudioPlayback playback) async {
+    if (playback.waveform != null) return;
+    await playback.waveformLoaded;
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    for (final subscription in _subscriptions) {
-      unawaited(subscription.cancel());
-    }
     final playback = _playback;
     if (playback != null) AudioPlaybackService.instance.detach(playback);
     super.dispose();
@@ -287,10 +228,11 @@ class _InChatAudioPlayerState extends State<InChatAudioPlayer> {
     final playback = _playback;
     if (playback == null) return;
     if (playback.isPlaying) {
-      await playback.controller.pausePlayer();
+      await playback.controller.pause();
       return;
     }
-    await playback.ready;
+    // Only the player has to be ready, not the waveform.
+    await playback.prepared;
     if (!mounted) return;
     await AudioPlaybackService.instance.play(playback);
     if (widget.message.senderId != null && widget.message.openedAt == null) {
@@ -298,10 +240,50 @@ class _InChatAudioPlayerState extends State<InChatAudioPlayer> {
     }
   }
 
+  double _progressAt(double dx) => (dx / _waveWidth).clamp(0.0, 1.0);
+
+  Future<void> _seekTo(double progress) async {
+    final playback = _playback;
+    if (playback == null) return;
+    await playback.prepared;
+    final duration = playback.controller.value.duration;
+    await playback.controller.seekTo(duration * progress);
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    setState(() => _dragProgress = _progressAt(details.localPosition.dx));
+  }
+
+  void _onDragEnd() {
+    final progress = _dragProgress;
+    if (progress == null) return;
+    unawaited(
+      _seekTo(progress).whenComplete(() {
+        if (mounted) setState(() => _dragProgress = null);
+      }),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final remaining = _duration <= 0 ? 0 : _duration - _position;
     final playback = _playback;
+    if (playback == null) return const SizedBox.shrink();
+    return ValueListenableBuilder<VideoPlayerValue>(
+      valueListenable: playback.controller,
+      builder: (context, value, _) => _buildPlayer(playback, value),
+    );
+  }
+
+  Widget _buildPlayer(AudioPlayback playback, VideoPlayerValue value) {
+    final duration = value.duration.inMilliseconds;
+    // A finished message waits at its end; it starts over from the beginning.
+    final position = value.isCompleted ? 0 : value.position.inMilliseconds;
+    final progress =
+        _dragProgress ??
+        (duration <= 0 ? 0.0 : (position / duration).clamp(0.0, 1.0));
+    // The cursor is only shown once the message was started.
+    final showCursor = value.isPlaying || position > 0 || _dragProgress != null;
+    final remaining = (duration * (1 - progress)).round();
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -316,7 +298,7 @@ class _InChatAudioPlayerState extends State<InChatAudioPlayer> {
                 child: ColoredBox(
                   color: Colors.transparent,
                   child: FaIcon(
-                    _isPlaying
+                    value.isPlaying
                         ? FontAwesomeIcons.solidCirclePause
                         : FontAwesomeIcons.solidCirclePlay,
                     size: 28,
@@ -326,47 +308,57 @@ class _InChatAudioPlayerState extends State<InChatAudioPlayer> {
               ),
             ),
             const SizedBox(width: 10),
-            SizedBox(
-              width: _waveWidth,
-              height: _waveHeight,
-              child: Stack(
-                children: [
-                  if (playback != null)
-                    AudioFileWaveforms(
-                      // Rebuilds the waveform once the extraction finished so
-                      // the complete waveform appears at once.
-                      key: ValueKey(playback.waveformData.isNotEmpty),
-                      playerController: playback.controller,
-                      waveformData: playback.waveformData,
-                      playerWaveStyle: _waveStyle,
-                      // The whole waveform stays in place, only the already
-                      // played part changes its color.
-                      waveformType: WaveformType.fitWidth,
-                      // Show the waveform right away instead of growing it in
-                      // wave by wave while it is extracted.
-                      continuousWaveform: false,
-                      animationDuration: Duration.zero,
-                      size: Size(_waveWidth, _waveHeight),
-                    ),
-                  if (_showCursor)
-                    Positioned(
-                      top: (_waveHeight - _cursorHeight) / 2,
-                      height: _cursorHeight,
-                      left: (_progress * (_waveWidth - _cursorWidth)).clamp(
-                        0.0,
-                        _waveWidth - _cursorWidth,
-                      ),
-                      child: IgnorePointer(
-                        child: Container(
-                          width: _cursorWidth,
-                          decoration: BoxDecoration(
-                            color: widget.foregroundColor,
-                            borderRadius: BorderRadius.circular(2),
+            GestureDetector(
+              onTapUp: (details) =>
+                  unawaited(_seekTo(_progressAt(details.localPosition.dx))),
+              onHorizontalDragStart: (details) => setState(
+                () => _dragProgress = _progressAt(details.localPosition.dx),
+              ),
+              onHorizontalDragUpdate: _onDragUpdate,
+              onHorizontalDragEnd: (_) => _onDragEnd(),
+              onHorizontalDragCancel: () =>
+                  setState(() => _dragProgress = null),
+              child: SizedBox(
+                width: _waveWidth,
+                height: _waveHeight,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: _WaveformPainter(
+                            waveform: playback.waveform,
+                            // The whole waveform stays in place, only the
+                            // already played part changes its color.
+                            progress: showCursor ? progress : 0,
+                            color: widget.foregroundColor.withValues(
+                              alpha: 0.45,
+                            ),
+                            playedColor: widget.foregroundColor,
                           ),
                         ),
                       ),
                     ),
-                ],
+                    if (showCursor)
+                      Positioned(
+                        top: (_waveHeight - _cursorHeight) / 2,
+                        height: _cursorHeight,
+                        left: (progress * (_waveWidth - _cursorWidth)).clamp(
+                          0.0,
+                          _waveWidth - _cursorWidth,
+                        ),
+                        child: IgnorePointer(
+                          child: Container(
+                            width: _cursorWidth,
+                            decoration: BoxDecoration(
+                              color: widget.foregroundColor,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -378,7 +370,7 @@ class _InChatAudioPlayerState extends State<InChatAudioPlayer> {
               SizedBox(
                 width: _playSlotWidth,
                 child: Text(
-                  formatMsToMinSec(remaining),
+                  formatMsToMinSec(duration <= 0 ? 0 : remaining),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: widget.foregroundColor,
@@ -391,7 +383,7 @@ class _InChatAudioPlayerState extends State<InChatAudioPlayer> {
                 width: _waveWidth,
                 child: Row(
                   children: [
-                    if (_isPlaying && playback != null)
+                    if (value.isPlaying)
                       MyButton(
                         variant: MyButtonVariant.secondaryTiny,
                         onPressed: () => unawaited(_cycleRate()),
@@ -426,6 +418,74 @@ class _InChatAudioPlayerState extends State<InChatAudioPlayer> {
       await NativeNotificationService.cancelNotifications(messageIds);
     }
   }
+}
+
+/// Draws the waveform as rounded bars. Until Rust delivered it, every bar is
+/// a dot, so the bubble keeps its size.
+class _WaveformPainter extends CustomPainter {
+  _WaveformPainter({
+    required this.waveform,
+    required this.progress,
+    required this.color,
+    required this.playedColor,
+  });
+
+  static const double _barWidth = 2.5;
+
+  /// Distance from the start of one bar to the start of the next.
+  static const double _barPitch = 4;
+
+  final Uint8List? waveform;
+  final double progress;
+  final Color color;
+  final Color playedColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bars = math.max(
+      1,
+      ((size.width - _barWidth) / _barPitch).floor() + 1,
+    );
+    Paint paint(Color color) => Paint()
+      ..color = color
+      ..strokeWidth = _barWidth
+      ..strokeCap = StrokeCap.round;
+    final played = paint(playedColor);
+    final unplayed = paint(color);
+    final center = size.height / 2;
+    // The round caps add half a bar width at either end.
+    final maxHeight = size.height - _barWidth;
+    final playedUntil = progress * size.width;
+    for (var bar = 0; bar < bars; bar++) {
+      final height = _level(bar, bars) * maxHeight;
+      final x = bar * _barPitch + _barWidth / 2;
+      canvas.drawLine(
+        Offset(x, center - height / 2),
+        Offset(x, center + height / 2),
+        x <= playedUntil ? played : unplayed,
+      );
+    }
+  }
+
+  /// The loudest stored point the bar covers, from 0 to 1.
+  double _level(int bar, int bars) {
+    final data = waveform;
+    if (data == null || data.isEmpty) return 0;
+    final start = math.min(bar * data.length ~/ bars, data.length - 1);
+    final end = math.max(start + 1, (bar + 1) * data.length ~/ bars);
+    var peak = 0;
+    for (var i = start; i < math.min(end, data.length); i++) {
+      peak = math.max(peak, data[i]);
+    }
+    return peak / 255;
+  }
+
+  @override
+  bool shouldRepaint(_WaveformPainter oldDelegate) =>
+      oldDelegate.waveform != waveform ||
+      oldDelegate.progress != progress ||
+      oldDelegate.color != color ||
+      oldDelegate.playedColor != playedColor;
 }
 
 String formatMsToMinSec(int milliseconds) {

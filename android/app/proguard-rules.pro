@@ -35,6 +35,9 @@
     public static boolean render(java.lang.String, java.lang.String, java.lang.String, boolean, long, long, java.lang.String);
     public static boolean extractFrame(java.lang.String, java.lang.String);
 }
+-keep,allowoptimization class eu.twonly.media.NativeAudioCodec {
+    public static boolean extractLevels(java.lang.String, java.lang.String);
+}
 -keep,allowoptimization class eu.twonly.media.NativeGallery {
     public static boolean save(java.lang.String, boolean, java.lang.String, long, boolean, double, double, double);
 }

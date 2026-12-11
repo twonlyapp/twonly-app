@@ -82,7 +82,6 @@ dependencies:
   flutter_rust_bridge: 2.13.0
 
 ## --- Start Managed Dependencies --- 
-  audio_waveforms: ^2.0.2
   avatar_maker: ^1.5.0
   camera_avfoundation: ^0.10.3
   exif: ^3.3.0
@@ -117,8 +116,6 @@ dependency_overrides:
       ref: fix/lStar-not-found-error
 
 ## --- Start Managed Dependency Overrides --- 
-  audio_waveforms:
-    path: ./dependencies/audio_waveforms
   avatar_maker:
     path: ./dependencies/avatar_maker
   camera_avfoundation:
