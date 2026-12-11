@@ -68,37 +68,65 @@ class _ContactGroupShortcutRowState extends State<ContactGroupShortcutRow> {
 
   Future<void> _loadTargets() async {
     final generation = ++_targetsGeneration;
-    final targets = {
-      for (final contactGroup in _contactGroups)
-        contactGroup.id: await _resolveTargets(contactGroup),
-    };
+    final contactGroups = _contactGroups;
+    // The direct chats are looked up once for every shortcut, instead of
+    // one query after the other for each of their members.
+    final directChats = await _directChats();
+    final resolved = await Future.wait(
+      contactGroups.map(
+        (contactGroup) => _resolveTargets(contactGroup, directChats),
+      ),
+    );
     if (!mounted || generation != _targetsGeneration) return;
-    setState(() => _targets = targets);
+    setState(
+      () => _targets = {
+        for (var i = 0; i < contactGroups.length; i++)
+          contactGroups[i].id: resolved[i],
+      },
+    );
   }
 
-  Future<Set<String>> _resolveTargets(ContactGroup contactGroup) async {
+  /// The direct chat of each contact, from two queries for all of them.
+  Future<Map<int, String>> _directChats() async {
+    final session = currentDatabaseSession();
+    final (directGroups, members) = await (
+      rust_groups.listGroups(
+        input: const db_groups.GroupQuery(
+          filter: db_groups.GroupFilter.direct,
+        ),
+        transaction: session,
+      ),
+      rust_groups.listGroupMembers(
+        input: const db_groups.GroupMembersQuery(activeOnly: false),
+        transaction: session,
+      ),
+    ).wait;
+    final directGroupIds = {for (final group in directGroups) group.groupId};
+    final directChats = <int, String>{};
+    for (final member in members) {
+      if (directGroupIds.contains(member.groupId)) {
+        directChats.putIfAbsent(member.contactId, () => member.groupId);
+      }
+    }
+    return directChats;
+  }
+
+  Future<Set<String>> _resolveTargets(
+    ContactGroup contactGroup, [
+    Map<int, String>? directChats,
+  ]) async {
     final members = await rust_contact_groups.getContactGroupMembers(
       id: contactGroup.id,
       transaction: currentDatabaseSession(),
     );
-    final targetGroupIds = <String>{};
-    for (final member in members) {
-      if (member.groupId != null) {
-        targetGroupIds.add(member.groupId!);
-      } else if (member.userId != null) {
-        final directChat = await rust_groups
-            .listGroups(
-              input: db_groups.GroupQuery(
-                filter: db_groups.GroupFilter.directContact,
-                contactId: member.userId,
-              ),
-              transaction: currentDatabaseSession(),
-            )
-            .then((rows) => rows.isEmpty ? null : rows.single);
-        if (directChat != null) targetGroupIds.add(directChat.groupId);
-      }
-    }
-    return targetGroupIds;
+    final chats = directChats ?? await _directChats();
+    return {
+      for (final member in members)
+        if (member.groupId != null)
+          member.groupId!
+        else if (member.userId != null && chats[member.userId] != null)
+          chats[member.userId]!,
+    };
   }
 
   /// A shortcut is on while every chat it stands for is selected, however

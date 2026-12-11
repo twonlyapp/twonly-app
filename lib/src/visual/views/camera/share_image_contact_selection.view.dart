@@ -100,13 +100,16 @@ class _ShareImageView extends State<ShareImageView> {
   final TextEditingController searchUserName = TextEditingController();
   late StreamSubscription<List<Group>> allGroupSub;
   late final StreamSubscription<int> _contactsCountSub;
-  late final StreamSubscription<Map<String, int>> _directContactsSub;
+  late final StreamSubscription<Map<String, List<ChatListContact>>>
+  _chatContactsSub;
   late final StreamSubscription<Map<int, List<ContactGroup>>> _userLabelsSub;
   late final StreamSubscription<Map<String, List<ContactGroup>>>
   _groupLabelsSub;
 
-  /// The contact of each direct chat, to find the labels of its chat.
-  Map<String, int> _directContactByGroup = {};
+  /// The members of every chat, from one watch for the whole screen. Rows
+  /// draw their avatars from it instead of each watching its own members,
+  /// and direct chats find the labels of their contact through it.
+  Map<String, List<ChatListContact>> _contactsByGroup = {};
   Map<int, List<ContactGroup>> _labelsByUser = {};
   Map<String, List<ContactGroup>> _labelsByGroup = {};
 
@@ -200,14 +203,20 @@ class _ShareImageView extends State<ShareImageView> {
           if (mounted) setState(() => _contactCount = count);
         });
 
-    _directContactsSub =
+    _chatContactsSub =
         watchRustDatabase(
               (control) => rust_groups.watchChatListContacts(control: control),
             )
-            .map((rows) => {for (final row in rows) row.groupId: row.userId})
+            .map((rows) {
+              final byGroup = <String, List<ChatListContact>>{};
+              for (final row in rows) {
+                byGroup.putIfAbsent(row.groupId, () => []).add(row);
+              }
+              return byGroup;
+            })
             .listen(
               (contacts) {
-                if (mounted) setState(() => _directContactByGroup = contacts);
+                if (mounted) setState(() => _contactsByGroup = contacts);
               },
             );
     _userLabelsSub =
@@ -264,10 +273,16 @@ class _ShareImageView extends State<ShareImageView> {
   /// group itself otherwise.
   List<ContactGroup> _labelsFor(Group group) {
     if (!group.isDirectChat) return _labelsByGroup[group.groupId] ?? const [];
-    final userId = _directContactByGroup[group.groupId];
-    if (userId == null) return const [];
-    return _labelsByUser[userId] ?? const [];
+    final contacts = _contactsByGroup[group.groupId];
+    if (contacts == null || contacts.isEmpty) return const [];
+    return _labelsByUser[contacts.first.userId] ?? const [];
   }
+
+  List<ChatListContact> _contactsFor(Group group) =>
+      _contactsByGroup[group.groupId] ?? const [];
+
+  FlameState _flameFor(Group group) =>
+      _flameStates[group.groupId] ?? emptyFlameState;
 
   Future<void> _loadAvailability() async {
     var availability = const StoryAvailability.duration();
@@ -308,7 +323,7 @@ class _ShareImageView extends State<ShareImageView> {
     _expiryTimer?.cancel();
     unawaited(allGroupSub.cancel());
     unawaited(_contactsCountSub.cancel());
-    unawaited(_directContactsSub.cancel());
+    unawaited(_chatContactsSub.cancel());
     unawaited(_userLabelsSub.cancel());
     unawaited(_groupLabelsSub.cancel());
     searchUserName.dispose();
@@ -581,6 +596,8 @@ class _ShareImageView extends State<ShareImageView> {
                         selectedGroupIds: widget.selectedGroupIds,
                         updateSelectedGroupIds: updateSelectedGroupIds,
                         title: context.lang.shareImagePinnedContacts,
+                        contactsFor: _contactsFor,
+                        flameFor: _flameFor,
                         showSelectAll: !widget.sendToWidget,
                       ),
                       if (_pinnedContacts.isNotEmpty)
@@ -590,6 +607,8 @@ class _ShareImageView extends State<ShareImageView> {
                         selectedGroupIds: widget.selectedGroupIds,
                         updateSelectedGroupIds: updateSelectedGroupIds,
                         title: context.lang.shareImageBestFriends,
+                        contactsFor: _contactsFor,
+                        flameFor: _flameFor,
                         showSelectAll: !widget.sendToWidget,
                       ),
                       if (_bestFriends.isNotEmpty) const SizedBox(height: 10),
@@ -642,6 +661,9 @@ class _ShareImageView extends State<ShareImageView> {
                     selectedGroupIds: widget.selectedGroupIds,
                     updateSelectedGroupIds: _updateSelectedGroupIdsInList,
                     labelsFor: _labelsFor,
+                    contactsFor: _contactsFor,
+                    flameFor: _flameFor,
+                    animateFlames: false,
                   ),
               ],
             ],
@@ -727,12 +749,21 @@ class UserList extends StatelessWidget {
     required this.selectedGroupIds,
     required this.updateSelectedGroupIds,
     this.labelsFor,
+    this.contactsFor,
+    this.flameFor,
+    this.animateFlames = true,
     super.key,
   });
   final void Function(String, bool) updateSelectedGroupIds;
   final List<Group> groups;
   final HashSet<String> selectedGroupIds;
   final List<ContactGroup> Function(Group group)? labelsFor;
+
+  /// Members and flames from the parent spare each row its own native
+  /// watches, which made opening the list with many chats stutter.
+  final List<ChatListContact> Function(Group group)? contactsFor;
+  final FlameState Function(Group group)? flameFor;
+  final bool animateFlames;
 
   @override
   Widget build(BuildContext context) {
@@ -749,7 +780,9 @@ class UserList extends StatelessWidget {
                 Text(substringBy(group.groupName, 12)),
                 FlameCounterWidget(
                   groupId: group.groupId,
+                  state: flameFor?.call(group),
                   prefix: true,
+                  animate: animateFlames,
                 ),
               ],
             ),
@@ -757,7 +790,8 @@ class UserList extends StatelessWidget {
                 ? null
                 : ContactGroupBadges(contactGroups: labels),
             leading: AvatarIcon(
-              group: group,
+              group: contactsFor == null ? group : null,
+              chatContacts: contactsFor?.call(group),
               fontSize: 15,
             ),
             trailing: Checkbox.adaptive(

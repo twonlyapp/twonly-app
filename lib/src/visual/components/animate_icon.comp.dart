@@ -42,9 +42,13 @@ class EmojiAnimationComp extends StatelessWidget {
     super.key,
     this.repeat = true,
     this.renderCache = RenderCache.drawingCommands,
+    this.stillAt,
   });
   final String emoji;
   final bool repeat;
+
+  /// Shows only this point of the animation, from 0 to 1, without a ticker.
+  final double? stillAt;
 
   /// [RenderCache.raster] suits icons that always stay small, such as the
   /// flames in list rows: each frame becomes a tiny image instead of a vector
@@ -270,6 +274,7 @@ class EmojiAnimationComp extends StatelessWidget {
         'assets/animated_icons/${animatedIcons[emoji]}',
         repeat: repeat,
         renderCache: renderCache,
+        controller: stillAt == null ? null : AlwaysStoppedAnimation(stillAt!),
         // The first use of each animation unpacks and parses it. A chat full
         // of reactions did that for every emoji on the UI isolate while it
         // opened; the parsed composition is cached either way.

@@ -18,6 +18,7 @@ class FlameCounterWidget extends StatefulWidget {
     this.group,
     this.state,
     this.prefix = false,
+    this.animate = true,
     super.key,
   });
   final String? groupId;
@@ -27,6 +28,11 @@ class FlameCounterWidget extends StatefulWidget {
   /// A parent snapshot avoids one native watch for each chat-list row.
   final FlameState? state;
   final bool prefix;
+
+  /// A still icon, for screens that show many at once: every running
+  /// animation redraws the whole screen on each frame, which made the share
+  /// list stutter with many streaks.
+  final bool animate;
 
   @override
   State<FlameCounterWidget> createState() => _FlameCounterWidgetState();
@@ -171,17 +177,20 @@ class _FlameCounterWidgetState extends State<FlameCounterWidget>
               ? EmojiAnimationComp(
                   emoji: flameEmoji,
                   renderCache: RenderCache.raster,
+                  stillAt: widget.animate ? null : 0,
                 )
               // An icon without an animation renders as large text.
               : FittedBox(child: EmojiAnimationComp(emoji: flameEmoji)),
         ),
         if (state.isExpiring)
-          const SizedBox(
+          SizedBox(
             height: 11,
             child: EmojiAnimationComp(
               emoji: '⌛',
               repeat: false,
               renderCache: RenderCache.raster,
+              // Where the animation would come to rest.
+              stillAt: widget.animate ? null : 1,
             ),
           ),
       ],

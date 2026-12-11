@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'package:flutter/material.dart';
+import 'package:twonly/core/bridge.dart' show FlameState;
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/misc.dart';
@@ -15,6 +16,8 @@ class BestFriendsSelector extends StatelessWidget {
     required this.updateSelectedGroupIds,
     required this.title,
     required this.showSelectAll,
+    this.contactsFor,
+    this.flameFor,
     super.key,
   });
   final List<Group> groups;
@@ -22,6 +25,8 @@ class BestFriendsSelector extends StatelessWidget {
   final void Function(String, bool) updateSelectedGroupIds;
   final String title;
   final bool showSelectAll;
+  final List<ChatListContact> Function(Group group)? contactsFor;
+  final FlameState Function(Group group)? flameFor;
 
   @override
   Widget build(BuildContext context) {
@@ -77,23 +82,29 @@ class BestFriendsSelector extends StatelessWidget {
                 children: [
                   Expanded(
                     child: UserCheckbox(
-                      key: ValueKey(groups[firstUserIndex]),
+                      key: ValueKey(groups[firstUserIndex].groupId),
                       isChecked: selectedGroupIds.contains(
                         groups[firstUserIndex].groupId,
                       ),
                       group: groups[firstUserIndex],
                       onChanged: updateSelectedGroupIds,
+                      chatContacts: contactsFor?.call(groups[firstUserIndex]),
+                      flameState: flameFor?.call(groups[firstUserIndex]),
                     ),
                   ),
                   if (secondUserIndex < groups.length)
                     Expanded(
                       child: UserCheckbox(
-                        key: ValueKey(groups[secondUserIndex]),
+                        key: ValueKey(groups[secondUserIndex].groupId),
                         isChecked: selectedGroupIds.contains(
                           groups[secondUserIndex].groupId,
                         ),
                         group: groups[secondUserIndex],
                         onChanged: updateSelectedGroupIds,
+                        chatContacts: contactsFor?.call(
+                          groups[secondUserIndex],
+                        ),
+                        flameState: flameFor?.call(groups[secondUserIndex]),
                       ),
                     )
                   else
@@ -115,11 +126,18 @@ class UserCheckbox extends StatelessWidget {
     required this.group,
     required this.onChanged,
     required this.isChecked,
+    this.chatContacts,
+    this.flameState,
     super.key,
   });
   final Group group;
   final void Function(String, bool) onChanged;
   final bool isChecked;
+
+  /// From the parent's watches; without them the avatar and the flame each
+  /// watch the database for this one chat.
+  final List<ChatListContact>? chatContacts;
+  final FlameState? flameState;
 
   @override
   Widget build(BuildContext context) {
@@ -146,7 +164,8 @@ class UserCheckbox extends StatelessWidget {
           child: Row(
             children: [
               AvatarIcon(
-                group: group,
+                group: chatContacts == null ? group : null,
+                chatContacts: chatContacts,
                 fontSize: 12,
               ),
               const SizedBox(width: 8),
@@ -161,7 +180,12 @@ class UserCheckbox extends StatelessWidget {
                       ),
                     ],
                   ),
-                  FlameCounterWidget(groupId: group.groupId),
+                  FlameCounterWidget(
+                    groupId: group.groupId,
+                    state: flameState,
+                    // Pinned and best friends are many streaks at once.
+                    animate: false,
+                  ),
                 ],
               ),
               Expanded(child: Container()),
