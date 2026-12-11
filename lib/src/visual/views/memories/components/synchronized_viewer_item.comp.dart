@@ -17,12 +17,16 @@ class SynchronizedViewerItemComp extends StatefulWidget {
     required this.item,
     required this.currentlyViewedMediaIdNotifier,
     required this.onZoomChanged,
+    required this.onTap,
     super.key,
   });
 
   final MemoryItem item;
   final ValueNotifier<String> currentlyViewedMediaIdNotifier;
   final ValueChanged<bool> onZoomChanged;
+
+  /// Called for single taps on a photo, which handles double taps itself.
+  final VoidCallback onTap;
 
   @override
   State<SynchronizedViewerItemComp> createState() =>
@@ -139,6 +143,7 @@ class _SynchronizedViewerItemCompState
               ),
         errorBuilder: _brokenImage,
         onZoomChanged: widget.onZoomChanged,
+        onTap: widget.onTap,
       );
     }
 

@@ -488,6 +488,8 @@ class _SynchronizedImageViewerScreenState
 
                 Stack(
                   children: [
+                    // A photo catches its own taps, to zoom on a double tap
+                    // without the single tap toggling the controls as well.
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: _toggleControls,
@@ -515,6 +517,7 @@ class _SynchronizedImageViewerScreenState
                             item: widget.galleryItems[index],
                             currentlyViewedMediaIdNotifier:
                                 _currentlyViewedMediaIdNotifier,
+                            onTap: _toggleControls,
                             onZoomChanged: (zoomed) {
                               if (_isZoomed != zoomed) {
                                 setState(() {

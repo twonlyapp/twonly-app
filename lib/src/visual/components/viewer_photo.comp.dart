@@ -7,9 +7,10 @@ import 'package:twonly/src/visual/helpers/viewer_image.dart';
 
 /// A full screen image, decoded at screen size, that zooms with two fingers.
 ///
-/// It reacts to no taps, so a tap reaches the viewer around it at once: a
-/// double tap gesture here would hold every single tap back until the double
-/// tap timeout ran out.
+/// Without [onTap] it reacts to no taps, so a tap reaches the viewer around
+/// it at once. With [onTap], a double tap zooms in at the tapped point or
+/// back out, and [onTap] gets only the single taps: these are held back until
+/// the double tap timeout ran out, so a double tap never counts as one too.
 ///
 /// Until that decode is ready, [placeholder] fills the screen, for example
 /// the thumbnail the opening transition flew in with, so there is never an
@@ -21,6 +22,7 @@ class ViewerPhotoComp extends StatefulWidget {
     required this.errorBuilder,
     this.placeholder,
     this.onZoomChanged,
+    this.onTap,
     this.maxScale = 5,
     super.key,
   });
@@ -30,6 +32,9 @@ class ViewerPhotoComp extends StatefulWidget {
   final WidgetBuilder errorBuilder;
   final ValueChanged<bool>? onZoomChanged;
 
+  /// Turns on double tap to zoom and is called for single taps.
+  final VoidCallback? onTap;
+
   /// How far the user can zoom in, relative to the image fitting the screen.
   final double maxScale;
 
@@ -37,7 +42,10 @@ class ViewerPhotoComp extends StatefulWidget {
   State<ViewerPhotoComp> createState() => _ViewerPhotoCompState();
 }
 
-class _ViewerPhotoCompState extends State<ViewerPhotoComp> {
+class _ViewerPhotoCompState extends State<ViewerPhotoComp>
+    with SingleTickerProviderStateMixin {
+  /// How far a double tap zooms in.
+  static const double _doubleTapScale = 2.5;
   ImageStream? _stream;
   ImageStreamListener? _listener;
   Size? _imageSize;
@@ -45,6 +53,12 @@ class _ViewerPhotoCompState extends State<ViewerPhotoComp> {
   bool _showDetail = false;
   bool _zoomed = false;
   final _transformation = TransformationController();
+  late final AnimationController _zoomAnimation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+  )..addListener(_onZoomAnimationTick);
+  Animation<Matrix4>? _zoomTween;
+  Offset _doubleTapPosition = Offset.zero;
 
   @override
   void initState() {
@@ -65,6 +79,7 @@ class _ViewerPhotoCompState extends State<ViewerPhotoComp> {
       // The listener stays quiet: the parent resets its own state with a new
       // file and must not be told during this build.
       _zoomed = false;
+      _zoomAnimation.stop();
       _transformation.value = Matrix4.identity();
       _resolve();
     }
@@ -72,6 +87,7 @@ class _ViewerPhotoCompState extends State<ViewerPhotoComp> {
 
   @override
   void dispose() {
+    _zoomAnimation.dispose();
     _transformation.dispose();
     _stopListening();
     _dropDetail(widget.file);
@@ -133,6 +149,32 @@ class _ViewerPhotoCompState extends State<ViewerPhotoComp> {
     widget.onZoomChanged?.call(zoomed);
   }
 
+  void _onZoomAnimationTick() {
+    final tween = _zoomTween;
+    if (tween != null) _transformation.value = tween.value;
+  }
+
+  void _onDoubleTap() {
+    final Matrix4 target;
+    if (_zoomed) {
+      target = Matrix4.identity();
+    } else {
+      // Keeps the tapped point under the finger.
+      final position = _doubleTapPosition;
+      target = Matrix4.diagonal3Values(_doubleTapScale, _doubleTapScale, 1)
+        ..setTranslationRaw(
+          -position.dx * (_doubleTapScale - 1),
+          -position.dy * (_doubleTapScale - 1),
+          0,
+        );
+    }
+    _zoomTween = Matrix4Tween(begin: _transformation.value, end: target)
+        .animate(
+          CurvedAnimation(parent: _zoomAnimation, curve: Curves.easeOutCubic),
+        );
+    _zoomAnimation.forward(from: 0);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_failed) return widget.errorBuilder(context);
@@ -140,12 +182,14 @@ class _ViewerPhotoCompState extends State<ViewerPhotoComp> {
     if (imageSize == null) {
       return SizedBox.expand(child: widget.placeholder);
     }
-    return InteractiveViewer(
+    final viewer = InteractiveViewer(
       transformationController: _transformation,
       maxScale: widget.maxScale,
       // Unzoomed, one finger drags belong to the viewer around it, such as
       // swiping to the next memory. Zoomed in, they move the image.
       panEnabled: _zoomed,
+      // A pinch takes over from a running double tap zoom.
+      onInteractionStart: (_) => _zoomAnimation.stop(),
       child: SizedBox.expand(
         child: Image(
           image: _showDetail
@@ -157,6 +201,15 @@ class _ViewerPhotoCompState extends State<ViewerPhotoComp> {
           errorBuilder: (context, _, _) => widget.errorBuilder(context),
         ),
       ),
+    );
+    final onTap = widget.onTap;
+    if (onTap == null) return viewer;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      onDoubleTapDown: (details) => _doubleTapPosition = details.localPosition,
+      onDoubleTap: _onDoubleTap,
+      child: viewer,
     );
   }
 }
