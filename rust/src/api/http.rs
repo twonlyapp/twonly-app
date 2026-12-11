@@ -1,7 +1,20 @@
 //! Shared HTTP TLS configuration. Keep the bundled WebPKI roots and ring
 //! provider used before reqwest 0.13, including on Android background threads.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Once, OnceLock};
+
+/// Makes ring the process-wide rustls provider. stream-tungstenite enables
+/// rustls' default features, which compile in aws-lc-rs next to ring; with two
+/// providers, `rustls::ClientConfig::builder()` (used by tokio-tungstenite for
+/// the WebSocket) panics unless one is installed. Call before any WebSocket
+/// connects. Safe to call repeatedly and from any runtime.
+pub(crate) fn install_crypto_provider() {
+    static INSTALL: Once = Once::new();
+    INSTALL.call_once(|| {
+        // Err only means another provider was installed first; keep it.
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    });
+}
 
 pub(crate) fn client_builder() -> reqwest::ClientBuilder {
     static TLS: OnceLock<rustls::ClientConfig> = OnceLock::new();
@@ -123,5 +136,19 @@ mod tests {
         assert_eq!(response.status(), reqwest::StatusCode::CONFLICT);
         assert_eq!(response.bytes().await.unwrap().as_ref(), b"conflict");
         server.join().unwrap();
+    }
+
+    /// tokio-tungstenite builds its TLS config with `ClientConfig::builder()`,
+    /// which panics while ring and aws-lc-rs are both compiled in and no
+    /// process default is installed.
+    #[test]
+    fn websocket_tls_config_builds_after_provider_install() {
+        super::install_crypto_provider();
+        super::install_crypto_provider();
+        let provider = rustls::crypto::CryptoProvider::get_default().expect("installed");
+        // aws-lc-rs would add the post-quantum X25519MLKEM768 group.
+        let names = |p: &rustls::crypto::CryptoProvider| format!("{:?}", p.kx_groups);
+        assert_eq!(names(provider), names(&rustls::crypto::ring::default_provider()));
+        let _ = rustls::ClientConfig::builder();
     }
 }

@@ -82,7 +82,13 @@ rustls = { version = "0.23.46", default-features = false, features = [
 webpki-roots = "1"
 tokio-util = "0.7.20"
 bon = "3.10.3"
-stream-tungstenite = "0.6.1"
+# rustls with the bundled Mozilla roots, like the HTTP client in
+# src/api/http.rs. The default native-tls uses OpenSSL on Android, which does
+# not see the Android trust store, and the system store on Android 13 and
+# older never drops distrusted roots. Keep webpki-roots current per release.
+stream-tungstenite = { version = "0.6.1", default-features = false, features = [
+    "rustls-tls-webpki-roots",
+] }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp"] }
 webp = "0.3.1"
 blurhash = { version = "0.2.3", default-features = false }

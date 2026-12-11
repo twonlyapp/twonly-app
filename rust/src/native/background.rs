@@ -91,6 +91,47 @@ pub extern "C" fn twonly_direct_media_transfer_finished() -> bool {
     .unwrap_or(false)
 }
 
+/// Records how one native direct-media request spent its time, so a user log
+/// shows whether the media POST or the completion request was the slow step.
+/// Durations are milliseconds; a phase the platform did not report is `-1`.
+/// Only writes a log line, so it is safe before Flutter or a runtime exists;
+/// with logging not yet initialized the record is dropped.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn twonly_direct_media_transfer_timing(
+    task: *const c_char, http_status: i32, error: *const c_char, protocol: *const c_char,
+    total_ms: i64, queued_ms: i64, connect_ms: i64, tls_ms: i64, send_ms: i64, wait_ms: i64,
+    receive_ms: i64, transactions: i32, reused_connection: bool, cellular: bool, bytes_sent: i64,
+) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: Swift passes NUL-terminated strings that outlive this call.
+        let task = unsafe { optional_string(task) }.unwrap_or_default();
+        let error = unsafe { optional_string(error) }.unwrap_or_default();
+        let protocol = unsafe { optional_string(protocol) }.unwrap_or_default();
+
+        let (attachment_id, role) = task.split_once('|').unwrap_or((task.as_str(), ""));
+
+        tracing::info!(
+            attachment_id,
+            role,
+            http_status,
+            error,
+            protocol,
+            total_ms,
+            queued_ms,
+            connect_ms,
+            tls_ms,
+            send_ms,
+            wait_ms,
+            receive_ms,
+            transactions,
+            reused_connection,
+            cellular,
+            bytes_sent,
+            "native direct-media request timing"
+        );
+    }));
+}
+
 fn worker_lock(operation: &Operation) -> Result<MutexGuard<'static, ()>, String> {
     loop {
         operation.check().map_err(|error| error.to_string())?;

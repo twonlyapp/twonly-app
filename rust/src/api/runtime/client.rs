@@ -588,6 +588,8 @@ impl ApiClient {
 
         self.set_state(ApiConnectionState::Connecting).await;
 
+        crate::api::http::install_crypto_provider();
+
         let host = &self.config.websocket_url;
 
         let context = self

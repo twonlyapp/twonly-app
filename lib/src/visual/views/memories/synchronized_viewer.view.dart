@@ -81,6 +81,14 @@ class _SynchronizedImageViewerScreenState
   bool _isZoomed = false;
   bool _isJumping = false;
 
+  /// Whether the info button and the actions are shown. They fade out after
+  /// [_controlsHideDelay] without interaction and come back on a tap.
+  bool _controlsVisible = true;
+  Timer? _hideControlsTimer;
+  static const Duration _controlsHideDelay = Duration(seconds: 3);
+
+  bool get _showControls => _controlsVisible && !_isZoomed;
+
   bool get _isFlashback => widget.flashbackLabels != null;
 
   @override
@@ -98,6 +106,7 @@ class _SynchronizedImageViewerScreenState
 
     _horizontalPager = PageController(initialPage: widget.initialIndex);
     _verticalPager = PageController(initialPage: 1);
+    _scheduleHideControls();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _verticalPager.addListener(_onVerticalScrollUpdated);
@@ -177,6 +186,38 @@ class _SynchronizedImageViewerScreenState
     );
   }
 
+  /// Restarts the countdown after which the controls fade out.
+  void _scheduleHideControls() {
+    _hideControlsTimer?.cancel();
+    if (!_controlsVisible) return;
+    _hideControlsTimer = Timer(_controlsHideDelay, _hideControlsIfIdle);
+  }
+
+  void _hideControlsIfIdle() {
+    if (!mounted) return;
+    // Keep them while a sheet, dialog or other screen is on top, while an
+    // action is running, and for screen reader users, who cannot see a tap
+    // would bring them back.
+    final isCovered = !(ModalRoute.of(context)?.isCurrent ?? true);
+    if (isCovered ||
+        _isSaving ||
+        _isCreatingSticker ||
+        MediaQuery.accessibleNavigationOf(context)) {
+      _scheduleHideControls();
+      return;
+    }
+    setState(() => _controlsVisible = false);
+  }
+
+  void _toggleControls() {
+    setState(() => _controlsVisible = !_controlsVisible);
+    if (_controlsVisible) {
+      _scheduleHideControls();
+    } else {
+      _hideControlsTimer?.cancel();
+    }
+  }
+
   void _restoreSystemUI() {
     SystemChrome.setEnabledSystemUIMode(
       SystemUiMode.manual,
@@ -186,6 +227,7 @@ class _SynchronizedImageViewerScreenState
 
   @override
   void dispose() {
+    _hideControlsTimer?.cancel();
     _restoreSystemUI();
     _verticalPager
       ..removeListener(_onVerticalScrollUpdated)
@@ -409,155 +451,164 @@ class _SynchronizedImageViewerScreenState
       },
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: ValueListenableBuilder<double>(
-          valueListenable: _backdropOpacityNotifier,
-          builder: (context, opacity, child) {
-            return ColoredBox(
-              color: context
-                  .appColor(AppColor.mediaBackground)
-                  .withValues(
-                    alpha: opacity,
-                  ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Fades out with the backdrop while swiping down to close.
-                  Opacity(opacity: opacity, child: blurredBackdrop),
-                  child!,
-                ],
-              ),
-            );
-          },
-          child: PageView(
-            controller: _verticalPager,
-            scrollDirection: Axis.vertical,
-            physics: _isZoomed
-                ? const NeverScrollableScrollPhysics()
-                : const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
-                  ),
-            onPageChanged: _onPageSnapped,
-            children: [
-              //Fully transparent dismissal trigger anchor
-              const SizedBox.expand(),
+        // Any touch counts as activity and keeps the controls up a while.
+        body: Listener(
+          onPointerDown: (_) => _scheduleHideControls(),
+          child: ValueListenableBuilder<double>(
+            valueListenable: _backdropOpacityNotifier,
+            builder: (context, opacity, child) {
+              return ColoredBox(
+                color: context
+                    .appColor(AppColor.mediaBackground)
+                    .withValues(
+                      alpha: opacity,
+                    ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Fades out with the backdrop while swiping down to close.
+                    Opacity(opacity: opacity, child: blurredBackdrop),
+                    child!,
+                  ],
+                ),
+              );
+            },
+            child: PageView(
+              controller: _verticalPager,
+              scrollDirection: Axis.vertical,
+              physics: _isZoomed
+                  ? const NeverScrollableScrollPhysics()
+                  : const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
+                    ),
+              onPageChanged: _onPageSnapped,
+              children: [
+                //Fully transparent dismissal trigger anchor
+                const SizedBox.expand(),
 
-              Stack(
-                children: [
-                  PageView.builder(
-                    controller: _horizontalPager,
-                    physics: _isZoomed
-                        ? const NeverScrollableScrollPhysics()
-                        : const BouncingScrollPhysics(),
-                    itemCount: widget.galleryItems.length,
-                    onPageChanged: (idx) {
-                      setState(() {
-                        _currentIndex = idx;
-                      });
-                      final newMediaId = widget
-                          .galleryItems[idx]
-                          .mediaService
-                          .mediaFile
-                          .mediaId;
-                      _currentlyViewedMediaIdNotifier.value = newMediaId;
-                      widget.activeMediaIdNotifier.value = newMediaId;
-                      _precacheNeighbours(idx);
-                    },
-                    itemBuilder: (context, index) {
-                      return SynchronizedViewerItemComp(
-                        item: widget.galleryItems[index],
-                        currentlyViewedMediaIdNotifier:
-                            _currentlyViewedMediaIdNotifier,
-                        onZoomChanged: (zoomed) {
-                          if (_isZoomed != zoomed) {
-                            setState(() {
-                              _isZoomed = zoomed;
-                            });
-                          }
+                Stack(
+                  children: [
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _toggleControls,
+                      child: PageView.builder(
+                        controller: _horizontalPager,
+                        physics: _isZoomed
+                            ? const NeverScrollableScrollPhysics()
+                            : const BouncingScrollPhysics(),
+                        itemCount: widget.galleryItems.length,
+                        onPageChanged: (idx) {
+                          setState(() {
+                            _currentIndex = idx;
+                          });
+                          final newMediaId = widget
+                              .galleryItems[idx]
+                              .mediaService
+                              .mediaFile
+                              .mediaId;
+                          _currentlyViewedMediaIdNotifier.value = newMediaId;
+                          widget.activeMediaIdNotifier.value = newMediaId;
+                          _precacheNeighbours(idx);
                         },
-                      );
-                    },
-                  ),
+                        itemBuilder: (context, index) {
+                          return SynchronizedViewerItemComp(
+                            item: widget.galleryItems[index],
+                            currentlyViewedMediaIdNotifier:
+                                _currentlyViewedMediaIdNotifier,
+                            onZoomChanged: (zoomed) {
+                              if (_isZoomed != zoomed) {
+                                setState(() {
+                                  _isZoomed = zoomed;
+                                });
+                              }
+                            },
+                          );
+                        },
+                      ),
+                    ),
 
-                  if (_isFlashback)
-                    Positioned(
-                      top: MediaQuery.paddingOf(context).top + 16,
-                      left: 16,
-                      right: 16,
-                      child: AnimatedOpacity(
-                        opacity: _isZoomed ? 0 : 1,
-                        duration: const Duration(milliseconds: 200),
-                        child: IgnorePointer(
-                          child: Center(
-                            child: _FlashbackLabelCard(
-                              label:
-                                  widget.flashbackLabels![currentMediaId] ?? '',
+                    if (_isFlashback)
+                      Positioned(
+                        top: MediaQuery.paddingOf(context).top + 16,
+                        left: 16,
+                        right: 16,
+                        child: AnimatedOpacity(
+                          opacity: _showControls ? 1 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: IgnorePointer(
+                            child: Center(
+                              child: _FlashbackLabelCard(
+                                label:
+                                    widget.flashbackLabels![currentMediaId] ??
+                                    '',
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Positioned(
+                        top: MediaQuery.paddingOf(context).top + 16,
+                        right: 16,
+                        child: AnimatedOpacity(
+                          opacity: _showControls ? 1 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: IgnorePointer(
+                            ignoring: !_showControls,
+                            child: ActionButton(
+                              Icons.info_outline,
+                              tooltipText: context.lang.memoryDetailsTitle,
+                              onPressed: _showDetails,
                             ),
                           ),
                         ),
                       ),
-                    )
-                  else
                     Positioned(
-                      top: MediaQuery.paddingOf(context).top + 16,
-                      right: 16,
+                      bottom: MediaQuery.paddingOf(context).bottom + 16,
+                      left: 0,
+                      right: 0,
                       child: AnimatedOpacity(
-                        opacity: _isZoomed ? 0 : 1,
+                        opacity: _showControls ? 1 : 0,
                         duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeInOut,
                         child: IgnorePointer(
-                          ignoring: _isZoomed,
-                          child: ActionButton(
-                            Icons.info_outline,
-                            tooltipText: context.lang.memoryDetailsTitle,
-                            onPressed: _showDetails,
+                          ignoring: !_showControls,
+                          child: Center(
+                            child: _isFlashback
+                                ? FlashbackViewerActionsComp(
+                                    onShare: _shareMediaFile,
+                                    onJumpTo: widget.onJumpTo == null
+                                        ? null
+                                        : _jumpToMemory,
+                                  )
+                                : SynchronizedViewerActionsToolbarComp(
+                                    isFavorite: _favoritedMediaIds.contains(
+                                      currentMediaId,
+                                    ),
+                                    onShare: _shareMediaFile,
+                                    onExport: _exportFile,
+                                    onToggleFavorite: () =>
+                                        _toggleFavorite(currentMediaId),
+                                    showCreateStickerButton:
+                                        orgMediaService.mediaFile.type ==
+                                        MediaType.image,
+                                    onCreateSticker: _createSticker,
+                                    isCreatingSticker: _isCreatingSticker,
+                                    onDelete: _deleteFile,
+                                    showStoreButton: !_storedMediaIds.contains(
+                                      currentMediaId,
+                                    ),
+                                    onStore: _storeMediaFile,
+                                    isImageSaving: _isSaving,
+                                  ),
                           ),
                         ),
                       ),
                     ),
-                  Positioned(
-                    bottom: MediaQuery.paddingOf(context).bottom + 16,
-                    left: 0,
-                    right: 0,
-                    child: AnimatedOpacity(
-                      opacity: _isZoomed ? 0.0 : 1.0,
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeInOut,
-                      child: IgnorePointer(
-                        ignoring: _isZoomed,
-                        child: Center(
-                          child: _isFlashback
-                              ? FlashbackViewerActionsComp(
-                                  onShare: _shareMediaFile,
-                                  onJumpTo: widget.onJumpTo == null
-                                      ? null
-                                      : _jumpToMemory,
-                                )
-                              : SynchronizedViewerActionsToolbarComp(
-                                  isFavorite: _favoritedMediaIds.contains(
-                                    currentMediaId,
-                                  ),
-                                  onShare: _shareMediaFile,
-                                  onExport: _exportFile,
-                                  onToggleFavorite: () =>
-                                      _toggleFavorite(currentMediaId),
-                                  showCreateStickerButton:
-                                      orgMediaService.mediaFile.type ==
-                                      MediaType.image,
-                                  onCreateSticker: _createSticker,
-                                  isCreatingSticker: _isCreatingSticker,
-                                  onDelete: _deleteFile,
-                                  showStoreButton: !_storedMediaIds.contains(
-                                    currentMediaId,
-                                  ),
-                                  onStore: _storeMediaFile,
-                                  isImageSaving: _isSaving,
-                                ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

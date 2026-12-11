@@ -179,4 +179,15 @@ class RunnerTests: XCTestCase {
     _ = finished()
   }
 
+  func testNativeUploadTimingAcceptsMissingValues() {
+    // URLSession metrics can lack a description, error, protocol or any phase;
+    // the log call must accept all of them absent, with or without Flutter.
+    twonly_direct_media_transfer_timing(
+      nil, 0, nil, nil, -1, -1, -1, -1, -1, -1, -1, 0, false, false, 0)
+    "attachment|media".withCString { task in
+      twonly_direct_media_transfer_timing(
+        task, 200, nil, nil, 1200, 300, 550, 270, 400, 280, 0, 1, false, true, 92_160)
+    }
+  }
+
 }
