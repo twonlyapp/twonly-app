@@ -593,6 +593,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FirstVerificationType dco_decode_first_verification_type(dynamic raw);
 
   @protected
+  FlameImportCandidate dco_decode_flame_import_candidate(dynamic raw);
+
+  @protected
+  FlameImportStatus dco_decode_flame_import_status(dynamic raw);
+
+  @protected
   FlameState dco_decode_flame_state(dynamic raw);
 
   @protected
@@ -725,6 +731,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FirstVerificationType> dco_decode_list_first_verification_type(
+    dynamic raw,
+  );
+
+  @protected
+  List<FlameImportCandidate> dco_decode_list_flame_import_candidate(
     dynamic raw,
   );
 
@@ -1948,6 +1959,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FlameImportCandidate sse_decode_flame_import_candidate(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  FlameImportStatus sse_decode_flame_import_status(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   FlameState sse_decode_flame_state(SseDeserializer deserializer);
 
   @protected
@@ -2110,6 +2131,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FirstVerificationType> sse_decode_list_first_verification_type(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<FlameImportCandidate> sse_decode_list_flame_import_candidate(
     SseDeserializer deserializer,
   );
 
@@ -3623,6 +3649,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_flame_import_candidate(
+    FlameImportCandidate self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_flame_import_status(
+    FlameImportStatus self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_flame_state(FlameState self, SseSerializer serializer);
 
   @protected
@@ -3826,6 +3864,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_first_verification_type(
     List<FirstVerificationType> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_flame_import_candidate(
+    List<FlameImportCandidate> self,
     SseSerializer serializer,
   );
 

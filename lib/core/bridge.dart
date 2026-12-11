@@ -18,6 +18,51 @@ Future<void> initializeTwonlyFlutter({required InitConfig config}) =>
 Future<void> initializeTwonlyStandalone({required InitConfig config}) =>
     RustLib.instance.api.crateBridgeInitializeTwonlyStandalone(config: config);
 
+class FlameImportCandidate {
+  final String groupId;
+  final PlatformInt64 contactId;
+  final String name;
+  final FlameImportStatus status;
+  final PlatformInt64? daysLeft;
+  final PlatformInt64? carriedOverDays;
+
+  const FlameImportCandidate({
+    required this.groupId,
+    required this.contactId,
+    required this.name,
+    required this.status,
+    this.daysLeft,
+    this.carriedOverDays,
+  });
+
+  @override
+  int get hashCode =>
+      groupId.hashCode ^
+      contactId.hashCode ^
+      name.hashCode ^
+      status.hashCode ^
+      daysLeft.hashCode ^
+      carriedOverDays.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FlameImportCandidate &&
+          runtimeType == other.runtimeType &&
+          groupId == other.groupId &&
+          contactId == other.contactId &&
+          name == other.name &&
+          status == other.status &&
+          daysLeft == other.daysLeft &&
+          carriedOverDays == other.carriedOverDays;
+}
+
+enum FlameImportStatus {
+  available,
+  alreadyImported,
+  tooOld,
+}
+
 class FlameState {
   final PlatformInt64 counter;
   final bool isExpiring;

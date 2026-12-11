@@ -22,6 +22,7 @@ use crate::context::Context;
 use crate::error::Result;
 use flutter_rust_bridge::frb;
 
+pub use crate::database::app::groups::carry_over::{FlameImportCandidate, FlameImportStatus};
 pub use crate::database::app::groups::native::FlameState;
 pub use crate::database::app::groups::vacation::VacationWindow;
 pub use crate::user_discovery::{AnnouncedUser, OtherPromotion};
@@ -57,6 +58,25 @@ pub struct _FlameState {
     pub is_expiring: bool,
     pub is_best_friend: bool,
     pub vacation_icon: Option<String>,
+}
+
+#[frb(mirror(FlameImportStatus))]
+
+pub enum _FlameImportStatus {
+    Available,
+    AlreadyImported,
+    TooOld,
+}
+
+#[frb(mirror(FlameImportCandidate))]
+
+pub struct _FlameImportCandidate {
+    pub group_id: String,
+    pub contact_id: i64,
+    pub name: String,
+    pub status: FlameImportStatus,
+    pub days_left: Option<i64>,
+    pub carried_over_days: Option<i64>,
 }
 
 #[frb(mirror(VacationWindow))]

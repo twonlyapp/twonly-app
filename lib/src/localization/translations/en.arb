@@ -1691,6 +1691,75 @@
   "settingsChangelog": "Changelog",
   "settingsOnVacationTitle": "On Vacation",
   "settingsOnVacationSubtitle": "Freeze your flames while you are away",
+  "settingsImportFlamesTitle": "Import Your Flames",
+  "settingsImportFlamesSubtitle": "Import your flame counter from Snapchat",
+  "importFlamesExplanation": "Moving over from Snapchat? Bring your streak with you. You can set it once per friend, within {days} days after adding them on twonly. Your friend sees the same number.",
+  "@importFlamesExplanation": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "importFlamesEmpty": "You have no friends on twonly yet.",
+  "importFlamesSectionAvailable": "Ready to import",
+  "importFlamesSectionUnavailable": "No longer possible",
+  "importFlamesDaysLeft": "{count, plural, =1{Possible for 1 more day} other{Possible for {count} more days}}",
+  "@importFlamesDaysLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importFlamesAlreadyImported": "Already imported",
+  "importFlamesTooOld": "Added more than {days} days ago",
+  "@importFlamesTooOld": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "importFlamesDialogTitle": "Flames with {name}",
+  "@importFlamesDialogTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importFlamesDialogBody": "Enter your current Snapchat streak with {name}. You can only do this once, and {name} will see the same number.",
+  "@importFlamesDialogBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importFlamesFieldLabel": "Streak in days",
+  "importFlamesInvalid": "Enter a number from 1 to {max}.",
+  "@importFlamesInvalid": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "importFlamesConfirm": "Import",
+  "importFlamesSuccess": "Your streak with {name} is now {count} days.",
+  "@importFlamesSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importFlamesRefused": "This streak could not be imported. It has to be larger than your current twonly streak.",
+  "importFlamesFailed": "Could not import the flames. Please try again.",
   "onVacationActiveUntil": "On vacation until {date}",
   "onVacationExplanation": "While you are on vacation, your flames are frozen: they cannot be lost, but they do not grow either. Everyone you have more than {count} flames with gets a message and sees your vacation icon instead of the flame.",
   "onVacationIcon": "Icon",

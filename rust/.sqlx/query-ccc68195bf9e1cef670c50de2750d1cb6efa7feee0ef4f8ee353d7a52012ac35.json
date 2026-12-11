@@ -1,0 +1,69 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT g.group_id AS \"group_id!\",\n                      c.user_id AS \"contact_id!\",\n                      COALESCE(NULLIF(c.nick_name, ''), c.display_name, c.username) AS \"name!: String\",\n                      c.created_at AS \"created_at!\",\n                      g.carried_over_days\n               FROM groups g\n               JOIN group_members m ON m.group_id = g.group_id\n               JOIN contacts c ON c.user_id = m.contact_id\n               WHERE g.is_direct_chat = 1\n                 AND g.left_group = 0\n                 AND c.blocked = 0\n                 AND c.account_deleted = 0\n                 AND c.accepted = 1\n               ORDER BY c.created_at DESC, g.group_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "group_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "group_id"
+          }
+        }
+      },
+      {
+        "name": "contact_id!",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "contacts",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "name": "name!: String",
+        "ordinal": 2,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "created_at!",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "contacts",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "name": "carried_over_days",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "carried_over_days"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      false,
+      true
+    ]
+  },
+  "hash": "ccc68195bf9e1cef670c50de2750d1cb6efa7feee0ef4f8ee353d7a52012ac35"
+}

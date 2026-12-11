@@ -317,9 +317,16 @@ impl GroupService {
             // has already let expire, so send what the user actually sees.
             let counter = states.get(&group.group_id).map_or(0, |state| state.counter);
 
-            if counter <= 2 && !is_best_friend {
+            // A forced sync carries a value the user just chose, however small.
+            if counter <= 2 && !is_best_friend && !forced {
                 continue;
             }
+
+            let carried_over_days = if forced {
+                Group::carried_over_days(&db.pool, &group.group_id).await?
+            } else {
+                None
+            };
 
             MessageService::new(&self.ctx)
                 .send_to_group(
@@ -330,6 +337,7 @@ impl GroupService {
                             last_flame_counter_change: changed * 1000,
                             best_friend: is_best_friend,
                             force_update: forced,
+                            carried_over_days,
                         }),
                         ..Default::default()
                     }
@@ -387,6 +395,33 @@ impl GroupService {
                 false,
             )
             .await?;
+
+        self.sync_flame_counters(Some(&group_id)).await?;
+
+        Ok(true)
+    }
+
+    /// Imports a streak from another app into a new direct chat, then forces
+    /// it onto the peer so both sides show the same number. Returns `false`
+    /// when the chat cannot import.
+    pub(crate) async fn carry_over_flames(&self, group_id: String, days: i64) -> Result<bool> {
+        let database = self.ctx.app_db.read().await.clone();
+
+        let mut transaction = database.pool.begin().await?;
+
+        let done = Group::carry_over_flames(
+            &mut transaction,
+            &group_id,
+            days,
+            current_time().timestamp(),
+        )
+        .await?;
+
+        transaction.commit().await?;
+
+        if !done {
+            return Ok(false);
+        }
 
         self.sync_flame_counters(Some(&group_id)).await?;
 

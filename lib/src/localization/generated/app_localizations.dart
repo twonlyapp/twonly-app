@@ -6676,6 +6676,108 @@ abstract class AppLocalizations {
   /// **'Freeze your flames while you are away'**
   String get settingsOnVacationSubtitle;
 
+  /// No description provided for @settingsImportFlamesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Your Flames'**
+  String get settingsImportFlamesTitle;
+
+  /// No description provided for @settingsImportFlamesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import your flame counter from Snapchat'**
+  String get settingsImportFlamesSubtitle;
+
+  /// No description provided for @importFlamesExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving over from Snapchat? Bring your streak with you. You can set it once per friend, within {days} days after adding them on twonly. Your friend sees the same number.'**
+  String importFlamesExplanation(int days);
+
+  /// No description provided for @importFlamesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no friends on twonly yet.'**
+  String get importFlamesEmpty;
+
+  /// No description provided for @importFlamesSectionAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to import'**
+  String get importFlamesSectionAvailable;
+
+  /// No description provided for @importFlamesSectionUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No longer possible'**
+  String get importFlamesSectionUnavailable;
+
+  /// No description provided for @importFlamesDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Possible for 1 more day} other{Possible for {count} more days}}'**
+  String importFlamesDaysLeft(int count);
+
+  /// No description provided for @importFlamesAlreadyImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Already imported'**
+  String get importFlamesAlreadyImported;
+
+  /// No description provided for @importFlamesTooOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Added more than {days} days ago'**
+  String importFlamesTooOld(int days);
+
+  /// No description provided for @importFlamesDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Flames with {name}'**
+  String importFlamesDialogTitle(String name);
+
+  /// No description provided for @importFlamesDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your current Snapchat streak with {name}. You can only do this once, and {name} will see the same number.'**
+  String importFlamesDialogBody(String name);
+
+  /// No description provided for @importFlamesFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Streak in days'**
+  String get importFlamesFieldLabel;
+
+  /// No description provided for @importFlamesInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number from 1 to {max}.'**
+  String importFlamesInvalid(int max);
+
+  /// No description provided for @importFlamesConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get importFlamesConfirm;
+
+  /// No description provided for @importFlamesSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Your streak with {name} is now {count} days.'**
+  String importFlamesSuccess(String name, int count);
+
+  /// No description provided for @importFlamesRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'This streak could not be imported. It has to be larger than your current twonly streak.'**
+  String get importFlamesRefused;
+
+  /// No description provided for @importFlamesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not import the flames. Please try again.'**
+  String get importFlamesFailed;
+
   /// No description provided for @onVacationActiveUntil.
   ///
   /// In en, this message translates to:

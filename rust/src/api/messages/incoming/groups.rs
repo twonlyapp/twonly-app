@@ -9,6 +9,7 @@ use crate::api::messages::incoming::messages::queue_encrypted_content;
 use crate::api::proto::client::encrypted_content;
 use crate::context::Context;
 use crate::database::app::contacts::table::Contact;
+use crate::database::app::groups::carry_over::MAX_CARRY_OVER_DAYS;
 use crate::database::app::groups::native::{Group, MAX_FUTURE_TIMESTAMP_SKEW_SECONDS};
 use crate::error::{Result, TwonlyError};
 use crate::services::groups::GroupService;
@@ -448,6 +449,13 @@ pub(crate) async fn handle_flame_sync(
         group.max_flame_counter
     };
 
+    // The peer imported this streak from another app. Remember it here too,
+    // so this side cannot import a second time.
+    let carried_over_days = flame
+        .carried_over_days
+        .filter(|_| flame.force_update)
+        .filter(|days| (1..=MAX_CARRY_OVER_DAYS).contains(days));
+
     sqlx::query!(
         r#"
         UPDATE groups
@@ -456,7 +464,8 @@ pub(crate) async fn handle_flame_sync(
             max_flame_counter = ?,
             last_flame_counter_change = ?,
             last_message_send = ?,
-            last_message_received = ?
+            last_message_received = ?,
+            carried_over_days = COALESCE(carried_over_days, ?)
         WHERE group_id = ?
         "#,
         flame.best_friend,
@@ -465,6 +474,7 @@ pub(crate) async fn handle_flame_sync(
         last_flame_counter_change,
         last_message_send,
         last_message_received,
+        carried_over_days,
         group_id,
     )
     .execute(&mut **t)
@@ -877,6 +887,62 @@ mod flame_tests {
 
     #[tokio::test]
 
+    async fn a_carried_over_streak_reaches_the_peer_once() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+
+        let path = directory.path().join("app.sqlite");
+
+        let db = AppDatabase::new(path.to_str().unwrap(), None, false).await?;
+
+        db.run_migrations().await?;
+
+        sqlx::query(
+            "INSERT INTO groups(group_id, group_name, flame_counter) VALUES ('chat', 'Chat', 2)",
+        )
+        .execute(&db.pool)
+        .await?;
+
+        let now = current_time().timestamp();
+
+        let sync = |days: i64, force_update: bool| encrypted_content::FlameSync {
+            flame_counter: days,
+            last_flame_counter_change: now * 1000,
+            force_update,
+            best_friend: false,
+            carried_over_days: Some(days),
+        };
+
+        // Without force_update the field is ignored.
+        let mut t = db.pool.begin().await?;
+        handle_flame_sync(&mut t, "chat", sync(900, false)).await?;
+        t.commit().await?;
+        assert_eq!(Group::carried_over_days(&db.pool, "chat").await?, None);
+
+        let mut t = db.pool.begin().await?;
+        handle_flame_sync(&mut t, "chat", sync(1523, true)).await?;
+        t.commit().await?;
+
+        assert_eq!(
+            Group::carried_over_days(&db.pool, "chat").await?,
+            Some(1523)
+        );
+        assert_eq!(Group::flame_state(&db.pool, "chat").await?.counter, 1523);
+
+        // A second import does not replace the first one.
+        let mut t = db.pool.begin().await?;
+        handle_flame_sync(&mut t, "chat", sync(2000, true)).await?;
+        t.commit().await?;
+
+        assert_eq!(
+            Group::carried_over_days(&db.pool, "chat").await?,
+            Some(1523)
+        );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+
     async fn forced_sync_cannot_date_a_restore_into_the_future() -> Result<()> {
         let directory = tempfile::tempdir()?;
 
@@ -912,6 +978,7 @@ mod flame_tests {
                 last_flame_counter_change: (before + 30 * DAY) * 1000,
                 force_update: true,
                 best_friend: false,
+                carried_over_days: None,
             },
         )
         .await?;
@@ -988,6 +1055,7 @@ mod flame_tests {
                         last_flame_counter_change: restored_at * 1000,
                         force_update: true,
                         best_friend: false,
+                        carried_over_days: None,
                     },
                 )
                 .await?;
@@ -1052,6 +1120,7 @@ mod flame_tests {
                 last_flame_counter_change: now * 1000,
                 force_update: false,
                 best_friend: true,
+                carried_over_days: None,
             },
         )
         .await?;
@@ -1145,6 +1214,7 @@ mod flame_tests {
                     last_flame_counter_change: changed * 1000,
                     force_update: true,
                     best_friend: false,
+                    carried_over_days: None,
                 },
             )
             .await?;

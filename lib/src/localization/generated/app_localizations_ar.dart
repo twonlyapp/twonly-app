@@ -4061,6 +4061,82 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsOnVacationSubtitle => 'جمّد شعلاتك أثناء غيابك';
 
   @override
+  String get settingsImportFlamesTitle => 'استيراد شعلاتك';
+
+  @override
+  String get settingsImportFlamesSubtitle => 'استورد عدّاد شعلاتك من Snapchat';
+
+  @override
+  String importFlamesExplanation(int days) {
+    return 'هل تنتقل من Snapchat؟ احتفظ بسلسلتك. يمكنك تعيينها مرة واحدة لكل صديق، خلال $days يومًا من إضافته على twonly. سيرى صديقك الرقم نفسه.';
+  }
+
+  @override
+  String get importFlamesEmpty => 'ليس لديك أصدقاء على twonly بعد.';
+
+  @override
+  String get importFlamesSectionAvailable => 'جاهز للاستيراد';
+
+  @override
+  String get importFlamesSectionUnavailable => 'لم يعد ممكنًا';
+
+  @override
+  String importFlamesDaysLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'متاح لـ $count يوم آخر',
+      many: 'متاح لـ $count يومًا آخر',
+      few: 'متاح لـ $count أيام أخرى',
+      two: 'متاح ليومين آخرين',
+      one: 'متاح ليوم واحد آخر',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importFlamesAlreadyImported => 'تم الاستيراد مسبقًا';
+
+  @override
+  String importFlamesTooOld(int days) {
+    return 'أُضيف قبل أكثر من $days يومًا';
+  }
+
+  @override
+  String importFlamesDialogTitle(String name) {
+    return 'الشعلات مع $name';
+  }
+
+  @override
+  String importFlamesDialogBody(String name) {
+    return 'أدخل سلسلتك الحالية على Snapchat مع $name. يمكنك فعل ذلك مرة واحدة فقط، وسيرى $name الرقم نفسه.';
+  }
+
+  @override
+  String get importFlamesFieldLabel => 'السلسلة بالأيام';
+
+  @override
+  String importFlamesInvalid(int max) {
+    return 'أدخل رقمًا من 1 إلى $max.';
+  }
+
+  @override
+  String get importFlamesConfirm => 'استيراد';
+
+  @override
+  String importFlamesSuccess(String name, int count) {
+    return 'سلسلتك مع $name الآن $count يومًا.';
+  }
+
+  @override
+  String get importFlamesRefused =>
+      'تعذّر استيراد هذه السلسلة. يجب أن تكون أكبر من سلسلتك الحالية على twonly.';
+
+  @override
+  String get importFlamesFailed =>
+      'تعذّر استيراد الشعلات. يُرجى المحاولة مرة أخرى.';
+
+  @override
   String onVacationActiveUntil(Object date) {
     return 'في إجازة حتى $date';
   }

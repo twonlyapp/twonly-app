@@ -3979,6 +3979,80 @@ class AppLocalizationsEn extends AppLocalizations {
       'Freeze your flames while you are away';
 
   @override
+  String get settingsImportFlamesTitle => 'Import Your Flames';
+
+  @override
+  String get settingsImportFlamesSubtitle =>
+      'Import your flame counter from Snapchat';
+
+  @override
+  String importFlamesExplanation(int days) {
+    return 'Moving over from Snapchat? Bring your streak with you. You can set it once per friend, within $days days after adding them on twonly. Your friend sees the same number.';
+  }
+
+  @override
+  String get importFlamesEmpty => 'You have no friends on twonly yet.';
+
+  @override
+  String get importFlamesSectionAvailable => 'Ready to import';
+
+  @override
+  String get importFlamesSectionUnavailable => 'No longer possible';
+
+  @override
+  String importFlamesDaysLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Possible for $count more days',
+      one: 'Possible for 1 more day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importFlamesAlreadyImported => 'Already imported';
+
+  @override
+  String importFlamesTooOld(int days) {
+    return 'Added more than $days days ago';
+  }
+
+  @override
+  String importFlamesDialogTitle(String name) {
+    return 'Flames with $name';
+  }
+
+  @override
+  String importFlamesDialogBody(String name) {
+    return 'Enter your current Snapchat streak with $name. You can only do this once, and $name will see the same number.';
+  }
+
+  @override
+  String get importFlamesFieldLabel => 'Streak in days';
+
+  @override
+  String importFlamesInvalid(int max) {
+    return 'Enter a number from 1 to $max.';
+  }
+
+  @override
+  String get importFlamesConfirm => 'Import';
+
+  @override
+  String importFlamesSuccess(String name, int count) {
+    return 'Your streak with $name is now $count days.';
+  }
+
+  @override
+  String get importFlamesRefused =>
+      'This streak could not be imported. It has to be larger than your current twonly streak.';
+
+  @override
+  String get importFlamesFailed =>
+      'Could not import the flames. Please try again.';
+
+  @override
   String onVacationActiveUntil(Object date) {
     return 'On vacation until $date';
   }

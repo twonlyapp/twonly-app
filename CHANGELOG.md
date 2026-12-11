@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.4
+
+- New: Import your flames from Snapchat
+
 ## 0.8.3
 
 - Improve: Story reactions and your own story view
