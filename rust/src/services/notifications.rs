@@ -15,7 +15,7 @@ use crate::utils::{current_time, milliseconds_to_seconds};
 use futures_util::StreamExt as _;
 use serde::{Deserialize, Serialize};
 use sqlx::{Sqlite, Transaction};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock};
 
@@ -487,6 +487,21 @@ pub(crate) async fn record_incoming_event(
             }
         }
 
+        // A reply says whom it answers: the user, or another member whose id
+        // is kept so the body can name them. A sender answering their own
+        // message, or one this device does not have, has only written a text.
+        let mut draft_content = reaction;
+        if kind == "response" {
+            let quoted = message.quote_message_id.as_deref().unwrap_or_default();
+            match message_sender(transaction, quoted).await? {
+                Some(None) => {}
+                Some(Some(quoted_sender)) if quoted_sender != from_user_id => {
+                    draft_content = Some(quoted_sender.to_string());
+                }
+                _ => kind = "text",
+            }
+        }
+
         Some(NotificationDraft {
             event_id: receipt_id.to_owned(),
             notification_id: message.sender_message_id.clone(),
@@ -494,7 +509,7 @@ pub(crate) async fn record_incoming_event(
             sender_id: from_user_id,
             message_id: Some(message.sender_message_id.clone()),
             kind,
-            content: reaction,
+            content: draft_content,
             created_at: milliseconds_to_seconds(message.timestamp),
         })
     } else if let Some(media) = content.media.as_ref() {
@@ -733,6 +748,11 @@ pub(crate) async fn record_incoming_event(
 /// Reconcile old outbox rows and events recorded after their message was
 /// opened or deleted. Deleted messages can no longer be acknowledged in the
 /// UI, so their alerts must not keep inflating the badge.
+///
+/// Only a message the user received is opened by the user. On one of the
+/// user's own messages `opened_at` says a recipient opened it, which is what
+/// happens to a story just before someone reacts to it: the reaction's alert
+/// points at that story and was cleared before it could be shown.
 async fn clear_stale_messages(database: &Arc<AppDatabase>) -> Result<()> {
     let cleared_at = current_time().timestamp();
 
@@ -754,6 +774,7 @@ async fn clear_stale_messages(database: &Arc<AppDatabase>) -> Result<()> {
                         messages.is_deleted_from_sender = 1
                         OR (
                             messages.opened_at IS NOT NULL
+                            AND messages.sender_id IS NOT NULL
                             AND notification_outbox.kind IN ('text', 'response', 'mention', 'sticker', 'live_location', 'image', 'video', 'audio', 'twonly', 'webxdc', 'story', 'story_reply', 'story_reaction')
                         )
                     )
@@ -790,36 +811,69 @@ async fn clear_visible_webxdc(ctx: &Context, database: &Arc<AppDatabase>) -> Res
     Ok(())
 }
 
-/// The number of events the user has not dealt with yet. iOS has no way to
-/// derive an app icon badge from the delivered alerts, so the running app has
-/// to push this value into `UNUserNotificationCenter` itself.
+/// The iOS app icon badge: the chats the chat list shows as unread. Pending
+/// contact requests do not count. iOS has no way to derive a badge on its own, so
+/// the notification service extension and the running app both write this
+/// value into `UNUserNotificationCenter`.
+///
+/// It deliberately ignores the notification outbox. Outbox events are only
+/// cleared on specific paths, so counting them left a badge behind after every
+/// chat had been read.
 pub async fn badge_count(ctx: &Arc<Context>) -> Result<i64> {
     let database = ctx.app_db.read().await.clone();
 
-    clear_stale_messages(&database).await?;
-
-    clear_visible_webxdc(ctx, &database).await?;
-
-    open_event_count(&database).await
+    unread_badge_count(&database).await
 }
 
-/// Media waiting for its reupload is hidden in the chat, so its alert is held
-/// back and does not count either until the reupload has arrived.
-async fn open_event_count(database: &Arc<AppDatabase>) -> Result<i64> {
-    Ok(sqlx::query_scalar!(
-        r#"SELECT COUNT(*) AS "count: i64"
-           FROM notification_outbox n
-           WHERE n.cleared_at IS NULL
-             AND NOT EXISTS (
-                 SELECT 1 FROM messages m
-                 JOIN media_files f ON f.media_id = m.media_id
-                 WHERE m.message_id = n.message_id
-                   AND n.kind IN ('image', 'video', 'audio', 'twonly', 'story')
-                   AND f.download_state = 'reuploadRequested'
-             )"#
+/// Built from the queries behind the chat list, so the badge cannot count a
+/// chat the app does not show as unread: a chat is listed by
+/// [`GroupFilter::ChatList`] and unread while [`MessageFilter::Unopened`] holds
+/// a message someone else sent, exactly as `GroupListItemComp` decides it.
+///
+/// [`GroupFilter::ChatList`]: crate::database::app::groups::table::GroupFilter::ChatList
+/// [`MessageFilter::Unopened`]: crate::database::app::messages::table::MessageFilter::Unopened
+async fn unread_badge_count(database: &Arc<AppDatabase>) -> Result<i64> {
+    use crate::database::app::groups::table::{GroupFilter, GroupQuery};
+    use crate::database::app::messages::table::{MessageFilter, MessageQuery};
+    use crate::database::app::{groups, messages};
+
+    let mut connection = crate::performance::acquire(&database.read_pool).await?;
+
+    let listed = groups::queries::list(
+        &mut connection,
+        &GroupQuery {
+            filter: GroupFilter::ChatList,
+            group_id: None,
+            contact_id: None,
+        },
     )
-    .fetch_one(&database.pool)
-    .await?)
+    .await?
+    .into_iter()
+    .map(|group| group.group_id)
+    .collect::<HashSet<_>>();
+
+    let unopened = messages::queries::list(
+        &mut connection,
+        &MessageQuery {
+            filter: MessageFilter::Unopened,
+            group_id: None,
+            ids: Vec::new(),
+            limit: 0,
+            before: None,
+            before_message_id: None,
+            now_ms: current_time().timestamp_millis(),
+        },
+    )
+    .await?;
+
+    let unread_chats = unopened
+        .iter()
+        .filter(|message| message.sender_id.is_some() && listed.contains(&message.group_id))
+        .map(|message| message.group_id.as_str())
+        .collect::<HashSet<_>>()
+        .len();
+
+    Ok(unread_chats as i64)
 }
 
 pub async fn pending_batch(ctx: &Arc<Context>, locale: &str) -> Result<NotificationBatch> {
@@ -838,9 +892,12 @@ pub async fn pending_batch(ctx: &Arc<Context>, locale: &str) -> Result<Notificat
                COALESCE(g.is_direct_chat, 0) AS "is_direct_chat!: i64",
                n.message_id, n.kind, n.content, n.created_at,
                target_message.type AS target_message_type,
-               target_media.type AS target_media_type
+               target_media.type AS target_media_type,
+               COALESCE(NULLIF(quoted.nick_name, ''), quoted.display_name, quoted.username) AS "quoted_name?: String"
         FROM notification_outbox n
         JOIN contacts c ON c.user_id = n.sender_id
+        LEFT JOIN contacts quoted
+               ON n.kind = 'response' AND quoted.user_id = CAST(n.content AS INTEGER)
         LEFT JOIN groups g ON g.group_id = n.conversation_id
         LEFT JOIN messages target_message ON target_message.message_id = n.message_id
         LEFT JOIN media_files target_media ON target_media.media_id = target_message.media_id
@@ -855,7 +912,7 @@ pub async fn pending_batch(ctx: &Arc<Context>, locale: &str) -> Result<Notificat
     .fetch_all(&database.pool)
     .await?;
 
-    let badge_count = open_event_count(&database).await?;
+    let badge_count = unread_badge_count(&database).await?;
 
     let flame_states = if rows.is_empty() {
         HashMap::new()
@@ -1422,6 +1479,8 @@ struct PendingRow {
     created_at: i64,
     target_message_type: Option<String>,
     target_media_type: Option<String>,
+    /// For a reply to another member's message, that member's name.
+    quoted_name: Option<String>,
 }
 
 fn parse_arb(source: &str, locale: &str) -> HashMap<String, String> {
@@ -1556,6 +1615,16 @@ fn localized_body(locale: &str, row: &PendingRow) -> String {
     let key = match row.kind.as_str() {
         "text" => "notificationText",
         "mention" => "notificationMention",
+        "response" if row.content.is_some() => {
+            // Replies to another member name them. Without a name it reads
+            // as an ordinary text, never as "replied to you".
+            return match row.quoted_name.as_deref() {
+                Some(name) => translation(locale, "notificationResponseTo")
+                    .replace("{name}", name)
+                    .replace("{inGroup}", &in_group),
+                None => translation(locale, "notificationText").replace("{inGroup}", &in_group),
+            };
+        }
         "response" => "notificationResponse",
         "sticker" => "notificationSticker",
         "live_location" => "notificationLiveLocation",
@@ -1603,6 +1672,170 @@ pub(crate) fn notification_avatar_path(
 mod tests {
 
     use super::*;
+
+    /// Outbox events still waiting to be dealt with, after the reconciliation
+    /// [`pending_batch`] runs. The app icon badge no longer follows these, but
+    /// the outbox tests below still check which events stay pending.
+    async fn pending_event_count(ctx: &Arc<Context>) -> Result<i64> {
+        let database = ctx.app_db.read().await.clone();
+
+        clear_stale_messages(&database).await?;
+
+        clear_visible_webxdc(ctx, &database).await?;
+
+        Ok(sqlx::query_scalar(
+            "SELECT COUNT(*) FROM notification_outbox n
+             WHERE n.cleared_at IS NULL
+               AND NOT EXISTS (
+                   SELECT 1 FROM messages m
+                   JOIN media_files f ON f.media_id = m.media_id
+                   WHERE m.message_id = n.message_id
+                     AND n.kind IN ('image', 'video', 'audio', 'twonly', 'story')
+                     AND f.download_state = 'reuploadRequested'
+               )",
+        )
+        .fetch_one(&database.pool)
+        .await?)
+    }
+
+    async fn badge_test_context(directory: &tempfile::TempDir) -> Result<Arc<Context>> {
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+
+        let db = ctx.app_db.read().await.clone();
+
+        for statement in [
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (8, 'bob', 1)",
+            "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES \
+             ('alice', 'alice', 1), ('bob', 'bob', 1), ('friends', 'Friends', 0)",
+        ] {
+            sqlx::query(statement).execute(&db.pool).await?;
+        }
+
+        Ok(ctx)
+    }
+
+    #[tokio::test]
+    async fn badge_counts_unread_chats_not_messages_or_events() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx = badge_test_context(&directory).await?;
+        let db = ctx.app_db.read().await.clone();
+
+        assert_eq!(badge_count(&ctx).await?, 0);
+
+        // Three unread messages in one chat and one in another: two chats.
+        sqlx::query(
+            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES \
+             ('a1', 'alice', 7, 'text', 'hi'), ('a2', 'alice', 7, 'text', 'there'), \
+             ('a3', 'alice', 7, 'text', '!'), ('f1', 'friends', 8, 'text', 'yo')",
+        )
+        .execute(&db.pool)
+        .await?;
+
+        assert_eq!(badge_count(&ctx).await?, 2);
+
+        // Messages the user sent are unopened until the other side opens them,
+        // which is not unread for the user.
+        sqlx::query(
+            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES \
+             ('mine', 'bob', NULL, 'text', 'sent by me')",
+        )
+        .execute(&db.pool)
+        .await?;
+
+        assert_eq!(badge_count(&ctx).await?, 2);
+
+        // Opening one of three messages leaves the chat unread.
+        sqlx::query("UPDATE messages SET opened_at = 1 WHERE message_id = 'a1'")
+            .execute(&db.pool)
+            .await?;
+
+        assert_eq!(badge_count(&ctx).await?, 2);
+
+        sqlx::query("UPDATE messages SET opened_at = 1 WHERE group_id = 'alice'")
+            .execute(&db.pool)
+            .await?;
+
+        assert_eq!(badge_count(&ctx).await?, 1);
+
+        // An archived chat still shows its unread state under "Archived chats".
+        sqlx::query("UPDATE groups SET archived = 1 WHERE group_id = 'friends'")
+            .execute(&db.pool)
+            .await?;
+
+        assert_eq!(badge_count(&ctx).await?, 1);
+
+        // A chat whose content was deleted is not in the chat list at all.
+        sqlx::query("UPDATE groups SET deleted_content = 1 WHERE group_id = 'friends'")
+            .execute(&db.pool)
+            .await?;
+
+        assert_eq!(badge_count(&ctx).await?, 0);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn badge_ignores_outbox_events_the_chat_list_does_not_show() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx = badge_test_context(&directory).await?;
+        let db = ctx.app_db.read().await.clone();
+
+        // The reported case: events nobody cleared while every message in the
+        // chat was read. They used to keep the badge up indefinitely.
+        sqlx::query(
+            "INSERT INTO messages(message_id, group_id, sender_id, type, content, opened_at) \
+             VALUES ('read', 'alice', 7, 'text', 'seen', 1)",
+        )
+        .execute(&db.pool)
+        .await?;
+
+        for (event_id, kind, message_id) in [
+            ("reaction", "reaction", Some("read")),
+            ("added", "added_to_group", None),
+            ("stored", "stored_media", Some("read")),
+        ] {
+            sqlx::query(
+                "INSERT INTO notification_outbox(event_id, notification_id, conversation_id, \
+                 sender_id, message_id, kind, created_at) VALUES (?, ?, 'alice', 7, ?, ?, 1)",
+            )
+            .bind(event_id)
+            .bind(event_id)
+            .bind(message_id)
+            .bind(kind)
+            .execute(&db.pool)
+            .await?;
+        }
+
+        assert!(pending_event_count(&ctx).await? > 0);
+
+        assert_eq!(badge_count(&ctx).await?, 0);
+
+        assert_eq!(pending_batch(&ctx, "en").await?.badge_count, 0);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn badge_ignores_pending_contact_requests() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx = badge_test_context(&directory).await?;
+        let db = ctx.app_db.read().await.clone();
+
+        sqlx::query(
+            "INSERT INTO contacts(user_id, username, requested, accepted) VALUES \
+             (9, 'carol', 1, 0), (10, 'dave', 1, 0)",
+        )
+        .execute(&db.pool)
+        .await?;
+
+        assert_eq!(badge_count(&ctx).await?, 0);
+
+        assert_eq!(pending_batch(&ctx, "en").await?.badge_count, 0);
+
+        Ok(())
+    }
 
     #[tokio::test]
     async fn acknowledging_an_old_fcm_upload_preserves_the_replacement_registration() -> Result<()>
@@ -1741,6 +1974,12 @@ mod tests {
         )
         .execute(&mut *tx)
         .await?;
+        sqlx::query(
+            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES \
+             ('earlier-message', 'group', NULL, 'text', 'Hello')",
+        )
+        .execute(&mut *tx)
+        .await?;
         let cases = [
             ("group", "Hi @[user:42]", false, "mention"),
             ("group", "Hi @[user:42] and @[user:42]", false, "mention"),
@@ -1835,6 +2074,102 @@ mod tests {
             cases.len() - 1
         );
         assert_eq!(pending_batch(&ctx, "en").await?.additions.len(), 1);
+        Ok(())
+    }
+
+    #[tokio::test]
+
+    async fn replies_name_the_member_whose_message_they_answer() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+        UserConfig::save_json(&ctx, r#"{"userId":42,"username":"me","displayName":"Me"}"#)?;
+        ctx.inject_test_user_id(42).await?;
+        let db = ctx.app_db.read().await.clone();
+        let mut tx = db.pool.begin().await?;
+        sqlx::query(
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (8, \
+             'bob', 1)",
+        )
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES ('group', 'Friends', \
+             0)",
+        )
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES \
+             ('mine', 'group', NULL, 'text', 'a'), ('bobs', 'group', 8, 'text', 'b'), \
+             ('alices', 'group', 7, 'text', 'c')",
+        )
+        .execute(&mut *tx)
+        .await?;
+        let cases = [
+            ("mine", "response", None),
+            ("bobs", "response", Some("8")),
+            ("alices", "text", None),
+            ("unknown", "text", None),
+        ];
+        for (index, (quoted, kind, content)) in cases.iter().enumerate() {
+            let id = format!("reply-{index}");
+            sqlx::query(
+                "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES (?, \
+                 'group', 7, 'text', 'Sure')",
+            )
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+            let message = proto::EncryptedContent {
+                group_id: Some("group".into()),
+                text_message: Some(encrypted_content::TextMessage {
+                    sender_message_id: id.clone(),
+                    text: "Sure".into(),
+                    timestamp: current_time().timestamp_millis(),
+                    quote_message_id: Some((*quoted).into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            };
+            record_incoming_event(&ctx, &mut tx, 7, &id, &message).await?;
+            let actual: (String, Option<String>) =
+                sqlx::query_as("SELECT kind, content FROM notification_outbox WHERE event_id = ?")
+                    .bind(&id)
+                    .fetch_one(&mut *tx)
+                    .await?;
+            assert_eq!(
+                actual,
+                ((*kind).into(), content.map(Into::into)),
+                "{quoted}"
+            );
+        }
+        tx.commit().await?;
+
+        let bodies = |batch: NotificationBatch| {
+            batch
+                .additions
+                .into_iter()
+                .map(|entry| entry.body)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            bodies(pending_batch(&ctx, "de").await?),
+            [
+                "hat dir in Friends geantwortet.",
+                "hat bob in Friends geantwortet.",
+                "hat eine Nachricht in Friends gesendet.",
+                "hat eine Nachricht in Friends gesendet.",
+            ]
+        );
+        assert_eq!(
+            bodies(pending_batch(&ctx, "en").await?)[..2],
+            [
+                "has responded in Friends.",
+                "has responded to bob in Friends."
+            ]
+        );
         Ok(())
     }
 
@@ -2205,9 +2540,9 @@ mod tests {
 
         assert_eq!(announced(&batch), vec!["fine", "text"]);
 
-        assert_eq!(batch.badge_count, 2);
+        assert_eq!(pending_event_count(&ctx).await?, 2);
 
-        assert_eq!(badge_count(&ctx).await?, 2);
+        assert_eq!(pending_event_count(&ctx).await?, 2);
 
         sqlx::query("UPDATE media_files SET download_state = 'ready' WHERE media_id = 'refused'")
             .execute(&db.pool)
@@ -2217,7 +2552,7 @@ mod tests {
 
         assert_eq!(announced(&batch), vec!["refused", "fine", "text"]);
 
-        assert_eq!(badge_count(&ctx).await?, 3);
+        assert_eq!(pending_event_count(&ctx).await?, 3);
 
         Ok(())
     }
@@ -2252,7 +2587,7 @@ mod tests {
         .execute(&db.pool)
         .await?;
 
-        assert_eq!(badge_count(&ctx).await?, 6);
+        assert_eq!(pending_event_count(&ctx).await?, 6);
 
         let mut changes = db.subscribe();
 
@@ -2276,13 +2611,13 @@ mod tests {
 
         assert_eq!(cleared, 4);
 
-        assert_eq!(badge_count(&ctx).await?, 2);
+        assert_eq!(pending_event_count(&ctx).await?, 2);
 
         assert!(clear_conversation(&ctx, "chat").await?.is_empty());
 
         let batch = pending_batch(&ctx, "en").await?;
 
-        assert_eq!(batch.badge_count, 2);
+        assert_eq!(pending_event_count(&ctx).await?, 2);
 
         assert_eq!(batch.additions.len(), 2);
 
@@ -2329,7 +2664,7 @@ mod tests {
                 .execute(&db.pool)
                 .await?;
 
-            assert_eq!(badge_count(&ctx).await?, 2);
+            assert_eq!(pending_event_count(&ctx).await?, 2);
 
             // The extension's batch path must also repair the rows on its own.
             sqlx::query("UPDATE notification_outbox SET cleared_at = NULL")
@@ -2338,7 +2673,7 @@ mod tests {
 
             let batch = pending_batch(&ctx, "en").await?;
 
-            assert_eq!(batch.badge_count, 2);
+            assert_eq!(pending_event_count(&ctx).await?, 2);
 
             assert_eq!(
                 batch.additions.len(),
@@ -2394,7 +2729,7 @@ mod tests {
 
             tx.rollback().await?;
 
-            assert_eq!(badge_count(&ctx).await?, 2);
+            assert_eq!(pending_event_count(&ctx).await?, 2);
 
             assert!(matches!(
                 changes.try_recv(),
@@ -2406,7 +2741,7 @@ mod tests {
             .execute(&db.pool)
             .await?;
 
-        assert_eq!(badge_count(&ctx).await?, 0);
+        assert_eq!(pending_event_count(&ctx).await?, 0);
 
         Ok(())
     }
@@ -2566,7 +2901,7 @@ mod tests {
 
             assert_eq!(batch.additions.len(), 2);
 
-            assert_eq!(batch.badge_count, 2);
+            assert_eq!(pending_event_count(&ctx).await?, 2);
 
             for addition in batch.additions {
                 assert_eq!(addition.title, "Alice");
@@ -2605,7 +2940,7 @@ mod tests {
 
         assert!(pending_batch(&ctx, "en").await?.additions.is_empty());
 
-        assert_eq!(badge_count(&ctx).await?, 0);
+        assert_eq!(pending_event_count(&ctx).await?, 0);
 
         Ok(())
     }
@@ -2771,7 +3106,7 @@ mod tests {
             tx.commit().await?;
         }
 
-        assert_eq!(badge_count(&ctx).await?, 0);
+        assert_eq!(pending_event_count(&ctx).await?, 0);
 
         Ok(())
     }
@@ -2819,7 +3154,7 @@ mod tests {
 
         let before = pending_batch(&ctx, "en").await?;
 
-        assert_eq!(before.badge_count, 3);
+        assert_eq!(pending_event_count(&ctx).await?, 3);
 
         assert_eq!(before.additions.len(), 1);
 
@@ -2837,7 +3172,7 @@ mod tests {
 
         assert!(after.additions.is_empty());
 
-        assert_eq!(after.badge_count, 1);
+        assert_eq!(pending_event_count(&ctx).await?, 1);
 
         assert!(clear_conversation(&ctx, "chat").await?.is_empty());
 
@@ -2846,7 +3181,7 @@ mod tests {
             vec!["other-alert"]
         );
 
-        assert_eq!(badge_count(&ctx).await?, 0);
+        assert_eq!(pending_event_count(&ctx).await?, 0);
 
         Ok(())
     }
@@ -2890,7 +3225,7 @@ mod tests {
 
             assert_eq!(addition.notification_id, "message");
 
-            assert_eq!(batch.badge_count, 1);
+            assert_eq!(pending_event_count(&ctx).await?, 1);
         }
 
         Ok(())
@@ -3422,9 +3757,9 @@ mod tests {
 
         assert_eq!(batch.additions[0].event_id, "other-game-move");
 
-        assert_eq!(batch.badge_count, 1);
+        assert_eq!(pending_event_count(&ctx).await?, 1);
 
-        assert_eq!(badge_count(&ctx).await?, 1);
+        assert_eq!(pending_event_count(&ctx).await?, 1);
 
         Ok(())
     }
@@ -3515,6 +3850,7 @@ mod tests {
             created_at: 0,
             target_message_type: None,
             target_media_type: None,
+            quoted_name: None,
         }
     }
 
@@ -3725,6 +4061,81 @@ mod tests {
                 ("stored_story".into(), None),
             ]
         );
+
+        Ok(())
+    }
+
+    /// Someone reacting to the user's story has opened it first, so the story
+    /// row is already marked opened when the reaction lands. That mark is the
+    /// viewer's, not the user's, and must not swallow the reaction's alert.
+    #[tokio::test]
+
+    async fn a_reaction_to_an_opened_own_story_is_still_announced() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+
+        UserConfig::save_json(
+            &ctx,
+            r#"{"userId":42,"username":"ben","displayName":"Ben"}"#,
+        )?;
+
+        let database = ctx.app_db.read().await.clone();
+
+        let mut tx = database.pool.begin().await?;
+
+        for statement in [
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'anna', 1)",
+            "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES ('d', 'Anna', 1)",
+            "INSERT INTO messages(message_id, group_id, type, is_story, opened_at) VALUES \
+             ('mine', 'd', 'media', 1, 1)",
+            "INSERT INTO messages(message_id, group_id, sender_id, type, content, opened_at) \
+             VALUES ('read', 'd', 7, 'text', '🔥', 1)",
+        ] {
+            sqlx::query(sqlx::AssertSqlSafe(statement))
+                .execute(&mut *tx)
+                .await?;
+        }
+
+        let reaction = proto::EncryptedContent {
+            group_id: Some("d".into()),
+            reaction: Some(encrypted_content::Reaction {
+                target_message_id: "mine".into(),
+                emoji: "🔥".into(),
+                remove: false,
+            }),
+            ..Default::default()
+        };
+
+        record_incoming_event(&ctx, &mut tx, 7, "r1", &reaction).await?;
+
+        // An emoji reply the user has already read stays cleared.
+        let reply = proto::EncryptedContent {
+            group_id: Some("d".into()),
+            text_message: Some(encrypted_content::TextMessage {
+                sender_message_id: "read".into(),
+                text: "🔥".into(),
+                quote_message_id: Some("mine".into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+
+        record_incoming_event(&ctx, &mut tx, 7, "r2", &reply).await?;
+
+        tx.commit().await?;
+
+        let batch = pending_batch(&ctx, "en").await?;
+
+        let kinds: Vec<(&str, Option<&str>)> = batch
+            .additions
+            .iter()
+            .map(|addition| (addition.kind.as_str(), addition.message_id.as_deref()))
+            .collect();
+
+        assert_eq!(kinds, vec![("story_reaction", Some("mine"))]);
 
         Ok(())
     }

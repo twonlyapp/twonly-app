@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:camera/camera.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
@@ -21,12 +23,11 @@ import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/helpers/media_view_sizing.helper.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
-import 'package:twonly/src/visual/views/camera/camera_preview_components/android_camera_volume_control.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_bottom_controls.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_scanned_overlay.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_selfie_flash.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_top_actions.dart';
-import 'package:twonly/src/visual/views/camera/camera_preview_components/ios_camera_volume_control.dart';
+import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_volume_control.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/main_camera_controller.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/permissions_view.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/send_to.dart';
@@ -157,6 +158,14 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
   bool _videoRecordingLocked = false;
   Duration _currentMaxRecordingTime = Duration.zero;
 
+  /// Where each finger on the camera is, for the two-finger pinch zoom.
+  final Map<int, Offset> _pinchPointers = {};
+
+  /// Distance between the two pinching fingers when the pinch was last
+  /// measured from, or null while no pinch zooms.
+  double? _pinchStartSpan;
+  double _pinchStartScale = 1;
+
   DateTime _currentTime = clock.now();
   final GlobalKey keyTriggerButton = GlobalKey();
   final GlobalKey keyLockButton = GlobalKey();
@@ -164,12 +173,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
 
   MainCameraController get mc => widget.mainCameraController;
 
-  late final _androidVolumeControl = AndroidCameraVolumeControl(
-    onPressed: () async {
-      if (mounted && widget.isVisible) await takePicture();
-    },
-  );
-  late final _iosVolumeControl = IosCameraVolumeControl(
+  late final _volumeControl = CameraVolumeControl(
     onPressed: () async {
       if (mounted && widget.isVisible) await takePicture();
     },
@@ -255,26 +259,24 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     unawaited(_userUpdates?.cancel());
     _videoRecordingTimer?.cancel();
     _deInitVolumeControl();
+    _pinchPointers.clear();
+    if (mc.pinchZoomActive.value) {
+      // Not right away: the tree is locked while widgets are disposed, and
+      // the home view rebuilds on this change.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        mc.pinchZoomActive.value = false;
+      });
+    }
     super.dispose();
   }
 
   Future<void> initVolumeControl() async {
     if (!mounted || !widget.isVisible || mc.isSharePreviewIsShown) return;
-    if (Platform.isIOS) {
-      await _iosVolumeControl.start();
-    }
-    if (Platform.isAndroid) {
-      await _androidVolumeControl.start();
-    }
+    if (Platform.isIOS || Platform.isAndroid) await _volumeControl.start();
   }
 
   Future<void> _deInitVolumeControl() async {
-    if (Platform.isIOS) {
-      await _iosVolumeControl.stop();
-    }
-    if (Platform.isAndroid) {
-      await _androidVolumeControl.stop();
-    }
+    if (Platform.isIOS || Platform.isAndroid) await _volumeControl.stop();
   }
 
   Future<void> initAsync() async {
@@ -331,6 +333,76 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     });
   }
 
+  bool get _canPinchZoom {
+    final controller = mc.cameraController;
+    return widget.isVisible &&
+        controller != null &&
+        controller.value.isInitialized &&
+        mc.selectedCameraDetails.isZoomAble &&
+        !mc.isSharePreviewIsShown &&
+        // While the shutter is held for a recording, that finger zooms.
+        !(mc.isVideoRecording && !_videoRecordingLocked);
+  }
+
+  void _onPinchPointerDown(PointerDownEvent event) {
+    _pinchPointers[event.pointer] = event.position;
+    _restartPinch();
+  }
+
+  void _onPinchPointerMove(PointerMoveEvent event) {
+    if (!_pinchPointers.containsKey(event.pointer)) return;
+    _pinchPointers[event.pointer] = event.position;
+    final startSpan = _pinchStartSpan;
+    if (startSpan == null || !_canPinchZoom) return;
+    final details = mc.selectedCameraDetails;
+    final scale = (_pinchStartScale * _pinchSpan() / startSpan).clamp(
+      details.minAvailableZoom,
+      details.maxAvailableZoom,
+    );
+    if (scale == details.scaleFactor) return;
+    setState(() => details.scaleFactor = scale);
+    unawaited(_applyZoom(scale));
+  }
+
+  void _onPinchPointerGone(PointerEvent event) {
+    if (_pinchPointers.remove(event.pointer) == null) return;
+    _restartPinch();
+  }
+
+  /// Measures the pinch again from the fingers now down, so a finger joining
+  /// or leaving continues the zoom from where it is instead of jumping.
+  void _restartPinch() {
+    if (!mounted) return;
+    final pinching = _pinchPointers.length >= 2;
+    mc.pinchZoomActive.value = pinching;
+    if (pinching && _canPinchZoom) {
+      _pinchStartSpan = max(_pinchSpan(), 1);
+      _pinchStartScale = mc.selectedCameraDetails.scaleFactor;
+    } else {
+      _pinchStartSpan = null;
+    }
+  }
+
+  /// Distance between the first two fingers on the camera.
+  double _pinchSpan() {
+    final points = _pinchPointers.values.take(2).toList();
+    return (points[0] - points[1]).distance;
+  }
+
+  /// Hands each zoom level to the camera straight away. Not one call after
+  /// the other: on Android a call only completes once the zoom has reached a
+  /// frame, several frames later, so waiting for it made the zoom trail the
+  /// fingers. CameraX keeps only the newest request and cancels older ones.
+  Future<void> _applyZoom(double level) async {
+    final controller = mc.cameraController;
+    if (controller == null || !controller.value.isInitialized) return;
+    try {
+      await controller.setZoomLevel(level);
+    } on CameraException catch (e) {
+      Log.warn('Failed to set zoom level: $e');
+    }
+  }
+
   Future<Uint8List?> loadAndDeletePictureFromFile(XFile picture) async {
     try {
       // Load the image into bytes
@@ -383,10 +455,15 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       return;
     }
 
-    final image = await mc.screenshotController.capture(
-      pixelRatio: MediaQuery.of(context).devicePixelRatio,
-    );
+    final image = await _captureCameraPicture();
     if (!mounted) return;
+    if (image == null) {
+      // Opening the editor would show and send an empty picture. Give the
+      // shutter back instead so the user can simply take it again.
+      await _resumePreviewAfterFailedHandoff();
+      if (mounted) setState(() => mc.isSharePreviewIsShown = false);
+      return;
+    }
 
     final shouldReturn = await pushMediaEditor(image, null);
     if (!mounted || shouldReturn) {
@@ -395,6 +472,27 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     setState(() {
       mc.isSharePreviewIsShown = false;
     });
+  }
+
+  /// The camera picture is a screenshot of the preview. A preview that has
+  /// not reached the layer tree yet captures as transparent pixels, which the
+  /// editor (laid over the paused preview) would not even reveal. Such a
+  /// capture is taken again on a later frame and never handed on.
+  Future<ScreenshotImageHelper?> _captureCameraPicture() async {
+    const attempts = 5;
+    for (var attempt = 1; attempt <= attempts; attempt++) {
+      final image = await mc.screenshotController.capture(
+        pixelRatio: MediaQuery.of(context).devicePixelRatio,
+      );
+      if (!mounted) return null;
+      if (image != null && await image.showsOpaquePicture()) return image;
+      image?.image?.dispose();
+      Log.warn('Camera capture $attempt of $attempts was transparent');
+      await SchedulerBinding.instance.endOfFrame;
+      if (!mounted) return null;
+    }
+    Log.error('Camera capture stayed transparent, picture not taken');
+    return null;
   }
 
   Future<bool> pushMediaEditor(
@@ -525,6 +623,15 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       }
     }
 
+    if (_pinchStartSpan != null) {
+      // The pinch zooms meanwhile. Following it keeps the zoom from jumping
+      // when this finger takes over again after the other one lifts.
+      // ignore: avoid_dynamic_calls
+      _basePanY = details.localPosition.dy as double;
+      _baseScaleFactor = mc.selectedCameraDetails.scaleFactor;
+      return;
+    }
+
     setState(() {
       mc.selectedCameraDetails.scaleFactor =
           (_baseScaleFactor +
@@ -622,6 +729,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
         mc.cameraController!.value.isRecordingVideo) {
       return;
     }
+    Log.breadcrumb('camera_recording_start', category: 'camera.lifecycle');
     setState(() {
       mc.isVideoRecording = true;
     });
@@ -684,6 +792,15 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
         ? null
         : clock.now().difference(startedAt);
     final recordingSize = mc.cameraController?.value.previewSize;
+    Log.breadcrumb(
+      'camera_recording_stop',
+      category: 'camera.lifecycle',
+      data: {
+        'duration_ms': recordedFor?.inMilliseconds,
+        'locked': _videoRecordingLocked,
+        'forced': force,
+      },
+    );
 
     await mc.setFlashMode(FlashMode.off);
 
@@ -702,10 +819,12 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       mc.isSharePreviewIsShown = true;
     });
 
+    var previewPaused = false;
     try {
       final videoPath = await mc.cameraController?.stopVideoRecording();
       if (videoPath == null) return;
       await mc.cameraController?.pausePreview();
+      previewPaused = true;
       final videoFile = File(videoPath.path);
       // Read before the editor takes the file over, and tell the budget what
       // this device really writes so the next recording is measured, not
@@ -726,19 +845,73 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       if (await pushMediaEditor(null, videoFile)) {
         return;
       }
-    } on CameraException catch (e) {
-      _showCameraException(e);
+    } on CameraException catch (e, stackTrace) {
+      _showCameraException(e, stackTrace, 'stop_recording');
       return;
+    } finally {
+      // pushMediaEditor clears the guard as soon as the editor returns, so a
+      // guard still set here means the editor never opened (failed writer,
+      // missing media service, copy error). Resume the preview paused for it
+      // and release the guard so the shutter and camera lifecycle work again.
+      if (mounted && mc.isSharePreviewIsShown) {
+        if (previewPaused) await _resumePreviewAfterFailedHandoff();
+        if (mounted) setState(() => mc.isSharePreviewIsShown = false);
+      }
     }
   }
 
-  void _showCameraException(dynamic e) {
-    Log.error('$e');
+  Future<void> _resumePreviewAfterFailedHandoff() async {
+    try {
+      await mc.cameraController?.resumePreview();
+    } on CameraException catch (e, stackTrace) {
+      // The controller may have been closed meanwhile; the next camera
+      // selection starts a fresh preview anyway.
+      Log.warn('Could not resume the camera preview', e, stackTrace);
+    }
+  }
+
+  void _showCameraException(
+    Object e, [
+    StackTrace? stackTrace,
+    String operation = 'start_recording',
+  ]) {
+    final camera = mc.cameraController;
+    Log.error(
+      'Camera operation failed',
+      error: e,
+      stackTrace: stackTrace,
+      diagnostics: {
+        'stage': operation,
+        'initialized': camera?.value.isInitialized,
+        'recording': camera?.value.isRecordingVideo,
+        'streaming_images': camera?.value.isStreamingImages,
+        'preview_paused': camera?.value.isPreviewPaused,
+        'resolution': camera?.resolutionPreset.name,
+        'lens': camera?.description.lensDirection.name,
+        'lifecycle': WidgetsBinding.instance.lifecycleState?.name,
+        'mounted': mounted,
+      },
+    );
     if (mounted) showSnackbar(context, 'Error: $e');
   }
 
   @override
   Widget build(BuildContext context) {
+    // Raw pointer events take no part in the gesture arena: the pinch is
+    // seen wherever the fingers land, while the swipe between the home pages,
+    // tap to focus and the shutter keep their own gestures. Kept above every
+    // branch below, so a rebuild mid-pinch does not lose its fingers.
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _onPinchPointerDown,
+      onPointerMove: _onPinchPointerMove,
+      onPointerUp: _onPinchPointerGone,
+      onPointerCancel: _onPinchPointerGone,
+      child: _buildCamera(context),
+    );
+  }
+
+  Widget _buildCamera(BuildContext context) {
     if (mc.selectedCameraDetails.cameraId >= AppEnvironment.cameras.length ||
         mc.cameraController == null) {
       if (widget.isVisible &&

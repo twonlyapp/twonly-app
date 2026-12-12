@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 
+use crate::database::app::groups::carry_over::{FlameImportCandidate, MAX_CARRY_OVER_DAYS};
 use crate::database::app::groups::native::{FlameState, Group};
 use crate::database::app::groups::vacation::{
     VacationWindow, MAX_VACATION_DAYS, MIN_FLAMES_TO_FREEZE, MIN_VACATION_DAYS, VACATION_ICONS,
@@ -62,6 +63,38 @@ pub async fn restore_flames(group_id: String) -> Result<bool> {
     let ctx = crate::context::Context::get_static()?;
 
     GroupService::new(ctx).restore_flames(group_id).await
+}
+
+/// Every direct chat for "Import your flames", newest contact first.
+pub async fn flame_import_candidates() -> Result<Vec<FlameImportCandidate>> {
+    let ctx = crate::context::Context::get_static()?;
+
+    ctx.foreground_database_call(|| async {
+        let database = ctx.app_db.read().await.clone();
+
+        Group::flame_import_candidates(
+            &database.read_pool,
+            crate::utils::current_time().timestamp(),
+        )
+        .await
+    })
+    .await
+}
+
+/// The largest streak "Import your flames" accepts.
+#[flutter_rust_bridge::frb(sync)]
+pub fn max_flame_import_days() -> i64 {
+    MAX_CARRY_OVER_DAYS
+}
+
+/// Sets a new chat's streak to the one it had in another app, once, and
+/// forces it onto the peer. Returns `false` when the chat cannot import.
+pub async fn import_flames(group_id: String, days: i64) -> Result<bool> {
+    let ctx = crate::context::Context::get_static()?;
+
+    GroupService::new(ctx)
+        .carry_over_flames(group_id, days)
+        .await
 }
 
 /// What the "On Vacation" picker offers.

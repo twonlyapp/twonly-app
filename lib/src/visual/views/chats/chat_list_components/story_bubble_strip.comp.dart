@@ -2,11 +2,19 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/src/model/database_snapshots.dart';
+import 'package:twonly/src/model/media_enums.dart';
+import 'package:twonly/src/model/own_story_status.dart';
+import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
+import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/components/own_story_status.comp.dart';
 import 'package:twonly/src/visual/components/story_map_preview.comp.dart';
 import 'package:twonly/src/visual/components/story_preview.comp.dart';
+import 'package:twonly/src/visual/helpers/viewer_image.dart';
 
 /// A contact and the item their bubble opens: the first unseen one in their
 /// active story, or its first item once all of it was seen.
@@ -59,6 +67,9 @@ class StoryBubbleStrip extends StatelessWidget {
   const StoryBubbleStrip({
     required this.items,
     required this.onTap,
+    this.ownStory,
+    this.ownStoryStatus,
+    this.onOwnStoryTap,
     this.onMapTap,
     this.mapPoints = const [],
     super.key,
@@ -66,6 +77,15 @@ class StoryBubbleStrip extends StatelessWidget {
 
   final List<StoryBubbleItem> items;
   final ValueChanged<StoryBubbleItem> onTap;
+
+  /// The newest item of the user's own story, shown as already seen right
+  /// after the map.
+  final OwnStoryItem? ownStory;
+
+  /// An own item still uploading or whose upload failed; null once all of
+  /// them are out.
+  final OwnStoryStatus? ownStoryStatus;
+  final VoidCallback? onOwnStoryTap;
   final VoidCallback? onMapTap;
 
   /// The located stories' positions shown in the map bubble, newest first.
@@ -73,7 +93,10 @@ class StoryBubbleStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty && onMapTap == null) return const SizedBox.shrink();
+    final ownStory = this.ownStory;
+    if (items.isEmpty && onMapTap == null && ownStory == null) {
+      return const SizedBox.shrink();
+    }
     return SizedBox(
       height: 100,
       child: ListView.separated(
@@ -81,7 +104,10 @@ class StoryBubbleStrip extends StatelessWidget {
         key: const PageStorageKey('chat-list-stories'),
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-        itemCount: items.length + (onMapTap == null ? 0 : 1),
+        itemCount:
+            items.length +
+            (ownStory == null ? 0 : 1) +
+            (onMapTap == null ? 0 : 1),
         separatorBuilder: (_, _) => const SizedBox(width: 10),
         itemBuilder: (context, index) {
           if (onMapTap != null) {
@@ -113,29 +139,85 @@ class StoryBubbleStrip extends StatelessWidget {
             }
             index--;
           }
+          if (ownStory != null) {
+            if (index == 0) {
+              return Semantics(
+                button: true,
+                label: context.lang.storyMine,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    key: const ValueKey('own-story-bubble'),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: onOwnStoryTap,
+                    child: SizedBox(
+                      width: 70,
+                      child: Column(
+                        children: [
+                          _StoryBubble(
+                            mediaFile: ownStory.mediaFile,
+                            postedAt: ownStory.postedAt,
+                            expiresAt: ownStory.expiresAt,
+                            seen: true,
+                            uploading: ownStoryStatus?.inProgress ?? false,
+                            failed:
+                                ownStoryStatus?.phase == OwnStoryPhase.failed,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            switch (ownStoryStatus) {
+                              final status? => ownStoryStatusText(
+                                context,
+                                status,
+                              ),
+                              null => context.lang.storyMine,
+                            },
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }
+            index--;
+          }
           final item = items[index];
           return Semantics(
             button: true,
             label: item.label,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: ValueKey(item.story.senderId),
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => onTap(item),
-                child: SizedBox(
-                  width: 70,
-                  child: Column(
-                    children: [
-                      _StoryBubble(story: item.story),
-                      const SizedBox(height: 4),
-                      Text(
-                        item.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    ],
+            child: Listener(
+              // Decodes the story's image while the tap completes and the
+              // viewer looks the story up.
+              onPointerDown: (_) => _precacheStory(item.story),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  key: ValueKey(item.story.senderId),
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => onTap(item),
+                  child: SizedBox(
+                    width: 70,
+                    child: Column(
+                      children: [
+                        _StoryBubble(
+                          mediaFile: item.story.mediaFile,
+                          postedAt: item.story.postedAt,
+                          expiresAt: item.story.expiresAt,
+                          seen: item.story.seen,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -145,14 +227,39 @@ class StoryBubbleStrip extends StatelessWidget {
       ),
     );
   }
+
+  static void _precacheStory(StoryItem story) {
+    final media = story.mediaFile;
+    if (media.requiresAuthentication ||
+        media.downloadState != DownloadState.ready) {
+      return;
+    }
+    precacheMediaForViewer(MediaFileService(media), source: 'story tap');
+  }
 }
 
 /// A circular story preview whose ring drains over the story's lifetime,
 /// drawn softer once all of it was seen.
 class _StoryBubble extends StatefulWidget {
-  const _StoryBubble({required this.story});
+  const _StoryBubble({
+    required this.mediaFile,
+    required this.postedAt,
+    required this.expiresAt,
+    required this.seen,
+    this.uploading = false,
+    this.failed = false,
+  });
 
-  final StoryItem story;
+  final MediaFile mediaFile;
+  final DateTime postedAt;
+  final DateTime expiresAt;
+  final bool seen;
+
+  /// Spins the ring while one of the user's own items uploads.
+  final bool uploading;
+
+  /// Marks the ring when one of the user's own items failed to upload.
+  final bool failed;
 
   @override
   State<_StoryBubble> createState() => _StoryBubbleState();
@@ -177,12 +284,10 @@ class _StoryBubbleState extends State<_StoryBubble> {
 
   @override
   Widget build(BuildContext context) {
-    final remaining = widget.story.expiresAt.difference(clock.now());
+    final remaining = widget.expiresAt.difference(clock.now());
     final progress =
         (remaining.inMilliseconds /
-                widget.story.expiresAt
-                    .difference(widget.story.postedAt)
-                    .inMilliseconds)
+                widget.expiresAt.difference(widget.postedAt).inMilliseconds)
             .clamp(0.0, 1.0);
     return SizedBox.square(
       dimension: 64,
@@ -190,23 +295,39 @@ class _StoryBubbleState extends State<_StoryBubble> {
         alignment: Alignment.center,
         children: [
           StoryPreview(
-            mediaFile: widget.story.mediaFile,
+            mediaFile: widget.mediaFile,
             width: 58,
             height: 58,
             circle: true,
-            faded: widget.story.seen,
+            faded: widget.seen,
           ),
           Positioned.fill(
             child: CircularProgressIndicator(
-              value: progress,
+              value: widget.uploading ? null : progress,
               strokeWidth: 1.5,
               strokeCap: StrokeCap.round,
-              color: widget.story.seen
-                  ? context.color.outline
-                  : context.color.primary,
+              color: widget.failed
+                  ? context.color.error
+                  : widget.uploading || !widget.seen
+                  ? context.color.primary
+                  : context.color.outline,
               backgroundColor: context.color.surfaceContainerHighest,
             ),
           ),
+          if (widget.failed)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: CircleAvatar(
+                radius: 9,
+                backgroundColor: context.color.surface,
+                child: FaIcon(
+                  FontAwesomeIcons.triangleExclamation,
+                  size: 10,
+                  color: context.color.error,
+                ),
+              ),
+            ),
         ],
       ),
     );

@@ -257,6 +257,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get memoryDetailsOpenMap => 'Open in map';
 
   @override
+  String memoryDetailsSavedInChats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Saved in chats',
+      one: 'Saved in chat',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get memoryLocationTitle => 'Store location in Memories';
 
   @override
@@ -277,7 +288,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get liveLocationExplanation =>
-      'Share your current location in this chat. Everyone in this group can see it. Only your latest location is kept.';
+      'Share your current location in this chat. Everyone in this group can see it and your last few positions, so they can tell which way you are heading. When sharing ends, only your last location is kept.';
 
   @override
   String get liveLocationDuration => 'Share for';
@@ -331,6 +342,30 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not start sharing. Allow location and notifications, then try again.';
 
   @override
+  String get liveLocationNotificationsTitle => 'Allow notifications';
+
+  @override
+  String get liveLocationNotificationsBody =>
+      'While you share your location, twonly shows a notification. Your phone needs it to keep sharing in the background, and you can stop sharing from it at any time.';
+
+  @override
+  String get liveLocationNotificationsAllow => 'Allow';
+
+  @override
+  String get liveLocationNotificationsSettings => 'Open settings';
+
+  @override
+  String get liveLocationNotificationsDenied =>
+      'Live location needs notifications. You can allow them in the settings.';
+
+  @override
+  String get liveLocationDisabledTitle => 'Location is turned off';
+
+  @override
+  String get liveLocationDisabledBody =>
+      'Turn on location on your phone so twonly can find where you are.';
+
+  @override
   String get liveLocationStopFailed =>
       'Could not stop sharing. Please try again.';
 
@@ -339,6 +374,57 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get liveLocationEnded => 'Location sharing ended';
+
+  @override
+  String get liveLocationShowOwn => 'Show my location';
+
+  @override
+  String get liveLocationFollow => 'Follow shared location';
+
+  @override
+  String get liveLocationOwnUnavailable =>
+      'Allow precise location to see where you are on the map.';
+
+  @override
+  String get navigateTo => 'Navigate';
+
+  @override
+  String get navigationAppUnavailable =>
+      'No navigation app could open this location.';
+
+  @override
+  String get liveLocationLive => 'Live';
+
+  @override
+  String get liveLocationYours => 'Your live location';
+
+  @override
+  String get liveLocationUpdatedJustNow => 'updated just now';
+
+  @override
+  String liveLocationUpdatedSecondsAgo(int count) {
+    return 'updated $count s ago';
+  }
+
+  @override
+  String liveLocationUpdatedMinutesAgo(int count) {
+    return 'updated $count min ago';
+  }
+
+  @override
+  String liveLocationUpdatedAt(String time) {
+    return 'updated at $time';
+  }
+
+  @override
+  String liveLocationUntil(String time, String remaining) {
+    return 'Until $time · $remaining left';
+  }
+
+  @override
+  String liveLocationDistance(String distance) {
+    return '$distance away';
+  }
 
   @override
   String liveLocationLastUpdate(String time) {
@@ -587,9 +673,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get contactUsFaq => 'Have you read our FAQ yet?';
-
-  @override
-  String get contactUsEmojis => 'How do you feel? (optional)';
 
   @override
   String get contactUsSelectOption => 'Please select an option';
@@ -865,14 +948,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toggleFlashLight => 'Toggle the flash light';
 
   @override
-  String userFound(Object username) {
-    return '$username found';
-  }
-
-  @override
   String userFoundBody(String username) {
     return 'Do you want to connect with $username?';
   }
+
+  @override
+  String addContactSheetBody(String username) {
+    return 'Send $username a friend request. Once they accept, you can chat and share pictures, end-to-end encrypted.';
+  }
+
+  @override
+  String get addContactSendRequest => 'Send request';
+
+  @override
+  String get searchUsernameIsSelf => 'That is your own username';
+
+  @override
+  String searchUsernameAlreadyFriend(String username) {
+    return '$username is already your friend';
+  }
+
+  @override
+  String searchUsernameAlreadyRequested(String username) {
+    return 'You already sent $username a request';
+  }
+
+  @override
+  String searchUsernameRequestedYou(String username) {
+    return '$username already sent you a request. You can accept it below.';
+  }
+
+  @override
+  String get addFriendActionShare => 'Share profile';
+
+  @override
+  String get addFriendActionMyQr => 'My QR code';
+
+  @override
+  String get addFriendActionScan => 'Scan QR code';
+
+  @override
+  String get addFriendEmptyTitle => 'Find your friends';
+
+  @override
+  String get addFriendEmptyBody =>
+      'Search for a username, scan a QR code or share your profile. Requests and suggestions will show up here.';
+
+  @override
+  String get openRequestsIncomingSubtitle => 'Wants to add you as a friend';
+
+  @override
+  String get contactActionDecline => 'Decline';
+
+  @override
+  String get friendSuggestionsHide => 'Hide suggestion';
 
   @override
   String get errorInternalError =>
@@ -976,9 +1105,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get memoriesEmpty =>
       'As soon as you save pictures or videos, they end up here in your memories.';
-
-  @override
-  String get deleteTitle => 'Are you sure?';
 
   @override
   String get deleteOkBtnForAll => 'Delete for all';
@@ -1300,6 +1426,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selectMembers => 'Select members';
 
   @override
+  String get selectAllContacts => 'Select all';
+
+  @override
+  String get deselectAllContacts => 'Deselect all';
+
+  @override
   String get selectGroupName => 'Select group name';
 
   @override
@@ -1537,6 +1669,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String notificationResponseTo(Object inGroup, Object name) {
+    return 'has responded to $name$inGroup.';
+  }
+
+  @override
   String get notificationCategoryMessageTitle => 'Messages';
 
   @override
@@ -1545,6 +1682,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get groupContextMenuDeleteGroup =>
       'This will permanently delete all messages in this chat.';
+
+  @override
+  String get deleteChatHistoryTitle => 'Delete message history?';
 
   @override
   String get groupYouAreNowLongerAMember =>
@@ -2452,6 +2592,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subscriptionManage => 'Manage subscription';
+
+  @override
+  String get subscriptionPlanUnavailable =>
+      'This plan is currently not available in your App Store or Play Store country.';
 
   @override
   String get dragToZoom => 'Drag to Zoom';
@@ -3461,6 +3605,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get storyStatusUploading => 'Uploading';
+
+  @override
+  String get storyStatusUploadLimit => 'Upload limit reached';
+
+  @override
+  String get storyStatusFileLimit => 'File too large';
+
+  @override
+  String get storyStatusSent => 'Sent, not received yet';
+
+  @override
+  String storyStatusReceived(int received, int count) {
+    return 'Received by $received of $count';
+  }
+
+  @override
   String get sticker => 'Sticker';
 
   @override
@@ -3689,6 +3850,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storeReviewPromptHide => 'Don\'t show again';
 
   @override
+  String get memoriesBackupReminderTitle => 'Protect your memories';
+
+  @override
+  String get memoriesBackupReminderDesc =>
+      'Your plan includes the Memories Backup. Turn it on so your memories stay safe, even if you lose your phone. All end-to-end encrypted.';
+
+  @override
+  String get memoriesBackupReminderEnable => 'Turn on backup';
+
+  @override
+  String get memoriesBackupReminderSeePlans => 'See plans';
+
+  @override
+  String get memoriesBackupReminderHide => 'Don\'t show again';
+
+  @override
   String get settingsProfileSubtitle => 'Edit profile · QR code';
 
   @override
@@ -3800,6 +3977,80 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsOnVacationSubtitle =>
       'Freeze your flames while you are away';
+
+  @override
+  String get settingsImportFlamesTitle => 'Import Your Flames';
+
+  @override
+  String get settingsImportFlamesSubtitle =>
+      'Import your flame counter from Snapchat';
+
+  @override
+  String importFlamesExplanation(int days) {
+    return 'Moving over from Snapchat? Bring your streak with you. You can set it once per friend, within $days days after adding them on twonly. Your friend sees the same number.';
+  }
+
+  @override
+  String get importFlamesEmpty => 'You have no friends on twonly yet.';
+
+  @override
+  String get importFlamesSectionAvailable => 'Ready to import';
+
+  @override
+  String get importFlamesSectionUnavailable => 'No longer possible';
+
+  @override
+  String importFlamesDaysLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Possible for $count more days',
+      one: 'Possible for 1 more day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importFlamesAlreadyImported => 'Already imported';
+
+  @override
+  String importFlamesTooOld(int days) {
+    return 'Added more than $days days ago';
+  }
+
+  @override
+  String importFlamesDialogTitle(String name) {
+    return 'Flames with $name';
+  }
+
+  @override
+  String importFlamesDialogBody(String name) {
+    return 'Enter your current Snapchat streak with $name. You can only do this once, and $name will see the same number.';
+  }
+
+  @override
+  String get importFlamesFieldLabel => 'Streak in days';
+
+  @override
+  String importFlamesInvalid(int max) {
+    return 'Enter a number from 1 to $max.';
+  }
+
+  @override
+  String get importFlamesConfirm => 'Import';
+
+  @override
+  String importFlamesSuccess(String name, int count) {
+    return 'Your streak with $name is now $count days.';
+  }
+
+  @override
+  String get importFlamesRefused =>
+      'This streak could not be imported. It has to be larger than your current twonly streak.';
+
+  @override
+  String get importFlamesFailed =>
+      'Could not import the flames. Please try again.';
 
   @override
   String onVacationActiveUntil(Object date) {

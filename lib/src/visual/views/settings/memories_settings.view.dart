@@ -109,9 +109,7 @@ class _MemoriesSettingsViewState extends State<MemoriesSettingsView> {
                   style: subtitleStyle,
                 ),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: _updatingBackup
-                    ? null
-                    : _openBackup,
+                onTap: _updatingBackup ? null : _openBackup,
               ),
               const SettingsDivider(),
               SettingsSectionTitle(lang.settingsMemoriesSectionSaving),

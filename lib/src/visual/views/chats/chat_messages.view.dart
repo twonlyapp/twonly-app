@@ -48,6 +48,7 @@ import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/contact_groups.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
+import 'package:twonly/src/visual/helpers/scroll_to_item.dart';
 import 'package:twonly/src/visual/views/chats/chat_components/chat_body_safe_area.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/animated_new_message.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/blink.component.dart';
@@ -908,17 +909,14 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
 
     if (wasSentByMe) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !itemScrollController.isAttached) return;
-        try {
-          unawaited(
-            itemScrollController.scrollTo(
-              index: 0,
-              duration: const Duration(milliseconds: 150),
-            ),
-          );
-        } catch (_) {
-          // Ignore if the inner scroll controller is still not attached
-        }
+        if (!mounted) return;
+        unawaited(
+          scrollToItemIfAttached(
+            itemScrollController,
+            index: 0,
+            duration: const Duration(milliseconds: 150),
+          ),
+        );
       });
     }
   }
@@ -1084,10 +1082,11 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
         (item) => item.isMessage && item.message!.messageId == messageId,
       );
     }
-    if (index == -1) return;
+    if (index == -1 || !mounted || !itemScrollController.isAttached) return;
     focusedScrollItem = index;
     _notifyMessageDataChanged();
-    await itemScrollController.scrollTo(
+    await scrollToItemIfAttached(
+      itemScrollController,
       index: index,
       duration: const Duration(milliseconds: 300),
       alignment: 0.5,

@@ -39,6 +39,15 @@ class ChatSettingsView extends StatelessWidget {
                 onTap: () => context.push(Routes.settingsChatsContactGroups),
               ),
               ListTile(
+                title: Text(lang.settingsImportFlamesTitle),
+                subtitle: Text(
+                  lang.settingsImportFlamesSubtitle,
+                  style: subtitleStyle,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(Routes.settingsChatsImportFlames),
+              ),
+              ListTile(
                 title: Row(
                   children: [
                     Flexible(child: Text(lang.settingsOnVacationTitle)),

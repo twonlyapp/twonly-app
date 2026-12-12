@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +17,8 @@ import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/providers/routing.provider.dart';
 import 'package:twonly/src/services/home_widget.service.dart';
+import 'package:twonly/src/services/intent/links.intent.dart';
+import 'package:twonly/src/services/intent/share_intent.service.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/notifications/native.notifications.dart';
 import 'package:twonly/src/services/notifications/setup.notifications.dart';
@@ -34,6 +35,7 @@ import 'package:twonly/src/visual/views/camera/share_image_editor.view.dart';
 import 'package:twonly/src/visual/views/chats/chat_list.view.dart';
 import 'package:twonly/src/visual/views/memories/memories.view.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/backup_reminder_sheet.comp.dart';
+import 'package:twonly/src/visual/views/settings/backup/components/memories_backup_reminder_sheet.comp.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({
@@ -57,8 +59,15 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   bool _isBottomNavVisible = true;
   Timer? _disableCameraTimer;
 
-  /// Whether [_openEditor] has the editor open over this view.
-  bool _editorOpen = false;
+  /// How many editors [_openEditor] has open over this view. A count, not a
+  /// flag: a share closes an open editor and opens a new one, and the closed
+  /// one reports back only after the new one is open.
+  int _openEditors = 0;
+  bool get _editorOpen => _openEditors > 0;
+
+  /// Set once this view has opened a share, so a restored draft does not
+  /// open on top of it.
+  bool _openedShare = false;
   bool _startPreloading = false;
   bool _startupChecksComplete = false;
   bool _releaseNotesCheckScheduled = false;
@@ -71,20 +80,13 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   final MainCameraController _mainCameraController = MainCameraController();
   late final PageController _homeViewPageController;
 
-  StreamSubscription<Uri>? _sharedLinkSub;
   StreamSubscription<RemoteMessage>? _onMessageOpenedAppSub;
   StreamSubscription<int>? _homeViewPageIndexSub;
   StreamSubscription<NotificationResponse>? _selectNotificationSub;
   StreamSubscription<NativeNotificationTap>? _nativeNotificationSub;
   StreamSubscription<HomeWidgetTap>? _widgetTapSub;
-  StreamSubscription<(String, MediaType)>? _sharedMediaSub;
 
-  static Uri? pendingSharedLink;
-  static (String, MediaType)? pendingSharedMedia;
   static final streamHomeViewPageIndex = StreamController<int>.broadcast();
-  static final streamSharedLink = StreamController<Uri>.broadcast();
-  static final streamSharedMedia =
-      StreamController<(String, MediaType)>.broadcast();
 
   @override
   void initState() {
@@ -92,9 +94,10 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     routerProvider.routerDelegate.addListener(_onRouteChanged);
     var initialPage = widget.initialPage;
-    if (HomeViewState.pendingSharedLink != null) {
+    final pendingShare = ShareIntentService.pending;
+    if (pendingShare is IncomingLink) {
       initialPage = 1;
-    } else if (HomeViewState.pendingSharedMedia != null) {
+    } else if (pendingShare is IncomingMedia) {
       initialPage = 0;
     } else if (initialPage == 1 &&
         !userService.currentUser.startWithCameraOpen) {
@@ -110,6 +113,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     _mainCameraController.setState = () {
       if (mounted) setState(() {});
     };
+    _mainCameraController.pinchZoomActive.addListener(_onCameraPinchChanged);
 
     _homeViewPageIndexSub = streamHomeViewPageIndex.stream.listen((index) {
       if (_homeViewPageController.hasClients) {
@@ -153,53 +157,6 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       unawaited(_openWidgetTap(tap));
     });
 
-    _sharedLinkSub = streamSharedLink.stream.listen((uri) {
-      HomeViewState.pendingSharedLink = null;
-      _mainCameraController.setSharedLinkForPreview(uri);
-      Permission.camera.isGranted.then((hasPermission) {
-        if (hasPermission && mounted) {
-          unawaited(_mainCameraController.selectCamera(0, true));
-        }
-      });
-    });
-
-    _sharedMediaSub = streamSharedMedia.stream.listen((media) async {
-      HomeViewState.pendingSharedMedia = null;
-      final type = media.$2;
-      final filePath = media.$1;
-
-      final mediaId = await RustApi.initializeMediaUpload(
-        mediaType: type.name,
-        displayLimitInMilliseconds: userService.currentUser.defaultShowTime,
-        isDraftMedia: false,
-      );
-      final newMediaService = await MediaFileService.fromMediaId(mediaId);
-      if (newMediaService == null) {
-        Log.error('Could not create new media file for intent shared file');
-        return;
-      }
-
-      final file = File(filePath);
-      if (!file.existsSync()) {
-        Log.error('The shared intent file does not exist.');
-        return;
-      }
-      file.copySync(newMediaService.originalPath.path);
-      await _openEditor(newMediaService);
-    });
-
-    if (HomeViewState.pendingSharedLink != null) {
-      final link = HomeViewState.pendingSharedLink!;
-      HomeViewState.pendingSharedLink = null;
-      _mainCameraController.setSharedLinkForPreview(link);
-    }
-
-    if (HomeViewState.pendingSharedMedia != null) {
-      final media = HomeViewState.pendingSharedMedia!;
-      HomeViewState.pendingSharedMedia = null;
-      streamSharedMedia.add(media);
-    }
-
     if (initialPage == 1) {
       Permission.camera.isGranted.then((hasPermission) {
         if (hasPermission && mounted) {
@@ -231,6 +188,80 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         }
       });
     });
+
+    // Registered after the callback above, so a shared link's switch to the
+    // camera page follows its switch to the start page instead of being
+    // undone by it.
+    ShareIntentService.changes.addListener(_schedulePendingShare);
+    _schedulePendingShare();
+  }
+
+  /// Takes the waiting share once this view is on screen. A frame later, so
+  /// that routes the service closed or the router replaced are gone: a home
+  /// view that is about to be disposed is then no longer on top and leaves
+  /// the share to the one that replaces it.
+  void _schedulePendingShare() {
+    if (ShareIntentService.pending == null) return;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => _openPendingShare())
+      ..scheduleFrame();
+  }
+
+  void _openPendingShare() {
+    if (!_isViewActive() || ShareIntentService.pending == null) return;
+    final share = ShareIntentService.take();
+    _openedShare = true;
+    switch (share) {
+      case IncomingLink(:final uri):
+        unawaited(_openSharedLink(uri));
+      case IncomingMedia(:final path, :final type):
+        unawaited(_openSharedMedia(path, type));
+      case null:
+        break;
+    }
+  }
+
+  Future<void> _openSharedLink(Uri uri) async {
+    // A shared twonly profile or verification link opens its own flow.
+    if (await handleIntentUrl(context, uri)) return;
+    if (!mounted) return;
+    _mainCameraController.setSharedLinkForPreview(uri);
+    streamHomeViewPageIndex.add(1);
+    if (await Permission.camera.isGranted && mounted) {
+      await _mainCameraController.selectCamera(0, true);
+    }
+  }
+
+  Future<void> _openSharedMedia(String path, MediaType type) async {
+    try {
+      final file = existingSharedFile(path);
+      if (file == null) {
+        Log.error('The shared file does not exist.');
+        return;
+      }
+      final mediaId = await RustApi.initializeMediaUpload(
+        mediaType: type.name,
+        displayLimitInMilliseconds: userService.currentUser.defaultShowTime,
+        isDraftMedia: false,
+      );
+      final mediaService = await MediaFileService.fromMediaId(mediaId);
+      if (mediaService == null) {
+        Log.error('Could not create a media file for the shared file');
+        return;
+      }
+      await file.copy(mediaService.originalPath.path);
+      if (!mounted) return;
+      // The chat list waits behind the editor, as after sending from the
+      // gallery.
+      streamHomeViewPageIndex.add(0);
+      await _openEditor(mediaService);
+    } catch (error, stackTrace) {
+      Log.error(
+        'Could not open the shared file',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   void _openNativeNotification(NativeNotificationTap tap) {
@@ -262,7 +293,9 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   }
 
   void _openNotification({String? conversationId, String? kind}) {
-    if (conversationId != null &&
+    if (NativeNotificationService.opensOwnStory(kind)) {
+      routerProvider.go(Routes.chatsOwnStory);
+    } else if (conversationId != null &&
         NativeNotificationService.opensConversation(kind)) {
       routerProvider.go(Routes.chatsMessages(conversationId));
     }
@@ -335,7 +368,11 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       );
       return files.isEmpty ? null : files.single;
     })();
-    if (draftMedia != null) {
+    // A share the user just sent to twonly wins over an old draft, which
+    // stays saved for the next start.
+    if (draftMedia != null &&
+        !_openedShare &&
+        ShareIntentService.pending == null) {
       await _openEditor(MediaFileService(draftMedia));
     }
   }
@@ -349,22 +386,26 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   Future<void> _openEditor(MediaFileService mediaFileService) async {
     if (!mounted) return;
     _disableCameraTimer?.cancel();
-    setState(() => _editorOpen = true);
+    setState(() => _openEditors++);
     await _mainCameraController.closeCamera();
     if (!mounted) return;
-    await context.navPush(
-      ShareImageEditorView(
-        mediaFileService: mediaFileService,
-        sharedFromGallery: true,
-      ),
-    );
-    if (mounted) setState(() => _editorOpen = false);
+    try {
+      await context.navPush(
+        ShareImageEditorView(
+          mediaFileService: mediaFileService,
+          sharedFromGallery: true,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _openEditors--);
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     routerProvider.routerDelegate.removeListener(_onRouteChanged);
+    ShareIntentService.changes.removeListener(_schedulePendingShare);
     _onMessageOpenedAppSub?.cancel();
     _homeViewPageIndexSub?.cancel();
     _selectNotificationSub?.cancel();
@@ -373,11 +414,37 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     _disableCameraTimer?.cancel();
     _storeReviewTimer?.cancel();
     _offsetRatioNotifier.dispose();
+    _mainCameraController.pinchZoomActive.removeListener(
+      _onCameraPinchChanged,
+    );
     _mainCameraController.setState = null;
     _mainCameraController.closeCamera();
-    _sharedLinkSub?.cancel();
-    _sharedMediaSub?.cancel();
     super.dispose();
+  }
+
+  /// Locks the page swipe while two fingers pinch the camera, see the
+  /// physics in [build].
+  void _onCameraPinchChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (!_mainCameraController.pinchZoomActive.value) return;
+    // The first finger may have slid the pages a little before the second
+    // one landed. The lock stops that drag where it is, without snapping, so
+    // the camera page is brought back in full once the lock applies.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_mainCameraController.pinchZoomActive.value ||
+          !_homeViewPageController.hasClients) {
+        return;
+      }
+      if (_homeViewPageController.page != 1) {
+        _homeViewPageController.animateToPage(
+          1,
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOut,
+        );
+      }
+    });
   }
 
   bool _isViewActive() {
@@ -386,6 +453,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   }
 
   void _onRouteChanged() {
+    _schedulePendingShare();
     _scheduleReleaseNotesIfNeeded();
     _syncStoreReviewTimer();
   }
@@ -412,11 +480,18 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     // One sheet per app start is enough.
     if (releaseNotesShown) {
       BackupReminderPresenter.skipThisSession();
+      MemoriesBackupReminderPresenter.skipThisSession();
       StoreReviewPromptPresenter.skipThisSession();
       return;
     }
     if (!mounted) return;
     if (await BackupReminderPresenter.showIfNeeded(context)) {
+      MemoriesBackupReminderPresenter.skipThisSession();
+      StoreReviewPromptPresenter.skipThisSession();
+      return;
+    }
+    if (!mounted) return;
+    if (await MemoriesBackupReminderPresenter.showIfNeeded(context)) {
       StoreReviewPromptPresenter.skipThisSession();
     }
   }
@@ -448,6 +523,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.resumed) {
+      _schedulePendingShare();
       _scheduleReleaseNotesIfNeeded();
       _syncStoreReviewTimer();
       if (AppState.hasCameraPermissions &&
@@ -594,7 +670,11 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
             child: Positioned.fill(
               child: CustomScrollView(
                 scrollDirection: Axis.horizontal,
-                physics: const PageScrollPhysics(),
+                // Dropping the drag ability also ends a swipe already under
+                // way, so the pinch's fingers no longer move the pages.
+                physics: _mainCameraController.pinchZoomActive.value
+                    ? const NeverScrollableScrollPhysics()
+                    : const PageScrollPhysics(),
                 controller: _homeViewPageController,
                 scrollCacheExtent: _startPreloading
                     ? const ScrollCacheExtent.viewport(1)

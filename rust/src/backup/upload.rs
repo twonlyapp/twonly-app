@@ -157,7 +157,10 @@ async fn delete_retired(ctx: &Context, client: &reqwest::Client, base_url: &str)
                 remaining.push(id);
             }
             Err(error) => {
-                tracing::warn!(%error, "previous identity backup not deleted; will retry");
+                tracing::warn!(
+                    error = %crate::api::http::describe_error(error),
+                    "previous identity backup not deleted; will retry"
+                );
                 remaining.push(id);
             }
         }
@@ -505,7 +508,11 @@ fn accepted(result: std::result::Result<reqwest::Response, reqwest::Error>, kind
             false
         }
         Err(error) => {
-            tracing::warn!(%kind, %error, "backup upload failed; will retry");
+            tracing::warn!(
+                %kind,
+                error = %crate::api::http::describe_error(error),
+                "backup upload failed; will retry"
+            );
             false
         }
     }

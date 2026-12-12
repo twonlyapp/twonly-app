@@ -138,16 +138,12 @@ class _OutgoingApi extends NativeTestApi {
 
 void main() {
   final api = _OutgoingApi();
-  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Group group;
 
   setUpAll(() async {
     AppEnvironment.initTesting();
     await initializeNativeDatabase(api: api);
-    binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('simform_audio_waveforms'),
-      (_) async => null,
-    );
   });
   tearDownAll(RustLib.dispose);
 

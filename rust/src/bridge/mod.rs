@@ -22,6 +22,7 @@ use crate::context::Context;
 use crate::error::Result;
 use flutter_rust_bridge::frb;
 
+pub use crate::database::app::groups::carry_over::{FlameImportCandidate, FlameImportStatus};
 pub use crate::database::app::groups::native::FlameState;
 pub use crate::database::app::groups::vacation::VacationWindow;
 pub use crate::user_discovery::{AnnouncedUser, OtherPromotion};
@@ -59,6 +60,25 @@ pub struct _FlameState {
     pub vacation_icon: Option<String>,
 }
 
+#[frb(mirror(FlameImportStatus))]
+
+pub enum _FlameImportStatus {
+    Available,
+    AlreadyImported,
+    TooOld,
+}
+
+#[frb(mirror(FlameImportCandidate))]
+
+pub struct _FlameImportCandidate {
+    pub group_id: String,
+    pub contact_id: i64,
+    pub name: String,
+    pub status: FlameImportStatus,
+    pub days_left: Option<i64>,
+    pub carried_over_days: Option<i64>,
+}
+
 #[frb(mirror(VacationWindow))]
 
 pub struct _VacationWindow {
@@ -74,9 +94,22 @@ pub(super) fn get_twonly_flutter() -> Result<&'static Context> {
 }
 
 pub async fn initialize_twonly_flutter(config: InitConfig) -> Result<()> {
-    Context::init_flutter(config).await?;
+    // Before the first initialization the subscriber is not installed yet and
+    // this record is dropped. In a process a push already started, it shows
+    // whether Flutter reached Rust at all.
+    tracing::info!("Flutter initialization requested");
 
-    Ok(())
+    let started = std::time::Instant::now();
+
+    let result = Context::init_flutter(config).await;
+
+    tracing::info!(
+        elapsed_ms = started.elapsed().as_millis() as u64,
+        ok = result.is_ok(),
+        "Flutter initialization returned"
+    );
+
+    result
 }
 
 /// Initializes the complete Rust runtime without Flutter or callback setup.

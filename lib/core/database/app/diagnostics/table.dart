@@ -30,3 +30,51 @@ class MockGalleryItem {
           createdAt == other.createdAt &&
           month == other.month;
 }
+
+/// A received media message for trying out the media viewers. The image file
+/// itself is written by Flutter, which knows where media files live.
+class MockMediaMessage {
+  final String mediaId;
+  final String messageId;
+  final PlatformInt64 createdAt;
+
+  /// The memories month label; only stored media shows in memories.
+  final String month;
+
+  /// Part of the sender's story instead of a snap sent to the chat.
+  final bool isStory;
+
+  /// Already opened and saved in the chat, so it shows there as an image.
+  /// Otherwise it waits unopened, as if just downloaded.
+  final bool stored;
+
+  const MockMediaMessage({
+    required this.mediaId,
+    required this.messageId,
+    required this.createdAt,
+    required this.month,
+    required this.isStory,
+    required this.stored,
+  });
+
+  @override
+  int get hashCode =>
+      mediaId.hashCode ^
+      messageId.hashCode ^
+      createdAt.hashCode ^
+      month.hashCode ^
+      isStory.hashCode ^
+      stored.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MockMediaMessage &&
+          runtimeType == other.runtimeType &&
+          mediaId == other.mediaId &&
+          messageId == other.messageId &&
+          createdAt == other.createdAt &&
+          month == other.month &&
+          isStory == other.isStory &&
+          stored == other.stored;
+}

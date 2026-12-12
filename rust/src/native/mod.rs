@@ -10,6 +10,7 @@
 //! decoder, durable background transfer, the photo library and notifications.
 //! None of them require the Flutter engine to be running.
 
+pub(crate) mod audio;
 pub(crate) mod background;
 #[cfg(target_os = "ios")]
 pub(crate) mod background_execution;

@@ -8,7 +8,6 @@ import 'package:cryptography_plus/cryptography_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge.dart';
 import 'package:http/http.dart' as http;
-import 'package:mutex/mutex.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/bridge/wrapper/key_manager.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart'
@@ -23,6 +22,7 @@ import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/utils/mutex.dart';
 
 class MemoriesBackupProgress {
   MemoriesBackupProgress({
@@ -233,7 +233,12 @@ class MemoriesCloudService {
       }
       limitReached.value = overLimit;
     } catch (e) {
-      Log.error('Error in MemoriesCloudService.checkUploads: $e');
+      if (isBackgroundCancellation(e)) {
+        // The queue is durable and the periodic worker tries again on resume.
+        Log.info('Memory uploads deferred until the app resumes');
+      } else {
+        Log.error('Error in MemoriesCloudService.checkUploads: $e');
+      }
     } finally {
       _currentProgress = null;
       _isProcessing = false;
@@ -248,6 +253,33 @@ class MemoriesCloudService {
     final mediaId = media.mediaFile.mediaId;
     final mutex = _fileMutexes.putIfAbsent(mediaId, Mutex.new);
 
+    final downloaded = await _downloadFromCloud(
+      media,
+      mediaId: mediaId,
+      mutex: mutex,
+      isThumbnail: isThumbnail,
+    );
+
+    // A restored library has no previews and, for memories that were never
+    // hashed before the backup, no blurhash either. Rust derives it from the
+    // preview that just arrived, so the next backup carries it.
+    if (downloaded && isThumbnail && media.mediaFile.blurhash == null) {
+      try {
+        await media.createThumbnail();
+      } catch (error, stackTrace) {
+        Log.warn('Could not hash the downloaded thumbnail', error, stackTrace);
+      }
+    }
+
+    return downloaded;
+  }
+
+  static Future<bool> _downloadFromCloud(
+    MediaFileService media, {
+    required String mediaId,
+    required Mutex mutex,
+    required bool isThumbnail,
+  }) {
     return mutex.protect(() async {
       final targetPath = isThumbnail ? media.thumbnailPath : media.storedPath;
 

@@ -10,7 +10,6 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:restart_app/restart_app.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:twonly/core/bridge/api.dart' as rust_api;
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
@@ -30,6 +29,7 @@ import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/user.service.dart';
+import 'package:twonly/src/utils/app_restart.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
@@ -40,6 +40,7 @@ import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/store_review_prompt.comp.dart';
 import 'package:twonly/src/visual/views/onboarding/setup.view.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/backup_reminder_sheet.comp.dart';
+import 'package:twonly/src/visual/views/settings/backup/components/memories_backup_reminder_sheet.comp.dart';
 import 'package:twonly/src/visual/views/settings/developer/database_sizes_developer.view.dart';
 import 'package:twonly/src/visual/views/settings/developer/home_widget_developer.view.dart';
 import 'package:twonly/src/visual/views/settings/developer/user_discovery_developer.view.dart';
@@ -56,6 +57,7 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
   bool _isGeneratingFlashbackImages = false;
   bool _isGeneratingMockMessages = false;
   bool _isGeneratingMockContacts = false;
+  bool _isGeneratingMockMedia = false;
 
   @override
   void initState() {
@@ -107,10 +109,15 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
   }
 
   /// A colored card with a face and [label], so every mock image is unique.
-  Future<Uint8List?> _renderMockImage(int seed, String label) async {
+  /// It is 360 x 640 pixels times [scale].
+  Future<Uint8List?> _renderMockImage(
+    int seed,
+    String label, {
+    double scale = 1,
+  }) async {
     const size = Size(360, 640);
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
+    final canvas = Canvas(recorder)..scale(scale);
 
     final hue = (seed * 137.5) % 360;
     final bgColor = HSLColor.fromAHSL(1, hue, 0.65, 0.45).toColor();
@@ -165,13 +172,16 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
     );
 
     final picture = recorder.endRecording();
-    final img = await picture.toImage(size.width.toInt(), size.height.toInt());
+    final img = await picture.toImage(
+      (size.width * scale).round(),
+      (size.height * scale).round(),
+    );
     final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
     return byteData?.buffer.asUint8List();
   }
 
   Future<void> _generate1000MockImages() async {
-    if (!kDebugMode || _isGeneratingMockImages) return;
+    if (kReleaseMode || _isGeneratingMockImages) return;
     setState(() => _isGeneratingMockImages = true);
 
     try {
@@ -219,7 +229,7 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
   /// Three stored images on today's date, exactly one to five years ago, so
   /// the memories flashbacks show "One year ago", "2 years ago", ...
   Future<void> _generateFlashbackMockImages() async {
-    if (!kDebugMode || _isGeneratingFlashbackImages) return;
+    if (kReleaseMode || _isGeneratingFlashbackImages) return;
     setState(() => _isGeneratingFlashbackImages = true);
 
     try {
@@ -264,7 +274,7 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
   }
 
   Future<void> _generate40MockContacts() async {
-    if (!kDebugMode || _isGeneratingMockContacts) return;
+    if (kReleaseMode || _isGeneratingMockContacts) return;
 
     setState(() => _isGeneratingMockContacts = true);
     try {
@@ -336,8 +346,86 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
     }
   }
 
+  /// Received media from a made-up "Mock Media" contact in a chat of its own:
+  /// unopened snaps, images saved in that chat and story items, so the media
+  /// viewers can be tried without a second device. Opening them sends the
+  /// receipts to that made-up contact, never to a real one.
+  Future<void> _generateMockMedia() async {
+    if (kReleaseMode || _isGeneratingMockMedia) return;
+    setState(() => _isGeneratingMockMedia = true);
+    try {
+      final now = clock.now();
+      final batch = now.microsecondsSinceEpoch;
+      final kinds = [
+        for (var i = 1; i <= 3; i++)
+          (label: 'Snap $i', story: false, saved: false),
+        for (var i = 1; i <= 3; i++)
+          (label: 'Saved $i', story: false, saved: true),
+        for (var i = 1; i <= 3; i++)
+          (label: 'Story $i', story: true, saved: false),
+      ];
+      final items = <MockMediaMessage>[];
+      for (final (index, kind) in kinds.indexed) {
+        // Phone camera size, so opening one decodes as much as a real snap.
+        final bytes = await _renderMockImage(index, kind.label, scale: 3);
+        if (bytes == null) continue;
+        final mediaId = 'mock_gen_media_${batch}_$index';
+        final createdAt = now.subtract(Duration(minutes: kinds.length - index));
+        final media = MediaFileService(
+          MediaFile(
+            mediaId: mediaId,
+            typeName: MediaType.image.name,
+            stored: kind.saved,
+            requiresAuthentication: false,
+            isDraftMedia: false,
+            isWidgetMedia: false,
+            isFavorite: false,
+            hasCropAnalyzed: false,
+            hasThumbnail: kind.saved,
+            galleryExportPending: false,
+            cloudStateName: CloudState.none.name,
+            createdAtSeconds: databaseSeconds(createdAt),
+          ),
+        );
+        // Received media waits in the temporary folder until it is saved.
+        final file = kind.saved ? media.storedPath : media.tempPath;
+        file.parent.createSync(recursive: true);
+        file.writeAsBytesSync(bytes);
+        if (kind.saved) media.thumbnailPath.writeAsBytesSync(bytes);
+        items.add(
+          MockMediaMessage(
+            mediaId: mediaId,
+            messageId: 'mock_media_${batch}_$index',
+            createdAt: databaseSeconds(createdAt),
+            month: DateFormat('MMMM yyyy').format(createdAt),
+            isStory: kind.story,
+            stored: kind.saved,
+          ),
+        );
+      }
+
+      // The files are in place before the chat sees the rows.
+      await rust_diagnostics.seedMockMediaMessages(
+        items: items,
+        now: databaseSeconds(now),
+        transaction: currentDatabaseSession(),
+      );
+      if (mounted) {
+        showSnackbar(
+          context,
+          'Mock Media sent 3 snaps, 3 saved images and a story.',
+          level: SnackbarLevel.success,
+        );
+      }
+    } catch (error) {
+      if (mounted) showSnackbar(context, 'Could not generate media: $error');
+    } finally {
+      if (mounted) setState(() => _isGeneratingMockMedia = false);
+    }
+  }
+
   Future<void> _generate1000RandomMessages() async {
-    if (!kDebugMode || _isGeneratingMockMessages) return;
+    if (kReleaseMode || _isGeneratingMockMessages) return;
 
     final groups = await rust_groups.listGroups(
       input: const db_groups.GroupQuery(filter: db_groups.GroupFilter.all),
@@ -505,15 +593,16 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
                   );
                   if (ok) {
                     await deleteLocalUserData(removeCredentials: true);
-                    await Restart.restartApp(
+                    await restartApp(
                       notificationTitle: 'Account successfully deleted',
                       notificationBody: 'Click here to open the app again',
-                      forceKill: true,
                     );
                   }
                 },
               ),
-              if (kDebugMode) ...[
+              // Every build but the store one, so profile builds can be measured
+              // with the same test data.
+              if (!kReleaseMode) ...[
                 const Divider(),
                 ListTile(
                   title: const Text('Preview Mailbox Sync'),
@@ -538,6 +627,21 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
                     showBackupReminderSheet(
                       context,
                       BackupReminder.passwordlessRecovery,
+                    ),
+                  ),
+                ),
+                ListTile(
+                  title: const Text('Show Memories Backup Reminder (Free)'),
+                  onTap: () => unawaited(
+                    showMemoriesBackupReminderSheet(context, isFreePlan: true),
+                  ),
+                ),
+                ListTile(
+                  title: const Text('Show Memories Backup Reminder (Paid)'),
+                  onTap: () => unawaited(
+                    showMemoriesBackupReminderSheet(
+                      context,
+                      isFreePlan: false,
                     ),
                   ),
                 ),
@@ -610,6 +714,22 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
                   onTap: _isGeneratingMockMessages
                       ? null
                       : _generate1000RandomMessages,
+                ),
+                ListTile(
+                  title: const Text('Generate Mock Media & Story'),
+                  subtitle: const Text(
+                    'Snaps, saved images and a story from "Mock Media"',
+                  ),
+                  trailing: _isGeneratingMockMedia
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator.adaptive(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : null,
+                  onTap: _isGeneratingMockMedia ? null : _generateMockMedia,
                 ),
                 ListTile(
                   title: const Text('Generate 1000 Mock Images'),

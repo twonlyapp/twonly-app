@@ -80,13 +80,21 @@
   "memoryDetailsLocationPending": "Finding capture location…",
   "memoryDetailsNoLocation": "No location recorded",
   "memoryDetailsOpenMap": "Open in map",
+  "memoryDetailsSavedInChats": "{count, plural, =1{Saved in chat} other{Saved in chats}}",
+  "@memoryDetailsSavedInChats": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "memoryLocationTitle": "Store location in Memories",
   "memoryLocationSubtitle": "Capture coordinates for Memories and gallery exports. These coordinates are never sent to contacts.",
   "liveLocationMenu": "Location",
   "memoriesMenu": "Memories",
   "memoriesLoadFailed": "The memory could not be loaded.",
   "liveLocationTitle": "Live location",
-  "liveLocationExplanation": "Share your current location in this chat. Everyone in this group can see it. Only your latest location is kept.",
+  "liveLocationExplanation": "Share your current location in this chat. Everyone in this group can see it and your last few positions, so they can tell which way you are heading. When sharing ends, only your last location is kept.",
   "liveLocationDuration": "Share for",
   "liveLocationMinutes": "{count, plural, =1{1 minute} other{{count} minutes}}",
   "@liveLocationMinutes": {
@@ -121,9 +129,67 @@
   "liveLocationAlreadySharing": "Your location is already being shared in this chat.",
   "liveLocationNotificationBody": "Your current location is being shared. Tap Stop sharing to end it.",
   "liveLocationStartFailed": "Could not start sharing. Allow location and notifications, then try again.",
+  "liveLocationNotificationsTitle": "Allow notifications",
+  "liveLocationNotificationsBody": "While you share your location, twonly shows a notification. Your phone needs it to keep sharing in the background, and you can stop sharing from it at any time.",
+  "liveLocationNotificationsAllow": "Allow",
+  "liveLocationNotificationsSettings": "Open settings",
+  "liveLocationNotificationsDenied": "Live location needs notifications. You can allow them in the settings.",
+  "liveLocationDisabledTitle": "Location is turned off",
+  "liveLocationDisabledBody": "Turn on location on your phone so twonly can find where you are.",
   "liveLocationStopFailed": "Could not stop sharing. Please try again.",
   "liveLocationWaiting": "Waiting for location…",
   "liveLocationEnded": "Location sharing ended",
+  "liveLocationShowOwn": "Show my location",
+  "liveLocationFollow": "Follow shared location",
+  "liveLocationOwnUnavailable": "Allow precise location to see where you are on the map.",
+  "navigateTo": "Navigate",
+  "navigationAppUnavailable": "No navigation app could open this location.",
+  "liveLocationLive": "Live",
+  "liveLocationYours": "Your live location",
+  "liveLocationUpdatedJustNow": "updated just now",
+  "liveLocationUpdatedSecondsAgo": "updated {count} s ago",
+  "@liveLocationUpdatedSecondsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "liveLocationUpdatedMinutesAgo": "updated {count} min ago",
+  "@liveLocationUpdatedMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "liveLocationUpdatedAt": "updated at {time}",
+  "@liveLocationUpdatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "liveLocationUntil": "Until {time} · {remaining} left",
+  "@liveLocationUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "liveLocationDistance": "{distance} away",
+  "@liveLocationDistance": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
   "liveLocationLastUpdate": "Last update: {time}",
   "@liveLocationLastUpdate": {
     "placeholders": {
@@ -224,7 +290,6 @@
   "settingsHelpCredits": "Licenses (Images)",
   "settingsHelpImprint": "Imprint & Privacy Policy",
   "contactUsFaq": "Have you read our FAQ yet?",
-  "contactUsEmojis": "How do you feel? (optional)",
   "contactUsSelectOption": "Please select an option",
   "contactUsReason": "Tell us why you're reaching out",
   "contactUsMessage": "If you want to receive an answer, please add your e-mail address so we can contact you.",
@@ -345,7 +410,6 @@
   "stickerSelectionHint": "Move or resize the frame around the part you want as a sticker.",
   "stickerCreating": "Creating sticker…",
   "toggleFlashLight": "Toggle the flash light",
-  "userFound": "{username} found",
   "userFoundBody": "Do you want to connect with {username}?",
   "@userFoundBody": {
     "placeholders": {
@@ -354,6 +418,48 @@
       }
     }
   },
+  "addContactSheetBody": "Send {username} a friend request. Once they accept, you can chat and share pictures, end-to-end encrypted.",
+  "@addContactSheetBody": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "addContactSendRequest": "Send request",
+  "searchUsernameIsSelf": "That is your own username",
+  "searchUsernameAlreadyFriend": "{username} is already your friend",
+  "@searchUsernameAlreadyFriend": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "searchUsernameAlreadyRequested": "You already sent {username} a request",
+  "@searchUsernameAlreadyRequested": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "searchUsernameRequestedYou": "{username} already sent you a request. You can accept it below.",
+  "@searchUsernameRequestedYou": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "addFriendActionShare": "Share profile",
+  "addFriendActionMyQr": "My QR code",
+  "addFriendActionScan": "Scan QR code",
+  "addFriendEmptyTitle": "Find your friends",
+  "addFriendEmptyBody": "Search for a username, scan a QR code or share your profile. Requests and suggestions will show up here.",
+  "openRequestsIncomingSubtitle": "Wants to add you as a friend",
+  "contactActionDecline": "Decline",
+  "friendSuggestionsHide": "Hide suggestion",
   "errorInternalError": "The server is currently not available. Please try again later.",
   "errorInvalidInvitationCode": "The invitation code you provided is invalid. Please check the code and try again.",
   "errorUsernameAlreadyTaken": "The username is already taken.",
@@ -385,7 +491,6 @@
   "galleryExportSuccess": "Successfully saved in the Gallery.",
   "galleryCancel": "Cancel",
   "memoriesEmpty": "As soon as you save pictures or videos, they end up here in your memories.",
-  "deleteTitle": "Are you sure?",
   "deleteOkBtnForAll": "Delete for all",
   "memoriesRemovedLocallySnackbar": "{count, plural, =1 {Removed from this device, still backed up in the cloud} other {Removed {count} items from this device, still backed up in the cloud}}",
   "memoriesDeleteSnackbarSuccess": "{count, plural, =1 {Deleted 1 item successfully} other {Deleted {count} items successfully}}",
@@ -494,6 +599,8 @@
   "groups": "Groups",
   "newGroup": "New group",
   "selectMembers": "Select members",
+  "selectAllContacts": "Select all",
+  "deselectAllContacts": "Deselect all",
   "selectGroupName": "Select group name",
   "groupNameInput": "Group name",
   "contactGroupNamePlaceholder": "Enter name here",
@@ -553,9 +660,11 @@
   "notificationReactionToImage": "has reacted with {reaction} to your image.",
   "notificationReactionToAudio": "has reacted with {reaction} to your audio message.",
   "notificationResponse": "has responded{inGroup}.",
+  "notificationResponseTo": "has responded to {name}{inGroup}.",
   "notificationCategoryMessageTitle": "Messages",
   "notificationConnectionFallback": "You may have new messages.",
   "groupContextMenuDeleteGroup": "This will permanently delete all messages in this chat.",
+  "deleteChatHistoryTitle": "Delete message history?",
   "groupYouAreNowLongerAMember": "You are no longer part of this group.",
   "groupNetworkIssue": "Network issue. Try again later.",
   "leaveGroupSelectOtherAdminTitle": "Select another admin",
@@ -924,6 +1033,7 @@
   "subscriptionPledgeNoAdsDesc": "twonly will never show advertisements or sell your private data.",
   "subscriptionPledgeSubtitle": "Zero ads. Total privacy.",
   "subscriptionManage": "Manage subscription",
+  "subscriptionPlanUnavailable": "This plan is currently not available in your App Store or Play Store country.",
   "dragToZoom": "Drag to Zoom",
   "onboardingProfileSelectionTitle": "Choose your\nsetup path",
   "onboardingProfileSelectionSubtitle": "Choose how you want to configure your security and privacy settings.",
@@ -1393,6 +1503,21 @@
       }
     }
   },
+  "storyStatusUploading": "Uploading",
+  "storyStatusUploadLimit": "Upload limit reached",
+  "storyStatusFileLimit": "File too large",
+  "storyStatusSent": "Sent, not received yet",
+  "storyStatusReceived": "Received by {received} of {count}",
+  "@storyStatusReceived": {
+    "placeholders": {
+      "received": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "sticker": "Sticker",
   "stickers": "Stickers",
   "createSticker": "Create sticker",
@@ -1498,6 +1623,11 @@
   },
   "storeReviewPromptReview": "Write a review",
   "storeReviewPromptHide": "Don't show again",
+  "memoriesBackupReminderTitle": "Protect your memories",
+  "memoriesBackupReminderDesc": "Your plan includes the Memories Backup. Turn it on so your memories stay safe, even if you lose your phone. All end-to-end encrypted.",
+  "memoriesBackupReminderEnable": "Turn on backup",
+  "memoriesBackupReminderSeePlans": "See plans",
+  "memoriesBackupReminderHide": "Don't show again",
   "settingsProfileSubtitle": "Edit profile · QR code",
   "settingsChatsSubtitle": "Reactions, stories, camera & sending",
   "settingsNotificationsSubtitle": "Story alerts & notification problems",
@@ -1561,6 +1691,75 @@
   "settingsChangelog": "Changelog",
   "settingsOnVacationTitle": "On Vacation",
   "settingsOnVacationSubtitle": "Freeze your flames while you are away",
+  "settingsImportFlamesTitle": "Import Your Flames",
+  "settingsImportFlamesSubtitle": "Import your flame counter from Snapchat",
+  "importFlamesExplanation": "Moving over from Snapchat? Bring your streak with you. You can set it once per friend, within {days} days after adding them on twonly. Your friend sees the same number.",
+  "@importFlamesExplanation": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "importFlamesEmpty": "You have no friends on twonly yet.",
+  "importFlamesSectionAvailable": "Ready to import",
+  "importFlamesSectionUnavailable": "No longer possible",
+  "importFlamesDaysLeft": "{count, plural, =1{Possible for 1 more day} other{Possible for {count} more days}}",
+  "@importFlamesDaysLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importFlamesAlreadyImported": "Already imported",
+  "importFlamesTooOld": "Added more than {days} days ago",
+  "@importFlamesTooOld": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "importFlamesDialogTitle": "Flames with {name}",
+  "@importFlamesDialogTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importFlamesDialogBody": "Enter your current Snapchat streak with {name}. You can only do this once, and {name} will see the same number.",
+  "@importFlamesDialogBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importFlamesFieldLabel": "Streak in days",
+  "importFlamesInvalid": "Enter a number from 1 to {max}.",
+  "@importFlamesInvalid": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "importFlamesConfirm": "Import",
+  "importFlamesSuccess": "Your streak with {name} is now {count} days.",
+  "@importFlamesSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importFlamesRefused": "This streak could not be imported. It has to be larger than your current twonly streak.",
+  "importFlamesFailed": "Could not import the flames. Please try again.",
   "onVacationActiveUntil": "On vacation until {date}",
   "onVacationExplanation": "While you are on vacation, your flames are frozen: they cannot be lost, but they do not grow either. Everyone you have more than {count} flames with gets a message and sees your vacation icon instead of the flame.",
   "onVacationIcon": "Icon",

@@ -107,6 +107,20 @@ void main() {
     }
   });
 
+  /// Waits until the gallery shows both memories. The database answers on
+  /// real time, and the gallery spaces its recomputes at least 250 ms apart
+  /// on the test's fake clock, so both have to move on.
+  Future<void> showGallery(WidgetTester tester) async {
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      if (find.byType(MemoriesThumbnailComp).evaluate().length == 2) break;
+    }
+    await tester.pumpAndSettle();
+  }
+
   tearDown(() async {
     await locator.unregister<UserService>();
 
@@ -150,12 +164,7 @@ void main() {
           ),
         );
         // Let the gallery's database subscription replace its process cache.
-        for (var i = 0; i < 3; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 100)),
-          );
-          await tester.pumpAndSettle();
-        }
+        await showGallery(tester);
         final target = find.byWidgetPredicate(
           (widget) =>
               widget is MemoriesThumbnailComp &&
@@ -250,10 +259,7 @@ void main() {
             MaterialPageRoute<void>(builder: (_) => const MemoriesView()),
           );
         }
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 100)),
-        );
-        await tester.pumpAndSettle();
+        await showGallery(tester);
 
         final thumbnails = find.byType(MemoriesThumbnailComp);
         expect(thumbnails, findsNWidgets(2));

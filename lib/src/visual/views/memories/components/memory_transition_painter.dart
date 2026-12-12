@@ -1,5 +1,88 @@
+import 'dart:io';
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:twonly/src/visual/helpers/viewer_image.dart';
+
+/// The image flying between a memory's thumbnail and the full screen viewer.
+///
+/// Starts with the thumbnail and switches to the screen-size image of [file]
+/// as soon as that is decoded, usually during the flight, so the memory
+/// arrives sharp instead of turning sharp only once the flight ended. An
+/// image decoded before already flies sharp from the start.
+class MemoryHeroShuttle extends StatefulWidget {
+  const MemoryHeroShuttle({
+    required this.thumbnail,
+    required this.file,
+    required this.animation,
+    required this.thumbnailFit,
+    required this.viewerFit,
+    super.key,
+  });
+
+  final ImageInfo thumbnail;
+
+  /// What the viewer shows; null for media it does not show as an image.
+  final File? file;
+  final Animation<double> animation;
+  final BoxFit thumbnailFit;
+  final BoxFit viewerFit;
+
+  @override
+  State<MemoryHeroShuttle> createState() => _MemoryHeroShuttleState();
+}
+
+class _MemoryHeroShuttleState extends State<MemoryHeroShuttle> {
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+  ImageInfo? _full;
+
+  @override
+  void initState() {
+    super.initState();
+    final file = widget.file;
+    if (file == null) return;
+    final stream = viewerImageProvider(file).resolve(ImageConfiguration.empty);
+    final listener = ImageStreamListener(
+      (info, synchronousCall) {
+        if (_full != null) {
+          info.dispose();
+          return;
+        }
+        if (synchronousCall) {
+          _full = info;
+        } else if (mounted) {
+          setState(() => _full = info);
+        } else {
+          info.dispose();
+        }
+      },
+      // The thumbnail stays; the viewer reports the error itself.
+      onError: (_, _) {},
+    );
+    _stream = stream;
+    _listener = listener;
+    stream.addListener(listener);
+  }
+
+  @override
+  void dispose() {
+    final listener = _listener;
+    if (listener != null) _stream?.removeListener(listener);
+    _full?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TransitionImage(
+      imageInfo: _full ?? widget.thumbnail,
+      animation: widget.animation,
+      thumbnailFit: widget.thumbnailFit,
+      viewerFit: widget.viewerFit,
+    );
+  }
+}
 
 class TransitionImage extends StatelessWidget {
   const TransitionImage({

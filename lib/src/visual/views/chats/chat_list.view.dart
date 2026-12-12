@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart' show listEquals, mapEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -35,6 +36,7 @@ import 'package:twonly/core/database/app/reactions/table.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
+import 'package:twonly/src/model/own_story_status.dart';
 import 'package:twonly/src/providers/purchases.provider.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/performance_tracking.service.dart';
@@ -48,7 +50,7 @@ import 'package:twonly/src/visual/components/flame_counter.comp.dart'
     show emptyFlameState;
 import 'package:twonly/src/visual/components/notification_badge.comp.dart';
 import 'package:twonly/src/visual/components/story_preview.comp.dart';
-import 'package:twonly/src/visual/helpers/precache_file_image.dart';
+import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/views/chats/chat_list_components/empty_chat_list.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_list_components/group_list_item.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_list_components/news_btn.comp.dart';
@@ -81,6 +83,10 @@ class _ChatListViewState extends State<ChatListView>
   Timer? _collectTimeout;
   bool _appVisible = true;
   final _flameRefresh = StreamController<void>.broadcast();
+
+  /// Restarts the watches whose query captured the current time, since they
+  /// now outlive a stay in the background.
+  final _clockRefresh = StreamController<void>.broadcast();
   StreamSubscription<Map<String, FlameState>>? _flamesSub;
   Map<String, FlameState> _flamesByGroup = {};
   Timer? _flameDayTimer;
@@ -166,19 +172,24 @@ class _ChatListViewState extends State<ChatListView>
       final wasWatching = _watching;
       _appVisible = true;
       _syncWatchActivity();
-      if (wasWatching && _watching) _flameRefresh.add(null);
+      if (wasWatching && _watching) {
+        _flameRefresh.add(null);
+        _clockRefresh.add(null);
+      }
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
+      // The watches stay subscribed: Rust parks them while the pools are
+      // suspended and requeries them as soon as the pools reopen. Restarting
+      // all of them on resume showed the old list for a few hundred ms.
       _appVisible = false;
-      _syncWatchActivity();
     }
   }
 
   void _syncWatchActivity() {
-    if (!widget.active || !_appVisible) {
+    if (!widget.active) {
       _stopWatches();
-    } else if (!_watching && (widget.settled || _loading)) {
+    } else if (!_watching && _appVisible && (widget.settled || _loading)) {
       // Restarting while the list slides in would rerun every summary query
       // and rebuild the list during the swipe, so the last state stays on
       // screen until it settles. A list that never loaded starts right away
@@ -350,9 +361,8 @@ class _ChatListViewState extends State<ChatListView>
             if (!fileService.tempPath.existsSync()) continue;
             _precachedMediaIds.add(media.mediaId);
             unawaited(
-              precacheFileImage(
+              precacheViewerImage(
                 fileService.tempPath,
-                context,
                 source: 'chat list',
               ).then((succeeded) {
                 if (!succeeded) _precachedMediaIds.remove(media.mediaId);
@@ -396,14 +406,17 @@ class _ChatListViewState extends State<ChatListView>
           _apply(() => _contactsByGroup = next);
         });
     _unopenedMessagesSub =
-        watchRustDatabase(
-          (control) => rust_messages.watchMessages(
-            input: db_messages.MessageQuery(
-              filter: db_messages.MessageFilter.unopened,
-              nowMs: clock.now().millisecondsSinceEpoch,
+        restartDatabaseWatch(
+          () => watchRustDatabase(
+            (control) => rust_messages.watchMessages(
+              input: db_messages.MessageQuery(
+                filter: db_messages.MessageFilter.unopened,
+                nowMs: clock.now().millisecondsSinceEpoch,
+              ),
+              control: control,
             ),
-            control: control,
           ),
+          _clockRefresh.stream,
         ).listen((
           messages,
         ) {
@@ -433,14 +446,17 @@ class _ChatListViewState extends State<ChatListView>
           _apply(() => _lastReactionByGroup = reactions);
         });
     _latestMessagesSub =
-        watchRustDatabase(
-          (control) => rust_messages.watchMessages(
-            input: db_messages.MessageQuery(
-              filter: db_messages.MessageFilter.latestByGroup,
-              nowMs: clock.now().millisecondsSinceEpoch,
+        restartDatabaseWatch(
+          () => watchRustDatabase(
+            (control) => rust_messages.watchMessages(
+              input: db_messages.MessageQuery(
+                filter: db_messages.MessageFilter.latestByGroup,
+                nowMs: clock.now().millisecondsSinceEpoch,
+              ),
+              control: control,
             ),
-            control: control,
           ),
+          _clockRefresh.stream,
         ).listen((
           messages,
         ) {
@@ -537,7 +553,7 @@ class _ChatListViewState extends State<ChatListView>
           },
         );
     _storiesSub =
-        (() {
+        restartDatabaseWatch(() {
           final cutoff =
               clock.now().subtract(maxStoryLifetime).millisecondsSinceEpoch ~/
               1000;
@@ -546,7 +562,7 @@ class _ChatListViewState extends State<ChatListView>
                 .watchReceivedStories(cutoff: cutoff, control: control)
                 .map(receivedStoryItems),
           );
-        })().listen((items) {
+        }, _clockRefresh.stream).listen((items) {
           if (!mounted || !_watching) return;
           final byGroup = <String, List<StoryItem>>{};
           for (final item in items) {
@@ -562,7 +578,7 @@ class _ChatListViewState extends State<ChatListView>
       setState(() => _alwaysShowStories = next);
     });
     _ownStoriesSub =
-        (() {
+        restartDatabaseWatch(() {
           final cutoff =
               clock.now().subtract(maxStoryLifetime).millisecondsSinceEpoch ~/
               1000;
@@ -571,7 +587,7 @@ class _ChatListViewState extends State<ChatListView>
                 .watchOwnStories(cutoff: cutoff, control: control)
                 .map(ownStoryItems),
           );
-        })().listen((items) {
+        }, _clockRefresh.stream).listen((items) {
           if (!mounted || !_watching) return;
           _apply(() => _ownStories = items);
           _scheduleOwnStoryExpiry();
@@ -606,6 +622,18 @@ class _ChatListViewState extends State<ChatListView>
               story.senderId.toString(),
       },
     );
+  }
+
+  /// What the own story bubble reports: an item still uploading, else one
+  /// whose upload failed, newest first. Null once all of them are out.
+  static OwnStoryStatus? _pendingOwnStoryStatus(List<OwnStoryItem> items) {
+    final statuses = items.reversed
+        .map((item) => OwnStoryStatus.of(item.mediaFile))
+        .toList();
+    return statuses.firstWhereOrNull((status) => status.inProgress) ??
+        statuses.firstWhereOrNull(
+          (status) => status.phase == OwnStoryPhase.failed,
+        );
   }
 
   /// Puts the avatar back when the oldest own story item runs out.
@@ -720,6 +748,7 @@ class _ChatListViewState extends State<ChatListView>
     WidgetsBinding.instance.removeObserver(this);
     _stopWatches();
     unawaited(_flameRefresh.close());
+    unawaited(_clockRefresh.close());
     _hasContacts.dispose();
     _badgeCount.dispose();
     super.dispose();
@@ -764,16 +793,37 @@ class _ChatListViewState extends State<ChatListView>
       (p) => p.plan,
     );
     final storyBubbles = _storyBubbles;
+    final activeOwnStories = _activeOwnStories;
     final storyMapPoints = [
-      for (final story in locatedStories(
-        _storiesByGroup.values.expand((stories) => stories),
-        clock.now(),
-      ))
-        if (storyLocation(story.message) case final location?)
-          LatLng(location.latitude, location.longitude),
+      for (final location in [
+        ...locatedStories(
+          _storiesByGroup.values.expand((stories) => stories),
+          clock.now(),
+        ).map((story) => storyLocation(story.message)),
+        ...activeOwnStories.reversed.map(
+          (story) => storyMetadataLocation(story.additionalMessageData),
+        ),
+      ])
+        if (location != null) LatLng(location.latitude, location.longitude),
     ];
     final hasStoryMap = storyMapPoints.isNotEmpty;
-    final hasStoryStrip = storyBubbles.isNotEmpty || hasStoryMap;
+    final hasStoryStrip =
+        storyBubbles.isNotEmpty || hasStoryMap || activeOwnStories.isNotEmpty;
+    // Lets the list move a row to its new index instead of rebuilding every
+    // row whose index shifted (a chat jumping to the top, the story strip or
+    // the pinned divider appearing). Rebuilt rows decoded their avatars again,
+    // which made all of them flicker.
+    final firstChatRow = hasStoryStrip ? 1 : 0;
+    final firstUnpinnedRow =
+        firstChatRow +
+        _groupsPinned.length +
+        (_groupsPinned.isNotEmpty ? 1 : 0);
+    final rowByGroupId = <String, int>{
+      for (final (i, group) in _groupsPinned.indexed)
+        group.groupId: firstChatRow + i,
+      for (final (i, group) in _groupsNotPinned.indexed)
+        group.groupId: firstUnpinnedRow + i,
+    };
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -782,7 +832,7 @@ class _ChatListViewState extends State<ChatListView>
               child: GestureDetector(
                 // The profile is where the user's own story is followed.
                 onTap: () => context.push(Routes.settingsProfile),
-                child: switch (_activeOwnStories.lastOrNull) {
+                child: switch (activeOwnStories.lastOrNull) {
                   // While the user has a story, it replaces their avatar.
                   final OwnStoryItem newest => StoryPreview(
                     mediaFile: newest.mediaFile,
@@ -892,6 +942,8 @@ class _ChatListViewState extends State<ChatListView>
               Expanded(
                 child: ListView.builder(
                   key: const PageStorageKey('chat-list'),
+                  findChildIndexCallback: (key) =>
+                      key is ValueKey<String> ? rowByGroupId[key.value] : null,
                   itemCount:
                       (hasStoryStrip ? 1 : 0) +
                       _groupsPinned.length +
@@ -903,6 +955,12 @@ class _ChatListViewState extends State<ChatListView>
                       if (index == 0) {
                         return StoryBubbleStrip(
                           items: storyBubbles,
+                          ownStory: activeOwnStories.lastOrNull,
+                          ownStoryStatus: _pendingOwnStoryStatus(
+                            activeOwnStories,
+                          ),
+                          onOwnStoryTap: () =>
+                              context.push(Routes.chatsOwnStory),
                           mapPoints: storyMapPoints,
                           onMapTap: hasStoryMap
                               ? () => Navigator.push<void>(

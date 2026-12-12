@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:logging/logging.dart';
+import 'package:twonly/core/bridge/database.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
@@ -36,6 +37,7 @@ class _MemoriesApi extends NativeTestApi {
   int confirmations = 0;
   int thumbnailRefreshes = 0;
   Future<void> Function(String mediaId)? refreshThumbnail;
+  Object? listError;
   Uint8List? mediaKey;
   Completer<FrbMemoriesUploadUrls>? pendingRequest;
   Completer<void>? requestStarted;
@@ -43,6 +45,18 @@ class _MemoriesApi extends NativeTestApi {
   @override
   Future<ApiConnectionState> crateBridgeApiRustApiConnectionState() async =>
       connectionState;
+
+  @override
+  Future<List<MediaFile>> crateBridgeDatabaseMediafilesListMediaFiles({
+    required db_mediafiles.MediaQuery input,
+    required DatabaseSession transaction,
+  }) {
+    if (listError != null) return Future.error(listError!);
+    return super.crateBridgeDatabaseMediafilesListMediaFiles(
+      input: input,
+      transaction: transaction,
+    );
+  }
 
   @override
   Future<FrbMemoriesUploadUrls> crateBridgeApiRustApiRequestMemoriesUpload({
@@ -144,6 +158,7 @@ void main() {
       ..confirmations = 0
       ..thumbnailRefreshes = 0
       ..refreshThumbnail = null
+      ..listError = null
       ..mediaKey = null
       ..error = null
       ..confirmationError = null
@@ -193,6 +208,26 @@ void main() {
       expect(api.confirmations, 1);
       expect(records.where((r) => r.level == Level.SHOUT), isEmpty);
       expect(files.storedPath.existsSync(), isTrue);
+    },
+  );
+
+  test(
+    'an interrupted queue read leaves memories pending for the next run',
+    () async {
+      api.listError = StateError(
+        'error returned from database: (code: 9) interrupted',
+      );
+      await service.checkUploads();
+      expect(api.requests, 0);
+      expect(service.isProcessing, isFalse);
+      expect(records.where((r) => r.level == Level.SHOUT), isEmpty);
+
+      api.listError = null;
+      final client = MockClient((_) async => http.Response('', 204));
+      addTearDown(client.close);
+      await http.runWithClient(service.checkUploads, () => client);
+      expect(api.requests, 1);
+      expect(api.confirmations, 1);
     },
   );
 

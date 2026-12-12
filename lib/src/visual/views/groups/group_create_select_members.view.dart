@@ -1,5 +1,3 @@
-// ignore_for_file: parameter_assignments
-
 import 'dart:async';
 import 'dart:collection';
 
@@ -20,10 +18,10 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/contact_groups.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
+import 'package:twonly/src/visual/components/select_all_contacts_button.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/context_menu/user.context_menu.dart';
-import 'package:twonly/src/visual/elements/contact_chip.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/views/groups/group_create_select_group_name.view.dart';
@@ -127,6 +125,20 @@ class _StartNewChatView extends State<GroupCreateSelectMembersView> {
     setState(() {});
   }
 
+  /// Selects every listed contact, or clears them once all are selected.
+  void _toggleAll(List<int> userIds, {required bool allSelected}) {
+    if (allSelected) {
+      setState(() => selectedUsers.removeAll(userIds));
+      return;
+    }
+    final total = {...selectedUsers, ...userIds}.length + alreadyInGroup.length;
+    if (total > 256) {
+      showSnackbar(context, context.lang.groupSizeLimitError(256));
+      return;
+    }
+    setState(() => selectedUsers.addAll(userIds));
+  }
+
   Future<void> submitChanges() async {
     if (widget.groupId != null) {
       Navigator.pop(context, selectedUsers.toList());
@@ -147,6 +159,12 @@ class _StartNewChatView extends State<GroupCreateSelectMembersView> {
 
   @override
   Widget build(BuildContext context) {
+    final selectable = [
+      for (final user in contacts)
+        if (!alreadyInGroup.contains(user.userId)) user.userId,
+    ];
+    final allSelected =
+        selectable.isNotEmpty && selectable.every(selectedUsers.contains);
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
@@ -156,6 +174,14 @@ class _StartNewChatView extends State<GroupCreateSelectMembersView> {
                 ? context.lang.selectMembers
                 : context.lang.addMember,
           ),
+          actions: [
+            if (selectable.isNotEmpty)
+              SelectAllContactsButton(
+                allSelected: allSelected,
+                onPressed: () =>
+                    _toggleAll(selectable, allSelected: allSelected),
+              ),
+          ],
         ),
         floatingActionButtonAnimator: FloatingActionButtonAnimator.noAnimation,
         floatingActionButton: MyButton(
@@ -199,44 +225,10 @@ class _StartNewChatView extends State<GroupCreateSelectMembersView> {
                 Expanded(
                   child: ListView.builder(
                     restorationId: 'new_message_users_list',
-                    itemCount:
-                        contacts.length + (selectedUsers.isEmpty ? 0 : 2),
+                    // The checkboxes show who is selected; no list of chips
+                    // above repeats it.
+                    itemCount: contacts.length,
                     itemBuilder: (context, i) {
-                      if (selectedUsers.isNotEmpty) {
-                        final selected = selectedUsers.toList();
-                        if (i == 0) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 18),
-                            constraints: const BoxConstraints(
-                              maxHeight: 150,
-                            ),
-                            child: SingleChildScrollView(
-                              child: LayoutBuilder(
-                                builder: (context, constraints) {
-                                  // Wrap will use the available width from constraints.maxWidth
-                                  return Wrap(
-                                    spacing: 8,
-                                    children: selected.map((w) {
-                                      final contact = allContacts.firstWhere(
-                                        (t) => t.userId == w,
-                                      );
-                                      return ContactChip(
-                                        key: ValueKey(contact.userId),
-                                        contact: contact,
-                                        onTap: toggleSelectedUser,
-                                      );
-                                    }).toList(),
-                                  );
-                                },
-                              ),
-                            ),
-                          );
-                        }
-                        if (i == 1) {
-                          return const Divider();
-                        }
-                        i -= 2;
-                      }
                       final user = contacts[i];
                       return UserContextMenu(
                         key: ValueKey(user.userId),

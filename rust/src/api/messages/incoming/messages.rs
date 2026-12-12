@@ -1131,6 +1131,24 @@ pub(crate) async fn handle_sender_delivery_receipt(
     .fetch_optional(&mut **transaction)
     .await?;
 
+    // A confirmed live location card or update means the receiver is online,
+    // so the sharing worker can send its fixes more often.
+    if receipt.is_some() {
+        let live_location: bool = sqlx::query_scalar!(
+            r#"SELECT EXISTS(SELECT 1 FROM live_location_outbox WHERE receipt_id = ?1)
+                   OR EXISTS(SELECT 1 FROM receipts r
+                             JOIN live_location_targets lt ON lt.message_id = r.message_id
+                             WHERE r.receipt_id = ?1) AS "live_location!: bool""#,
+            receipt_id,
+        )
+        .fetch_one(&mut **transaction)
+        .await?;
+
+        if live_location {
+            crate::services::live_location::record_delivery();
+        }
+    }
+
     let message_id = match receipt {
         Some(receipt) => {
             tracked_message_id(&mut **transaction, receipt.message_id, &receipt.message).await?

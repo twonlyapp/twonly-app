@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:clock/clock.dart' as clock;
 import 'package:http/http.dart' as http;
-import 'package:mutex/mutex.dart';
 import 'package:twonly/core/bridge/wrapper/backup.dart';
 import 'package:twonly/core/bridge/wrapper/key_manager.dart';
 import 'package:twonly/globals.dart';
@@ -18,6 +17,7 @@ import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/keyvalue.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/utils/mutex.dart';
 
 class BackupService {
   static final Mutex _protected = Mutex();
@@ -44,6 +44,28 @@ class BackupService {
     await _checkStartupFallback();
     // A native job may have updated status while Flutter was suspended.
     _backupUpdateController.add(null);
+  }
+
+  /// Asks the senders again for received media that is marked as downloaded
+  /// but whose file is gone, as after a backup restore, which brings back the
+  /// rows but not the files. Runs once after a restore, or when [always] is
+  /// set. A failed run stays pending for the next start.
+  static Future<void> requestMediaLostInRestore({bool always = false}) async {
+    if (!always &&
+        await KeyValueStore.get(KeyValueKeys.requestMediaLostInRestore) ==
+            null) {
+      return;
+    }
+    try {
+      await RustApi.retryPendingMediaReuploads();
+      await KeyValueStore.delete(KeyValueKeys.requestMediaLostInRestore);
+    } catch (error, stackTrace) {
+      Log.error(
+        'Could not request the media lost in a restore',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   /// Called once after startup. If startup finished while backgrounded, keep
@@ -271,6 +293,9 @@ class BackupService {
             u.deviceId += 1;
           });
           Log.info('Bumped the device id after the recovery.');
+          // The archive brings back the media rows but not their files. Ask
+          // the senders for them once the restarted app is up.
+          await KeyValueStore.put(KeyValueKeys.requestMediaLostInRestore, {});
           await KeyValueStore.delete(
             KeyValueKeys.backupRecoveryState,
           );
@@ -379,11 +404,14 @@ class BackupService {
         },
       );
     } catch (e) {
-      Log.warn('Error fetching backup: $e');
+      // The URL holds the backup's ID or token, and a ClientException prints
+      // it as part of its text.
+      final reason = e is http.ClientException ? e.message : '$e';
+      Log.warn('Error fetching backup: $reason');
       return (null, RecoveryError.noInternet);
     }
 
-    Log.info('Backup downlaod status: ${response.statusCode}');
+    Log.info('Backup download status: ${response.statusCode}');
 
     switch (response.statusCode) {
       case 200:

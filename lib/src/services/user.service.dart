@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:collection';
 
-import 'package:mutex/mutex.dart';
 import 'package:twonly/core/bridge/user_config.dart';
 import 'package:twonly/core/user_config.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/services/error_reporting.service.dart';
 import 'package:twonly/src/utils/log.dart';
+import 'package:twonly/src/utils/mutex.dart';
 
 class UserService {
   late UserConfig currentUser;

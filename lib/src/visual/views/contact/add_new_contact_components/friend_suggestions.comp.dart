@@ -18,8 +18,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
-import 'package:twonly/src/visual/elements/headline.element.dart';
-import 'package:twonly/src/visual/themes/light.dart';
+import 'package:twonly/src/visual/views/contact/add_new_contact_components/request_card.comp.dart';
 import 'package:twonly/src/visual/views/groups/group.view.dart';
 
 List<TextSpan> buildFriendsListText(
@@ -196,170 +195,76 @@ class FriendSuggestionsComp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (announcedUsers.isEmpty) return Container();
+    if (announcedUsers.isEmpty) return const SizedBox.shrink();
+    final subtitleStyle = TextStyle(
+      fontSize: 12,
+      height: 1.3,
+      color: context.color.onSurfaceVariant,
+    );
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 20),
-        HeadLineComp(
-          context.lang.friendSuggestionsTitle,
-        ),
-        ...announcedUsers.entries.map((
-          announcedUser,
-        ) {
+        RequestSectionHeader(context.lang.friendSuggestionsTitle),
+        ...announcedUsers.entries.map((announcedUser) {
           final user = announcedUser.key;
           final friends = announcedUser.value;
-
           final friendsList = buildFriendsListText(context, friends);
 
-          return Padding(
+          return RequestCard(
             key: ValueKey(user.announcedUserId),
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              children: [
-                const AvatarIcon(
-                  fontSize: 17,
+            avatar: const AvatarIcon(fontSize: 22),
+            title: Text(user.username!),
+            subtitle: StreamBuilder<List<Group>>(
+              stream: watchRustDatabase(
+                (control) => rust_groups.watchGroups(
+                  input: db_groups.GroupQuery(
+                    filter: db_groups.GroupFilter.nonDirectForContact,
+                    contactId: user.announcedUserId,
+                  ),
+                  control: control,
                 ),
-                const SizedBox(width: 12),
+              ),
+              builder: (context, snapshot) {
+                var text = friendsList;
+                if (snapshot.hasData && snapshot.data!.isNotEmpty) {
+                  text += formattedText(
+                    context,
+                    context.lang.friendSuggestionsGroupMemberIn(
+                      joinWithAnd(
+                        snapshot.data!.map((g) => '*${g.groupName}*').toList(),
+                        context.lang.andWord,
+                      ),
+                    ),
+                  );
+                }
+                return RichText(
+                  text: TextSpan(children: text, style: subtitleStyle),
+                );
+              },
+            ),
+            onDismiss: () => _hideAnnouncedUser(user.announcedUserId),
+            dismissTooltip: context.lang.friendSuggestionsHide,
+            actions: [
+              Expanded(
+                child: RequestCardButton(
+                  primary: true,
+                  icon: const FaIcon(FontAwesomeIcons.userPlus, size: 14),
+                  label: context.lang.friendSuggestionsRequest,
+                  onPressed: () => _requestAnnouncedUser(context, user),
+                ),
+              ),
+              if (!user.wasAskedFriends)
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        substringBy(user.username!, 25),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      StreamBuilder<List<Group>>(
-                        stream: watchRustDatabase(
-                          (control) => rust_groups.watchGroups(
-                            input: db_groups.GroupQuery(
-                              filter: db_groups.GroupFilter.nonDirectForContact,
-                              contactId: user.announcedUserId,
-                            ),
-                            control: control,
-                          ),
-                        ),
-                        builder: (context, snapshot) {
-                          var text = friendsList;
-                          if (snapshot.hasData && snapshot.data!.isNotEmpty) {
-                            text += formattedText(
-                              context,
-                              context.lang.friendSuggestionsGroupMemberIn(
-                                joinWithAnd(
-                                  snapshot.data!
-                                      .map((g) => '*${g.groupName}*')
-                                      .toList(),
-                                  context.lang.andWord,
-                                ),
-                              ),
-                            );
-                          }
-                          return RichText(
-                            text: TextSpan(
-                              children: text,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: context.color.onSurfaceVariant,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
+                  child: RequestCardButton(
+                    icon: const FaIcon(
+                      FontAwesomeIcons.circleQuestion,
+                      size: 14,
+                    ),
+                    label: context.lang.friendSuggestionsAskFriend,
+                    onPressed: () => _askFriends(context, user, friends),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        if (!user.wasAskedFriends) ...[
-                          SizedBox(
-                            height: 28,
-                            child: FilledButton(
-                              style: FilledButton.styleFrom(
-                                padding: const EdgeInsets.only(
-                                  right: 8,
-                                  left: 4,
-                                ),
-                              ).merge(secondaryGreyButtonStyle(context)),
-                              onPressed: () =>
-                                  _askFriends(context, user, friends),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                    ),
-                                    child: FaIcon(
-                                      FontAwesomeIcons.circleQuestion,
-                                      size: 12,
-                                    ),
-                                  ),
-                                  Text(
-                                    context.lang.friendSuggestionsAskFriend,
-                                    style: const TextStyle(fontSize: 10),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                        ],
-                        SizedBox(
-                          height: 26,
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              padding: const EdgeInsets.only(
-                                right: 8,
-                                left: 4,
-                              ),
-                            ).merge(secondaryGreyButtonStyle(context)),
-                            onPressed: () =>
-                                _requestAnnouncedUser(context, user),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                  ),
-                                  child: FaIcon(
-                                    FontAwesomeIcons.userPlus,
-                                    size: 12,
-                                  ),
-                                ),
-                                Text(
-                                  context.lang.friendSuggestionsRequest,
-                                  style: const TextStyle(fontSize: 10),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    IconButton(
-                      style: IconButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      constraints: const BoxConstraints(),
-                      icon: const Icon(Icons.close, size: 18),
-                      onPressed: () => _hideAnnouncedUser(user.announcedUserId),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+            ],
           );
         }),
       ],

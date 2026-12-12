@@ -216,6 +216,27 @@ impl RustApi {
             .map_err(|error| TwonlyError::Generic(format!("sticker edit task failed: {error}")))?
     }
 
+    /// Encodes editor pixels (straight RGBA, as Flutter's `rawStraightRgba`
+    /// returns them) as a lossless PNG, much faster than Flutter's encoder.
+    pub async fn encode_rgba_png(rgba: Vec<u8>, width: u32, height: u32) -> Result<Vec<u8>> {
+        crate::database::lifecycle::spawn_blocking(move || {
+            crate::services::media_codec::encode_rgba_png(rgba, width, height)
+        })
+        .await
+        .map_err(|error| TwonlyError::Generic(format!("png encoding task failed: {error}")))?
+    }
+
+    /// The capture dates in a photo's EXIF data, as EXIF's "YYYY:MM:DD
+    /// HH:MM:SS" wall-clock text. Empty when the file has none or cannot be
+    /// read.
+    pub async fn photo_capture_dates(path: String) -> Vec<String> {
+        crate::database::lifecycle::spawn_blocking(move || {
+            crate::services::media_exif::capture_dates(Path::new(&path))
+        })
+        .await
+        .unwrap_or_default()
+    }
+
     pub async fn rotate_sticker(webp: Vec<u8>) -> Result<StickerOutput> {
         crate::database::lifecycle::spawn_blocking(move || stickers::rotate(&webp))
             .await
@@ -772,6 +793,14 @@ impl RustApi {
         ApiRuntime::events(ctx, sink).await
     }
 
+    /// True when no local account data exists, so registration can start in
+    /// this process without erasing data and restarting the app.
+    pub async fn can_register_in_place() -> Result<bool> {
+        let ctx = Context::get_static()?;
+
+        Ok(Server::can_register_in_place(ctx).await)
+    }
+
     pub async fn register(
         username: String, proof_of_work: i64, lang_code: String, is_ios: bool,
     ) -> Result<i64> {
@@ -865,11 +894,24 @@ impl RustApi {
             .await
     }
 
+    /// The bars of a voice message's waveform, 0 to 255 each. Extracted on
+    /// first use and kept next to the audio file; `None` while the audio file
+    /// is not downloaded yet.
+    pub async fn load_audio_waveform(media_id: String) -> Result<Option<Vec<u8>>> {
+        let ctx = Context::get_static()?;
+
+        crate::services::mediafiles::MediaFileService::new(ctx)
+            .audio_waveform(&media_id)
+            .await
+    }
+
+    /// For media marked `ready` whose file the viewer could not find. Sends
+    /// nothing while a request is already pending.
     pub async fn request_media_reupload(media_id: String) -> Result<()> {
         let ctx = Context::get_static()?;
 
         crate::services::mediafiles::MediaFileService::new(ctx)
-            .request_reupload(&media_id)
+            .request_reupload_of_missing_file(&media_id)
             .await
     }
 
@@ -1309,9 +1351,10 @@ impl RustApi {
             .await
     }
 
-    /// The number of pending notification events. iOS cannot derive its app
-    /// icon badge from the delivered alerts, so the running app pushes this
-    /// into `UNUserNotificationCenter` whenever the outbox changes.
+    /// The iOS app icon badge: unread chats as the chat list shows them, not
+    /// counting pending contact requests. iOS cannot derive a badge on its own, so the
+    /// running app pushes this into `UNUserNotificationCenter` whenever the
+    /// chat list's data changes.
     pub async fn notification_badge_count() -> Result<i64> {
         let ctx = Context::get_static()?;
 

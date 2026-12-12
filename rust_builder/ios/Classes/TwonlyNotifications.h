@@ -92,6 +92,27 @@ void twonly_database_set_foreground(bool active);
    still owns recovery. HTTP success alone never acknowledges the media. */
 bool twonly_direct_media_transfer_finished(void);
 
+/* Writes one native direct-media request's timing to the app log. `task` is
+   "attachmentId|role"; `error` and `protocol` may be NULL. Durations are
+   milliseconds, -1 when the platform did not report that phase. */
+void twonly_direct_media_transfer_timing(
+    const char *task,
+    int32_t http_status,
+    const char *error,
+    const char *protocol,
+    int64_t total_ms,
+    int64_t queued_ms,
+    int64_t connect_ms,
+    int64_t tls_ms,
+    int64_t send_ms,
+    int64_t wait_ms,
+    int64_t receive_ms,
+    int32_t transactions,
+    bool reused_connection,
+    bool cellular,
+    int64_t bytes_sent
+);
+
 #ifdef __cplusplus
 }
 #endif

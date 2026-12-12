@@ -4,6 +4,7 @@ import 'package:twonly/locator.dart';
 import 'package:twonly/src/model/protobuf/client/generated/messages.pb.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
+import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/animate_icon.comp.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer_components/reaction_buttons.comp.dart';
 
@@ -21,20 +22,13 @@ Offset getGlobalOffset(GlobalKey targetKey) {
   return Offset.zero;
 }
 
+/// Reacts to a message. A reaction to a story stays on the story: the story's
+/// author sees it there and is told so, and neither chat shows it.
 Future<void> sendReaction(
   String groupId,
   String messageId,
-  String emoji, {
-  bool asQuotedText = false,
-}) async {
-  if (asQuotedText) {
-    await RustApi.insertAndSendText(
-      groupId: groupId,
-      text: emoji,
-      quoteMessageId: messageId,
-    );
-    return;
-  }
+  String emoji,
+) async {
   await rust_reactions.updateOwnReaction(
     message: messageId,
     emoji: emoji,
@@ -99,7 +93,7 @@ class EmojiReactionWidget extends StatefulWidget {
     required this.show,
     required this.emoji,
     required this.emojiKey,
-    this.asQuotedText = false,
+    this.selected = false,
     super.key,
   });
   final String messageId;
@@ -108,7 +102,10 @@ class EmojiReactionWidget extends StatefulWidget {
   final bool show;
   final String emoji;
   final GlobalKey<EmojiFloatWidgetState> emojiKey;
-  final bool asQuotedText;
+
+  /// Whether the user already reacted with [emoji]; tapping it takes the
+  /// reaction back.
+  final bool selected;
 
   @override
   State<EmojiReactionWidget> createState() => _EmojiReactionWidgetState();
@@ -122,12 +119,12 @@ class _EmojiReactionWidgetState extends State<EmojiReactionWidget> {
     return GestureDetector(
       key: _targetKey,
       onTap: () async {
-        await sendReaction(
-          widget.groupId,
-          widget.messageId,
-          widget.emoji,
-          asQuotedText: widget.asQuotedText,
-        );
+        if (widget.selected) {
+          await removeReaction(widget.groupId, widget.messageId, widget.emoji);
+          if (mounted) widget.hide();
+          return;
+        }
+        await sendReaction(widget.groupId, widget.messageId, widget.emoji);
         if (!mounted) return;
         widget.emojiKey.currentState?.spawn(
           getGlobalOffset(_targetKey),
@@ -135,8 +132,16 @@ class _EmojiReactionWidgetState extends State<EmojiReactionWidget> {
         );
         widget.hide();
       },
-      child: SizedBox(
-        width: 40,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: widget.selected && widget.show
+              ? context.color.primary.withAlpha(110)
+              : Colors.transparent,
+        ),
         child: Center(
           child: AnimatedOpacity(
             opacity: widget.show ? 1.0 : 0.0,

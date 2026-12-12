@@ -5,6 +5,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/core/frb_generated.dart';
@@ -89,7 +90,7 @@ void main() {
     ))!;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-          const MethodChannel('screen_protector'),
+          const MethodChannel('eu.twonly/screen_protection'),
           (_) async => null,
         );
   });
@@ -97,7 +98,7 @@ void main() {
   tearDown(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-          const MethodChannel('screen_protector'),
+          const MethodChannel('eu.twonly/screen_protection'),
           null,
         );
 
@@ -203,6 +204,163 @@ void main() {
     },
   );
 
+  testWidgets('only developers see how many received a sent item', (
+    tester,
+  ) async {
+    await pump(tester, StoryViewersBottomSheet(mediaFile: media));
+    expect(
+      find.textContaining('Received by', findRichText: true),
+      findsNothing,
+    );
+    await tester.pumpWidget(const SizedBox());
+
+    userService.currentUser.isDeveloper = true;
+    await pump(tester, StoryViewersBottomSheet(mediaFile: media));
+    // Opening an item also counts as receiving it.
+    expect(
+      find.textContaining('Received by 2 of 3', findRichText: true),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('story info follows the upload until it is out', (tester) async {
+    await tester.runAsync(
+      () => database.customStatement(
+        "DELETE FROM message_actions; UPDATE media_files SET upload_state = 'uploading'",
+      ),
+    );
+    await pump(tester, StoryViewersBottomSheet(mediaFile: media));
+    expect(
+      find.textContaining('Uploading', findRichText: true),
+      findsOneWidget,
+    );
+
+    await tester.runAsync(
+      () => database.customUpdate(
+        "UPDATE media_files SET upload_state = 'uploadLimitReached'",
+      ),
+    );
+    await settle(tester);
+    expect(
+      find.textContaining('Upload limit reached', findRichText: true),
+      findsOneWidget,
+    );
+
+    await tester.runAsync(
+      () => database.customUpdate(
+        "UPDATE media_files SET upload_state = 'uploaded'",
+      ),
+    );
+    await settle(tester);
+    // Once the server has it, there is nothing left to wait for.
+    expect(find.textContaining('Upload', findRichText: true), findsNothing);
+    expect(find.textContaining('Sent', findRichText: true), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the viewer toolbar shows the upload, then the receipts', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => database.customStatement(
+        "DELETE FROM message_actions; UPDATE media_files SET upload_state = 'uploading'",
+      ),
+    );
+    await pump(
+      tester,
+      OwnStoryBottomBar(mediaFile: media, onDeleted: () async {}),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(MyIconButton).first,
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    await tester.runAsync(
+      () => database.customStatement(
+        "UPDATE media_files SET upload_state = 'uploaded'; INSERT INTO message_actions(message_id, contact_id, type, action_at) VALUES ('s7', 7, 'openedAt', $now), ('s8', 8, 'ackByUserAt', $now)",
+      ),
+    );
+    await settle(tester);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    // The status button goes once the server has the item; the views stay.
+    expect(find.text('2/3'), findsNothing);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.byType(MyIconButton), findsNWidgets(2));
+    await tester.pumpWidget(const SizedBox());
+
+    userService.currentUser.isDeveloper = true;
+    await pump(
+      tester,
+      OwnStoryBottomBar(mediaFile: media, onDeleted: () async {}),
+    );
+    expect(find.text('2/3'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('reactions to the story show next to who sent them', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => database.customStatement(
+        "INSERT INTO reactions(message_id, emoji, sender_id) VALUES ('s7', '🔥', 7), ('s7', '😂', 7)",
+      ),
+    );
+    await pump(tester, StoryViewersBottomSheet(mediaFile: media));
+    final row = find.byKey(const ValueKey('reactions-s7'));
+    expect(row, findsOneWidget);
+    expect(tester.widget<Text>(row).data, contains('🔥'));
+    expect(tester.widget<Text>(row).data, contains('😂'));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the viewer toolbar shows reactions only once there are some', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      OwnStoryBottomBar(mediaFile: media, onDeleted: () async {}),
+    );
+    final reactions = find.byKey(const ValueKey('own-story-reactions'));
+    expect(reactions, findsNothing);
+
+    await tester.runAsync(
+      () => database.customStatement(
+        "INSERT INTO reactions(message_id, emoji, sender_id) VALUES ('s7', '🔥', 7), ('s8', '🔥', 8), ('s8', '😂', 8)",
+      ),
+    );
+    await settle(tester);
+    expect(reactions, findsOneWidget);
+    // The most used emoji first, then how many reactions came in.
+    expect(find.text('🔥😂 3'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the profile story shows the reactions on its preview', (
+    tester,
+  ) async {
+    await pump(tester, const OwnStoryStrip());
+    final badge = find.byKey(const ValueKey('story-reactions-badge'));
+    expect(badge, findsNothing);
+
+    await tester.runAsync(
+      () => database.customStatement(
+        "INSERT INTO reactions(message_id, emoji, sender_id) VALUES ('s7', '😂', 7), ('s8', '🔥', 8), ('s7', '🔥', 7)",
+      ),
+    );
+    await settle(tester);
+    expect(badge, findsOneWidget);
+    expect(
+      find.descendant(of: badge, matching: find.text('🔥😂 3')),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('story info can be pulled up and asks to show the item', (
     tester,
   ) async {
@@ -245,6 +403,44 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(api.deleted, ['story']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the viewer toolbar saves the own story item again', (
+    tester,
+  ) async {
+    var saves = 0;
+    Widget bar({bool saving = false, bool saved = false}) => OwnStoryBottomBar(
+      mediaFile: media,
+      onDeleted: () async {},
+      onSave: () => saves++,
+      saving: saving,
+      saved: saved,
+    );
+    final save = find.byKey(const ValueKey('own-story-save'));
+
+    await pump(tester, bar());
+    expect(
+      find.descendant(of: save, matching: find.byType(FaIcon)),
+      findsOneWidget,
+    );
+    await tester.tap(save);
+    expect(saves, 1);
+
+    // A running save cannot be started twice.
+    await pump(tester, bar(saving: true));
+    expect(
+      find.descendant(
+        of: save,
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(save);
+    expect(saves, 1);
+
+    await pump(tester, bar(saved: true));
+    expect(find.byIcon(Icons.check), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

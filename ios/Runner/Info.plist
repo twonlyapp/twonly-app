@@ -64,8 +64,12 @@
 	<string>twonly will save photos or videos to your library.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>twonly will save photos or videos to your library.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>geo-navigation</string>
+	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>twonly uses your location for enabled Memories, or to share your live location with chats you choose, including while the app is in the background.</string>
+	<string>twonly uses your location for enabled Memories, to show where you are on a shared location map, or to share your live location with chats you choose, including while the app is in the background.</string>
 	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
 	<dict>
 		<key>MemoryLocation</key>

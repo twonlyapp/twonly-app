@@ -63,7 +63,8 @@ class EditorBottomBar extends StatelessWidget {
           Flexible(
             child: MyButton(
               variant: MyButtonVariant.primaryMiddle,
-              onPressed: isSending ? null : onSend,
+              isLoading: isSending,
+              onPressed: onSend,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

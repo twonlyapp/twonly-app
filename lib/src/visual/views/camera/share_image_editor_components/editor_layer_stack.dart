@@ -28,12 +28,12 @@ class EditorLayerStack {
 
   bool get anyIsEditing => _layers.any((x) => x.isEditing);
 
-  /// While a layer takes over the whole screen (cropping the background or a
-  /// layer bringing its own action buttons) the editor toolbars are hidden.
+  /// While a layer brings its own action buttons it takes over the whole
+  /// screen and the editor toolbars are hidden.
   bool get takesOverScreen =>
       _layers.isNotEmpty &&
-      (_layers.first.isEditing ||
-          (_layers.last.isEditing && _layers.last.hasCustomActionButtons));
+      _layers.last.isEditing &&
+      _layers.last.hasCustomActionButtons;
 
   /// Whether the user added anything on top of the background and the filter.
   bool get hasUserAddedLayers => _layers.any(
@@ -44,17 +44,19 @@ class EditorLayerStack {
 
   bool get canRedo => _undone.isNotEmpty;
 
-  bool get isBackgroundLoaded {
+  /// The photo being edited, null for videos and while it is still loading.
+  BackgroundLayerData? get background {
     final first = _layers.firstOrNull;
-    return first is BackgroundLayerData && first.imageLoaded;
+    return first is BackgroundLayerData ? first : null;
   }
 
   /// The untouched background image, but only when nothing was drawn on top of
-  /// it. In that case the editor can skip taking a screenshot and export the
-  /// original image instead.
+  /// it and it was not zoomed, moved or rotated. In that case the editor can
+  /// skip taking a screenshot and export the original image instead.
   ScreenshotImageHelper? get unmodifiedBackgroundImage {
     final background = _layers.firstOrNull;
     if (background is! BackgroundLayerData) return null;
+    if (background.isTransformed) return null;
     if (_layers.length == 1) return background.image.image;
     if (_layers.length == 2) {
       final filter = _layers[1];
@@ -104,14 +106,6 @@ class EditorLayerStack {
   void addDrawLayer({EditorColorSamplerLoader? colorSamplerLoader}) => add(
     DrawLayerData(key: GlobalKey(), colorSamplerLoader: colorSamplerLoader),
   );
-
-  /// Toggles the crop/rotate mode of the background layer.
-  void toggleBackgroundEditing() {
-    final background = _layers.firstOrNull;
-    if (background is BackgroundLayerData) {
-      background.isEditing = !background.isEditing;
-    }
-  }
 
   /// Restores the last deleted layer, or removes the topmost one.
   void undo() {

@@ -48,6 +48,7 @@ UserConfig testUserConfig({
   currentSignedPreKeyIndexStart: 100000,
   hideChangeLog: true,
   hideMemoriesBackupPromo: false,
+  hideMemoriesBackupReminder: false,
   hidePasswordlessRecoveryReminder: false,
   hideWidgetShareExplainer: false,
   showStoreReviewPrompt: true,

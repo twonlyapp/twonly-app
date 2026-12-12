@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE groups SET deleted_content = 1 WHERE group_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "cc0470cea468577fd929382c0e1cfb1eba623da6d24e2ae4be6a8202ff72bebf"
+}

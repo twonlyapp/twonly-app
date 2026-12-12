@@ -29,9 +29,10 @@ import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
-import 'package:twonly/src/visual/components/alert.dialog.dart';
+import 'package:twonly/src/visual/components/add_contact_sheet.comp.dart';
+import 'package:twonly/src/visual/components/link_trust_dialog.comp.dart';
 import 'package:twonly/src/visual/components/profile_qr_code.comp.dart';
-import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/views/contact/add_new_contact_components/friend_suggestions.comp.dart';
 import 'package:twonly/src/visual/views/contact/add_new_contact_components/open_requests_list.comp.dart';
@@ -157,11 +158,26 @@ class _SearchUsernameView extends State<AddNewUserView> {
     super.dispose();
   }
 
-  Future<void> _requestNewUserByUsername(String username) async {
-    if (userService.currentUser.username == username) return;
+  void _setSearchError(String? error) {
+    if (!mounted) return;
+    setState(() {
+      _searchError = error;
+    });
+  }
+
+  Future<void> _requestNewUserByUsername(String input) async {
+    final username = input.trim().toLowerCase();
+    if (username.isEmpty || _isLoading) return;
+    FocusScope.of(context).unfocus();
+
+    if (userService.currentUser.username == username) {
+      _setSearchError(context.lang.searchUsernameIsSelf);
+      return;
+    }
 
     setState(() {
       _isLoading = true;
+      _searchError = null;
     });
 
     FrbUserData? userdata;
@@ -170,6 +186,14 @@ class _SearchUsernameView extends State<AddNewUserView> {
     } catch (_) {
       userdata = null;
     }
+
+    Contact? existing;
+    if (userdata != null) {
+      existing = await rust_contacts.getContact(
+        id: userdata.userId,
+        transaction: currentDatabaseSession(),
+      );
+    }
     if (!mounted) return;
 
     setState(() {
@@ -177,231 +201,344 @@ class _SearchUsernameView extends State<AddNewUserView> {
     });
 
     if (userdata == null) {
-      setState(() {
-        _searchError = context.lang.searchUsernameNotFound;
-      });
+      _setSearchError(context.lang.searchUsernameNotFound);
       return;
     }
 
-    setState(() {
-      _searchError = null;
-    });
+    if (existing != null && !existing.deletedByUser && !existing.blocked) {
+      if (existing.accepted) {
+        _setSearchError(context.lang.searchUsernameAlreadyFriend(username));
+        // Opening a friend's profile link is still a way to verify them.
+        await _maybeMarkVerifiedFromLink(username, userdata);
+        return;
+      }
+      if (existing.requested) {
+        _setSearchError(context.lang.searchUsernameRequestedYou(username));
+        return;
+      }
+      // A contact row without `requestedByUser` is left over from a request
+      // that could not be sent, so the user may try again.
+      if (existing.requestedByUser != 0) {
+        _setSearchError(
+          context.lang.searchUsernameAlreadyRequested(username),
+        );
+        return;
+      }
+    }
 
-    final addUser = await showAlertDialog(
+    final joinedAt = userdata.joinedAt == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(
+            userdata.joinedAt! * Duration.millisecondsPerSecond,
+            isUtc: true,
+          );
+
+    final addUser = await AddContactSheet.show(
       context,
-      context.lang.userFound(username),
-      context.lang.userFoundBody(username),
+      username,
+      joinedAt: joinedAt,
     );
 
-    if (!addUser || !mounted) return;
+    if (addUser != true || !mounted) return;
 
-    final added = await rust_contacts.upsertContact(
+    await rust_contacts.upsertContact(
       patch: ContactPatch(
         username: username,
         userId: userdata.userId,
         requested: false,
         blocked: false,
         deletedByUser: false,
-        joinedAt: userdata.joinedAt == null
+        joinedAt: joinedAt == null
             ? null
-            : NullableInt(
-                value: databaseNullableSeconds(
-                  DateTime.fromMillisecondsSinceEpoch(
-                    userdata.joinedAt! * Duration.millisecondsPerSecond,
-                    isUtc: true,
-                  ),
-                ),
-              ),
+            : NullableInt(value: databaseNullableSeconds(joinedAt)),
       ),
       transaction: currentDatabaseSession(),
     );
 
-    if (widget.publicKey != null &&
-        mounted &&
-        widget.publicKey!.equals(userdata.publicIdentityKey)) {
-      final markAsVerified = await showAlertDialog(
-        context,
-        context.lang.linkFromUsername(username),
-        context.lang.linkFromUsernameLong,
-        customOk: context.lang.gotLinkFromFriend,
-      );
-      if (markAsVerified) {
-        await rust_key_verifications.changeKeyVerification(
-          contact: userdata.userId,
-          kind: VerificationType.link.name,
-          updateDiscovery: userService.currentUser.isUserDiscoveryEnabled,
-          verifiedAt: clock.now().millisecondsSinceEpoch,
-          callbackId: isolateCallbackId,
-          transaction: currentDatabaseSession(),
-        );
-      }
-    }
+    await _maybeMarkVerifiedFromLink(username, userdata);
 
-    if (added > 0) {
-      await RustApi.tryRequestContactById(
-        contactId: userdata.userId,
-        expectedPublicKey: userdata.publicIdentityKey,
+    // Only a request that was actually sent marks the contact as requested
+    // and lists it under the open requests.
+    final sent = await RustApi.tryRequestContactById(
+      contactId: userdata.userId,
+      expectedPublicKey: userdata.publicIdentityKey,
+    );
+
+    if (!mounted) return;
+    if (!sent) {
+      showSnackbar(context, context.lang.additionalUserAddError(username));
+      return;
+    }
+    _usernameController.clear();
+    setState(() {});
+    showSnackbar(
+      context,
+      context.lang.requestedUserToastText(username),
+      level: SnackbarLevel.success,
+    );
+  }
+
+  /// When the page was opened from a profile link whose public key matches
+  /// the found user, offer to mark the contact as verified.
+  Future<void> _maybeMarkVerifiedFromLink(
+    String username,
+    FrbUserData userdata,
+  ) async {
+    if (widget.publicKey == null ||
+        !mounted ||
+        !widget.publicKey!.equals(userdata.publicIdentityKey)) {
+      return;
+    }
+    final markAsVerified = await LinkTrustDialog.show(
+      context,
+      title: context.lang.linkFromUsername(username),
+      message: context.lang.linkFromUsernameLong,
+    );
+    if (markAsVerified) {
+      await rust_key_verifications.changeKeyVerification(
+        contact: userdata.userId,
+        kind: VerificationType.link.name,
+        updateDiscovery: userService.currentUser.isUserDiscoveryEnabled,
+        verifiedAt: clock.now().millisecondsSinceEpoch,
+        callbackId: isolateCallbackId,
+        transaction: currentDatabaseSession(),
       );
     }
   }
 
+  Widget _buildSearchSuffix(BuildContext context) {
+    if (_usernameController.text.isEmpty) return const SizedBox.shrink();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          style: IconButton.styleFrom(
+            foregroundColor: context.color.onSurfaceVariant,
+            minimumSize: const Size(32, 32),
+            padding: EdgeInsets.zero,
+          ),
+          iconSize: 18,
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () {
+            _usernameController.clear();
+            setState(() {
+              _searchError = null;
+            });
+          },
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 6, left: 2),
+          child: SizedBox(
+            width: 36,
+            height: 36,
+            child: _isLoading
+                ? Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: CircularProgressIndicator.adaptive(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        context.color.primary,
+                      ),
+                    ),
+                  )
+                : IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: context.color.primary,
+                      foregroundColor: context.color.onPrimary,
+                      padding: EdgeInsets.zero,
+                      shape: const CircleBorder(),
+                    ),
+                    iconSize: 20,
+                    icon: const Icon(Icons.arrow_forward_rounded),
+                    onPressed: () => _requestNewUserByUsername(
+                      _usernameController.text,
+                    ),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isEmpty = _openRequestsContacts.isEmpty && _newAnnouncedUsers.isEmpty;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(context.lang.addFriendTitle),
       ),
       body: SafeArea(
         child: ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-              child: MyInput(
-                controller: _usernameController,
-                hintText: context.lang.searchUsernameInput,
-                prefixIcon: const Icon(Icons.search, size: 20),
-                errorText: _searchError,
-                onChanged: (value) {
-                  _usernameController.text = value.toLowerCase();
-                  _usernameController.selection = TextSelection.fromPosition(
-                    TextPosition(offset: _usernameController.text.length),
-                  );
-                  setState(() {
-                    _searchError = null;
-                  });
-                },
-                onSubmitted: _requestNewUserByUsername,
-                suffixIcon: _usernameController.text.isNotEmpty
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton.filled(
-                            style: IconButton.styleFrom(
-                              backgroundColor:
-                                  context.color.surfaceContainerHighest,
-                              foregroundColor: context.color.onSurface,
-                              minimumSize: const Size(32, 32),
-                              padding: EdgeInsets.zero,
-                              shape: const CircleBorder(),
-                            ),
-                            iconSize: 16,
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              _usernameController.clear();
-                              setState(() {});
-                            },
-                          ),
-                          const SizedBox(width: 0),
-                          if (_isLoading)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              child: SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator.adaptive(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    context.color.primary,
-                                  ),
-                                ),
-                              ),
-                            )
-                          else
-                            IconButton.filled(
-                              style: IconButton.styleFrom(
-                                backgroundColor: context.color.primary,
-                                foregroundColor: context.color.onPrimary,
-                                minimumSize: const Size(32, 32),
-                                padding: EdgeInsets.zero,
-                                shape: const CircleBorder(),
-                              ),
-                              iconSize: 16,
-                              icon: const Icon(Icons.person_add_rounded),
-                              onPressed: () => _requestNewUserByUsername(
-                                _usernameController.text,
-                              ),
-                            ),
-                          const SizedBox(width: 8),
-                        ],
-                      )
-                    : Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: IconButton.filled(
-                          style: IconButton.styleFrom(
-                            backgroundColor: context.color.primary,
-                            foregroundColor: context.color.onPrimary,
-                            minimumSize: const Size(36, 36),
-                            padding: EdgeInsets.zero,
-                            shape: const CircleBorder(),
-                          ),
-                          iconSize: 18,
-                          icon: const FaIcon(FontAwesomeIcons.camera),
-                          onPressed: () => context.push(Routes.cameraQRScanner),
-                          tooltip: context.lang.scanOtherProfile,
-                        ),
-                      ),
-              ),
+            MyInput(
+              controller: _usernameController,
+              hintText: context.lang.searchUsernameInput,
+              prefixIcon: const Icon(Icons.search, size: 20),
+              errorText: _searchError,
+              onChanged: (value) {
+                _usernameController.text = value.toLowerCase();
+                _usernameController.selection = TextSelection.fromPosition(
+                  TextPosition(offset: _usernameController.text.length),
+                );
+                setState(() {
+                  _searchError = null;
+                });
+              },
+              onSubmitted: _requestNewUserByUsername,
+              suffixIcon: _buildSearchSuffix(context),
             ),
-            const SizedBox(
-              height: 10,
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Row(
-                children: [
-                  MyButton(
-                    variant: MyButtonVariant.primaryDense,
-                    onPressed: _shareProfile,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const FaIcon(FontAwesomeIcons.shareNodes, size: 14),
-                        const SizedBox(width: 8),
-                        Text(
-                          context.lang.shareYourProfile,
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                      ],
-                    ),
+            const SizedBox(height: 16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _AddFriendActionTile(
+                    icon: FontAwesomeIcons.shareNodes,
+                    label: context.lang.addFriendActionShare,
+                    highlighted: true,
+                    onTap: _shareProfile,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: MyButton(
-                      variant: MyButtonVariant.secondaryDense,
-                      onPressed: () => ProfileQrCodeComp.showSheet(context),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const FaIcon(FontAwesomeIcons.qrcode, size: 14),
-                          const SizedBox(width: 8),
-                          Text(
-                            context.lang.openYourOwnQRcode,
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ],
-                      ),
-                    ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _AddFriendActionTile(
+                    icon: FontAwesomeIcons.qrcode,
+                    label: context.lang.addFriendActionMyQr,
+                    onTap: () => ProfileQrCodeComp.showSheet(context),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 15),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Column(
-                children: [
-                  OpenRequestsListComp(
-                    contacts: _openRequestsContacts,
-                    relations: _allAnnouncedUsers,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _AddFriendActionTile(
+                    icon: FontAwesomeIcons.camera,
+                    label: context.lang.addFriendActionScan,
+                    onTap: () => context.push(Routes.cameraQRScanner),
                   ),
-                  FriendSuggestionsComp(_newAnnouncedUsers),
-                ],
-              ),
+                ),
+              ],
             ),
+            const SizedBox(height: 8),
+            OpenRequestsListComp(
+              contacts: _openRequestsContacts,
+              relations: _allAnnouncedUsers,
+            ),
+            FriendSuggestionsComp(_newAnnouncedUsers),
+            if (isEmpty) const _AddFriendEmptyState(),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _AddFriendActionTile extends StatelessWidget {
+  const _AddFriendActionTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.highlighted = false,
+  });
+
+  final FaIconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.color;
+    final background = highlighted
+        ? colors.primary.withValues(alpha: 0.14)
+        : colors.surfaceContainerLow;
+    final iconBackground = highlighted
+        ? colors.primary
+        : colors.surfaceContainerHighest;
+    final iconColor = highlighted ? colors.onPrimary : colors.onSurface;
+
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+          child: Column(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: iconBackground,
+                  shape: BoxShape.circle,
+                ),
+                child: FaIcon(icon, size: 17, color: iconColor),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AddFriendEmptyState extends StatelessWidget {
+  const _AddFriendEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.color;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+      child: Column(
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLow,
+              shape: BoxShape.circle,
+            ),
+            child: FaIcon(
+              FontAwesomeIcons.userGroup,
+              size: 26,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            context.lang.addFriendEmptyTitle,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            context.lang.addFriendEmptyBody,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+              height: 1.4,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twonly/core/bridge/database.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/messages/table.dart';
+import 'package:twonly/core/database/app/stories/table.dart';
 import 'package:twonly/core/frb_generated.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/model/protobuf/client/generated/messages.pb.dart'
@@ -24,6 +25,19 @@ class _TestSession implements DatabaseSession {
 
 class _GalleryApi implements RustLibApi {
   final storedMessages = <String>[];
+  StateError? groupError;
+  int groupReads = 0;
+
+  @override
+  Future<Group?> crateBridgeDatabaseGroupsGetGroup({
+    required String id,
+    required DatabaseSession transaction,
+  }) async {
+    groupReads++;
+    if (groupError != null) throw groupError!;
+    return null;
+  }
+
   @override
   DatabaseSession crateBridgeDatabaseDatabaseSessionNew() => _TestSession();
   @override
@@ -33,6 +47,11 @@ class _GalleryApi implements RustLibApi {
     required MessageQuery input,
     required DatabaseWatch control,
   }) => const Stream.empty();
+  @override
+  Stream<OwnStories> crateBridgeDatabaseStoriesWatchOwnStories({
+    required int cutoff,
+    required DatabaseWatch control,
+  }) => StreamController<OwnStories>().stream; // Stays loading.
   @override
   Future<void> crateBridgeDatabaseMessagesUpdateMessages({
     required String id,
@@ -96,7 +115,7 @@ class _PendingMedia implements MediaFileService {
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
-  const screenProtector = MethodChannel('screen_protector');
+  const screenProtector = MethodChannel('eu.twonly/screen_protection');
   final api = _GalleryApi();
   late _PendingMedia media;
 
@@ -106,7 +125,9 @@ void main() {
   setUp(() async {
     api
       ..receipts.clear()
-      ..pendingReceipt = null;
+      ..pendingReceipt = null
+      ..groupError = null
+      ..groupReads = 0;
     await locator.reset();
     api.storedMessages.clear();
 
@@ -149,6 +170,62 @@ void main() {
     // ignore: avoid_dynamic_calls
     return state.onPressedSaveToGallery as Future<void> Function();
   }
+
+  testWidgets(
+    'advancing after the pool closes retries on resume even with an empty queue',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: lightTheme,
+          home: MediaViewerView(_ViewerGroup()),
+        ),
+      );
+      final dynamic state = tester.state(find.byType(MediaViewerView));
+      api.groupError = StateError(
+        'attempted to acquire a connection on a closed pool',
+      );
+      // ignore: avoid_dynamic_calls
+      await state.advanceToNextMediaOrExit();
+      expect(api.groupReads, 1);
+      expect(tester.takeException(), isNull);
+
+      api.groupError = null;
+      // ignore: avoid_dynamic_calls
+      state.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(api.groupReads, 2);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('saving an own story item only stores the media', (
+    tester,
+  ) async {
+    media = _PendingMedia();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        home: const MediaViewerView.story(StorySource.own()),
+      ),
+    );
+    final dynamic state = tester.state(find.byType(MediaViewerView));
+    // ignore: avoid_dynamic_calls, cascade_invocations
+    state.currentMedia = media;
+    // ignore: avoid_dynamic_calls
+    final save = state.onPressedSaveToGallery as Future<void> Function();
+
+    final saving = save();
+    expect(media.saves, 1);
+    media.stored.complete();
+    await saving;
+
+    // ignore: avoid_dynamic_calls
+    expect(state.imageSaved, isTrue);
+    expect(api.storedMessages, isEmpty);
+    expect(api.receipts, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('a save callback after disposal does nothing', (tester) async {
     final save = await mountViewer(tester);

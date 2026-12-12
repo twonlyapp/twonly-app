@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/localization/generated/app_localizations.dart';
 import 'package:twonly/src/services/subscription.service.dart';
@@ -13,13 +13,16 @@ void main() {
   setUp(() async {
     await locator.reset();
     locator.registerSingleton<UserService>(UserService());
-    PackageInfo.setMockInitialValues(
-      appName: 'twonly',
-      packageName: 'eu.twonly',
-      version: '0.6.3',
-      buildNumber: '192',
-      buildSignature: '',
-    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('eu.twonly/app_info'),
+          (_) async => {
+            'version': '0.6.3',
+            'packageName': 'eu.twonly',
+            'osVersion': 'Android 15',
+            'deviceModel': 'Pixel',
+          },
+        );
   });
   tearDown(locator.reset);
 

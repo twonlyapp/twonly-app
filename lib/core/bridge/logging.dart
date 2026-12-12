@@ -24,6 +24,11 @@ void writeLog({
   inBackground: inBackground,
 );
 
+/// Opens `app.log` before the Rust context is initialized, so Dart can
+/// persist its startup records instead of buffering them in memory.
+void openLogFile({required String dataDir}) =>
+    RustLib.instance.api.crateBridgeLoggingOpenLogFile(dataDir: dataDir);
+
 Future<String> loadLogFile() =>
     RustLib.instance.api.crateBridgeLoggingLoadLogFile();
 

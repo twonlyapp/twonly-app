@@ -21,6 +21,9 @@ class MyInput extends StatefulWidget {
     this.readOnly = false,
     this.fontWeight,
     this.focusNode,
+    this.minLines,
+    this.maxLines = 1,
+    this.textCapitalization = TextCapitalization.none,
     super.key,
   });
 
@@ -39,6 +42,12 @@ class MyInput extends StatefulWidget {
   final bool readOnly;
   final FontWeight? fontWeight;
   final FocusNode? focusNode;
+
+  /// For a multi-line field, such as a free-text message. Defaults to a
+  /// single line.
+  final int? minLines;
+  final int? maxLines;
+  final TextCapitalization textCapitalization;
 
   @override
   State<MyInput> createState() => _MyInputState();
@@ -97,6 +106,9 @@ class _MyInputState extends State<MyInput> {
         keyboardType: widget.keyboardType,
         autofocus: widget.autofocus,
         obscureText: widget.obscureText,
+        minLines: widget.minLines,
+        maxLines: widget.maxLines,
+        textCapitalization: widget.textCapitalization,
         style: TextStyle(
           fontSize: widget.dense ? 16 : 18,
           fontWeight: widget.fontWeight ?? FontWeight.w500,

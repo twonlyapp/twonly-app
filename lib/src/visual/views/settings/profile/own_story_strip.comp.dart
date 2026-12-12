@@ -5,10 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/core/bridge/database/stories.dart' as rust_stories;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
+import 'package:twonly/core/database/app/reactions/table.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
+import 'package:twonly/src/model/own_story_status.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/components/own_story_status.comp.dart';
+import 'package:twonly/src/visual/components/reactions_builder.comp.dart';
 import 'package:twonly/src/visual/components/story_strip.comp.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer_components/story_expiry_timer.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer_components/story_viewers.bottom_sheet.dart';
@@ -99,9 +103,98 @@ class _OwnStoryStripState extends State<OwnStoryStrip> {
             mediaFile: item.mediaFile,
             postedAt: item.postedAt,
             viewerCount: item.viewerCount,
+            badge: OwnStoryStatusBuilder(
+              mediaFile: item.mediaFile,
+              builder: (context, status, viewers) => Row(
+                children: [
+                  if (showOwnStoryStatus(status)) _StatusBadge(status),
+                  const Spacer(),
+                  // The reactions to the item, like the views below it.
+                  ReactionsBuilder(
+                    messageIds: [
+                      for (final viewer in viewers) viewer.message.messageId,
+                    ],
+                    builder: (context, reactions) => _ReactionsBadge([
+                      for (final reaction in reactions)
+                        if (reaction.senderId != null) reaction,
+                    ]),
+                  ),
+                ],
+              ),
+            ),
           ),
       ],
       onTap: (item) => _showViewers(item.mediaFile),
+    );
+  }
+}
+
+/// How far an item got, small enough for a preview: the upload while it
+/// runs, then how many of the recipients received it.
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge(this.status);
+
+  final OwnStoryStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    const color = Colors.white;
+    return Semantics(
+      label: ownStoryStatusText(context, status),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+        decoration: BoxDecoration(
+          color: Colors.black54,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            OwnStoryStatusIcon(status, size: 10, color: color),
+            if (status.phase == OwnStoryPhase.sent &&
+                status.recipients > 0) ...[
+              const SizedBox(width: 4),
+              Text(
+                '${status.received}/${status.recipients}',
+                style: const TextStyle(fontSize: 10, color: color),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The reactions to an item, small enough for a preview: its most used
+/// emojis, and how many reactions there are once that says more.
+class _ReactionsBadge extends StatelessWidget {
+  const _ReactionsBadge(this.reactions);
+
+  final List<StoredReaction> reactions;
+
+  @override
+  Widget build(BuildContext context) {
+    if (reactions.isEmpty) return const SizedBox.shrink();
+    final emojis = reactionEmojisByCount(reactions).take(3).toList();
+    return Flexible(
+      child: Container(
+        key: const ValueKey('story-reactions-badge'),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        decoration: BoxDecoration(
+          color: Colors.black54,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            reactions.length > emojis.length
+                ? '${emojis.join()} ${reactions.length}'
+                : emojis.join(),
+            style: const TextStyle(fontSize: 11, color: Colors.white),
+          ),
+        ),
+      ),
     );
   }
 }

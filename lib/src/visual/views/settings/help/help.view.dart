@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/services/user.service.dart';
+import 'package:twonly/src/utils/app_info.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
@@ -68,7 +68,7 @@ class _HelpViewState extends State<HelpView> {
               ),
               const SettingsDivider(),
               FutureBuilder(
-                future: PackageInfo.fromPlatform(),
+                future: AppInfo.load(),
                 builder: (context, snap) {
                   if (snap.hasData) {
                     return ListTile(

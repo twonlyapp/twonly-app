@@ -17,8 +17,8 @@ import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
-import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/better_text.element.dart';
+import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/common.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/in_chat_media_viewer.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/message_color.dart';
@@ -101,12 +101,17 @@ class _ChatMediaEntryState extends State<ChatMediaEntry> {
     }
   }
 
+  /// Only opened media that was not saved can be reopened with a double
+  /// tap. Every other bubble must not listen for one: Flutter holds back a
+  /// single tap for up to 300 ms while it waits to rule out a double tap,
+  /// which delayed opening unopened and saved media by that much.
+  bool get _reopensOnDoubleTap =>
+      !widget.message.isWidgetMedia &&
+      widget.message.openedAt != null &&
+      !widget.message.mediaStored;
+
   Future<void> onDoubleTap() async {
-    if (widget.message.isWidgetMedia ||
-        widget.message.openedAt == null ||
-        widget.message.mediaStored) {
-      return;
-    }
+    if (!_reopensOnDoubleTap) return;
     if (widget.mediaService.canBeOpenedAgain &&
         widget.message.senderId != null) {
       try {
@@ -150,13 +155,32 @@ class _ChatMediaEntryState extends State<ChatMediaEntry> {
     }
   }
 
+  /// Decodes unopened media as the finger goes down, before the tap is
+  /// decided and the viewer has read the message from the database.
+  void _precacheForViewer() {
+    final media = widget.mediaService.mediaFile;
+    if (widget.message.isWidgetMedia ||
+        widget.message.openedAt != null ||
+        media.downloadState != DownloadState.ready ||
+        media.requiresAuthentication ||
+        (media.type != MediaType.image && media.type != MediaType.gif)) {
+      return;
+    }
+    final file = widget.mediaService.tempPath;
+    if (isViewerImageCached(file)) return;
+    unawaited(precacheViewerImage(file, source: 'chat media tap'));
+  }
+
   Future<void> onTap() async {
     if (widget.message.isWidgetMedia) return;
     if ((widget.mediaService.mediaFile.downloadState == DownloadState.ready) &&
         widget.message.openedAt == null) {
       if (!mounted) return;
-      await context.navPush(
-        MediaViewerView(widget.group, initialMessage: widget.message),
+      await Navigator.push(
+        context,
+        mediaViewerRoute<void>(
+          MediaViewerView(widget.group, initialMessage: widget.message),
+        ),
       );
     } else if (widget.mediaService.mediaFile.downloadState ==
         DownloadState.pending) {
@@ -217,32 +241,37 @@ class _ChatMediaEntryState extends State<ChatMediaEntry> {
           ? CrossAxisAlignment.end
           : CrossAxisAlignment.start,
       children: [
-        GestureDetector(
-          key: reopenMediaFile,
-          onDoubleTap: onDoubleTap,
-          onTap: (widget.message.type == MessageType.media.name) ? onTap : null,
-          child: SizedBox(
-            key: ValueKey('chat_media_frame_${widget.message.messageId}'),
-            width: (widget.info.minWidth > 150)
-                ? widget.info.minWidth
-                : reservesStoredPreviewSpace
-                ? 150
+        Listener(
+          onPointerDown: (_) => _precacheForViewer(),
+          child: GestureDetector(
+            key: reopenMediaFile,
+            onDoubleTap: _reopensOnDoubleTap ? onDoubleTap : null,
+            onTap: (widget.message.type == MessageType.media.name)
+                ? onTap
                 : null,
-            height: reservesStoredPreviewSpace ? 271 : null,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: ClipRRect(
-                borderRadius: imageBorderRadius,
-                child: InChatMediaViewer(
-                  message: widget.message,
-                  group: widget.group,
-                  mediaService: widget.mediaService,
-                  color: color,
-                  galleryItems: widget.galleryItems,
-                  canBeReopened: _canBeReopened,
+            child: SizedBox(
+              key: ValueKey('chat_media_frame_${widget.message.messageId}'),
+              width: (widget.info.minWidth > 150)
+                  ? widget.info.minWidth
+                  : reservesStoredPreviewSpace
+                  ? 150
+                  : null,
+              height: reservesStoredPreviewSpace ? 271 : null,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: ClipRRect(
                   borderRadius: imageBorderRadius,
-                  info: widget.info,
-                  useSharedData: widget.useSharedData,
+                  child: InChatMediaViewer(
+                    message: widget.message,
+                    group: widget.group,
+                    mediaService: widget.mediaService,
+                    color: color,
+                    galleryItems: widget.galleryItems,
+                    canBeReopened: _canBeReopened,
+                    borderRadius: imageBorderRadius,
+                    info: widget.info,
+                    useSharedData: widget.useSharedData,
+                  ),
                 ),
               ),
             ),

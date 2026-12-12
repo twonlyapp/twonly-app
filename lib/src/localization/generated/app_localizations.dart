@@ -580,6 +580,12 @@ abstract class AppLocalizations {
   /// **'Open in map'**
   String get memoryDetailsOpenMap;
 
+  /// No description provided for @memoryDetailsSavedInChats.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Saved in chat} other{Saved in chats}}'**
+  String memoryDetailsSavedInChats(int count);
+
   /// No description provided for @memoryLocationTitle.
   ///
   /// In en, this message translates to:
@@ -619,7 +625,7 @@ abstract class AppLocalizations {
   /// No description provided for @liveLocationExplanation.
   ///
   /// In en, this message translates to:
-  /// **'Share your current location in this chat. Everyone in this group can see it. Only your latest location is kept.'**
+  /// **'Share your current location in this chat. Everyone in this group can see it and your last few positions, so they can tell which way you are heading. When sharing ends, only your last location is kept.'**
   String get liveLocationExplanation;
 
   /// No description provided for @liveLocationDuration.
@@ -682,6 +688,48 @@ abstract class AppLocalizations {
   /// **'Could not start sharing. Allow location and notifications, then try again.'**
   String get liveLocationStartFailed;
 
+  /// No description provided for @liveLocationNotificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow notifications'**
+  String get liveLocationNotificationsTitle;
+
+  /// No description provided for @liveLocationNotificationsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'While you share your location, twonly shows a notification. Your phone needs it to keep sharing in the background, and you can stop sharing from it at any time.'**
+  String get liveLocationNotificationsBody;
+
+  /// No description provided for @liveLocationNotificationsAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get liveLocationNotificationsAllow;
+
+  /// No description provided for @liveLocationNotificationsSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get liveLocationNotificationsSettings;
+
+  /// No description provided for @liveLocationNotificationsDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Live location needs notifications. You can allow them in the settings.'**
+  String get liveLocationNotificationsDenied;
+
+  /// No description provided for @liveLocationDisabledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is turned off'**
+  String get liveLocationDisabledTitle;
+
+  /// No description provided for @liveLocationDisabledBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on location on your phone so twonly can find where you are.'**
+  String get liveLocationDisabledBody;
+
   /// No description provided for @liveLocationStopFailed.
   ///
   /// In en, this message translates to:
@@ -699,6 +747,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Location sharing ended'**
   String get liveLocationEnded;
+
+  /// No description provided for @liveLocationShowOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'Show my location'**
+  String get liveLocationShowOwn;
+
+  /// No description provided for @liveLocationFollow.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow shared location'**
+  String get liveLocationFollow;
+
+  /// No description provided for @liveLocationOwnUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow precise location to see where you are on the map.'**
+  String get liveLocationOwnUnavailable;
+
+  /// No description provided for @navigateTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigate'**
+  String get navigateTo;
+
+  /// No description provided for @navigationAppUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No navigation app could open this location.'**
+  String get navigationAppUnavailable;
+
+  /// No description provided for @liveLocationLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get liveLocationLive;
+
+  /// No description provided for @liveLocationYours.
+  ///
+  /// In en, this message translates to:
+  /// **'Your live location'**
+  String get liveLocationYours;
+
+  /// No description provided for @liveLocationUpdatedJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'updated just now'**
+  String get liveLocationUpdatedJustNow;
+
+  /// No description provided for @liveLocationUpdatedSecondsAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'updated {count} s ago'**
+  String liveLocationUpdatedSecondsAgo(int count);
+
+  /// No description provided for @liveLocationUpdatedMinutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'updated {count} min ago'**
+  String liveLocationUpdatedMinutesAgo(int count);
+
+  /// No description provided for @liveLocationUpdatedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'updated at {time}'**
+  String liveLocationUpdatedAt(String time);
+
+  /// No description provided for @liveLocationUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {time} · {remaining} left'**
+  String liveLocationUntil(String time, String remaining);
+
+  /// No description provided for @liveLocationDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} away'**
+  String liveLocationDistance(String distance);
 
   /// No description provided for @liveLocationLastUpdate.
   ///
@@ -1101,12 +1227,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Have you read our FAQ yet?'**
   String get contactUsFaq;
-
-  /// No description provided for @contactUsEmojis.
-  ///
-  /// In en, this message translates to:
-  /// **'How do you feel? (optional)'**
-  String get contactUsEmojis;
 
   /// No description provided for @contactUsSelectOption.
   ///
@@ -1594,17 +1714,95 @@ abstract class AppLocalizations {
   /// **'Toggle the flash light'**
   String get toggleFlashLight;
 
-  /// No description provided for @userFound.
-  ///
-  /// In en, this message translates to:
-  /// **'{username} found'**
-  String userFound(Object username);
-
   /// No description provided for @userFoundBody.
   ///
   /// In en, this message translates to:
   /// **'Do you want to connect with {username}?'**
   String userFoundBody(String username);
+
+  /// No description provided for @addContactSheetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Send {username} a friend request. Once they accept, you can chat and share pictures, end-to-end encrypted.'**
+  String addContactSheetBody(String username);
+
+  /// No description provided for @addContactSendRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Send request'**
+  String get addContactSendRequest;
+
+  /// No description provided for @searchUsernameIsSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'That is your own username'**
+  String get searchUsernameIsSelf;
+
+  /// No description provided for @searchUsernameAlreadyFriend.
+  ///
+  /// In en, this message translates to:
+  /// **'{username} is already your friend'**
+  String searchUsernameAlreadyFriend(String username);
+
+  /// No description provided for @searchUsernameAlreadyRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'You already sent {username} a request'**
+  String searchUsernameAlreadyRequested(String username);
+
+  /// No description provided for @searchUsernameRequestedYou.
+  ///
+  /// In en, this message translates to:
+  /// **'{username} already sent you a request. You can accept it below.'**
+  String searchUsernameRequestedYou(String username);
+
+  /// No description provided for @addFriendActionShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share profile'**
+  String get addFriendActionShare;
+
+  /// No description provided for @addFriendActionMyQr.
+  ///
+  /// In en, this message translates to:
+  /// **'My QR code'**
+  String get addFriendActionMyQr;
+
+  /// No description provided for @addFriendActionScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR code'**
+  String get addFriendActionScan;
+
+  /// No description provided for @addFriendEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Find your friends'**
+  String get addFriendEmptyTitle;
+
+  /// No description provided for @addFriendEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Search for a username, scan a QR code or share your profile. Requests and suggestions will show up here.'**
+  String get addFriendEmptyBody;
+
+  /// No description provided for @openRequestsIncomingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wants to add you as a friend'**
+  String get openRequestsIncomingSubtitle;
+
+  /// No description provided for @contactActionDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get contactActionDecline;
+
+  /// No description provided for @friendSuggestionsHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide suggestion'**
+  String get friendSuggestionsHide;
 
   /// No description provided for @errorInternalError.
   ///
@@ -1791,12 +1989,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'As soon as you save pictures or videos, they end up here in your memories.'**
   String get memoriesEmpty;
-
-  /// No description provided for @deleteTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Are you sure?'**
-  String get deleteTitle;
 
   /// No description provided for @deleteOkBtnForAll.
   ///
@@ -2302,6 +2494,18 @@ abstract class AppLocalizations {
   /// **'Select members'**
   String get selectMembers;
 
+  /// No description provided for @selectAllContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get selectAllContacts;
+
+  /// No description provided for @deselectAllContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Deselect all'**
+  String get deselectAllContacts;
+
   /// No description provided for @selectGroupName.
   ///
   /// In en, this message translates to:
@@ -2656,6 +2860,12 @@ abstract class AppLocalizations {
   /// **'has responded{inGroup}.'**
   String notificationResponse(Object inGroup);
 
+  /// No description provided for @notificationResponseTo.
+  ///
+  /// In en, this message translates to:
+  /// **'has responded to {name}{inGroup}.'**
+  String notificationResponseTo(Object inGroup, Object name);
+
   /// No description provided for @notificationCategoryMessageTitle.
   ///
   /// In en, this message translates to:
@@ -2673,6 +2883,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This will permanently delete all messages in this chat.'**
   String get groupContextMenuDeleteGroup;
+
+  /// No description provided for @deleteChatHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete message history?'**
+  String get deleteChatHistoryTitle;
 
   /// No description provided for @groupYouAreNowLongerAMember.
   ///
@@ -4197,6 +4413,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Manage subscription'**
   String get subscriptionManage;
+
+  /// No description provided for @subscriptionPlanUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This plan is currently not available in your App Store or Play Store country.'**
+  String get subscriptionPlanUnavailable;
 
   /// No description provided for @dragToZoom.
   ///
@@ -5818,6 +6040,36 @@ abstract class AppLocalizations {
   /// **'{count, plural, =0{No views yet} =1{1 view} other{{count} views}}'**
   String storyViews(int count);
 
+  /// No description provided for @storyStatusUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading'**
+  String get storyStatusUploading;
+
+  /// No description provided for @storyStatusUploadLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload limit reached'**
+  String get storyStatusUploadLimit;
+
+  /// No description provided for @storyStatusFileLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'File too large'**
+  String get storyStatusFileLimit;
+
+  /// No description provided for @storyStatusSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent, not received yet'**
+  String get storyStatusSent;
+
+  /// No description provided for @storyStatusReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received by {received} of {count}'**
+  String storyStatusReceived(int received, int count);
+
   /// No description provided for @sticker.
   ///
   /// In en, this message translates to:
@@ -6196,6 +6448,36 @@ abstract class AppLocalizations {
   /// **'Don\'t show again'**
   String get storeReviewPromptHide;
 
+  /// No description provided for @memoriesBackupReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Protect your memories'**
+  String get memoriesBackupReminderTitle;
+
+  /// No description provided for @memoriesBackupReminderDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Your plan includes the Memories Backup. Turn it on so your memories stay safe, even if you lose your phone. All end-to-end encrypted.'**
+  String get memoriesBackupReminderDesc;
+
+  /// No description provided for @memoriesBackupReminderEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on backup'**
+  String get memoriesBackupReminderEnable;
+
+  /// No description provided for @memoriesBackupReminderSeePlans.
+  ///
+  /// In en, this message translates to:
+  /// **'See plans'**
+  String get memoriesBackupReminderSeePlans;
+
+  /// No description provided for @memoriesBackupReminderHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t show again'**
+  String get memoriesBackupReminderHide;
+
   /// No description provided for @settingsProfileSubtitle.
   ///
   /// In en, this message translates to:
@@ -6393,6 +6675,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Freeze your flames while you are away'**
   String get settingsOnVacationSubtitle;
+
+  /// No description provided for @settingsImportFlamesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Your Flames'**
+  String get settingsImportFlamesTitle;
+
+  /// No description provided for @settingsImportFlamesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import your flame counter from Snapchat'**
+  String get settingsImportFlamesSubtitle;
+
+  /// No description provided for @importFlamesExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving over from Snapchat? Bring your streak with you. You can set it once per friend, within {days} days after adding them on twonly. Your friend sees the same number.'**
+  String importFlamesExplanation(int days);
+
+  /// No description provided for @importFlamesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no friends on twonly yet.'**
+  String get importFlamesEmpty;
+
+  /// No description provided for @importFlamesSectionAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to import'**
+  String get importFlamesSectionAvailable;
+
+  /// No description provided for @importFlamesSectionUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No longer possible'**
+  String get importFlamesSectionUnavailable;
+
+  /// No description provided for @importFlamesDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Possible for 1 more day} other{Possible for {count} more days}}'**
+  String importFlamesDaysLeft(int count);
+
+  /// No description provided for @importFlamesAlreadyImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Already imported'**
+  String get importFlamesAlreadyImported;
+
+  /// No description provided for @importFlamesTooOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Added more than {days} days ago'**
+  String importFlamesTooOld(int days);
+
+  /// No description provided for @importFlamesDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Flames with {name}'**
+  String importFlamesDialogTitle(String name);
+
+  /// No description provided for @importFlamesDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your current Snapchat streak with {name}. You can only do this once, and {name} will see the same number.'**
+  String importFlamesDialogBody(String name);
+
+  /// No description provided for @importFlamesFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Streak in days'**
+  String get importFlamesFieldLabel;
+
+  /// No description provided for @importFlamesInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number from 1 to {max}.'**
+  String importFlamesInvalid(int max);
+
+  /// No description provided for @importFlamesConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get importFlamesConfirm;
+
+  /// No description provided for @importFlamesSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Your streak with {name} is now {count} days.'**
+  String importFlamesSuccess(String name, int count);
+
+  /// No description provided for @importFlamesRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'This streak could not be imported. It has to be larger than your current twonly streak.'**
+  String get importFlamesRefused;
+
+  /// No description provided for @importFlamesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not import the flames. Please try again.'**
+  String get importFlamesFailed;
 
   /// No description provided for @onVacationActiveUntil.
   ///

@@ -8,6 +8,8 @@ import 'package:logging/logging.dart';
 import 'package:twonly/src/utils/misc.dart';
 
 void main() {
+  // authenticateUser waits for the app lifecycle after a successful prompt.
+  TestWidgetsFlutterBinding.ensureInitialized();
   late LocalAuthPlatform previousPlatform;
   late Level previousLogLevel;
   late StreamSubscription<LogRecord> subscription;
@@ -30,6 +32,7 @@ void main() {
   for (final code in [
     LocalAuthExceptionCode.userCanceled,
     LocalAuthExceptionCode.systemCanceled,
+    LocalAuthExceptionCode.authInProgress,
   ]) {
     for (final force in [true, false]) {
       test(
@@ -59,6 +62,24 @@ void main() {
     expect(records.single.message, contains('deviceError'));
   });
 
+  test('overlapping actions cannot start or share an authentication', () async {
+    final platform = _PendingAuthPlatform();
+    LocalAuthPlatform.instance = platform;
+    final first = authenticateUser('First action');
+    expect(platform.calls, 1);
+    expect(await authenticateUser('Second action'), isFalse);
+    expect(platform.calls, 1);
+    platform.pending.complete(true);
+    expect(await first, isTrue);
+
+    platform.pending = Completer<bool>();
+    final next = authenticateUser('Next action');
+    expect(platform.calls, 2);
+    platform.pending.complete(false);
+    expect(await next, isFalse);
+    expect(records.where((r) => r.level >= Level.WARNING), isEmpty);
+  });
+
   test(
     'optional authentication still allows devices without credentials',
     () async {
@@ -72,6 +93,21 @@ void main() {
       expect(await authenticateUser('Reopen media'), isFalse);
     },
   );
+}
+
+class _PendingAuthPlatform extends LocalAuthPlatform {
+  Completer<bool> pending = Completer<bool>();
+  int calls = 0;
+
+  @override
+  Future<bool> authenticate({
+    required String localizedReason,
+    required Iterable<AuthMessages> authMessages,
+    AuthenticationOptions options = const AuthenticationOptions(),
+  }) {
+    calls++;
+    return pending.future;
+  }
 }
 
 class _AuthPlatform extends LocalAuthPlatform {

@@ -480,18 +480,23 @@ impl DirectMediaUploadService {
         let ctx = self.ctx.clone();
 
         crate::database::lifecycle::spawn(async move {
-            let service = DirectMediaUploadService::new(&ctx);
-
-            if let Ok(usable) = service.usable_slot_count().await {
-                if usable > service.refill_threshold().await {
-                    return;
-                }
-            }
-
-            if let Err(error) = service.preload_slots().await {
+            if let Err(error) = DirectMediaUploadService::new(&ctx).top_up_slots().await {
                 tracing::info!(%error, "could not top up the direct-media slot cache");
             }
         });
+    }
+
+    /// Preloads slots only when the cache has run down to the server's refill
+    /// point. Above it the server issues none, so asking costs a request and
+    /// nothing else; a background wake-up would otherwise ask every time.
+    pub async fn top_up_slots(&self) -> Result<()> {
+        if let Ok(usable) = self.usable_slot_count().await {
+            if usable > self.refill_threshold().await {
+                return Ok(());
+            }
+        }
+
+        self.preload_slots().await.map(|_| ())
     }
 
     /// Every slot this client still holds: cached and in flight alike.
@@ -542,7 +547,7 @@ impl DirectMediaUploadService {
             .await?
             .send()
             .await
-            .map_err(|error| TwonlyError::Generic(error.to_string()))?;
+            .map_err(crate::api::http::request_error)?;
 
         if !response.status().is_success() {
             return Err(TwonlyError::Generic(format!(
@@ -555,7 +560,7 @@ impl DirectMediaUploadService {
             response
                 .bytes()
                 .await
-                .map_err(|error| TwonlyError::Generic(error.to_string()))?,
+                .map_err(crate::api::http::request_error)?,
         )?;
 
         let count = slots.slots.len();
@@ -980,7 +985,7 @@ impl DirectMediaUploadService {
             .body(body)
             .send()
             .await
-            .map_err(|error| TwonlyError::Generic(error.to_string()))?;
+            .map_err(crate::api::http::request_error)?;
 
         let status = response.status().as_u16();
 
@@ -1131,7 +1136,7 @@ impl DirectMediaUploadService {
             .timeout(std::time::Duration::from_secs(30))
             .send()
             .await
-            .map_err(|error| TwonlyError::Generic(error.to_string()))?;
+            .map_err(crate::api::http::request_error)?;
 
         if !response.status().is_success() {
             return Err(TwonlyError::Generic(format!(
@@ -1144,7 +1149,7 @@ impl DirectMediaUploadService {
             response
                 .bytes()
                 .await
-                .map_err(|error| TwonlyError::Generic(error.to_string()))?,
+                .map_err(crate::api::http::request_error)?,
         )?;
 
         tracing::info!(
@@ -1269,7 +1274,7 @@ impl DirectMediaUploadService {
                 .timeout(Duration::from_secs(30))
                 .send()
                 .await
-                .map_err(|error| TwonlyError::Generic(error.to_string()))?;
+                .map_err(crate::api::http::request_error)?;
 
             let status = if response.status() == reqwest::StatusCode::CONFLICT {
                 self.fetch_status(&job).await?
@@ -1278,7 +1283,7 @@ impl DirectMediaUploadService {
                     response
                         .bytes()
                         .await
-                        .map_err(|error| TwonlyError::Generic(error.to_string()))?,
+                        .map_err(crate::api::http::request_error)?,
                 )?
             } else {
                 return Err(TwonlyError::Generic(format!(

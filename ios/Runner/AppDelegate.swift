@@ -6,6 +6,7 @@ import Foundation
 import UIKit
 import UserNotifications
 import WidgetKit
+import WebKit
 import flutter_sharing_intent
 
 @main
@@ -16,9 +17,11 @@ import flutter_sharing_intent
   ) -> Bool {
     NativeErrorReporting.startIfAllowed()
     UNUserNotificationCenter.current().delegate = self
+    NativeNotificationChannel.observeAppActivation()
     // Must happen before launching finishes: BGTaskScheduler refuses an
     // identifier registered any later.
     BackgroundWork.register()
+    AppRestartChannel.removeStaleNotification()
 
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
@@ -57,12 +60,18 @@ import flutter_sharing_intent
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     RuntimeStorageChannel.register(with: engineBridge.pluginRegistry)
+    AccountResetChannel.register(with: engineBridge.pluginRegistry)
     NativeNotificationChannel.register(with: engineBridge.pluginRegistry)
     WebxdcHostChannel.register(with: engineBridge.pluginRegistry)
     NativeLocationPermission.register(with: engineBridge.pluginRegistry)
     NativeErrorReportingChannel.register(with: engineBridge.pluginRegistry)
     NativeBackupScheduleChannel.register(with: engineBridge.pluginRegistry)
     NativeAudioSessionChannel.register(with: engineBridge.pluginRegistry)
+    NativeVoiceRecorderChannel.register(with: engineBridge.pluginRegistry)
+    CameraVolumeKeys.register(with: engineBridge.pluginRegistry)
+    ScreenProtectionChannel.register(with: engineBridge.pluginRegistry)
+    AppRestartChannel.register(with: engineBridge.pluginRegistry)
+    AppInfoChannel.register(with: engineBridge.pluginRegistry)
   }
 
   override func userNotificationCenter(
@@ -87,7 +96,10 @@ import flutter_sharing_intent
   ) {
     NSLog("userNotificationCenter:willPresent")
     DispatchQueue.main.async {
-      if NativeNotificationChannel.handleArrival(notification) {
+      // A placeholder carries nothing the open app does not already show.
+      let suppress = NativeNotificationChannel.handleArrival(notification)
+        || NativeNotificationChannel.isPlaceholder(notification.request)
+      if suppress {
         center.removeDeliveredNotifications(withIdentifiers: [notification.request.identifier])
         completionHandler([])
         return
@@ -99,7 +111,7 @@ import flutter_sharing_intent
 }
 
 /// Withdraws only the native notifications whose message IDs Dart reports as
-/// opened, and keeps the app icon badge in step with them. The notification
+/// opened, and writes the app icon badge Dart computes. The notification
 /// service extension's final alert keeps APNs' request identifier, so both the
 /// identifier and our `notification_id` user-info field have to be considered.
 class NativeNotificationChannel {
@@ -108,6 +120,37 @@ class NativeNotificationChannel {
   private static let badgeCountKey = "badge_count"
   private static var channel: FlutterMethodChannel?
   private static var visibleConversationId: String?
+  private static var activationObserver: NSObjectProtocol?
+
+  /// A push iOS shows with its original "You got a new message" text, because
+  /// the notification service extension had nothing to announce (we lack the
+  /// notification filtering entitlement) or failed. Real alerts always carry
+  /// `notification_group`; locally scheduled ones have no push trigger. Keep
+  /// in sync with `NotificationService.isPlaceholder`.
+  static func isPlaceholder(_ request: UNNotificationRequest) -> Bool {
+    return request.trigger is UNPushNotificationTrigger
+      && request.content.userInfo["notification_group"] == nil
+  }
+
+  /// Opening twonly shows whatever a placeholder announced, so all of them go.
+  static func observeAppActivation() {
+    guard activationObserver == nil else { return }
+    activationObserver = NotificationCenter.default.addObserver(
+      forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+    ) { _ in
+      removeDeliveredPlaceholders()
+    }
+  }
+
+  private static func removeDeliveredPlaceholders() {
+    let center = UNUserNotificationCenter.current()
+    center.getDeliveredNotifications { delivered in
+      let ids = delivered.map(\.request).filter(isPlaceholder).map(\.identifier)
+      if !ids.isEmpty {
+        center.removeDeliveredNotifications(withIdentifiers: ids)
+      }
+    }
+  }
 
   /// Foreground APNs delivery may follow Flutter's outbox cleanup. Suppress
   /// chat activity here as well, preserving media opened in the media viewer.
@@ -171,8 +214,8 @@ class NativeNotificationChannel {
 
   /// iOS only takes an app icon badge from a notification payload, so a badge
   /// set by the notification service extension survives until the app itself
-  /// overwrites it. Dart pushes the pending event count here whenever the
-  /// notification outbox changes and on every resume.
+  /// overwrites it. Dart pushes the unread chat count here whenever the chat
+  /// list's data changes and on every resume.
   private static func setBadgeCount(_ count: Int, completion: @escaping FlutterResult) {
     let badge = max(0, count)
     guard #available(iOS 16.0, *) else {
@@ -238,9 +281,9 @@ class NativeNotificationChannel {
   }
 }
 
-/// The audio_waveforms player keeps the default `.soloAmbient` category, which
-/// is muted by the silent switch. Dart switches to `.playback` right before a
-/// voice message starts, so merely showing one does not stop other apps' audio.
+/// Dart activates `.playback` right before a voice message starts, so it plays
+/// while the silent switch is on. Preparing a player does not activate the
+/// session, so merely showing a voice message does not stop other apps' audio.
 enum NativeAudioSessionChannel {
   static func register(with registry: FlutterPluginRegistry) {
     guard let registrar = registry.registrar(forPlugin: "TwonlyAudioSession") else {
@@ -266,6 +309,58 @@ enum NativeAudioSessionChannel {
             code: "audio_session", message: error.localizedDescription, details: nil))
       }
     }
+  }
+}
+
+/// Clears account state outside the Dart runtime's directories after Rust has
+/// stopped database owners and removed account credentials.
+class AccountResetChannel {
+  static func register(with registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "TwonlyAccountReset") else { return }
+    let channel = FlutterMethodChannel(
+      name: "eu.twonly/account_reset", binaryMessenger: registrar.messenger())
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "clearPlatformData" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      do {
+        if let domain = Bundle.main.bundleIdentifier {
+          UserDefaults.standard.removePersistentDomain(forName: domain)
+        }
+        let runtimeGroup = "group.eu.twonly.runtime"
+        UserDefaults(suiteName: runtimeGroup)?.removePersistentDomain(forName: runtimeGroup)
+        let group = "group.eu.twonly.shareIntent"
+        UserDefaults(suiteName: group)?.removePersistentDomain(forName: group)
+        guard let directory = FileManager.default.containerURL(
+          forSecurityApplicationGroupIdentifier: group) else {
+          throw NSError(domain: "TwonlyAccountReset", code: 1,
+            userInfo: [NSLocalizedDescriptionKey: "The shared files could not be cleared"])
+        }
+        for file in try FileManager.default.contentsOfDirectory(
+          at: directory, includingPropertiesForKeys: nil)
+        where !AccountResetChannel.isOwnedBySystem(file.lastPathComponent) {
+          // Our share extension writes its pending attachments directly into
+          // the container root.
+          try FileManager.default.removeItem(at: file)
+        }
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        WKWebsiteDataStore.default().removeData(
+          ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast
+        ) { result(nil) }
+      } catch {
+        result(FlutterError(code: "account_reset_failed",
+          message: error.localizedDescription, details: nil))
+      }
+    }
+  }
+
+  /// iOS owns the container's Library directory and the container manager's
+  /// `.com.apple.mobile_container_manager.metadata.plist` in its root; the app
+  /// may not remove either, so a reset that tries to fails on every device.
+  static func isOwnedBySystem(_ name: String) -> Bool {
+    name == "Library" || name.hasPrefix(".com.apple.")
   }
 }
 

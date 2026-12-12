@@ -4,7 +4,6 @@ import 'package:app_links/app_links.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_sharing_intent/model/sharing_file.dart' show SharedFile;
 import 'package:provider/provider.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
@@ -14,12 +13,12 @@ import 'package:twonly/src/constants/keyvalue.keys.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/localization/generated/app_localizations.dart';
 import 'package:twonly/src/model/json/onboarding_state.model.dart';
-import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/providers/routing.provider.dart';
 import 'package:twonly/src/providers/settings.provider.dart';
 import 'package:twonly/src/services/backup.service.dart';
 import 'package:twonly/src/services/home_widget.service.dart';
 import 'package:twonly/src/services/intent/links.intent.dart';
+import 'package:twonly/src/services/intent/share_intent.service.dart';
 import 'package:twonly/src/services/notifications/native.notifications.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
@@ -28,6 +27,8 @@ import 'package:twonly/src/utils/keyvalue.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/utils/pow.dart';
+import 'package:twonly/src/utils/storage.dart';
+import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/app_outdated.comp.dart';
 import 'package:twonly/src/visual/components/mailbox_sync.comp.dart';
 import 'package:twonly/src/visual/components/memory_import_progress.comp.dart';
@@ -62,7 +63,10 @@ class _AppState extends State<App> with WidgetsBindingObserver {
     AppState.isAppInBackground =
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
-    unawaited(NativeNotificationService.clearBadge());
+    unawaited(NativeNotificationService.refreshBadgeCount());
+    // Subscribed here, for the whole app, not in a screen: a share must not
+    // be lost while the home screen is rebuilt or another route replaces it.
+    ShareIntentService.start();
     // This stays subscribed on routes that do not contain a home view, such
     // as settings. The home view consumes the sender after navigation/unlock.
     _widgetLinkSub = AppLinks().uriLinkStream.listen((uri) {
@@ -96,7 +100,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
     if (AppState.isAppInBackground) return;
     unawaited(BackupService.resumePendingBackup());
     refreshDatabaseSubscriptions();
-    unawaited(NativeNotificationService.clearBadge());
+    unawaited(NativeNotificationService.refreshBadgeCount());
     if (userService.isUserCreated) {
       unawaited(UserService.retryPendingUpdates());
       unawaited(HomeWidgetService.pruneSupersededMedia());
@@ -194,10 +198,10 @@ class _AppMainWidgetState extends State<AppMainWidget>
   bool _isTwonlyLocked = true;
   int _initializationAttempt = 0;
   bool _initializationDeferred = false;
+  bool _preparingRegistration = false;
   late int _initialPage;
 
   StreamSubscription<Uri>? _deepLinkSub;
-  StreamSubscription<List<SharedFile>>? _intentStreamSub;
   StreamSubscription<String>? _emailTokenSub;
 
   /// Fetched and solved in the background while onboarding is shown, so a
@@ -213,38 +217,18 @@ class _AppMainWidgetState extends State<AppMainWidget>
     Log.info('AppWidgetState: initState started');
     initAsync();
 
-    void handleShareLink(Uri uri) {
-      HomeViewState.pendingSharedLink = uri;
-      routerProvider.go(Routes.home);
-      HomeViewState.streamHomeViewPageIndex.add(1);
-      HomeViewState.streamSharedLink.add(uri);
-    }
-
     Future<void> handleIncomingUrl(Uri uri) async {
       if (!mounted) return;
       Log.info('Handling incoming link: ${uri.scheme}://${uri.host}');
       if (!await handleIntentUrl(context, uri)) {
         if (uri.scheme.startsWith('http')) {
-          handleShareLink(uri);
+          ShareIntentService.deliver(IncomingLink(uri));
         }
       }
     }
 
     // Subscribe to all events (initial link and further)
     _deepLinkSub = AppLinks().uriLinkStream.listen(handleIncomingUrl);
-
-    void handleShareMedia(String path, MediaType type) {
-      HomeViewState.pendingSharedMedia = (path, type);
-      routerProvider.go(Routes.home);
-      HomeViewState.streamHomeViewPageIndex.add(0);
-      HomeViewState.streamSharedMedia.add((path, type));
-    }
-
-    _intentStreamSub = initIntentStreams(
-      context,
-      handleIncomingUrl,
-      handleShareMedia,
-    );
   }
 
   bool get _isBackground => switch (WidgetsBinding.instance.lifecycleState) {
@@ -343,7 +327,12 @@ class _AppMainWidgetState extends State<AppMainWidget>
       // still gets onboarding, and the error shows when they try to register.
       _proofOfWork = _prefetchProofOfWork();
 
-      if (onboardingState.openBackupRecovery) {
+      if (onboardingState.openRegistration) {
+        await KeyValueStore.delete(KeyValueKeys.onboardingState);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _isCurrentAttempt(attempt)) _openRegistration();
+        });
+      } else if (onboardingState.openBackupRecovery) {
         await KeyValueStore.update<OnboardingState>(
           key: KeyValueKeys.onboardingState,
           update: (state) => state.openBackupRecovery = false,
@@ -360,6 +349,68 @@ class _AppMainWidgetState extends State<AppMainWidget>
         });
       }
     }
+  }
+
+  Future<void> _prepareRegistration() async {
+    if (_preparingRegistration) return;
+    _preparingRegistration = true;
+    try {
+      if (await _canRegisterInPlace()) {
+        if (!mounted) return;
+        _preparingRegistration = false;
+        _openRegistration();
+        return;
+      }
+      if (!mounted) return;
+      await prepareNewAccountRegistration(
+        notificationTitle: 'twonly',
+        notificationBody: context.lang.registeringNewAccount,
+      );
+    } catch (error, stackTrace) {
+      Log.error(
+        'Could not prepare registration',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      _preparingRegistration = false;
+      await showAlertDialog(context, 'Error', error.toString());
+    }
+  }
+
+  /// A first start has nothing to erase, so the wipe and restart would only
+  /// recreate the state this process already has. Recovery flows keep their
+  /// progress in key-value files that Rust does not see, so any such file
+  /// sends the user through the reset as before. `register` repeats the Rust
+  /// check, so a race here can only fail the registration, never reuse data.
+  static Future<bool> _canRegisterInPlace() async {
+    if (await KeyValueStore.get(KeyValueKeys.onboardingState) != null ||
+        await KeyValueStore.get(KeyValueKeys.backupRecoveryState) != null) {
+      return false;
+    }
+    try {
+      return await RustApi.canRegisterInPlace();
+    } catch (error, stackTrace) {
+      Log.warn('Could not check for local account data', error, stackTrace);
+      return false;
+    }
+  }
+
+  void _openRegistration() {
+    context.navPush(
+      Stack(
+        children: [
+          RegisterView(
+            callbackOnSuccess: () {
+              Navigator.of(context).popUntil((route) => route.isFirst);
+              initAsync();
+            },
+            proofOfWork: _proofOfWork,
+          ),
+          const AppOutdatedComp(),
+        ],
+      ),
+    );
   }
 
   static Future<PrefetchedProofOfWork> _prefetchProofOfWork() async {
@@ -471,21 +522,7 @@ class _AppMainWidgetState extends State<AppMainWidget>
       }
     } else {
       child = OnboardingView(
-        onRegister: () => context.navPush(
-          Stack(
-            children: [
-              RegisterView(
-                callbackOnSuccess: () {
-                  // Back to this widget, which now shows the setup pages.
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                  initAsync();
-                },
-                proofOfWork: _proofOfWork,
-              ),
-              const AppOutdatedComp(),
-            ],
-          ),
-        ),
+        onRegister: _prepareRegistration,
       );
     }
 
@@ -501,7 +538,6 @@ class _AppMainWidgetState extends State<AppMainWidget>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _deepLinkSub?.cancel();
-    _intentStreamSub?.cancel();
     _emailTokenSub?.cancel();
     super.dispose();
   }

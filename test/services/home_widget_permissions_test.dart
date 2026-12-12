@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twonly/core/frb_generated.dart';
+import 'package:twonly/globals.dart';
 import 'package:twonly/src/services/home_widget.service.dart';
 
 class _WidgetApi implements RustLibApi {
@@ -28,11 +29,14 @@ void main() {
   const channel = MethodChannel('eu.twonly/runtime_storage');
   final api = _WidgetApi();
   final calls = <String>[];
+  late bool previousBackground;
 
   setUpAll(() => RustLib.initMock(api: api));
   tearDownAll(RustLib.dispose);
 
   setUp(() {
+    previousBackground = AppState.isAppInBackground;
+    AppState.isAppInBackground = false;
     api
       ..sync = null
       ..purge = null;
@@ -47,6 +51,7 @@ void main() {
   });
 
   tearDown(() {
+    AppState.isAppInBackground = previousBackground;
     binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
   });
 
@@ -101,6 +106,63 @@ void main() {
       expect(calls.where((method) => method == 'reloadWidgets'), hasLength(1));
     });
   }
+
+  for (final (cleanup, code) in [(false, 5), (true, 5), (false, 517)]) {
+    test(
+      'a cancelled widget lock wait is retried on resume '
+      '(cleanup: $cleanup, code: $code)',
+      () async {
+        final started = Completer<void>();
+        final pending = Completer<void>();
+        Future<void> run() => cleanup
+            ? HomeWidgetService.pruneSupersededMedia()
+            : HomeWidgetService.syncPermissions();
+        Future<void> wait() {
+          started.complete();
+          return pending.future;
+        }
+
+        if (cleanup) {
+          api.purge = wait;
+        } else {
+          api.sync = wait;
+        }
+        final running = run();
+        await started.future;
+        AppState.isAppInBackground = true;
+        pending.completeError(
+          Exception(
+            'error returned from database: (code: $code) database is locked',
+          ),
+        );
+        await running;
+        expect(calls, isNot(contains('reloadWidgets')));
+        AppState.isAppInBackground = false;
+        api
+          ..purge = null
+          ..sync = null;
+        await run();
+        expect(
+          calls.where((method) => method == 'reloadWidgets'),
+          hasLength(1),
+        );
+      },
+    );
+  }
+
+  test('widget lock failures in the foreground remain reportable', () async {
+    final error = Exception('(code: 5) database is locked');
+    api.sync = () async => throw error;
+    await expectLater(
+      HomeWidgetService.syncPermissions(),
+      throwsA(same(error)),
+    );
+    api.purge = () async => throw error;
+    await expectLater(
+      HomeWidgetService.pruneSupersededMedia(),
+      throwsA(same(error)),
+    );
+  });
 
   test('unexpected cleanup errors remain visible to the caller', () async {
     final error = StateError('widget database query failed');

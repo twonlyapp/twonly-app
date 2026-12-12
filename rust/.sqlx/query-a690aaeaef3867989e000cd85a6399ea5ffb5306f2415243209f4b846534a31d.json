@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT carried_over_days FROM groups WHERE group_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "carried_over_days",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "carried_over_days"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "a690aaeaef3867989e000cd85a6399ea5ffb5306f2415243209f4b846534a31d"
+}

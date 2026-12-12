@@ -696,6 +696,40 @@ pub fn read_exif(webp: &[u8]) -> Result<ExifMetadata> {
     })
 }
 
+/// The capture dates a photo's EXIF data states (DateTime, DateTimeOriginal
+/// and DateTimeDigitized), as the "YYYY:MM:DD HH:MM:SS" wall-clock text EXIF
+/// stores. Reads JPEG, HEIF, PNG, WebP and TIFF files. A file without
+/// readable EXIF data has none.
+pub(crate) fn capture_dates(path: &Path) -> Vec<String> {
+    let Ok(file) = std::fs::File::open(path) else {
+        return Vec::new();
+    };
+
+    let Ok(data) =
+        exif::Reader::new().read_from_container(&mut std::io::BufReader::new(file))
+    else {
+        return Vec::new();
+    };
+
+    data.fields()
+        .filter(|field| {
+            matches!(
+                field.tag,
+                exif::Tag::DateTime | exif::Tag::DateTimeOriginal | exif::Tag::DateTimeDigitized
+            )
+        })
+        .filter_map(|field| match &field.value {
+            exif::Value::Ascii(values) => values.first().map(|value| {
+                String::from_utf8_lossy(value)
+                    .trim_end_matches('\0')
+                    .trim()
+                    .to_string()
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
 fn ifd_size(entries: &[(u16, u16, Vec<u8>)], extra_entries: usize) -> usize {
     if entries.is_empty() && extra_entries == 0 {
         return 0;
@@ -903,6 +937,49 @@ mod tests {
 
         // A file without EXIF reads as empty, a broken block as an error.
         assert!(read_exif(&sample_webp()).unwrap().created_at.is_none());
+    }
+
+    #[test]
+
+    fn capture_dates_come_from_jpeg_and_webp_files() {
+        let metadata = ExifMetadata {
+            created_at: Utc.with_ymd_and_hms(2024, 5, 6, 7, 8, 9).single(),
+            ..ExifMetadata::default()
+        };
+
+        let directory = tempfile::tempdir().unwrap();
+
+        // A real JPEG with an APP1 EXIF segment right after its SOI marker.
+        let mut encoded = Vec::new();
+        image::DynamicImage::ImageRgb8(image::RgbImage::new(8, 6))
+            .write_to(
+                &mut std::io::Cursor::new(&mut encoded),
+                image::ImageFormat::Jpeg,
+            )
+            .unwrap();
+        let mut segment = b"Exif\0\0".to_vec();
+        segment.extend(tiff_block(&metadata));
+        let mut jpeg = encoded[..2].to_vec();
+        jpeg.extend([0xFF, 0xE1]);
+        jpeg.extend(u16::try_from(segment.len() + 2).unwrap().to_be_bytes());
+        jpeg.extend(segment);
+        jpeg.extend(&encoded[2..]);
+        let jpeg_path = directory.path().join("photo.jpg");
+        std::fs::write(&jpeg_path, jpeg).unwrap();
+
+        let webp_path = directory.path().join("photo.webp");
+        std::fs::write(&webp_path, with_exif(&sample_webp(), &metadata).unwrap()).unwrap();
+
+        for path in [jpeg_path, webp_path] {
+            let dates = capture_dates(&path);
+            assert!(!dates.is_empty(), "{path:?}");
+            assert!(dates.iter().all(|date| date == "2024:05:06 07:08:09"), "{dates:?}");
+        }
+
+        let plain = directory.path().join("plain.webp");
+        std::fs::write(&plain, sample_webp()).unwrap();
+        assert!(capture_dates(&plain).is_empty());
+        assert!(capture_dates(&directory.path().join("missing.jpg")).is_empty());
     }
 
     #[test]

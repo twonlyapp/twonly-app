@@ -258,6 +258,17 @@ class AppLocalizationsDe extends AppLocalizations {
   String get memoryDetailsOpenMap => 'In Karte öffnen';
 
   @override
+  String memoryDetailsSavedInChats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'In Chats gespeichert',
+      one: 'Im Chat gespeichert',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get memoryLocationTitle => 'Standort in Memories speichern';
 
   @override
@@ -279,7 +290,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get liveLocationExplanation =>
-      'Teile deinen aktuellen Standort in diesem Chat. Alle Mitglieder dieser Gruppe können ihn sehen. Nur dein letzter Standort wird gespeichert.';
+      'Teile deinen aktuellen Standort in diesem Chat. Alle Mitglieder dieser Gruppe können ihn und deine letzten Positionen sehen, damit sie erkennen, in welche Richtung du unterwegs bist. Nach dem Ende wird nur dein letzter Standort gespeichert.';
 
   @override
   String get liveLocationDuration => 'Teilen für';
@@ -333,6 +344,30 @@ class AppLocalizationsDe extends AppLocalizations {
       'Teilen konnte nicht gestartet werden. Erlaube Standort und Mitteilungen und versuche es erneut.';
 
   @override
+  String get liveLocationNotificationsTitle => 'Benachrichtigungen erlauben';
+
+  @override
+  String get liveLocationNotificationsBody =>
+      'Während du deinen Standort teilst, zeigt twonly eine Benachrichtigung an. Dein Handy braucht sie, damit das Teilen im Hintergrund weiterläuft, und du kannst das Teilen dort jederzeit beenden.';
+
+  @override
+  String get liveLocationNotificationsAllow => 'Erlauben';
+
+  @override
+  String get liveLocationNotificationsSettings => 'Einstellungen öffnen';
+
+  @override
+  String get liveLocationNotificationsDenied =>
+      'Für den Live-Standort braucht twonly Benachrichtigungen. Du kannst sie in den Einstellungen erlauben.';
+
+  @override
+  String get liveLocationDisabledTitle => 'Standort ist ausgeschaltet';
+
+  @override
+  String get liveLocationDisabledBody =>
+      'Schalte den Standort auf deinem Handy ein, damit twonly ermitteln kann, wo du bist.';
+
+  @override
   String get liveLocationStopFailed =>
       'Teilen konnte nicht beendet werden. Bitte versuche es erneut.';
 
@@ -341,6 +376,57 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get liveLocationEnded => 'Standortfreigabe beendet';
+
+  @override
+  String get liveLocationShowOwn => 'Meinen Standort anzeigen';
+
+  @override
+  String get liveLocationFollow => 'Geteiltem Standort folgen';
+
+  @override
+  String get liveLocationOwnUnavailable =>
+      'Erlaube den genauen Standort, um zu sehen, wo du auf der Karte bist.';
+
+  @override
+  String get navigateTo => 'Navigieren';
+
+  @override
+  String get navigationAppUnavailable =>
+      'Keine Navigations-App konnte diesen Standort öffnen.';
+
+  @override
+  String get liveLocationLive => 'Live';
+
+  @override
+  String get liveLocationYours => 'Dein Live-Standort';
+
+  @override
+  String get liveLocationUpdatedJustNow => 'gerade aktualisiert';
+
+  @override
+  String liveLocationUpdatedSecondsAgo(int count) {
+    return 'vor $count s aktualisiert';
+  }
+
+  @override
+  String liveLocationUpdatedMinutesAgo(int count) {
+    return 'vor $count Min. aktualisiert';
+  }
+
+  @override
+  String liveLocationUpdatedAt(String time) {
+    return 'um $time aktualisiert';
+  }
+
+  @override
+  String liveLocationUntil(String time, String remaining) {
+    return 'Bis $time · noch $remaining';
+  }
+
+  @override
+  String liveLocationDistance(String distance) {
+    return '$distance entfernt';
+  }
 
   @override
   String liveLocationLastUpdate(String time) {
@@ -593,9 +679,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get contactUsFaq => 'FAQ schon gelesen?';
-
-  @override
-  String get contactUsEmojis => 'Wie fühlst du dich? (optional)';
 
   @override
   String get contactUsSelectOption => 'Bitte wähle eine Option';
@@ -871,14 +954,61 @@ class AppLocalizationsDe extends AppLocalizations {
   String get toggleFlashLight => 'Taschenlampe umschalten';
 
   @override
-  String userFound(Object username) {
-    return '$username gefunden';
-  }
-
-  @override
   String userFoundBody(String username) {
     return 'Möchtest du dich mit $username vernetzen?';
   }
+
+  @override
+  String addContactSheetBody(String username) {
+    return 'Sende $username eine Anfrage. Sobald sie angenommen wird, könnt ihr Ende-zu-Ende-verschlüsselt chatten und Bilder teilen.';
+  }
+
+  @override
+  String get addContactSendRequest => 'Anfrage senden';
+
+  @override
+  String get searchUsernameIsSelf => 'Das ist dein eigener Benutzername';
+
+  @override
+  String searchUsernameAlreadyFriend(String username) {
+    return '$username ist bereits dein Freund';
+  }
+
+  @override
+  String searchUsernameAlreadyRequested(String username) {
+    return 'Du hast $username bereits angefragt';
+  }
+
+  @override
+  String searchUsernameRequestedYou(String username) {
+    return '$username hat dir bereits eine Anfrage gesendet. Du kannst sie unten annehmen.';
+  }
+
+  @override
+  String get addFriendActionShare => 'Profil teilen';
+
+  @override
+  String get addFriendActionMyQr => 'Mein QR-Code';
+
+  @override
+  String get addFriendActionScan => 'QR-Code scannen';
+
+  @override
+  String get addFriendEmptyTitle => 'Finde deine Freunde';
+
+  @override
+  String get addFriendEmptyBody =>
+      'Suche nach einem Benutzernamen, scanne einen QR-Code oder teile dein Profil. Anfragen und Vorschläge erscheinen hier.';
+
+  @override
+  String get openRequestsIncomingSubtitle =>
+      'Möchte dich als Freund hinzufügen';
+
+  @override
+  String get contactActionDecline => 'Ablehnen';
+
+  @override
+  String get friendSuggestionsHide => 'Vorschlag ausblenden';
 
   @override
   String get errorInternalError =>
@@ -983,9 +1113,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get memoriesEmpty =>
       'Sobald du Bilder oder Videos speicherst, landen sie hier in deinen Erinnerungen.';
-
-  @override
-  String get deleteTitle => 'Bist du dir sicher?';
 
   @override
   String get deleteOkBtnForAll => 'Für alle löschen';
@@ -1311,6 +1438,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get selectMembers => 'Mitglieder auswählen';
 
   @override
+  String get selectAllContacts => 'Alle auswählen';
+
+  @override
+  String get deselectAllContacts => 'Alle abwählen';
+
+  @override
   String get selectGroupName => 'Gruppennamen wählen';
 
   @override
@@ -1548,6 +1681,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String notificationResponseTo(Object inGroup, Object name) {
+    return 'hat $name$inGroup geantwortet.';
+  }
+
+  @override
   String get notificationCategoryMessageTitle => 'Nachrichten';
 
   @override
@@ -1557,6 +1695,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get groupContextMenuDeleteGroup =>
       'Dadurch werden alle Nachrichten in diesem Chat dauerhaft gelöscht.';
+
+  @override
+  String get deleteChatHistoryTitle => 'Nachrichtenverlauf löschen?';
 
   @override
   String get groupYouAreNowLongerAMember =>
@@ -2472,6 +2613,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get subscriptionManage => 'Abonnement verwalten';
+
+  @override
+  String get subscriptionPlanUnavailable =>
+      'Dieser Plan ist in deinem App Store oder Play Store Land derzeit nicht verfügbar.';
 
   @override
   String get dragToZoom => 'Zum Zoomen ziehen';
@@ -3496,6 +3641,23 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get storyStatusUploading => 'Wird hochgeladen';
+
+  @override
+  String get storyStatusUploadLimit => 'Upload-Limit erreicht';
+
+  @override
+  String get storyStatusFileLimit => 'Datei zu groß';
+
+  @override
+  String get storyStatusSent => 'Gesendet, noch nicht empfangen';
+
+  @override
+  String storyStatusReceived(int received, int count) {
+    return 'Von $received von $count empfangen';
+  }
+
+  @override
   String get sticker => 'Sticker';
 
   @override
@@ -3725,6 +3887,22 @@ class AppLocalizationsDe extends AppLocalizations {
   String get storeReviewPromptHide => 'Nicht mehr anzeigen';
 
   @override
+  String get memoriesBackupReminderTitle => 'Schütze deine Erinnerungen';
+
+  @override
+  String get memoriesBackupReminderDesc =>
+      'Dein Plan enthält das Memories Backup. Aktiviere es, damit deine Erinnerungen sicher sind, auch wenn du dein Handy verlierst. Alles Ende-zu-Ende verschlüsselt.';
+
+  @override
+  String get memoriesBackupReminderEnable => 'Backup aktivieren';
+
+  @override
+  String get memoriesBackupReminderSeePlans => 'Pläne ansehen';
+
+  @override
+  String get memoriesBackupReminderHide => 'Nicht mehr anzeigen';
+
+  @override
   String get settingsProfileSubtitle => 'Profil bearbeiten · QR-Code';
 
   @override
@@ -3839,6 +4017,80 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get settingsOnVacationSubtitle =>
       'Friere deine Flammen ein, während du weg bist';
+
+  @override
+  String get settingsImportFlamesTitle => 'Flammen importieren';
+
+  @override
+  String get settingsImportFlamesSubtitle =>
+      'Übernimm deinen Flammenzähler von Snapchat';
+
+  @override
+  String importFlamesExplanation(int days) {
+    return 'Du kommst von Snapchat? Nimm deinen Streak mit. Du kannst ihn einmal pro Freund festlegen, innerhalb von $days Tagen, nachdem ihr euch auf twonly hinzugefügt habt. Dein Freund sieht dieselbe Zahl.';
+  }
+
+  @override
+  String get importFlamesEmpty => 'Du hast noch keine Freunde auf twonly.';
+
+  @override
+  String get importFlamesSectionAvailable => 'Bereit zum Importieren';
+
+  @override
+  String get importFlamesSectionUnavailable => 'Nicht mehr möglich';
+
+  @override
+  String importFlamesDaysLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Noch $count Tage möglich',
+      one: 'Noch 1 Tag möglich',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importFlamesAlreadyImported => 'Bereits importiert';
+
+  @override
+  String importFlamesTooOld(int days) {
+    return 'Vor mehr als $days Tagen hinzugefügt';
+  }
+
+  @override
+  String importFlamesDialogTitle(String name) {
+    return 'Flammen mit $name';
+  }
+
+  @override
+  String importFlamesDialogBody(String name) {
+    return 'Gib deinen aktuellen Snapchat-Streak mit $name ein. Das geht nur einmal, und $name sieht dieselbe Zahl.';
+  }
+
+  @override
+  String get importFlamesFieldLabel => 'Streak in Tagen';
+
+  @override
+  String importFlamesInvalid(int max) {
+    return 'Gib eine Zahl von 1 bis $max ein.';
+  }
+
+  @override
+  String get importFlamesConfirm => 'Importieren';
+
+  @override
+  String importFlamesSuccess(String name, int count) {
+    return 'Dein Streak mit $name ist jetzt $count Tage.';
+  }
+
+  @override
+  String get importFlamesRefused =>
+      'Dieser Streak konnte nicht importiert werden. Er muss größer sein als dein aktueller twonly-Streak.';
+
+  @override
+  String get importFlamesFailed =>
+      'Die Flammen konnten nicht importiert werden. Bitte versuche es erneut.';
 
   @override
   String onVacationActiveUntil(Object date) {

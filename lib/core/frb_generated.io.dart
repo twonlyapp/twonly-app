@@ -591,6 +591,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FirstVerificationType dco_decode_first_verification_type(dynamic raw);
 
   @protected
+  FlameImportCandidate dco_decode_flame_import_candidate(dynamic raw);
+
+  @protected
+  FlameImportStatus dco_decode_flame_import_status(dynamic raw);
+
+  @protected
   FlameState dco_decode_flame_state(dynamic raw);
 
   @protected
@@ -727,6 +733,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<FlameImportCandidate> dco_decode_list_flame_import_candidate(
+    dynamic raw,
+  );
+
+  @protected
   List<FrbAdditionalAccount> dco_decode_list_frb_additional_account(
     dynamic raw,
   );
@@ -784,6 +795,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<MockGalleryItem> dco_decode_list_mock_gallery_item(dynamic raw);
+
+  @protected
+  List<MockMediaMessage> dco_decode_list_mock_media_message(dynamic raw);
 
   @protected
   List<OwnStorySummary> dco_decode_list_own_story_summary(dynamic raw);
@@ -957,6 +971,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MockGalleryItem dco_decode_mock_gallery_item(dynamic raw);
+
+  @protected
+  MockMediaMessage dco_decode_mock_media_message(dynamic raw);
 
   @protected
   NullableBytes dco_decode_nullable_bytes(dynamic raw);
@@ -1940,6 +1957,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FlameImportCandidate sse_decode_flame_import_candidate(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  FlameImportStatus sse_decode_flame_import_status(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   FlameState sse_decode_flame_state(SseDeserializer deserializer);
 
   @protected
@@ -2106,6 +2133,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<FlameImportCandidate> sse_decode_list_flame_import_candidate(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<FrbAdditionalAccount> sse_decode_list_frb_additional_account(
     SseDeserializer deserializer,
   );
@@ -2187,6 +2219,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<MockGalleryItem> sse_decode_list_mock_gallery_item(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<MockMediaMessage> sse_decode_list_mock_media_message(
     SseDeserializer deserializer,
   );
 
@@ -2396,6 +2433,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MockGalleryItem sse_decode_mock_gallery_item(SseDeserializer deserializer);
+
+  @protected
+  MockMediaMessage sse_decode_mock_media_message(SseDeserializer deserializer);
 
   @protected
   NullableBytes sse_decode_nullable_bytes(SseDeserializer deserializer);
@@ -3607,6 +3647,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_flame_import_candidate(
+    FlameImportCandidate self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_flame_import_status(
+    FlameImportStatus self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_flame_state(FlameState self, SseSerializer serializer);
 
   @protected
@@ -3814,6 +3866,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_flame_import_candidate(
+    List<FlameImportCandidate> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_frb_additional_account(
     List<FrbAdditionalAccount> self,
     SseSerializer serializer,
@@ -3915,6 +3973,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_mock_gallery_item(
     List<MockGalleryItem> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_mock_media_message(
+    List<MockMediaMessage> self,
     SseSerializer serializer,
   );
 
@@ -4182,6 +4246,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_mock_gallery_item(
     MockGalleryItem self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_mock_media_message(
+    MockMediaMessage self,
     SseSerializer serializer,
   );
 

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n                    INSERT INTO contacts(user_id, username, display_name, accepted,\n                        user_discovery_excluded)\n                    VALUES (?, ?, 'Mock Media', 1, 1)\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "570672deb21656fb67f71d8aeba4e0e66735b7bc0dc52494e1d40cf81399e06a"
+}

@@ -16,14 +16,18 @@ void main() {
     );
   });
 
-  test('replies and reactions to the own story open the conversation', () {
-    for (final kind in ['story_reply', 'story_reaction']) {
-      expect(
-        NativeNotificationService.opensConversation(kind),
-        isTrue,
-        reason: kind,
-      );
-    }
+  test('a reply to the own story opens the conversation', () {
+    expect(NativeNotificationService.opensConversation('story_reply'), isTrue);
+    expect(NativeNotificationService.opensOwnStory('story_reply'), isFalse);
+  });
+
+  test('a reaction to the own story opens the story, not the chat', () {
+    expect(NativeNotificationService.opensOwnStory('story_reaction'), isTrue);
+    expect(
+      NativeNotificationService.opensConversation('story_reaction'),
+      isFalse,
+    );
+    expect(NativeNotificationService.opensOwnStory('reaction'), isFalse);
   });
 
   test('stories stay on the chat overview', () {

@@ -145,7 +145,11 @@ class MemoriesMapGallery extends StatelessWidget {
                 left: 4,
                 child: SizedBox.square(
                   dimension: 26,
-                  child: AvatarIcon(contactId: message.senderId, fontSize: 13),
+                  child: AvatarIcon(
+                    contactId: message.senderId,
+                    myAvatar: message.senderId == null,
+                    fontSize: 13,
+                  ),
                 ),
               ),
               Positioned(

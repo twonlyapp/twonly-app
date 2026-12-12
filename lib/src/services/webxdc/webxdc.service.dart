@@ -227,8 +227,28 @@ class WebxdcService {
     _instanceCache.remove(instanceId);
     final origin = await rust_webxdc.deleteInstance(instanceId: instanceId);
     if (origin != null) {
-      await WebxdcWebviewStorage.clearOrigin(origin);
+      await _clearDeletedOrigin(origin);
     }
+  }
+
+  /// Clears the web storage of instances deleted without this screen: games
+  /// that expired unplayed, cleared chats, deleted groups, and manual deletes
+  /// that were interrupted. Rust queues each origin when its instance goes.
+  static Future<void> clearDeletedOrigins() async {
+    try {
+      final origins = await rust_webxdc.pendingOriginCleanups();
+      for (final origin in origins) {
+        await _clearDeletedOrigin(origin);
+      }
+    } catch (error) {
+      Log.warn('clearing deleted webxdc origins failed: $error');
+    }
+  }
+
+  static Future<void> _clearDeletedOrigin(String origin) async {
+    // Without a registered cleaner the origin stays queued for the next run.
+    if (!await WebxdcWebviewStorage.clearOrigin(origin)) return;
+    await rust_webxdc.originCleaned(origin: origin);
   }
 
   /// The store entry an instance runs, for the chat card. Null while the
@@ -369,12 +389,14 @@ class WebxdcService {
 abstract final class WebxdcWebviewStorage {
   static Future<void> Function(String origin)? clear;
 
-  static Future<void> clearOrigin(String origin) async {
+  /// Whether a cleaner was registered to clear [origin].
+  static Future<bool> clearOrigin(String origin) async {
     final clear = WebxdcWebviewStorage.clear;
     if (clear == null) {
       Log.warn('no webview storage cleaner registered, $origin kept its data');
-      return;
+      return false;
     }
     await clear(origin);
+    return true;
   }
 }

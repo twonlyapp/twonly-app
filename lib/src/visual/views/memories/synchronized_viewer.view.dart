@@ -1,13 +1,16 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/core/services/stickers.dart';
 import 'package:twonly/locator.dart';
+import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/model/memory_item.model.dart';
@@ -22,7 +25,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/delete_memories_dialog.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/sticker_preview.dialog.dart';
-import 'package:twonly/src/visual/helpers/precache_file_image.dart';
+import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor.view.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/action_button.dart';
 import 'package:twonly/src/visual/views/memories/components/flashback_viewer_actions.comp.dart';
@@ -70,11 +73,21 @@ class _SynchronizedImageViewerScreenState
   bool _isSaving = false;
   bool _isCreatingSticker = false;
   final Set<String> _storedMediaIds = {};
-  final Set<String> _precachedMediaIds = {};
+
+  /// Media whose screen-size decode is running.
+  final Set<String> _precachingMediaIds = {};
 
   late int _currentIndex;
   bool _isZoomed = false;
   bool _isJumping = false;
+
+  /// Whether the info button and the actions are shown. They fade out after
+  /// [_controlsHideDelay] without interaction and come back on a tap.
+  bool _controlsVisible = true;
+  Timer? _hideControlsTimer;
+  static const Duration _controlsHideDelay = Duration(seconds: 3);
+
+  bool get _showControls => _controlsVisible && !_isZoomed;
 
   bool get _isFlashback => widget.flashbackLabels != null;
 
@@ -87,14 +100,16 @@ class _SynchronizedImageViewerScreenState
     final initialId =
         widget.galleryItems[widget.initialIndex].mediaService.mediaFile.mediaId;
     _currentlyViewedMediaIdNotifier = ValueNotifier(initialId);
-    _precachedMediaIds.add(initialId);
+    // Usually started by the grid when the finger went down already, so the
+    // image is ready by the time the opening transition lands.
+    _precacheNeighbours(_currentIndex);
 
     _horizontalPager = PageController(initialPage: widget.initialIndex);
     _verticalPager = PageController(initialPage: 1);
+    _scheduleHideControls();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _verticalPager.addListener(_onVerticalScrollUpdated);
-        _precacheNeighbours(_currentIndex);
       }
     });
 
@@ -171,6 +186,38 @@ class _SynchronizedImageViewerScreenState
     );
   }
 
+  /// Restarts the countdown after which the controls fade out.
+  void _scheduleHideControls() {
+    _hideControlsTimer?.cancel();
+    if (!_controlsVisible) return;
+    _hideControlsTimer = Timer(_controlsHideDelay, _hideControlsIfIdle);
+  }
+
+  void _hideControlsIfIdle() {
+    if (!mounted) return;
+    // Keep them while a sheet, dialog or other screen is on top, while an
+    // action is running, and for screen reader users, who cannot see a tap
+    // would bring them back.
+    final isCovered = !(ModalRoute.of(context)?.isCurrent ?? true);
+    if (isCovered ||
+        _isSaving ||
+        _isCreatingSticker ||
+        MediaQuery.accessibleNavigationOf(context)) {
+      _scheduleHideControls();
+      return;
+    }
+    setState(() => _controlsVisible = false);
+  }
+
+  void _toggleControls() {
+    setState(() => _controlsVisible = !_controlsVisible);
+    if (_controlsVisible) {
+      _scheduleHideControls();
+    } else {
+      _hideControlsTimer?.cancel();
+    }
+  }
+
   void _restoreSystemUI() {
     SystemChrome.setEnabledSystemUIMode(
       SystemUiMode.manual,
@@ -180,6 +227,7 @@ class _SynchronizedImageViewerScreenState
 
   @override
   void dispose() {
+    _hideControlsTimer?.cancel();
     _restoreSystemUI();
     _verticalPager
       ..removeListener(_onVerticalScrollUpdated)
@@ -312,7 +360,7 @@ class _SynchronizedImageViewerScreenState
     final media = widget.galleryItems[_currentIndex].mediaService;
     await media.updateFromDB();
     if (!mounted) return;
-    final mapMedia = await showModalBottomSheet<MediaFile>(
+    final action = await showModalBottomSheet<MemoryDetailsAction>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -333,9 +381,23 @@ class _SynchronizedImageViewerScreenState
             MemoryDetailsSheet(media: snapshot.data ?? media.mediaFile),
       ),
     );
-    if (!mounted || mapMedia == null) return;
+    if (!mounted || action == null) return;
     _restoreSystemUI();
-    await context.navPush(MemoriesMapView(initialMedia: mapMedia));
+    switch (action) {
+      case MemoryDetailsOpenMap(:final media):
+        await context.navPush(MemoriesMapView(initialMedia: media));
+      case MemoryDetailsOpenChat(:final group):
+        final chatRoute = Routes.chatsMessages(group.groupId);
+        final currentRoute = GoRouter.of(
+          context,
+        ).routerDelegate.currentConfiguration.uri.path;
+        if (currentRoute == chatRoute) {
+          // Opened from this very chat: close the viewer to reveal it.
+          Navigator.pop(context);
+          return;
+        }
+        await context.push(chatRoute, extra: group);
+    }
     if (mounted) {
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     }
@@ -389,198 +451,218 @@ class _SynchronizedImageViewerScreenState
       },
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: ValueListenableBuilder<double>(
-          valueListenable: _backdropOpacityNotifier,
-          builder: (context, opacity, child) {
-            return ColoredBox(
-              color: context
-                  .appColor(AppColor.mediaBackground)
-                  .withValues(
-                    alpha: opacity,
-                  ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Fades out with the backdrop while swiping down to close.
-                  Opacity(opacity: opacity, child: blurredBackdrop),
-                  child!,
-                ],
-              ),
-            );
-          },
-          child: PageView(
-            controller: _verticalPager,
-            scrollDirection: Axis.vertical,
-            physics: _isZoomed
-                ? const NeverScrollableScrollPhysics()
-                : const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
-                  ),
-            onPageChanged: _onPageSnapped,
-            children: [
-              //Fully transparent dismissal trigger anchor
-              const SizedBox.expand(),
+        // Any touch counts as activity and keeps the controls up a while.
+        body: Listener(
+          onPointerDown: (_) => _scheduleHideControls(),
+          child: ValueListenableBuilder<double>(
+            valueListenable: _backdropOpacityNotifier,
+            builder: (context, opacity, child) {
+              return ColoredBox(
+                color: context
+                    .appColor(AppColor.mediaBackground)
+                    .withValues(
+                      alpha: opacity,
+                    ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Fades out with the backdrop while swiping down to close.
+                    Opacity(opacity: opacity, child: blurredBackdrop),
+                    child!,
+                  ],
+                ),
+              );
+            },
+            child: PageView(
+              controller: _verticalPager,
+              scrollDirection: Axis.vertical,
+              physics: _isZoomed
+                  ? const NeverScrollableScrollPhysics()
+                  : const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
+                    ),
+              onPageChanged: _onPageSnapped,
+              children: [
+                //Fully transparent dismissal trigger anchor
+                const SizedBox.expand(),
 
-              Stack(
-                children: [
-                  PageView.builder(
-                    controller: _horizontalPager,
-                    physics: _isZoomed
-                        ? const NeverScrollableScrollPhysics()
-                        : const BouncingScrollPhysics(),
-                    itemCount: widget.galleryItems.length,
-                    onPageChanged: (idx) {
-                      setState(() {
-                        _currentIndex = idx;
-                      });
-                      final newMediaId = widget
-                          .galleryItems[idx]
-                          .mediaService
-                          .mediaFile
-                          .mediaId;
-                      _currentlyViewedMediaIdNotifier.value = newMediaId;
-                      widget.activeMediaIdNotifier.value = newMediaId;
-                      _precachedMediaIds.add(newMediaId);
-                      _precacheNeighbours(idx);
-                    },
-                    itemBuilder: (context, index) {
-                      return SynchronizedViewerItemComp(
-                        item: widget.galleryItems[index],
-                        currentlyViewedMediaIdNotifier:
-                            _currentlyViewedMediaIdNotifier,
-                        onZoomChanged: (zoomed) {
-                          if (_isZoomed != zoomed) {
-                            setState(() {
-                              _isZoomed = zoomed;
-                            });
-                          }
+                Stack(
+                  children: [
+                    // A photo catches its own taps, to zoom on a double tap
+                    // without the single tap toggling the controls as well.
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _toggleControls,
+                      child: PageView.builder(
+                        controller: _horizontalPager,
+                        physics: _isZoomed
+                            ? const NeverScrollableScrollPhysics()
+                            : const BouncingScrollPhysics(),
+                        itemCount: widget.galleryItems.length,
+                        onPageChanged: (idx) {
+                          setState(() {
+                            _currentIndex = idx;
+                          });
+                          final newMediaId = widget
+                              .galleryItems[idx]
+                              .mediaService
+                              .mediaFile
+                              .mediaId;
+                          _currentlyViewedMediaIdNotifier.value = newMediaId;
+                          widget.activeMediaIdNotifier.value = newMediaId;
+                          _precacheNeighbours(idx);
                         },
-                      );
-                    },
-                  ),
+                        itemBuilder: (context, index) {
+                          return SynchronizedViewerItemComp(
+                            item: widget.galleryItems[index],
+                            currentlyViewedMediaIdNotifier:
+                                _currentlyViewedMediaIdNotifier,
+                            onTap: _toggleControls,
+                            onZoomChanged: (zoomed) {
+                              if (_isZoomed != zoomed) {
+                                setState(() {
+                                  _isZoomed = zoomed;
+                                });
+                              }
+                            },
+                          );
+                        },
+                      ),
+                    ),
 
-                  if (_isFlashback)
-                    Positioned(
-                      top: MediaQuery.paddingOf(context).top + 16,
-                      left: 16,
-                      right: 16,
-                      child: AnimatedOpacity(
-                        opacity: _isZoomed ? 0 : 1,
-                        duration: const Duration(milliseconds: 200),
-                        child: IgnorePointer(
-                          child: Center(
-                            child: _FlashbackLabelCard(
-                              label:
-                                  widget.flashbackLabels![currentMediaId] ?? '',
+                    if (_isFlashback)
+                      Positioned(
+                        top: MediaQuery.paddingOf(context).top + 16,
+                        left: 16,
+                        right: 16,
+                        child: AnimatedOpacity(
+                          opacity: _showControls ? 1 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: IgnorePointer(
+                            child: Center(
+                              child: _FlashbackLabelCard(
+                                label:
+                                    widget.flashbackLabels![currentMediaId] ??
+                                    '',
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Positioned(
+                        top: MediaQuery.paddingOf(context).top + 16,
+                        right: 16,
+                        child: AnimatedOpacity(
+                          opacity: _showControls ? 1 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: IgnorePointer(
+                            ignoring: !_showControls,
+                            child: ActionButton(
+                              Icons.info_outline,
+                              tooltipText: context.lang.memoryDetailsTitle,
+                              onPressed: _showDetails,
                             ),
                           ),
                         ),
                       ),
-                    )
-                  else
                     Positioned(
-                      top: MediaQuery.paddingOf(context).top + 16,
-                      right: 16,
+                      bottom: MediaQuery.paddingOf(context).bottom + 16,
+                      left: 0,
+                      right: 0,
                       child: AnimatedOpacity(
-                        opacity: _isZoomed ? 0 : 1,
+                        opacity: _showControls ? 1 : 0,
                         duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeInOut,
                         child: IgnorePointer(
-                          ignoring: _isZoomed,
-                          child: ActionButton(
-                            Icons.info_outline,
-                            tooltipText: context.lang.memoryDetailsTitle,
-                            onPressed: _showDetails,
+                          ignoring: !_showControls,
+                          child: Center(
+                            child: _isFlashback
+                                ? FlashbackViewerActionsComp(
+                                    onShare: _shareMediaFile,
+                                    onJumpTo: widget.onJumpTo == null
+                                        ? null
+                                        : _jumpToMemory,
+                                  )
+                                : SynchronizedViewerActionsToolbarComp(
+                                    isFavorite: _favoritedMediaIds.contains(
+                                      currentMediaId,
+                                    ),
+                                    onShare: _shareMediaFile,
+                                    onExport: _exportFile,
+                                    onToggleFavorite: () =>
+                                        _toggleFavorite(currentMediaId),
+                                    showCreateStickerButton:
+                                        orgMediaService.mediaFile.type ==
+                                        MediaType.image,
+                                    onCreateSticker: _createSticker,
+                                    isCreatingSticker: _isCreatingSticker,
+                                    onDelete: _deleteFile,
+                                    showStoreButton: !_storedMediaIds.contains(
+                                      currentMediaId,
+                                    ),
+                                    onStore: _storeMediaFile,
+                                    isImageSaving: _isSaving,
+                                  ),
                           ),
                         ),
                       ),
                     ),
-                  Positioned(
-                    bottom: MediaQuery.paddingOf(context).bottom + 16,
-                    left: 0,
-                    right: 0,
-                    child: AnimatedOpacity(
-                      opacity: _isZoomed ? 0.0 : 1.0,
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeInOut,
-                      child: IgnorePointer(
-                        ignoring: _isZoomed,
-                        child: Center(
-                          child: _isFlashback
-                              ? FlashbackViewerActionsComp(
-                                  onShare: _shareMediaFile,
-                                  onJumpTo: widget.onJumpTo == null
-                                      ? null
-                                      : _jumpToMemory,
-                                )
-                              : SynchronizedViewerActionsToolbarComp(
-                                  isFavorite: _favoritedMediaIds.contains(
-                                    currentMediaId,
-                                  ),
-                                  onShare: _shareMediaFile,
-                                  onExport: _exportFile,
-                                  onToggleFavorite: () =>
-                                      _toggleFavorite(currentMediaId),
-                                  showCreateStickerButton:
-                                      orgMediaService.mediaFile.type ==
-                                      MediaType.image,
-                                  onCreateSticker: _createSticker,
-                                  isCreatingSticker: _isCreatingSticker,
-                                  onDelete: _deleteFile,
-                                  showStoreButton: !_storedMediaIds.contains(
-                                    currentMediaId,
-                                  ),
-                                  onStore: _storeMediaFile,
-                                  isImageSaving: _isSaving,
-                                ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
+  /// How many memories on each side of the current one are decoded ahead.
+  /// At screen size each takes about 12 MB of the image cache.
+  static const int _precacheRadius = 3;
+
+  /// Decodes the current memory at screen size and then its neighbours,
+  /// closest first, so swiping shows the next one without waiting. The
+  /// current one goes alone first, as the decodes share the CPU. Memories that
+  /// fell out of the cache since are decoded again.
   void _precacheNeighbours(int index) {
-    if (!mounted) return;
-
-    final indicesToPrecache = [index - 5, index + 5];
-
-    for (final idx in indicesToPrecache) {
-      if (idx >= 0 && idx < widget.galleryItems.length) {
-        final item = widget.galleryItems[idx];
-        if (item.mediaService.mediaFile.type == MediaType.video) {
-          continue;
-        }
-
-        final mediaId = item.mediaService.mediaFile.mediaId;
-        if (_precachedMediaIds.contains(mediaId)) {
-          continue;
-        }
-
-        final filePath =
-            item.mediaService.storedPath.existsSync() &&
-                item.mediaService.storedPath.lengthSync() > 0
-            ? item.mediaService.storedPath
-            : item.mediaService.tempPath.existsSync() &&
-                  item.mediaService.tempPath.lengthSync() > 0
-            ? item.mediaService.tempPath
-            : item.mediaService.thumbnailPath;
-
-        if (filePath.existsSync() && filePath.lengthSync() > 0) {
-          _precachedMediaIds.add(mediaId);
-          precacheFileImage(filePath, context, source: 'memories viewer').then((
-            succeeded,
-          ) {
-            if (!succeeded) _precachedMediaIds.remove(mediaId);
-          });
-        }
-      }
+    final current = _precache(index);
+    if (current == null) {
+      _precacheAround(index);
+    } else {
+      unawaited(
+        current.whenComplete(() {
+          // Only if the user is still there.
+          if (_currentIndex == index) _precacheAround(index);
+        }),
+      );
     }
+  }
+
+  void _precacheAround(int index) {
+    for (var distance = 1; distance <= _precacheRadius; distance++) {
+      _precache(index + distance)?.ignore();
+      _precache(index - distance)?.ignore();
+    }
+  }
+
+  /// Starts decoding the memory at [index], or returns null when there is
+  /// nothing to decode.
+  Future<void>? _precache(int index) {
+    if (!mounted || index < 0 || index >= widget.galleryItems.length) {
+      return null;
+    }
+    final media = widget.galleryItems[index].mediaService;
+    if (media.mediaFile.type == MediaType.video) return null;
+    final mediaId = media.mediaFile.mediaId;
+    if (_precachingMediaIds.contains(mediaId)) return null;
+    final file = viewerSourceFile(media);
+    if (file == null || isViewerImageCached(file)) return null;
+    _precachingMediaIds.add(mediaId);
+    return precacheViewerImage(file, source: 'memories viewer').whenComplete(
+      () => _precachingMediaIds.remove(mediaId),
+    );
   }
 }
 

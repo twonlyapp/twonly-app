@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:audio_waveforms/audio_waveforms.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -22,9 +21,11 @@ import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/permission_requests.dart';
 import 'package:twonly/src/services/stickers/sticker.service.dart';
+import 'package:twonly/src/services/voice_recorder.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
+import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/emoji_picker/emoji_picker.dart';
 import 'package:twonly/src/visual/components/mention_decoration.dart';
@@ -94,7 +95,7 @@ enum RecordingState { none, recording, finished }
 class _MessageInputState extends State<MessageInput>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final MentionEditingController _textFieldController;
-  late final RecorderController recorderController;
+  final VoiceRecorder _voiceRecorder = VoiceRecorder();
   final bool isApple = Platform.isIOS;
   bool _stickerShowing = false;
   bool _switchingToSystemKeyboard = false;
@@ -188,7 +189,9 @@ class _MessageInputState extends State<MessageInput>
     _recordingTimer?.cancel();
     _keyboardTransitionTimer?.cancel();
     _recordingBlink.dispose();
-    recorderController.dispose();
+    if (_recordingState == RecordingState.recording) {
+      unawaited(_discardRecording());
+    }
     _nextTypingIndicator?.cancel();
     widget.composing.value = false;
 
@@ -211,7 +214,6 @@ class _MessageInputState extends State<MessageInput>
   }
 
   void _initializeControllers() {
-    recorderController = RecorderController();
     _recordingBlink = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
@@ -387,9 +389,10 @@ class _MessageInputState extends State<MessageInput>
     await HapticFeedback.heavyImpact();
     final audioTmpPath = '${AppEnvironment.cacheDir}/recording.m4a';
     unawaited(
-      recorderController.record(
-        path: audioTmpPath,
-      ),
+      _voiceRecorder.start(audioTmpPath).catchError((Object e) {
+        Log.error('Could not start the voice recording: $e');
+        if (mounted) unawaited(_cancelAudioRecording());
+      }),
     );
   }
 
@@ -405,7 +408,7 @@ class _MessageInputState extends State<MessageInput>
       _recordingState = RecordingState.none;
     });
 
-    final audioTmpPath = await recorderController.stop();
+    final audioTmpPath = await _voiceRecorder.stop();
 
     if (audioTmpPath == null) return;
 
@@ -438,7 +441,11 @@ class _MessageInputState extends State<MessageInput>
       _cancelSlideOffset = 0;
       _recordingState = RecordingState.none;
     });
-    final path = await recorderController.stop();
+    await _discardRecording();
+  }
+
+  Future<void> _discardRecording() async {
+    final path = await _voiceRecorder.stop();
     if (path == null) return;
     if (File(path).existsSync()) {
       File(path).deleteSync();

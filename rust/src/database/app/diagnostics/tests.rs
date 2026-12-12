@@ -1,5 +1,6 @@
-use super::table::MockGalleryItem;
+use super::table::{MockGalleryItem, MockMediaMessage};
 use super::writes;
+use crate::database::app::groups::native::Group;
 use crate::database::app::AppDatabase;
 
 #[tokio::test]
@@ -226,4 +227,143 @@ async fn debug_export_opens_without_a_key_and_preserves_source_and_metadata() {
         assert_eq!(marker, "committed");
         original.pool.close().await;
     }
+}
+
+#[tokio::test]
+async fn mock_media_arrives_in_its_own_chat_as_snaps_saved_media_and_stories() {
+    let directory = tempfile::tempdir().unwrap();
+
+    let database = AppDatabase::new(
+        directory.path().join("app.sqlite").to_str().unwrap(),
+        None,
+        false,
+    )
+    .await
+    .unwrap();
+
+    database.run_migrations().await.unwrap();
+
+    let mut tx = database.pool.begin().await.unwrap();
+
+    sqlx::query("INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'friend', 1)")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+    let item = |id: &str, is_story, stored| MockMediaMessage {
+        media_id: format!("mock_gen_{id}"),
+        message_id: format!("mock_message_{id}"),
+        created_at: 100,
+        month: "December 2026".into(),
+        is_story,
+        stored,
+    };
+
+    let group = writes::seed_media_messages(
+        &mut tx,
+        1,
+        vec![
+            item("snap", false, false),
+            item("saved", false, true),
+            item("story", true, false),
+        ],
+        200,
+    )
+    .await
+    .unwrap();
+
+    let sender: i64 =
+        sqlx::query_scalar("SELECT user_id FROM contacts WHERE username = 'mock_media_sender'")
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+
+    // Never a real contact, nor the user.
+    assert!(sender >= 1_000_000_000);
+
+    assert_eq!(group, Group::direct_chat_id(1, sender));
+
+    let rows: Vec<(String, String, i64, i64, i64, Option<i64>, String, i64)> = sqlx::query_as(
+        r#"
+        SELECT m.message_id, m.group_id, m.sender_id, m.is_story, m.media_stored, m.opened_at,
+               f.download_state, f.stored
+        FROM messages m JOIN media_files f USING (media_id)
+        ORDER BY m.message_id
+        "#,
+    )
+    .fetch_all(&mut *tx)
+    .await
+    .unwrap();
+
+    assert_eq!(
+        rows,
+        vec![
+            (
+                "mock_message_saved".into(),
+                group.clone(),
+                sender,
+                0,
+                1,
+                Some(100),
+                "ready".into(),
+                1
+            ),
+            (
+                "mock_message_snap".into(),
+                group.clone(),
+                sender,
+                0,
+                0,
+                None,
+                "ready".into(),
+                0
+            ),
+            (
+                "mock_message_story".into(),
+                group.clone(),
+                sender,
+                1,
+                0,
+                None,
+                "ready".into(),
+                0
+            ),
+        ]
+    );
+
+    // The server knows no such user, so the app marks it deleted once it sends
+    // it something. A second batch lands in the same chat from the same
+    // contact and shows it again.
+    sqlx::query("UPDATE contacts SET account_deleted = 1 WHERE username = 'mock_media_sender'")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    assert_eq!(
+        writes::seed_media_messages(&mut tx, 1, vec![item("again", false, false)], 300)
+            .await
+            .unwrap(),
+        group
+    );
+
+    let contacts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM contacts")
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+
+    assert_eq!(contacts, 2);
+
+    let deleted: i64 = sqlx::query_scalar(
+        "SELECT account_deleted FROM contacts WHERE username = 'mock_media_sender'",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+
+    assert_eq!(deleted, 0);
+
+    let mut real = item("real", false, false);
+    real.media_id = "real_media".into();
+    assert!(writes::seed_media_messages(&mut tx, 1, vec![real], 300)
+        .await
+        .is_err());
 }

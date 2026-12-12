@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE groups SET\n                   flame_counter = ?,\n                   max_flame_counter = MAX(max_flame_counter, ?),\n                   max_flame_counter_from = CASE WHEN ? >= max_flame_counter\n                                                 THEN ? ELSE max_flame_counter_from END,\n                   last_flame_counter_change = ?,\n                   last_message_send = ?,\n                   last_message_received = ?,\n                   carried_over_days = ?\n               WHERE group_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 9
+    },
+    "nullable": []
+  },
+  "hash": "fef20eae6b05a1fafdb9185f1b2e2320119e8ed9e745586d97c0838db227ab1b"
+}

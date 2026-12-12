@@ -66,16 +66,9 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
 
         assert!(request.message_id.is_none());
 
-        // No avatar has been shared yet. Rust supplies the bundled logo so
-        // native notifications still have a usable image.
-        let fallback = request
-            .avatar_path
-            .as_ref()
-            .expect("notification logo fallback");
-        assert_eq!(
-            std::fs::read(fallback)?,
-            include_bytes!("../../../assets/images/logo.png")
-        );
+        // No avatar has been shared yet. A contact without one gets no image:
+        // the notification shows no placeholder in its place.
+        assert!(request.avatar_path.is_none());
 
         ContactService::new(&tester_b.context)
             .accept_request(tester_a.user_id, true)
@@ -103,12 +96,6 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
         assert!(!batch.additions.is_empty());
 
         let badge_before = batch.badge_count;
-
-        assert_eq!(
-            badge_before,
-            batch.additions.len() as i64,
-            "every pending event counts toward the badge"
-        );
 
         let event_ids: Vec<String> = batch
             .additions
@@ -200,9 +187,10 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
 
     //
     // If the foreground chat opens a message before (or after) the native
-    // worker runs, that message must disappear from the durable batch and the
-    // badge. Its stable notification id lets the platform also withdraw an
-    // alert that was already displayed.
+    // worker runs, that message must disappear from the durable batch. Its
+    // stable notification id lets the platform also withdraw an alert that was
+    // already displayed. The badge counts chats, so it drops only once the
+    // whole chat has been read.
     //
     {
         let message_id = MessageService::new(&tester_a.context)
@@ -238,10 +226,24 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
             "an opened message must not be rendered as a notification"
         );
 
+        assert!(
+            badge_before >= 1,
+            "a chat with an unopened message must count toward the badge"
+        );
+
+        assert!(
+            after.badge_count <= badge_before,
+            "opening a message must never raise the badge"
+        );
+
+        tester_b
+            .open_received_messages(&group_id, tester_a.user_id)
+            .await?;
+
         assert_eq!(
-            after.badge_count,
+            tester_b.notification_badge_count().await?,
             badge_before - 1,
-            "opening a message must reduce the notification badge"
+            "reading every message of a chat must reduce the badge by one"
         );
     }
 
@@ -368,28 +370,7 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
     // message, and the reaction body carries the emoji.
     //
     {
-        MessageService::new(&tester_a.context)
-            .insert_and_send_text(
-                group_id.clone(),
-                "Quoting you".into(),
-                Some(first_message_id.clone()),
-                None,
-                None,
-                None,
-            )
-            .await?;
-
-        let reply = tester_b
-            .wait_for_notification("response", tester_a.user_id)
-            .await?;
-
-        assert_eq!(reply.body, "has responded.");
-
-        tester_b
-            .acknowledge_notifications(std::slice::from_ref(&reply.event_id))
-            .await?;
-
-        // B owns a message that A can react to.
+        // B owns a message that A can reply and react to.
         let owned_by_b = MessageService::new(&tester_b.context)
             .insert_and_send_text(
                 group_id.clone(),
@@ -415,6 +396,57 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
                     .map(|addition| addition.event_id.clone())
                     .collect::<Vec<_>>(),
             )
+            .await?;
+
+        // Quoting one of B's messages answers B.
+        let reply_id = MessageService::new(&tester_a.context)
+            .insert_and_send_text(
+                group_id.clone(),
+                "Quoting you".into(),
+                Some(owned_by_b.clone()),
+                None,
+                None,
+                None,
+            )
+            .await?;
+
+        let reply = tester_b
+            .wait_for_notification("response", tester_a.user_id)
+            .await?;
+
+        assert_eq!(reply.body, "has responded.");
+
+        assert_eq!(reply.message_id.as_deref(), Some(reply_id.as_str()));
+
+        tester_b
+            .acknowledge_notifications(std::slice::from_ref(&reply.event_id))
+            .await?;
+
+        // A sender quoting their own message has only written a text.
+        let self_quote_id = MessageService::new(&tester_a.context)
+            .insert_and_send_text(
+                group_id.clone(),
+                "Quoting myself".into(),
+                Some(first_message_id.clone()),
+                None,
+                None,
+                None,
+            )
+            .await?;
+
+        let self_quote = tester_b
+            .wait_for_notification("text", tester_a.user_id)
+            .await?;
+
+        assert_eq!(self_quote.body, "sent a message.");
+
+        assert_eq!(
+            self_quote.message_id.as_deref(),
+            Some(self_quote_id.as_str())
+        );
+
+        tester_b
+            .acknowledge_notifications(std::slice::from_ref(&self_quote.event_id))
             .await?;
 
         MessageService::new(&tester_a.context)
@@ -581,7 +613,8 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
 
     //
     // Opening a conversation clears it: the native layer is told which
-    // notifications to withdraw, and the badge drops.
+    // notifications to withdraw. Withdrawing alerts does not read the chat, so
+    // the badge stays until its messages are opened.
     //
     {
         let before = tester_b.notification_batch("en").await?;
@@ -621,9 +654,18 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
         );
 
         assert_eq!(
-            after.badge_count,
-            before.badge_count - removed.len() as i64,
-            "clearing a conversation must reduce the badge"
+            after.badge_count, before.badge_count,
+            "withdrawing alerts must not change the badge"
+        );
+
+        tester_b
+            .open_received_messages(&group_conversation_id, tester_a.user_id)
+            .await?;
+
+        assert_eq!(
+            tester_b.notification_badge_count().await?,
+            before.badge_count - 1,
+            "reading the group chat must reduce the badge by one"
         );
 
         // Clearing twice must not report the same notifications again.
@@ -635,8 +677,9 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
 
     //
     // The badge the running app pushes into iOS is the same number the native
-    // extension renders, and contact requests are cleared by looking at the
-    // request list rather than by opening a conversation.
+    // extension renders, and contact request alerts are cleared by looking at
+    // the request list rather than by opening a conversation. Contact requests
+    // never count toward the badge.
     //
     {
         let before = tester_b.notification_batch("en").await?;
@@ -655,8 +698,8 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
 
         assert_eq!(
             tester_b.notification_badge_count().await?,
-            before.badge_count - removed.len() as i64,
-            "acknowledging contact requests must reduce the badge"
+            before.badge_count,
+            "withdrawing contact request alerts must not change the badge"
         );
 
         assert!(tester_b
@@ -666,8 +709,8 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
     }
 
     //
-    // A blocked contact is still decrypted and committed, but must never
-    // produce a notification.
+    // A blocked contact can no longer write: their message is acknowledged
+    // but neither stored nor notified.
     //
     {
         let acknowledge: Vec<String> = tester_b
@@ -695,9 +738,43 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
             )
             .await?;
 
-        tester_b
-            .wait_for_text_message(&blocked_message_id, tester_a.user_id, "You blocked me")
-            .await?;
+        // Tester B has handled the message once Tester A holds its delivery
+        // receipt; only then is it certain that nothing was kept.
+        let mut delivered = false;
+
+        for _ in 0..100 {
+            let db_a = tester_a.context.app_db.read().await.clone();
+
+            delivered = sqlx::query_scalar::<_, i64>(
+                "SELECT EXISTS(SELECT 1 FROM message_actions \
+                 WHERE message_id = ? AND contact_id = ? AND type = 'ackByUserAt')",
+            )
+            .bind(&blocked_message_id)
+            .bind(tester_b.user_id)
+            .fetch_one(&db_a.pool)
+            .await?
+                != 0;
+
+            if delivered {
+                break;
+            }
+
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+
+        assert!(delivered, "tester B never acknowledged the blocked message");
+
+        {
+            let db_b = tester_b.context.app_db.read().await.clone();
+
+            let stored =
+                sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM messages WHERE message_id = ?")
+                    .bind(&blocked_message_id)
+                    .fetch_one(&db_b.pool)
+                    .await?;
+
+            assert_eq!(stored, 0, "a blocked contact's message must not be stored");
+        }
 
         assert_eq!(
             tester_b
@@ -711,7 +788,13 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
 
         assert!(after.additions.is_empty());
 
+        // Nothing was stored, so nothing new is counted.
         assert_eq!(after.badge_count, badge_before);
+
+        assert_eq!(
+            after.badge_count,
+            tester_b.notification_badge_count().await?
+        );
 
         // Unblocking restores notifications for later messages.
         tester_b

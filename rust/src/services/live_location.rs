@@ -1,4 +1,5 @@
-//! Live sharing owns one text card per active chat and only its latest fix.
+//! Live sharing owns one text card per active chat with its latest fix and a
+//! short trail of earlier points.
 
 use crate::api::messages::incoming::messages::{queue_encrypted_content, send_queued_receipt};
 use crate::api::messages::outgoing::decorate_content;
@@ -9,10 +10,88 @@ use crate::database::app::groups::native::Group;
 use crate::error::{Result, TwonlyError};
 use prost::Message as _;
 use sqlx::{Sqlite, Transaction};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, LazyLock};
 use tokio::sync::Mutex;
 
 static SHARING: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
+
+/// Earlier points a card carries so receivers can see the direction of travel.
+pub const HISTORY_POINTS: usize = 5;
+
+/// Receivers accept a few more points than are sent today.
+const MAX_HISTORY_POINTS: usize = 10;
+
+/// Points closer than this to the previous trail point are GPS jitter.
+const HISTORY_MIN_DISTANCE_M: f64 = 15.0;
+
+/// Cadence while nobody has confirmed a recent update, and while someone has.
+pub const SLOW_INTERVAL_MS: i64 = 30_000;
+pub const FAST_INTERVAL_MS: i64 = 10_000;
+
+/// How long a receiver's delivery receipt keeps the fast cadence.
+const RECEIVER_ACTIVE_WINDOW_MS: i64 = 45_000;
+
+/// When a receiver last confirmed a live location envelope. Process-wide
+/// because the native worker and the Flutter runtime share one library.
+static LAST_DELIVERY_MS: AtomicI64 = AtomicI64::new(0);
+
+/// A receiver confirmed a live location envelope, so they are online.
+pub(crate) fn record_delivery() {
+    LAST_DELIVERY_MS.store(now(), Ordering::Release);
+}
+
+/// How long the native worker waits before the next update.
+pub fn update_interval_ms() -> i64 {
+    if now() - LAST_DELIVERY_MS.load(Ordering::Acquire) <= RECEIVER_ACTIVE_WINDOW_MS {
+        FAST_INTERVAL_MS
+    } else {
+        SLOW_INTERVAL_MS
+    }
+}
+
+fn distance_m(a: (f64, f64), b: (f64, f64)) -> f64 {
+    let (lat1, lon1) = (a.0.to_radians(), a.1.to_radians());
+    let (lat2, lon2) = (b.0.to_radians(), b.1.to_radians());
+    let h = ((lat2 - lat1) / 2.0).sin().powi(2)
+        + lat1.cos() * lat2.cos() * ((lon2 - lon1) / 2.0).sin().powi(2);
+
+    2.0 * 6_371_000.0 * h.sqrt().min(1.0).asin()
+}
+
+/// Moves the current point into the trail before a new fix replaces it.
+fn push_history(location: &mut proto::LiveLocationData, next: (f64, f64), next_time: i64) {
+    let (Some(lat), Some(lon), Some(time)) = (
+        location.latitude,
+        location.longitude,
+        location.fix_timestamp_ms,
+    ) else {
+        return;
+    };
+
+    if time >= next_time {
+        return;
+    }
+
+    let reference = location
+        .history
+        .last()
+        .map_or(next, |point| (point.latitude, point.longitude));
+
+    if distance_m((lat, lon), reference) < HISTORY_MIN_DISTANCE_M {
+        return;
+    }
+
+    location.history.push(proto::LiveLocationPoint {
+        latitude: lat,
+        longitude: lon,
+        fix_timestamp_ms: time,
+    });
+
+    let excess = location.history.len().saturating_sub(HISTORY_POINTS);
+
+    location.history.drain(..excess);
+}
 
 /// Receivers refuse a card that expires more than 24 hours after its update.
 /// Released versions up to 0.7.0 still cap at eight hours, so they show a
@@ -111,6 +190,19 @@ pub(crate) fn validate(location: &proto::LiveLocationData) -> Result<()> {
                 && time > 0
                 && time <= location.updated_at_ms + 300_000 => {}
         _ => return Err(invalid()),
+    }
+
+    if location.history.len() > MAX_HISTORY_POINTS
+        || location.history.iter().any(|point| {
+            !point.latitude.is_finite()
+                || !point.longitude.is_finite()
+                || !(-90.0..=90.0).contains(&point.latitude)
+                || !(-180.0..=180.0).contains(&point.longitude)
+                || point.fix_timestamp_ms <= 0
+                || point.fix_timestamp_ms > location.updated_at_ms + 300_000
+        })
+    {
+        return Err(invalid());
     }
 
     Ok(())
@@ -368,7 +460,10 @@ async fn queue(
 
         decorate_content(ctx, t, recipient, &mut envelope, false).await?;
 
-        let receipt = queue_encrypted_content(t, recipient, envelope, !update).await?;
+        // Running updates stay queued until the receiver confirms them, so
+        // their delivery receipt tells us the receiver is online. The next
+        // update deletes an unconfirmed one, which bounds the queue to one.
+        let receipt = queue_encrypted_content(t, recipient, envelope, !terminal).await?;
 
         if update && !terminal {
             sqlx::query!(
@@ -501,6 +596,9 @@ async fn update_targets(
         if target_stopped {
             sent_stop = true;
 
+            // An ended share keeps only its final point.
+            location.history.clear();
+
             sqlx::query!(
                 "DELETE FROM live_location_targets WHERE session_id = ? AND group_id = ?",
                 session_id,
@@ -515,6 +613,8 @@ async fn update_targets(
         if !target_stopped {
             if let Some((lat, lon, accuracy, timestamp)) = fix {
                 if now().saturating_sub(timestamp) <= 120_000 && timestamp <= now() + 5000 {
+                    push_history(&mut location, (lat, lon), timestamp);
+
                     location.latitude = Some(lat);
 
                     location.longitude = Some(lon);
@@ -1212,6 +1312,107 @@ mod tests {
         close_fixture(&ctx).await?;
 
         Ok(())
+    }
+
+    #[tokio::test]
+
+    async fn moving_fixes_keep_a_bounded_trail_and_a_stop_clears_it() -> anyhow::Result<()> {
+        let (_temp, ctx) = fixture().await?;
+
+        let session = start(&ctx, vec!["chat-a".into()], 600, "Location".into()).await?;
+
+        // About 110 m north per fix.
+        let base = now() - 60_000;
+
+        for step in 0..8 {
+            let latitude = 52.5 + f64::from(step) * 0.001;
+
+            update(
+                &ctx,
+                &session.session_id,
+                Some((latitude, 13.4, 8.0, base + i64::from(step) * 1000)),
+                false,
+            )
+            .await?;
+        }
+
+        // Standing still: the first fix still moves 52.507 into the trail,
+        // the second one only replaces the current point.
+        for (step, latitude) in [(9, 52.507_01), (10, 52.507_02)] {
+            update(
+                &ctx,
+                &session.session_id,
+                Some((latitude, 13.4, 8.0, base + step * 1000)),
+                false,
+            )
+            .await?;
+        }
+
+        let card = &cards(&ctx).await?[0];
+
+        assert_eq!(card.latitude, Some(52.507_02));
+
+        let trail: Vec<f64> = card.history.iter().map(|point| point.latitude).collect();
+
+        assert_eq!(trail.len(), HISTORY_POINTS);
+
+        // Oldest first.
+        assert!((trail[0] - 52.503).abs() < 1e-9);
+
+        assert!((trail[4] - 52.507).abs() < 1e-9);
+
+        assert!(validate(card).is_ok());
+
+        stop(&ctx, &session.session_id).await?;
+
+        assert!(cards(&ctx).await?[0].history.is_empty());
+
+        close_fixture(&ctx).await?;
+
+        Ok(())
+    }
+
+    #[test]
+
+    fn rejects_invalid_trails() {
+        let mut data = payload();
+
+        data.history = vec![
+            proto::LiveLocationPoint {
+                latitude: 52.5,
+                longitude: 13.4,
+                fix_timestamp_ms: now(),
+            };
+            MAX_HISTORY_POINTS + 1
+        ];
+
+        assert!(validate(&data).is_err());
+
+        data.history.truncate(1);
+
+        assert!(validate(&data).is_ok());
+
+        data.history[0].latitude = f64::NAN;
+
+        assert!(validate(&data).is_err());
+
+        data.history[0].latitude = 52.5;
+
+        data.history[0].fix_timestamp_ms = 0;
+
+        assert!(validate(&data).is_err());
+    }
+
+    #[test]
+
+    fn delivery_receipts_select_the_fast_cadence() {
+        LAST_DELIVERY_MS.store(0, Ordering::Release);
+
+        assert_eq!(update_interval_ms(), SLOW_INTERVAL_MS);
+
+        record_delivery();
+
+        assert_eq!(update_interval_ms(), FAST_INTERVAL_MS);
     }
 
     fn payload() -> proto::LiveLocationData {

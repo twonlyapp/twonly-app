@@ -92,7 +92,7 @@ class HomeWidgetService {
       await RustApi.syncWidgetPermissions();
       await refresh();
     } catch (error) {
-      if (!isBackgroundCancellation(error)) rethrow;
+      if (!_deferUntilResume(error)) rethrow;
       // Native reconciliation can outlive the foreground database session.
       // App._resumeDatabaseServices repeats this sync after reopening the pools.
       Log.info('Widget permission sync deferred until the app resumes');
@@ -147,9 +147,27 @@ class HomeWidgetService {
       await RustApi.purgeWidgetMedia();
       await refresh();
     } catch (error) {
-      if (!isBackgroundCancellation(error)) rethrow;
+      if (!_deferUntilResume(error)) rethrow;
       Log.info('Widget media cleanup deferred until the app resumes');
     }
+  }
+
+  static bool _deferUntilResume(Object error) =>
+      isBackgroundCancellation(error) ||
+      // Cancelling SQLite's busy handler stops its lock wait with SQLITE_BUSY,
+      // rather than SQLITE_INTERRUPT. Widget work is repeated on resume; a
+      // lock error while the app is active still needs to reach the caller.
+      (AppState.isAppInBackground && _isSqliteBusy(error));
+
+  // sqlx reports SQLite's extended result code, e.g. 517 for a busy snapshot;
+  // its low byte is the primary SQLITE_BUSY (5).
+  static final _sqliteCode = RegExp(
+    r'error returned from database: \(code: (\d+)\)',
+  );
+
+  static bool _isSqliteBusy(Object error) {
+    final code = _sqliteCode.firstMatch(error.toString())?.group(1);
+    return code != null && int.parse(code) & 0xff == 5;
   }
 
   /// Republishes the manifest so the widgets see the current contact groups.

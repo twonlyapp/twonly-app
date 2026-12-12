@@ -11,6 +11,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/selectable_thumbnail.comp.dart';
+import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/views/memories/components/memory_transition_painter.dart';
 
 class MemoriesThumbnailComp extends StatefulWidget {
@@ -22,6 +23,7 @@ class MemoriesThumbnailComp extends StatefulWidget {
     this.selectionMode = false,
     this.isSelected = false,
     this.activeMediaIdNotifier,
+    this.precacheOnPress = true,
     super.key,
   });
 
@@ -32,6 +34,9 @@ class MemoriesThumbnailComp extends StatefulWidget {
   final bool selectionMode;
   final bool isSelected;
   final ValueNotifier<String?>? activeMediaIdNotifier;
+
+  /// Whether a press starts decoding the full image, for tiles that open it.
+  final bool precacheOnPress;
 
   @override
   State<MemoriesThumbnailComp> createState() => _MemoriesThumbnailCompState();
@@ -188,8 +193,12 @@ class _MemoriesThumbnailCompState extends State<MemoriesThumbnailComp> {
                 fromHeroContext,
                 toHeroContext,
               ) {
-                return TransitionImage(
-                  imageInfo: cachedInfo,
+                final type = media.mediaFile.type;
+                return MemoryHeroShuttle(
+                  thumbnail: cachedInfo,
+                  file: type == MediaType.image || type == MediaType.gif
+                      ? viewerSourceFile(media)
+                      : null,
                   animation: animation,
                   thumbnailFit: BoxFit.cover,
                   viewerFit: BoxFit.contain,
@@ -339,20 +348,28 @@ class _MemoriesThumbnailCompState extends State<MemoriesThumbnailComp> {
       );
     }
 
-    return GestureDetector(
-      onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
-      child: widget.activeMediaIdNotifier != null
-          ? ValueListenableBuilder<String?>(
-              valueListenable: widget.activeMediaIdNotifier!,
-              builder: (context, activeId, _) {
-                final isActive = activeId == null || activeId == mediaId;
-                return buildHero(
-                  isActive ? mediaId : '${mediaId}_grid_inactive',
-                );
-              },
-            )
-          : buildHero(mediaId),
+    // Fires when the finger goes down, before the tap gesture is decided,
+    // so the full image is decoding while the tap completes and the viewer
+    // opens. A swipe starting here only costs one decode.
+    return Listener(
+      onPointerDown: widget.selectionMode || !widget.precacheOnPress
+          ? null
+          : (_) => precacheMediaForViewer(media, source: 'memory tap'),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        child: widget.activeMediaIdNotifier != null
+            ? ValueListenableBuilder<String?>(
+                valueListenable: widget.activeMediaIdNotifier!,
+                builder: (context, activeId, _) {
+                  final isActive = activeId == null || activeId == mediaId;
+                  return buildHero(
+                    isActive ? mediaId : '${mediaId}_grid_inactive',
+                  );
+                },
+              )
+            : buildHero(mediaId),
+      ),
     );
   }
 }

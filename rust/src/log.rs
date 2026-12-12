@@ -113,6 +113,17 @@ impl AppLog {
     }
 
     fn append(&self, bytes: &[u8]) -> std::io::Result<()> {
+        // Every entry arrives here whole, from Rust and from Dart alike.
+        let redacted =
+            std::str::from_utf8(bytes)
+                .ok()
+                .and_then(|text| match redact_url_secrets(text) {
+                    Cow::Owned(text) => Some(text),
+                    Cow::Borrowed(_) => None,
+                });
+
+        let bytes = redacted.as_ref().map_or(bytes, |text| text.as_bytes());
+
         let mut file = self
             .file
             .lock()
@@ -442,6 +453,22 @@ impl<'writer> FormatFields<'writer> for PlainFields {
     }
 }
 
+/// [`PlainFields`] for the app log alone. A span keeps its formatted fields
+/// once per field formatter type, and every layer appends to that copy when a
+/// field is recorded later. Two layers with the same type therefore wrote each
+/// later field twice, as in `receipt_id=… receipt_id=…`.
+#[derive(Clone, Copy, Debug, Default)]
+
+pub struct AppLogFields;
+
+impl<'writer> FormatFields<'writer> for AppLogFields {
+    fn format_fields<R: tracing_subscriber::field::RecordFields>(
+        &self, writer: Writer<'writer>, fields: R,
+    ) -> fmt::Result {
+        PlainFields.format_fields(writer, fields)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 
 pub struct ShortEventFormatter {
@@ -634,17 +661,32 @@ where
     }
 }
 
+/// Opens the process-wide app.log once. Flutter calls this before the Rust
+/// context exists, so its startup records are persisted even if
+/// initialization never returns.
+pub(crate) fn open_app_log(data_dir: &Path) -> Result<()> {
+    if APP_LOG.get().is_some() {
+        return Ok(());
+    }
+
+    match AppLog::open(data_dir.join("app.log")) {
+        Ok(log) => {
+            let _ = APP_LOG.set(log);
+
+            Ok(())
+        }
+        Err(error) => {
+            eprintln!("Failed to open app.log: {error}");
+
+            Err(error.into())
+        }
+    }
+}
+
 pub(crate) fn init_tracing(data_dir: &Path, source: LogSource) {
     RUST_LOG_SOURCE.store(source as u8, Ordering::Relaxed);
 
-    if APP_LOG.get().is_none() {
-        match AppLog::open(data_dir.join("app.log")) {
-            Ok(log) => {
-                let _ = APP_LOG.set(log);
-            }
-            Err(error) => eprintln!("Failed to open app.log: {error}"),
-        }
-    }
+    let _ = open_app_log(data_dir);
 
     TRACING_INIT.get_or_init(|| {
         #[cfg(not(target_os = "android"))]
@@ -669,7 +711,7 @@ pub(crate) fn init_tracing(data_dir: &Path, source: LogSource) {
         let file_layer = Layer::new()
             .with_writer(AppLogWriter)
             .with_ansi(false)
-            .fmt_fields(PlainFields)
+            .fmt_fields(AppLogFields)
             .event_format(AppLogEventFormatter);
 
         let _ = Registry::default()
@@ -760,14 +802,128 @@ fn redact_key_statement_lines(contents: &str) -> Cow<'_, str> {
     Cow::Owned(redacted)
 }
 
+/// Whether a URL path segment can be a capability: a hex token such as a
+/// backup or download token, or a long URL-safe one.
+fn is_secret_segment(segment: &str) -> bool {
+    (segment.len() >= 32 && segment.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        || (segment.len() >= 40
+            && segment
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-'))
+}
+
+/// One URL with its query and any token-like path segment replaced. Host and
+/// the shape of the path stay readable for diagnosis.
+fn redact_url(url: &str) -> String {
+    let authority = url.find("://").map_or(0, |index| index + 3);
+
+    let (base, has_query) = match url[authority..].find(['?', '#']) {
+        Some(index) => (&url[..authority + index], true),
+        None => (url, false),
+    };
+
+    let mut redacted = String::with_capacity(url.len());
+
+    match base[authority..].find('/') {
+        Some(index) => {
+            let path = authority + index;
+
+            redacted.push_str(&base[..path]);
+
+            for (position, segment) in base[path..].split('/').enumerate() {
+                if position > 0 {
+                    redacted.push('/');
+                }
+
+                redacted.push_str(if is_secret_segment(segment) {
+                    "<redacted>"
+                } else {
+                    segment
+                });
+            }
+        }
+        None => redacted.push_str(base),
+    }
+
+    if has_query {
+        redacted.push_str("?<redacted>");
+    }
+
+    redacted
+}
+
+/// Errors from HTTP clients print the URL they failed on, and some URLs carry
+/// a capability: a backup token or ID in the path, a presigned signature in
+/// the query. Builds before the request errors dropped their URL wrote those
+/// into the file, so this runs on every entry written and again wherever the
+/// file is cleaned or read. The Dart log filter applies the same rule.
+fn redact_url_secrets(contents: &str) -> Cow<'_, str> {
+    if !contents.contains("://") {
+        return Cow::Borrowed(contents);
+    }
+
+    let mut redacted = String::with_capacity(contents.len());
+
+    let mut rest = contents;
+
+    let mut changed = false;
+
+    while let Some(index) = rest.find("://") {
+        let scheme_start = rest[..index]
+            .char_indices()
+            .rev()
+            .find(|(_, c)| !(c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-')))
+            .map_or(0, |(position, c)| position + c.len_utf8());
+
+        let after_scheme = index + 3;
+
+        let end = rest[after_scheme..]
+            .find(|c: char| c.is_whitespace() || matches!(c, ')' | '"' | '<' | '>'))
+            .map_or(rest.len(), |position| after_scheme + position);
+
+        redacted.push_str(&rest[..scheme_start]);
+
+        let url = &rest[scheme_start..end];
+
+        if scheme_start == index {
+            // "://" without a scheme in front is no URL.
+            redacted.push_str(url);
+        } else {
+            let replacement = redact_url(url);
+
+            changed |= replacement != url;
+
+            redacted.push_str(&replacement);
+        }
+
+        rest = &rest[end..];
+    }
+
+    redacted.push_str(rest);
+
+    if changed {
+        Cow::Owned(redacted)
+    } else {
+        Cow::Borrowed(contents)
+    }
+}
+
+/// Everything removed from the file before anyone reads it.
+fn redact_log(contents: &str) -> Cow<'_, str> {
+    match redact_key_statement_lines(contents) {
+        Cow::Borrowed(contents) => redact_url_secrets(contents),
+        Cow::Owned(contents) => Cow::Owned(redact_url_secrets(&contents).into_owned()),
+    }
+}
+
 pub(crate) fn load_log_file() -> Result<String> {
-    Ok(redact_key_statement_lines(&app_log()?.read()?).into_owned())
+    Ok(redact_log(&app_log()?.read()?).into_owned())
 }
 
 pub(crate) fn read_last_log_lines(line_count: usize) -> Result<String> {
     let contents = app_log()?.read()?;
 
-    let contents = redact_key_statement_lines(&contents);
+    let contents = redact_log(&contents);
 
     let lines: Vec<_> = contents.lines().collect();
 
@@ -812,7 +968,7 @@ pub(crate) fn clean_log_file() -> Result<()> {
         ));
     }
 
-    let redacted = match redact_key_statement_lines(replacement.as_ref()) {
+    let redacted = match redact_log(replacement.as_ref()) {
         Cow::Owned(redacted) => Some(redacted),
         Cow::Borrowed(_) => None,
     };
@@ -877,10 +1033,11 @@ pub(crate) fn clear_log_file() -> Result<bool> {
 mod tests {
 
     use super::{
-        retain_latest_log_bytes, AppLog, AppLogEventFormatter, PlainFields, ShortEventFormatter,
-        DEFAULT_LOG_FILTER, LOG_SIZE_CLEANUP_TARGET_BYTES, LOG_SIZE_CLEANUP_THRESHOLD_BYTES,
-        TEST_LOG_FILTER,
+        redact_url_secrets, retain_latest_log_bytes, AppLog, AppLogEventFormatter, AppLogFields,
+        PlainFields, ShortEventFormatter, DEFAULT_LOG_FILTER, LOG_SIZE_CLEANUP_TARGET_BYTES,
+        LOG_SIZE_CLEANUP_THRESHOLD_BYTES, TEST_LOG_FILTER,
     };
+    use std::borrow::Cow;
     use std::sync::{Arc, Mutex};
     use tracing_subscriber::layer::SubscriberExt;
     use tracing_subscriber::{EnvFilter, Registry};
@@ -919,13 +1076,16 @@ mod tests {
                 tracing_subscriber::fmt::layer()
                     .with_writer(move || app_writer.clone())
                     .with_ansi(false)
-                    .fmt_fields(PlainFields)
+                    .fmt_fields(AppLogFields)
                     .event_format(AppLogEventFormatter),
             )
+            // As on Android, where the console layer formats fields the same
+            // plain way.
             .with(
                 tracing_subscriber::fmt::layer()
                     .with_writer(move || console_writer.clone())
                     .with_ansi(false)
+                    .fmt_fields(PlainFields)
                     .event_format(ShortEventFormatter::plain()),
             );
 
@@ -972,6 +1132,55 @@ mod tests {
             assert!(log.contains("SELECT COUNT(*) FROM messages"));
             assert!(log.contains("elapsed_ms=501"));
         }
+    }
+
+    #[test]
+    fn span_fields_recorded_later_are_written_once() {
+        let (app, console) = capture_logs("info", || {
+            let span = tracing::info_span!(
+                "message",
+                receipt_id = tracing::field::Empty,
+                user = tracing::field::Empty
+            );
+            let _entered = span.enter();
+            span.record("receipt_id", "r-1");
+            span.record("user", 7);
+            tracing::info!("handled");
+        });
+
+        for output in [app, console] {
+            assert_eq!(output.matches("receipt_id=").count(), 1, "{output}");
+            assert_eq!(output.matches("user=").count(), 1, "{output}");
+        }
+    }
+
+    #[test]
+    fn secrets_in_urls_are_redacted_and_the_rest_is_kept() {
+        let token = "f91a8282e05d614aa0012a52534c9338086bd9e3f51a4c8ee33650a2ce1eb0f3";
+        let leaked = format!(
+            "2026-12-09 12:30:10.558808 WARNING [b] [twonly] backup/upload.rs:508 > backup \
+             upload failed; will retry kind=archive error=error sending request for url \
+             (https://api.twonly.eu/api/backup/archive/{token})\n"
+        );
+
+        let redacted = redact_url_secrets(&leaked);
+
+        assert!(!redacted.contains(token), "{redacted}");
+        assert!(redacted.contains("(https://api.twonly.eu/api/backup/archive/<redacted>)"));
+        // Running it again over an already redacted file changes nothing.
+        assert_eq!(redact_url_secrets(&redacted), redacted);
+
+        assert_eq!(
+            redact_url_secrets("upload to https://s3.example/bucket/key?X-Amz-Signature=abc done"),
+            "upload to https://s3.example/bucket/key?<redacted> done"
+        );
+
+        let plain = "Connection established uri=wss://api.twonly.eu/api/client attempt=1\n";
+        assert!(matches!(redact_url_secrets(plain), Cow::Borrowed(_)));
+        assert!(matches!(
+            redact_url_secrets("no url, just ://"),
+            Cow::Borrowed(_)
+        ));
     }
 
     #[test]

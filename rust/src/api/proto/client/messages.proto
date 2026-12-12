@@ -207,6 +207,9 @@ message EncryptedContent {
     int64 last_flame_counter_change = 2;
     bool  best_friend               = 3;
     bool  force_update              = 4;
+    // Set when the sender imported this streak from another app. Only read
+    // together with force_update, and recorded so the chat cannot import twice.
+    optional int64 carried_over_days = 5;
   }
 
   message TypingIndicator {

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -8,8 +7,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:flutter_sharing_intent/flutter_sharing_intent.dart';
-import 'package:flutter_sharing_intent/model/sharing_file.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/key_verifications.dart'
@@ -21,7 +18,6 @@ import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/contact_enums.dart';
-import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/services/memories/memory_importer.service.dart';
 import 'package:twonly/src/services/passwordless_recovery.service.dart';
 import 'package:twonly/src/utils/contact_name.dart';
@@ -29,15 +25,33 @@ import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/utils/qr.utils.dart';
-import 'package:twonly/src/visual/components/alert.dialog.dart';
+import 'package:twonly/src/visual/components/link_trust_dialog.comp.dart';
 import 'package:twonly/src/visual/components/verification_failure_dialog.comp.dart';
 import 'package:twonly/src/visual/components/verification_success_dialog.comp.dart';
 import 'package:twonly/src/visual/views/contact/add_contact_via_qr_link.view.dart';
 import 'package:twonly/src/visual/views/contact/add_new_contact.view.dart';
 
+/// twonly links whose flow is open right now.
+final Set<String> _linksInProgress = {};
+
 Future<bool> handleIntentUrl(BuildContext context, Uri uri) async {
   if (uri.scheme != 'http' && uri.scheme != 'https') return false;
   if (uri.host != 'me.twonly.eu') return false;
+  // One opened link can arrive through more than one channel. Its dialog
+  // must open once, or confirming it would leave the second one standing.
+  final link = uri.toString();
+  if (!_linksInProgress.add(link)) {
+    Log.info('Ignoring a twonly link whose flow is already open');
+    return true;
+  }
+  try {
+    return await _handleTwonlyLink(context, uri);
+  } finally {
+    _linksInProgress.remove(link);
+  }
+}
+
+Future<bool> _handleTwonlyLink(BuildContext context, Uri uri) async {
   if (uri.hasEmptyPath) {
     if (context.mounted) await _showInvalidVerificationLink(context);
     return true;
@@ -62,11 +76,10 @@ Future<bool> handleIntentUrl(BuildContext context, Uri uri) async {
   if (uri.toString().startsWith(QrCodeUtils.linkPrefix)) {
     // A URL can arrive from a chat, browser or another app. Its QR payload
     // does not prove that the user scanned a person's code in their presence.
-    final trustLink = await showAlertDialog(
+    final trustLink = await LinkTrustDialog.show(
       context,
-      context.lang.verificationBadgeTitle,
-      context.lang.linkFromUsernameLong,
-      customOk: context.lang.gotLinkFromFriend,
+      title: context.lang.verificationBadgeTitle,
+      message: context.lang.linkFromUsernameLong,
     );
     if (!trustLink || !context.mounted) return true;
 
@@ -209,11 +222,11 @@ Future<bool> handleIntentUrl(BuildContext context, Uri uri) async {
       return true;
     }
     if (storedPublicKey.equals(receivedPublicKey)) {
-      final markAsVerified = await showAlertDialog(
+      final markAsVerified = await LinkTrustDialog.show(
         context,
-        context.lang.linkFromUsername(contact.username),
-        context.lang.linkFromUsernameLong,
-        customOk: context.lang.gotLinkFromFriend,
+        title: context.lang.linkFromUsername(contact.username),
+        message: context.lang.linkFromUsernameLong,
+        contact: contact,
       );
       if (markAsVerified) {
         await rust_key_verifications.changeKeyVerification(
@@ -267,65 +280,4 @@ Future<void> _showVerificationLinkError(BuildContext context) {
     title: context.lang.verificationLinkErrorTitle,
     message: context.lang.verificationLinkError,
   );
-}
-
-StreamSubscription<List<SharedFile>> initIntentStreams(
-  BuildContext context,
-  Future<void> Function(Uri) onUrlCallBack,
-  void Function(String, MediaType) onMediaCallBack,
-) {
-  FlutterSharingIntent.instance.getInitialSharing().then((f) async {
-    if (!context.mounted) return;
-    await handleIntentSharedFile(context, f, onUrlCallBack, onMediaCallBack);
-  });
-
-  return FlutterSharingIntent.instance.getMediaStream().listen(
-    (f) async {
-      if (!context.mounted) return;
-      await handleIntentSharedFile(context, f, onUrlCallBack, onMediaCallBack);
-    },
-    // ignore: inference_failure_on_untyped_parameter
-    onError: (err) {
-      Log.error('getIntentDataStream error: $err');
-    },
-  );
-}
-
-Future<void> handleIntentSharedFile(
-  BuildContext context,
-  List<SharedFile> files,
-  Future<void> Function(Uri) onUrlCallBack,
-  void Function(String, MediaType) onMediaCallBack,
-) async {
-  for (final file in files) {
-    final value = file.value;
-    if (value == null || value.trim().isEmpty) {
-      Log.warn(
-        'Ignoring shared item with an empty value: ${file.type}, ${file.mimeType}',
-      );
-      continue;
-    }
-
-    Log.info('got file via intent ${file.type}');
-
-    switch (file.type) {
-      case SharedMediaType.URL:
-        if (value.startsWith('http')) {
-          final uri = Uri.parse(value);
-          Log.info('Got link via handle intent share file: ${uri.scheme}');
-          await onUrlCallBack(uri);
-        }
-      case SharedMediaType.IMAGE:
-        var type = MediaType.image;
-        if (value.endsWith('.gif')) {
-          type = MediaType.gif;
-        }
-        onMediaCallBack(value, type);
-      case SharedMediaType.VIDEO:
-        onMediaCallBack(value, MediaType.video);
-      // ignore: no_default_cases
-      default:
-    }
-    break; // only handle one file...
-  }
 }

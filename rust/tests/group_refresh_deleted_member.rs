@@ -251,7 +251,10 @@ async fn deleted_unknown_group_member_does_not_block_the_database_writer() -> an
     let _ = stop.send(());
     timeout(Duration::from_secs(3), server).await???;
 
-    let completed = completion.expect("group refresh deadlocked after UserIdNotFound; its error handler cannot acquire the writer held by the refresh")??;
+    let completed = completion.expect(
+        "group refresh deadlocked after UserIdNotFound; its error handler cannot acquire the \
+         writer held by the refresh",
+    )??;
     assert!(completed, "remote group state should be applied");
     independent_write
         .expect("group member lookup held the writer, blocking an unrelated local write")?;

@@ -40,6 +40,22 @@ final class NativeLocationPermission: NSObject, CLLocationManagerDelegate {
         result(hasPreciseLocationPermission())
         return
       }
+      if call.method == "isLocationEnabled" {
+        DispatchQueue.global(qos: .userInitiated).async {
+          let enabled = CLLocationManager.locationServicesEnabled()
+          DispatchQueue.main.async { result(enabled) }
+        }
+        return
+      }
+      if call.method == "openLocationSettings" {
+        // iOS only lets apps open their own settings page.
+        guard let url = URL(string: UIApplication.openSettingsURLString) else {
+          result(false)
+          return
+        }
+        UIApplication.shared.open(url) { opened in result(opened) }
+        return
+      }
       guard call.method == "requestPrecisePermission" else {
         result(FlutterMethodNotImplemented)
         return
@@ -112,6 +128,10 @@ final class NativeLiveLocation: NSObject, CLLocationManagerDelegate {
   private var timer: Timer?
   private var expiryTimer: Timer?
   private var lastTick: Date = .distantPast
+  private static let slowInterval: TimeInterval = 30
+  private static let fastInterval: TimeInterval = 10
+  /// Rust shortens this while receivers confirm updates, i.e. are online.
+  private var interval: TimeInterval = NativeLiveLocation.slowInterval
   private var busy = false
   private var stopping = false
   private static let notificationId = "twonly-live-location"
@@ -137,6 +157,7 @@ final class NativeLiveLocation: NSObject, CLLocationManagerDelegate {
     latest = nil
     stopping = false
     lastTick = .distantPast
+    interval = Self.slowInterval
     UserDefaults.standard.set(arguments, forKey: "twonly-live-location")
     manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
     manager.distanceFilter = kCLDistanceFilterNone
@@ -144,7 +165,7 @@ final class NativeLiveLocation: NSObject, CLLocationManagerDelegate {
     manager.allowsBackgroundLocationUpdates = true
     manager.showsBackgroundLocationIndicator = true
     manager.startUpdatingLocation()
-    timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.tick() }
+    scheduleTimer()
     expiryTimer = Timer.scheduledTimer(withTimeInterval: max(0.1, Double(expiresAt) / 1000 - Date().timeIntervalSince1970), repeats: false) { [weak self] _ in
       self?.stop(expectedSession: session, completion: {})
     }
@@ -175,7 +196,7 @@ final class NativeLiveLocation: NSObject, CLLocationManagerDelegate {
     for location in locations where location.horizontalAccuracy >= 0 && location.horizontalAccuracy.isFinite {
       if latest == nil || location.timestamp >= latest!.timestamp { latest = location }
     }
-    if Date().timeIntervalSince(lastTick) >= 30 { tick() }
+    if Date().timeIntervalSince(lastTick) >= interval { tick() }
   }
 
   func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -200,10 +221,25 @@ final class NativeLiveLocation: NSObject, CLLocationManagerDelegate {
     }
     runProtected(directory: directory, request: request) { response in
       self.busy = false
-      if response?["ok"] as? Bool == true && response?["session"] is NSNull {
+      guard response?["ok"] as? Bool == true, self.session == session, !self.stopping else { return }
+      if response?["session"] is NSNull {
         self.stop(expectedSession: session, completion: {})
+      } else if let next = (response?["interval_ms"] as? NSNumber)?.doubleValue {
+        self.setInterval(next / 1000)
       }
     }
+  }
+
+  private func scheduleTimer() {
+    timer?.invalidate()
+    timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in self?.tick() }
+  }
+
+  private func setInterval(_ value: TimeInterval) {
+    let next = min(max(value, Self.fastInterval), Self.slowInterval)
+    guard next != interval else { return }
+    interval = next
+    scheduleTimer()
   }
 
   func stop(expectedSession: String, completion: @escaping () -> Void) {

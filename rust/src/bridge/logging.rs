@@ -28,6 +28,14 @@ pub fn write_log(
     crate::log::write_dart_log(level, &source, &message, in_background)
 }
 
+/// Opens `app.log` before the Rust context is initialized, so Dart can
+/// persist its startup records instead of buffering them in memory.
+#[frb(sync)]
+
+pub fn open_log_file(data_dir: String) -> Result<()> {
+    crate::log::open_app_log(std::path::Path::new(&data_dir))
+}
+
 pub async fn load_log_file() -> Result<String> {
     tokio::task::spawn_blocking(crate::log::load_log_file)
         .await

@@ -386,6 +386,38 @@ impl Tester {
         ))
     }
 
+    /// Waits until this client lists `contact_id` in the group, as the
+    /// receiver's membership check (`Group::is_member`) does. A new member
+    /// learns the others only from the group server's state, which a refresh
+    /// applies after the invitation itself; until then their messages are
+    /// refused and come back only after the sender's resend window.
+    pub async fn wait_for_group_member(
+        &self, group_id: &str, contact_id: i64,
+    ) -> anyhow::Result<()> {
+        for _ in 0..100 {
+            let database = self.context.app_db.read().await.clone();
+
+            let is_member = sqlx::query_scalar::<_, i64>(
+                "SELECT EXISTS(SELECT 1 FROM group_members WHERE group_id = ? AND contact_id = ?)",
+            )
+            .bind(group_id)
+            .bind(contact_id)
+            .fetch_one(&database.pool)
+            .await?
+                != 0;
+
+            if is_member {
+                return Ok(());
+            }
+
+            sleep(Duration::from_millis(100)).await;
+        }
+
+        Err(anyhow::anyhow!(
+            "{contact_id} did not become a member of group {group_id}"
+        ))
+    }
+
     pub async fn wait_for_group_member_removed(
         &self, group_id: &str, contact_id: i64,
     ) -> anyhow::Result<()> {
@@ -463,25 +495,11 @@ impl Tester {
 
         let data_dir = temp_dir.path().join("data");
 
+        // No user.json yet: like a fresh install, the account's configuration
+        // is only written once registration succeeds (see
+        // `register_and_authenticate`). Registration refuses a process that
+        // already has one.
         std::fs::create_dir_all(data_dir.join("keyvalue"))?;
-
-        let config = rust_lib_twonly::user_config::UserConfig {
-            app_version: 119,
-            device_id: 1,
-            can_use_login_token_for_auth: true,
-            is_user_discovery_enabled: true,
-            user_discovery_threshold: 3,
-            user_discovery_share_promotion: true,
-            typing_indicators: true,
-            // What a real account starts with; `Default` would mute stories.
-            story_notifications: true,
-            ..Default::default()
-        };
-
-        std::fs::write(
-            data_dir.join("keyvalue").join("user.json"),
-            serde_json::to_string(&config).unwrap(),
-        )?;
 
         let context = Context::init_for_testing(db_dir, data_dir).await?;
 
@@ -695,6 +713,31 @@ impl Tester {
         Ok(notifications::badge_count(&self.context).await?)
     }
 
+    /// Opens every message `sender_id` sent in the chat that is still
+    /// unopened, as reading the whole chat in the app does.
+    pub async fn open_received_messages(&self, group_id: &str, sender_id: i64) -> anyhow::Result<()> {
+        let database = self.context.app_db.read().await.clone();
+
+        let message_ids: Vec<String> = sqlx::query_scalar(
+            "SELECT message_id FROM messages
+             WHERE group_id = ? AND sender_id = ? AND opened_at IS NULL",
+        )
+        .bind(group_id)
+        .bind(sender_id)
+        .fetch_all(&database.pool)
+        .await?;
+
+        drop(database);
+
+        if !message_ids.is_empty() {
+            rust_lib_twonly::services::messages::MessageService::new(&self.context)
+                .notify_opened(sender_id, message_ids)
+                .await?;
+        }
+
+        Ok(())
+    }
+
     /// Number of rows the outbox holds for one receipt, used to prove that a
     /// redelivered envelope cannot notify twice.
     pub async fn notification_rows_for_event(&self, event_id: &str) -> anyhow::Result<i64> {
@@ -815,8 +858,8 @@ impl Tester {
             let database = self.context.app_db.read().await.clone();
 
             let state = sqlx::query!(
-                "SELECT last_chat_opened, last_type_indicator FROM group_members WHERE group_id \
-                 = ? AND contact_id = ?",
+                "SELECT last_chat_opened, last_type_indicator FROM group_members WHERE group_id = \
+                 ? AND contact_id = ?",
                 group_id,
                 contact_id,
             )
@@ -1231,6 +1274,10 @@ impl Tester {
 
         self.user_id = user_id;
 
+        // The app saves the new account's configuration right after the
+        // server accepted the registration, never before it.
+        self.write_initial_user_config()?;
+
         self.context.inject_test_user_id(user_id).await?;
 
         // Reload the API configuration so the new login_token/user_id is picked up by
@@ -1240,6 +1287,32 @@ impl Tester {
         self.wait_until(ApiConnectionState::Authenticated).await?;
 
         Server::generate_and_upload_pqc_pre_keys(&self.context).await?;
+
+        Ok(())
+    }
+
+    fn write_initial_user_config(&self) -> anyhow::Result<()> {
+        let config = rust_lib_twonly::user_config::UserConfig {
+            app_version: 119,
+            device_id: 1,
+            can_use_login_token_for_auth: true,
+            is_user_discovery_enabled: true,
+            user_discovery_threshold: 3,
+            user_discovery_share_promotion: true,
+            typing_indicators: true,
+            // What a real account starts with; `Default` would mute stories.
+            story_notifications: true,
+            ..Default::default()
+        };
+
+        std::fs::write(
+            self._temp_dir
+                .path()
+                .join("data")
+                .join("keyvalue")
+                .join("user.json"),
+            serde_json::to_string(&config)?,
+        )?;
 
         Ok(())
     }

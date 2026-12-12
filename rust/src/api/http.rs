@@ -1,7 +1,20 @@
 //! Shared HTTP TLS configuration. Keep the bundled WebPKI roots and ring
 //! provider used before reqwest 0.13, including on Android background threads.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Once, OnceLock};
+
+/// Makes ring the process-wide rustls provider. stream-tungstenite enables
+/// rustls' default features, which compile in aws-lc-rs next to ring; with two
+/// providers, `rustls::ClientConfig::builder()` (used by tokio-tungstenite for
+/// the WebSocket) panics unless one is installed. Call before any WebSocket
+/// connects. Safe to call repeatedly and from any runtime.
+pub(crate) fn install_crypto_provider() {
+    static INSTALL: Once = Once::new();
+    INSTALL.call_once(|| {
+        // Err only means another provider was installed first; keep it.
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    });
+}
 
 pub(crate) fn client_builder() -> reqwest::ClientBuilder {
     static TLS: OnceLock<rustls::ClientConfig> = OnceLock::new();
@@ -21,6 +34,18 @@ pub(crate) fn client_builder() -> reqwest::ClientBuilder {
     });
 
     reqwest::Client::builder().tls_backend_preconfigured(tls.clone())
+}
+
+/// A failed request as text that is safe to log or store. reqwest puts the
+/// full URL into an error's text, and several URLs carry a secret in their
+/// path: media download tokens, backup tokens and IDs, signed links.
+pub(crate) fn describe_error(error: reqwest::Error) -> String {
+    error.without_url().to_string()
+}
+
+/// [`describe_error`] as the app's error type.
+pub(crate) fn request_error(error: reqwest::Error) -> crate::error::TwonlyError {
+    crate::error::TwonlyError::Generic(describe_error(error))
 }
 
 /// Credentials for uploads from either Flutter or an OS-owned runtime.
@@ -44,6 +69,28 @@ mod tests {
     #[test]
     fn builds_without_a_global_crypto_provider_or_platform_initialization() {
         super::client_builder().build().unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_failed_request_is_described_without_its_url() {
+        // A port that was just free refuses the connection.
+        let address = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap();
+        let error = super::client_builder()
+            .build()
+            .unwrap()
+            .get(format!("http://{address}/backup/archive/secret-token"))
+            .send()
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("secret-token"));
+
+        let described = super::describe_error(error);
+
+        assert!(!described.contains("secret-token"), "{described}");
+        assert!(!described.is_empty());
     }
 
     #[tokio::test]
@@ -89,5 +136,19 @@ mod tests {
         assert_eq!(response.status(), reqwest::StatusCode::CONFLICT);
         assert_eq!(response.bytes().await.unwrap().as_ref(), b"conflict");
         server.join().unwrap();
+    }
+
+    /// tokio-tungstenite builds its TLS config with `ClientConfig::builder()`,
+    /// which panics while ring and aws-lc-rs are both compiled in and no
+    /// process default is installed.
+    #[test]
+    fn websocket_tls_config_builds_after_provider_install() {
+        super::install_crypto_provider();
+        super::install_crypto_provider();
+        let provider = rustls::crypto::CryptoProvider::get_default().expect("installed");
+        // aws-lc-rs would add the post-quantum X25519MLKEM768 group.
+        let names = |p: &rustls::crypto::CryptoProvider| format!("{:?}", p.kx_groups);
+        assert_eq!(names(provider), names(&rustls::crypto::ring::default_provider()));
+        let _ = rustls::ClientConfig::builder();
     }
 }

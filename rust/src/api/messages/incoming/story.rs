@@ -77,16 +77,9 @@ pub(crate) async fn handle_story(
 
     let group_id = Group::direct_chat_id(ctx.user_id().await?, from_user_id);
 
-    let has_chat = sqlx::query_scalar!(
-        r#"SELECT EXISTS(SELECT 1 FROM groups WHERE group_id = ?) AS "exists!: bool""#,
-        group_id,
-    )
-    .fetch_one(&mut **t)
-    .await?;
-
-    if !has_chat {
-        Group::create_direct_chat(ctx, t, contact).await?;
-    }
+    // A story does not start a conversation: a chat made for it stays out of
+    // the chat list until one of the two writes.
+    crate::services::stories::hidden_direct_chat(ctx, t, contact).await?;
 
     // A story replays until it expires, for everybody it was sent to, so
     // whatever limits the sender's editor attached do not apply to it.
@@ -323,6 +316,53 @@ mod tests {
         assert_eq!(messages, 0);
 
         assert!(outbox_kinds(&ctx).await?.is_empty());
+
+        Ok(())
+    }
+
+    /// A story starts no conversation: a chat made for it stays out of the
+    /// chat list, and an archived chat stays archived.
+    #[tokio::test]
+
+    async fn a_story_leaves_the_chat_list_alone() -> Result<()> {
+        let (_directory, ctx) = context(true).await?;
+
+        let now = chrono::Utc::now().timestamp();
+
+        let database = ctx.app_db.read().await.clone();
+
+        let chat = Group::direct_chat_id(42, 7);
+
+        assert_eq!(
+            receive(&ctx, 7, "r1", story("s1", now, true)).await?,
+            Delivery::Ack
+        );
+
+        let state: (i64, i64) =
+            sqlx::query_as("SELECT archived, deleted_content FROM groups WHERE group_id = ?")
+                .bind(&chat)
+                .fetch_one(&database.pool)
+                .await?;
+
+        assert_eq!(state, (0, 1), "a chat made for a story must stay hidden");
+
+        sqlx::query("UPDATE groups SET archived = 1, deleted_content = 0 WHERE group_id = ?")
+            .bind(&chat)
+            .execute(&database.pool)
+            .await?;
+
+        assert_eq!(
+            receive(&ctx, 7, "r2", story("s2", now, true)).await?,
+            Delivery::Ack
+        );
+
+        let state: (i64, i64) =
+            sqlx::query_as("SELECT archived, deleted_content FROM groups WHERE group_id = ?")
+                .bind(&chat)
+                .fetch_one(&database.pool)
+                .await?;
+
+        assert_eq!(state, (1, 0), "a story must not unarchive its chat");
 
         Ok(())
     }

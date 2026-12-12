@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +25,47 @@ class _PendingScreenshotController extends ScreenshotController {
     captures++;
     return result.future;
   }
+}
+
+class _FailedRecording extends CameraController {
+  _FailedRecording()
+    : super(
+        const CameraDescription(
+          name: 'test',
+          lensDirection: CameraLensDirection.back,
+          sensorOrientation: 0,
+        ),
+        ResolutionPreset.medium,
+      ) {
+    value = value.copyWith(isRecordingVideo: true);
+  }
+
+  @override
+  Future<void> setFlashMode(FlashMode mode) async {}
+
+  @override
+  Future<XFile> stopVideoRecording() async => throw CameraException(
+    'IOError',
+    'AVAssetWriter could not finish writing!',
+  );
+}
+
+/// Finishes the recording, then the editor handoff fails before opening: the
+/// test has no Rust bridge, so creating the draft media throws.
+class _RecordedVideo extends _FailedRecording {
+  final calls = <String>[];
+
+  @override
+  Future<XFile> stopVideoRecording() async {
+    value = value.copyWith(isRecordingVideo: false);
+    return XFile('/nonexistent/twonly-test-recording.mp4');
+  }
+
+  @override
+  Future<void> pausePreview() async => calls.add('pause');
+
+  @override
+  Future<void> resumePreview() async => calls.add('resume');
 }
 
 void main() {
@@ -83,6 +125,39 @@ void main() {
 
     expect(controller.isSharePreviewIsShown, isFalse);
     expect(screenshot.captures, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a failed video writer releases the editor visibility guard', (
+    tester,
+  ) async {
+    await mountCamera(tester);
+    final camera = _FailedRecording();
+    controller.cameraController = camera;
+    final dynamic state = tester.state(find.byType(CameraPreviewView));
+    // ignore: avoid_dynamic_calls
+    await state.stopVideoRecording(force: true);
+    expect(controller.isSharePreviewIsShown, isFalse);
+    expect(controller.isVideoRecording, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a failed editor handoff resumes the paused preview', (
+    tester,
+  ) async {
+    await mountCamera(tester);
+    final camera = _RecordedVideo();
+    controller.cameraController = camera;
+    final dynamic state = tester.state(find.byType(CameraPreviewView));
+    await expectLater(
+      // ignore: avoid_dynamic_calls
+      state.stopVideoRecording(force: true) as Future<void>,
+      throwsA(anything),
+    );
+    expect(camera.calls, ['pause', 'resume']);
+    expect(controller.isSharePreviewIsShown, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);
   });
 

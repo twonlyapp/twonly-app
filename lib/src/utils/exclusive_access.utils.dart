@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:mutex/mutex.dart';
+
 import 'package:twonly/globals.dart';
+import 'package:twonly/src/utils/mutex.dart';
 
 /// A lock file whose timestamp has not moved for this long is assumed to belong
 /// to a process that is gone. The holder refreshes it while it works, so this

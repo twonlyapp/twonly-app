@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
-import 'package:mutex/mutex.dart';
 import 'package:provider/provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:twonly/app.dart';
@@ -33,25 +32,39 @@ import 'package:twonly/src/services/notifications/setup.notifications.dart';
 import 'package:twonly/src/services/webxdc/webxdc.service.dart';
 import 'package:twonly/src/services/webxdc/webxdc_host.dart';
 import 'package:twonly/src/utils/log.dart';
+import 'package:twonly/src/utils/mutex.dart';
 import 'package:twonly/src/utils/startup_guard.dart';
+import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/webxdc_app_icon.comp.dart';
 
 final _initMutex = Mutex();
 
+/// What startup is waiting on. The watchdog in [_startup] reports it when
+/// startup stalls, because the splash gives no other hint.
+String _startupStep = 'not started';
+
 /// This function is used to initialize the absolute minimum so it
 /// can also be used by the backend without the UI was loaded.
 Future<bool> twonlyMinimumInitialization() async {
   Log.info('twonlyMinimumInitialization: called');
+  _startupStep = 'init mutex';
   final hasStorageError = await _initMutex.protect(() async {
     Log.info('twonlyMinimumInitialization started');
     setupLocator();
 
+    _startupStep = 'RustLib.init';
     await RustLib.init();
+    // A process a push already started has app.log open. Write there now
+    // rather than buffering until Rust initialization returns, so a hang
+    // below still leaves its records in the log.
+    Log.openRustSinkEarly(AppEnvironment.supportDir);
 
+    _startupStep = 'initFlutterCallbacksForRust';
     await initFlutterCallbacksForRust();
 
     try {
+      _startupStep = 'initializeTwonlyFlutter';
       await bridge.initializeTwonlyFlutter(
         config: bridge.InitConfig(
           databaseDir: AppEnvironment.supportDir,
@@ -59,6 +72,7 @@ Future<bool> twonlyMinimumInitialization() async {
         ),
       );
       Log.enableRustSink();
+      _startupStep = 'legacy database import';
       if (!await RustAppDatabase.legacyImportComplete()) {
         await RustAppDatabase.migrateLegacyDatabase();
       }
@@ -87,6 +101,12 @@ class StartupResult {
 
 void main() {
   SentryWidgetsFlutterBinding.ensureInitialized();
+  // Listen from the first line on. Records before AppEnvironment.init were
+  // otherwise dropped, which hid where a stalled startup was waiting.
+  Log.init();
+  // Fits the screen-size images the media viewers decode ahead next to the
+  // thumbnails. The default 100 MB held only about eight of them.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = viewerImageCacheBytes;
   // TextureView lets Flutter clip map previews and animate map routes.
   MapLibreMap.useHybridComposition = true;
   if (Platform.isAndroid) {
@@ -142,7 +162,9 @@ void main() {
 /// storage error, because a rejected future would leave the splash up forever.
 Future<StartupResult> _startup(SettingsChangeProvider settings) async {
   final stopwatch = Stopwatch()..start();
+  final watchdog = _startStartupWatchdog(stopwatch);
   try {
+    _startupStep = 'AppEnvironment.init';
     await AppEnvironment.init();
 
     // Preload available cameras in the background to speed up camera tab startup
@@ -181,6 +203,7 @@ Future<StartupResult> _startup(SettingsChangeProvider settings) async {
 
     if (!storageError) {
       try {
+        _startupStep = 'userService.tryInit';
         userExists = await userService.tryInit();
         if (userExists) LocationMetadataService.initialize();
         if (userExists) unawaited(LiveLocationService.restore());
@@ -192,6 +215,7 @@ Future<StartupResult> _startup(SettingsChangeProvider settings) async {
 
     if (!userExists && !storageError) {
       try {
+        _startupStep = 'RustKeyManager.getUserId';
         final userId = await RustKeyManager.getUserId();
         if (userId != null) {
           recoveryPossible = true;
@@ -203,6 +227,7 @@ Future<StartupResult> _startup(SettingsChangeProvider settings) async {
 
     Log.info('User loaded.');
 
+    _startupStep = 'notification setup';
     await notificationSetup;
     NativeNotificationService.init();
     // Claims the channel before a game opens or the startup warm-up runs.
@@ -228,6 +253,7 @@ Future<StartupResult> _startup(SettingsChangeProvider settings) async {
       );
 
       // Data migrations have to finish before any screen reads the database.
+      _startupStep = 'runMigrations';
       await runMigrations();
 
       // Heavy background work waits for the app to settle rather than
@@ -251,7 +277,38 @@ Future<StartupResult> _startup(SettingsChangeProvider settings) async {
   } catch (error, stackTrace) {
     Log.error('Startup failed', error: error, stackTrace: stackTrace);
     return const StartupResult(storageError: true, recoveryPossible: false);
+  } finally {
+    watchdog.cancel();
+    _startupStep = 'finished';
   }
+}
+
+/// Startup normally takes well under a second. If it stalls, the user only
+/// sees the splash, so record which step it is waiting on.
+Timer _startStartupWatchdog(Stopwatch stopwatch) {
+  return Timer.periodic(const Duration(seconds: 5), (timer) {
+    final message =
+        'Startup still waiting after ${stopwatch.elapsed.inSeconds}s '
+        'on step: $_startupStep';
+    // Records before Rust initialization may only be buffered. The console
+    // reaches logcat even then; debug builds already print every record.
+    if (kReleaseMode) {
+      // ignore: avoid_print
+      print(message);
+    }
+    if (timer.tick == 1) {
+      Log.error(
+        'Startup stalled',
+        diagnostics: {
+          'step': _startupStep,
+          'elapsed_ms': stopwatch.elapsedMilliseconds,
+        },
+      );
+    } else {
+      Log.warn(message);
+    }
+    if (timer.tick >= 12) timer.cancel();
+  });
 }
 
 /// Shows the splash until [startup] resolves, then hands over to [App].
@@ -299,6 +356,7 @@ Future<void> postStartupTasks() async {
   Log.info('Post startup started.');
   unawaited(WebxdcHost.warmUpForRecentGames());
   unawaited(WebxdcService.preloadApps().then(precacheWebxdcAppIcons));
+  unawaited(WebxdcService.clearDeletedOrigins());
   unawaited(MemoriesService.prewarmCache());
 
   unawaited(HomeWidgetService.pruneSupersededMedia());
@@ -306,4 +364,5 @@ Future<void> postStartupTasks() async {
 
   unawaited(newsService.init());
   unawaited(BackupService.checkStartupBackupFallback());
+  unawaited(BackupService.requestMediaLostInRestore());
 }

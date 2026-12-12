@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM messages\n               WHERE type = 'webxdcApp' AND message_id IN (\n                   SELECT instance.instance_id\n                   FROM webxdc_instances AS instance\n                   JOIN webxdc_apps AS app\n                     ON app.app_id = instance.app_id AND app.version = instance.version\n                   WHERE app.one_time = 0 AND instance.last_update_at < ?\n               )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "15986b8d6a8bc506adcf6d0817f59266d44a57ea269c6bdd042c05ff6d056a51"
+}

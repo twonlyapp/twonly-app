@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n        UPDATE groups\n        SET also_best_friend = ?,\n            flame_counter = ?,\n            max_flame_counter = ?,\n            last_flame_counter_change = ?,\n            last_message_send = ?,\n            last_message_received = ?,\n            carried_over_days = COALESCE(carried_over_days, ?)\n        WHERE group_id = ?\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "06450e027a7d5b30ee0cf4152b53c6a595e84a6cf7fddea091b66478cfc3c63a"
+}

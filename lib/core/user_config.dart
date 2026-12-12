@@ -138,6 +138,8 @@ class UserConfig {
   bool startWithCameraOpen;
   List<String>? preSelectedEmojies;
   Map<String, List<String>>? autoDownloadOptions;
+
+  /// Exports Memories to the system gallery. Off by default.
   bool storeMediaFilesInGallery;
 
   /// Adds the capture location to locally stored Memories and gallery
@@ -187,6 +189,9 @@ class UserConfig {
   /// Last in-app release note the user dismissed.
   String? lastReleaseNotesVersion;
   bool hideMemoriesBackupPromo;
+
+  /// Set once the user declined the Memories Backup reminder.
+  bool hideMemoriesBackupReminder;
 
   /// Set once the user declined the trusted-friends recovery reminder.
   bool hidePasswordlessRecoveryReminder;
@@ -272,6 +277,7 @@ class UserConfig {
     required this.hideChangeLog,
     this.lastReleaseNotesVersion,
     required this.hideMemoriesBackupPromo,
+    required this.hideMemoriesBackupReminder,
     required this.hidePasswordlessRecoveryReminder,
     required this.hideWidgetShareExplainer,
     required this.showStoreReviewPrompt,
@@ -345,6 +351,7 @@ class UserConfig {
       hideChangeLog.hashCode ^
       lastReleaseNotesVersion.hashCode ^
       hideMemoriesBackupPromo.hashCode ^
+      hideMemoriesBackupReminder.hashCode ^
       hidePasswordlessRecoveryReminder.hashCode ^
       hideWidgetShareExplainer.hashCode ^
       showStoreReviewPrompt.hashCode ^
@@ -427,6 +434,7 @@ class UserConfig {
           hideChangeLog == other.hideChangeLog &&
           lastReleaseNotesVersion == other.lastReleaseNotesVersion &&
           hideMemoriesBackupPromo == other.hideMemoriesBackupPromo &&
+          hideMemoriesBackupReminder == other.hideMemoriesBackupReminder &&
           hidePasswordlessRecoveryReminder ==
               other.hidePasswordlessRecoveryReminder &&
           hideWidgetShareExplainer == other.hideWidgetShareExplainer &&

@@ -43,6 +43,11 @@ const MAX_PAYLOAD_BYTES_PER_INSTANCE: i64 = 32 * 1024 * 1024;
 /// refused move has to be played again. An app sending in a loop still does.
 const MAX_UPDATES_PER_MINUTE: i64 = 30;
 
+/// How long a game may go without a single update before this device removes
+/// it. Its log is kept whole until then, as a log with holes in it rebuilds a
+/// wrong state; see [`WebxdcService::expire_unplayed`].
+pub(crate) const UNPLAYED_INSTANCE_LIFETIME_SECONDS: i64 = 14 * 24 * 60 * 60;
+
 const SYNC_CHUNK_BYTES: usize = 48 * 1024;
 
 const MAX_SYNC_CHUNKS: u32 = 700;
@@ -1686,6 +1691,67 @@ impl WebxdcService {
 
         Ok(Some(instance.origin_token))
     }
+
+    /// Removes games nobody has played for [`UNPLAYED_INSTANCE_LIFETIME_SECONDS`],
+    /// card included, so their update logs stop growing the database and every
+    /// backup made from it. Only on this device: the other players keep theirs.
+    ///
+    /// One-time apps are kept. There is only one per chat, it is long-lived
+    /// shared state rather than a round of a game, and a member joining later
+    /// is sent its whole log. Instances of an app this device has no catalog
+    /// row for are kept too, as clearing a chat keeps them: whether they are
+    /// one-time is unknown.
+    ///
+    /// The card is deleted rather than only the instance, which would leave a
+    /// card behind that can no longer start. Foreign keys and triggers take the
+    /// instance, its log and its move texts with it, and queue its origin for
+    /// [`Self::pending_origin_cleanups`].
+    pub(crate) async fn expire_unplayed(
+        transaction: &mut Transaction<'_, Sqlite>, now: i64,
+    ) -> Result<u64> {
+        let cutoff = now - UNPLAYED_INSTANCE_LIFETIME_SECONDS;
+
+        let deleted = sqlx::query!(
+            r#"DELETE FROM messages
+               WHERE type = 'webxdcApp' AND message_id IN (
+                   SELECT instance.instance_id
+                   FROM webxdc_instances AS instance
+                   JOIN webxdc_apps AS app
+                     ON app.app_id = instance.app_id AND app.version = instance.version
+                   WHERE app.one_time = 0 AND instance.last_update_at < ?
+               )"#,
+            cutoff,
+        )
+        .execute(&mut **transaction)
+        .await?;
+
+        Ok(deleted.rows_affected())
+    }
+
+    /// Origins of deleted instances whose web storage has not been cleared yet.
+    pub async fn pending_origin_cleanups(&self) -> Result<Vec<String>> {
+        let database = self.ctx.app_db.read().await.clone();
+
+        Ok(
+            sqlx::query_scalar!("SELECT origin_token FROM webxdc_origin_cleanups")
+                .fetch_all(&database.pool)
+                .await?,
+        )
+    }
+
+    /// Marks an origin's web storage as cleared.
+    pub async fn origin_cleaned(&self, origin: &str) -> Result<()> {
+        let database = self.ctx.app_db.read().await.clone();
+
+        sqlx::query!(
+            "DELETE FROM webxdc_origin_cleanups WHERE origin_token = ?",
+            origin
+        )
+        .execute(&database.pool)
+        .await?;
+
+        Ok(())
+    }
 }
 
 /// Strips what has no business in a chat row and bounds the length.
@@ -2082,6 +2148,80 @@ mod tests {
         let text = serde_json::json!("Dinner added");
         let notification: super::AppNotification = serde_json::from_value(text.clone()).unwrap();
         assert_eq!(serde_json::to_value(notification).unwrap(), text);
+    }
+
+    #[tokio::test]
+    async fn unplayed_games_expire_whole_but_one_time_and_unknown_apps_stay() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+        let database = ctx.app_db.read().await.clone();
+        let now = 100 * 24 * 60 * 60;
+        let stale = now - super::UNPLAYED_INSTANCE_LIFETIME_SECONDS - 1;
+        let fresh = now - super::UNPLAYED_INSTANCE_LIFETIME_SECONDS + 60;
+
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO groups(group_id, group_name) VALUES ('g', 'Games');
+             INSERT INTO webxdc_apps(app_id, version, name, bundle_sha256, bundle_bytes, \
+             cached_at, one_time)
+             VALUES ('chess', 1, 'Chess', 'chess-hash', 1, 0, 0),
+                    ('trip', 1, 'Trip', 'trip-hash', 1, 0, 1);
+             INSERT INTO messages(message_id, group_id, type, content, created_at)
+             VALUES ('stale', 'g', 'webxdcApp', NULL, 0),
+                    ('fresh', 'g', 'webxdcApp', NULL, 0),
+                    ('trip', 'g', 'webxdcApp', NULL, 0),
+                    ('unknown', 'g', 'webxdcApp', NULL, 0),
+                    ('move-info', 'g', 'text', 'Moved', {stale}),
+                    ('ordinary', 'g', 'text', 'Hello', 0);
+             INSERT INTO webxdc_instances(instance_id, group_id, app_id, version, \
+             origin_token, created_at, last_update_at)
+             VALUES ('stale', 'g', 'chess', 1, 'stale-origin', 0, {stale}),
+                    ('fresh', 'g', 'chess', 1, 'fresh-origin', 0, {fresh}),
+                    ('trip', 'g', 'trip', 1, 'trip-origin', 0, {stale}),
+                    ('unknown', 'g', 'mystery', 1, 'unknown-origin', 0, {stale});
+             INSERT INTO webxdc_updates(instance_id, serial, message_id, payload, info, \
+             received_at)
+             VALUES ('stale', 1, 'move', '{{}}', 'Moved', {stale}),
+                    ('fresh', 1, 'fresh-move', '{{}}', NULL, {fresh}),
+                    ('trip', 1, 'expense', '{{}}', NULL, {stale});"
+        )))
+        .execute(&database.pool)
+        .await?;
+
+        let mut transaction = database.pool.begin().await?;
+        let expired = WebxdcService::expire_unplayed(&mut transaction, now).await?;
+        transaction.commit().await?;
+        assert_eq!(expired, 1);
+
+        let messages: Vec<String> =
+            sqlx::query_scalar("SELECT message_id FROM messages ORDER BY message_id")
+                .fetch_all(&database.pool)
+                .await?;
+        assert_eq!(messages, ["fresh", "ordinary", "trip", "unknown"]);
+        let instances: Vec<String> =
+            sqlx::query_scalar("SELECT instance_id FROM webxdc_instances ORDER BY instance_id")
+                .fetch_all(&database.pool)
+                .await?;
+        assert_eq!(instances, ["fresh", "trip", "unknown"]);
+        let updates: Vec<String> =
+            sqlx::query_scalar("SELECT message_id FROM webxdc_updates ORDER BY message_id")
+                .fetch_all(&database.pool)
+                .await?;
+        assert_eq!(updates, ["expense", "fresh-move"]);
+
+        let service = WebxdcService::new(&ctx);
+        assert_eq!(service.pending_origin_cleanups().await?, ["stale-origin"]);
+        service.origin_cleaned("stale-origin").await?;
+        assert!(service.pending_origin_cleanups().await?.is_empty());
+
+        assert_eq!(service.delete_instance("fresh").await?.as_deref(), Some("fresh-origin"));
+        assert_eq!(
+            service.pending_origin_cleanups().await?,
+            ["fresh-origin"],
+            "a manual delete queues its origin too, in case clearing it is interrupted"
+        );
+        Ok(())
     }
 
     #[tokio::test]

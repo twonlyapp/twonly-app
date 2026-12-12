@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/bridge/database/stickers.dart' as rust_stickers;
@@ -106,7 +107,6 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
   bool _trimmerVisible = false;
   ImageItem currentImage = ImageItem();
   ScreenshotController screenshotController = ScreenshotController();
-  Timer? _imageLoadingTimer;
   Timer? _closeCameraTimer;
   late final StreamSubscription<List<Group>> _widgetGroupsSubscription;
   final GlobalKey _editorStackKey = GlobalKey();
@@ -191,7 +191,6 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
       patch: const MediaFilePatch(isDraftMedia: false),
       transaction: currentDatabaseSession(),
     );
-    _imageLoadingTimer?.cancel();
     _closeCameraTimer?.cancel();
     unawaited(_widgetGroupsSubscription.cancel());
     super.dispose();
@@ -266,7 +265,6 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
 
   void _loadInitialImage() {
     final retrying = _imageLoadFailed;
-    _imageLoadingTimer?.cancel();
     setState(() {
       _imageLoadFailed = false;
       loadingImage = true;
@@ -348,9 +346,22 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
   }
 
   Future<void> loadImage(ScreenshotImageHelper screenshotImage) async {
+    final started = Stopwatch()..start();
+    final source = screenshotImage.image != null
+        ? 'decoded'
+        : screenshotImage.imageBytes != null
+        ? 'bytes'
+        : screenshotImage.imageBytesFuture != null
+        ? 'future'
+        : screenshotImage.file != null
+        ? 'file'
+        : 'none';
+    var stage = 'read_source';
+    int? byteCount;
     try {
       if (screenshotImage.image == null) {
         final imageBytes = await screenshotImage.getBytes();
+        byteCount = imageBytes?.length;
         if (!mounted) return;
         if (imageBytes == null || imageBytes.isEmpty) {
           throw const FormatException('Image data is missing or empty');
@@ -358,6 +369,7 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
         Log.info(
           'Decoding editor ${media.type.name}: ${imageBytes.length} bytes',
         );
+        stage = 'decode';
         final image = await decodeImageFromList(imageBytes);
         if (!mounted) {
           image.dispose();
@@ -366,9 +378,9 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
         screenshotImage.image = image;
       }
       if (!mounted) return;
-      // Validate before persisting a draft, and observe storage failures too.
-      await mediaWriter.storeAsDraft(screenshotImage);
-      if (!mounted) return;
+      // Runs in the background: encoding a camera photo takes long enough to
+      // noticeably delay the send button.
+      mediaWriter.storeAsDraft(screenshotImage);
       currentImage.load(screenshotImage);
 
       _closeCameraTimer = Timer(const Duration(milliseconds: 500), () async {
@@ -380,12 +392,21 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
       setState(() {
         layerStack.insertBackgroundLayer(currentImage);
       });
-      _waitUntilBackgroundIsPainted();
+      await _waitUntilBackgroundIsPainted();
     } on Object catch (error, stackTrace) {
       Log.error(
         'Could not load editor image',
         error: error,
         stackTrace: stackTrace,
+        diagnostics: {
+          'stage': stage,
+          'source': source,
+          'byte_count': byteCount,
+          'media_type': media.type.name,
+          'shared_from_gallery': widget.sharedFromGallery,
+          'elapsed_ms': started.elapsedMilliseconds,
+          'mounted': mounted,
+        },
       );
       if (mounted) {
         setState(() {
@@ -396,22 +417,16 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
     }
   }
 
-  /// The user may only send the image once it is fully painted, otherwise the
-  /// screenshot taken for the export would be transparent.
-  void _waitUntilBackgroundIsPainted() {
-    _imageLoadingTimer = Timer.periodic(const Duration(milliseconds: 10), (
-      timer,
-    ) {
-      if (!layerStack.isBackgroundLoaded) return;
-      timer.cancel();
-      Future.delayed(const Duration(milliseconds: 50), () {
-        if (mounted) {
-          setState(() {
-            sendingOrLoadingImage = false;
-            loadingImage = false;
-          });
-        }
-      });
+  /// Sending is possible once the photo is on screen. The export no longer
+  /// depends on that frame: an edited image is drawn over the photo painted
+  /// from memory (see [EditorMediaWriter.captureCanvasImage]) and an unedited
+  /// one is the photo itself, so neither can come out transparent.
+  Future<void> _waitUntilBackgroundIsPainted() async {
+    await SchedulerBinding.instance.endOfFrame;
+    if (!mounted) return;
+    setState(() {
+      sendingOrLoadingImage = false;
+      loadingImage = false;
     });
   }
 
@@ -518,14 +533,26 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
     setState(() => _creatingSticker = true);
     try {
       final screenshot = await mediaWriter.captureCanvasImage(pixelRatio);
-      final screenshotBytes = await screenshot?.getBytes();
-      if (screenshotBytes == null) {
+      final image = screenshot?.image;
+      final pixels = await screenshot?.pixels();
+      if (image == null || pixels == null) {
         throw StateError('Could not capture the editor for a sticker.');
       }
-      final croppedBytes = cropEditorImage(
-        encodedImage: screenshotBytes,
+      // Cut the selection from the raw pixels and encode only that part.
+      final crop = editorRectToImageCrop(
         selection: selection,
         editorSize: editorSize,
+        imageWidth: image.width,
+        imageHeight: image.height,
+      );
+      final croppedBytes = await RustApi.encodeRgbaPng(
+        rgba: cropRgba(
+          pixels.buffer.asUint8List(pixels.offsetInBytes, pixels.lengthInBytes),
+          imageWidth: image.width,
+          crop: crop,
+        ),
+        width: crop.width,
+        height: crop.height,
       );
       final sticker = await StickerService.createFromBytes(croppedBytes);
       if (!mounted) return;

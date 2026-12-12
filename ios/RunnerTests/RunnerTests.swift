@@ -7,6 +7,14 @@ import Sentry
 
 class RunnerTests: XCTestCase {
 
+  func testAccountResetLeavesSystemOwnedContainerEntries() {
+    XCTAssertTrue(AccountResetChannel.isOwnedBySystem("Library"))
+    XCTAssertTrue(
+      AccountResetChannel.isOwnedBySystem(".com.apple.mobile_container_manager.metadata.plist"))
+    XCTAssertFalse(AccountResetChannel.isOwnedBySystem("shared_media.jpg"))
+    XCTAssertFalse(AccountResetChannel.isOwnedBySystem(".pending_share.json"))
+  }
+
   func testOnlySystemPasteboardHangsAreWarnings() {
     let pasteboard = Frame()
     pasteboard.package = "/System/Library/PrivateFrameworks/Pasteboard.framework/Pasteboard"
@@ -64,6 +72,19 @@ class RunnerTests: XCTestCase {
     XCTAssertEqual(NativeErrorReporting.failureReason("Notification cleanup panicked"), "panic")
     XCTAssertEqual(NativeErrorReporting.failureReason("private /path/to/file user-content credential"), "unknown")
     XCTAssertEqual(NativeErrorReporting.failureReason(nil), "unknown")
+    for (error, reason) in [
+      ("error returned from database: (code: 5) database is locked", "database_locked"),
+      ("error returned from database: (code: 517) database is locked", "database_locked"),
+      ("error returned from database: (code: 261) database is locked", "database_locked"),
+      ("error returned from database: (code: 3594) disk I/O error", "unknown"),
+      ("error returned from database: (code: 9) interrupted", "database_interrupted"),
+      ("error returned from database: (code: 13) database or disk is full", "storage_full"),
+      ("error returned from database: (code: 26) file is not a database", "database_not_readable"),
+      ("API error code 500 private-response", "api_error"),
+      ("error sending request for url (https://private.example/secret)", "network"),
+    ] {
+      XCTAssertEqual(NativeErrorReporting.failureReason(error), reason)
+    }
   }
 
   func testNativeErrorReportingRequiresExplicitConsent() throws {
@@ -156,6 +177,17 @@ class RunnerTests: XCTestCase {
     // This callback must be callable without entering a Tokio runtime. A
     // background URLSession can deliver events before Flutter is initialized.
     _ = finished()
+  }
+
+  func testNativeUploadTimingAcceptsMissingValues() {
+    // URLSession metrics can lack a description, error, protocol or any phase;
+    // the log call must accept all of them absent, with or without Flutter.
+    twonly_direct_media_transfer_timing(
+      nil, 0, nil, nil, -1, -1, -1, -1, -1, -1, -1, 0, false, false, 0)
+    "attachment|media".withCString { task in
+      twonly_direct_media_transfer_timing(
+        task, 200, nil, nil, 1200, 300, 550, 270, 400, 280, 0, 1, false, true, 92_160)
+    }
   }
 
 }

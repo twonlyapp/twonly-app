@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
@@ -37,6 +38,9 @@ class MemoriesViewState extends State<MemoriesView>
   late final MemoriesService _service;
   final ValueNotifier<String?> _activeMediaIdNotifier = ValueNotifier(null);
   final ScrollController _scrollController = ScrollController();
+
+  /// Grid tiles by media id, to measure where a built tile really is.
+  final Map<String, GlobalKey> _tileKeys = {};
   bool _isViewingFlashback = false;
 
   final Set<String> _selectedMediaIds = {};
@@ -143,13 +147,36 @@ class MemoriesViewState extends State<MemoriesView>
       }
     }
 
-    if (_scrollController.hasClients) {
-      final targetOffset = (offset - 100).clamp(
-        0.0,
-        _scrollController.position.maxScrollExtent,
-      );
-      _scrollController.jumpTo(targetOffset);
+    if (!_scrollController.hasClients) return;
+    // Scrolls only as far as needed to show the tile, so a hero flying to or
+    // from it starts and lands where the tile already is, rather than moving
+    // the tile to the top of the screen first.
+    final position = _scrollController.position;
+    var rowTop = offset;
+    var tileHeight = itemHeight;
+    // A built tile is measured, as the estimate above ignores banners.
+    final tile = _tileKeys[mediaId]?.currentContext?.findRenderObject();
+    if (tile is RenderBox && tile.attached && tile.hasSize) {
+      rowTop = RenderAbstractViewport.of(
+        tile,
+      ).getOffsetToReveal(tile, 0).offset;
+      tileHeight = tile.size.height;
     }
+    final rowBottom = rowTop + tileHeight;
+    // The floating app bar may cover the top of the viewport.
+    final visibleTop = position.pixels + kToolbarHeight;
+    final visibleBottom = position.pixels + position.viewportDimension;
+    final double target;
+    if (rowTop < visibleTop) {
+      target = rowTop - kToolbarHeight;
+    } else if (rowBottom > visibleBottom) {
+      target = rowBottom - position.viewportDimension;
+    } else {
+      return;
+    }
+    _scrollController.jumpTo(
+      target.clamp(position.minScrollExtent, position.maxScrollExtent),
+    );
   }
 
   Future<void> _openViewer(
@@ -815,6 +842,10 @@ class MemoriesViewState extends State<MemoriesView>
                                           );
 
                                       return MemoriesThumbnailComp(
+                                        key: _tileKeys.putIfAbsent(
+                                          mediaId,
+                                          GlobalKey.new,
+                                        ),
                                         galleryItem: item,
                                         index: globalIndex,
                                         selectionMode: _selectionMode,

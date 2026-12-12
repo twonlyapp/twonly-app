@@ -264,6 +264,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get memoryDetailsOpenMap => 'فتح في الخريطة';
 
   @override
+  String memoryDetailsSavedInChats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'محفوظ في المحادثات',
+      one: 'محفوظ في المحادثة',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get memoryLocationTitle => 'حَفْظُ المَوْقِعِ فِي الذِّكْرَيَاتِ';
 
   @override
@@ -284,7 +295,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get liveLocationExplanation =>
-      'شارك موقعك الحالي في هذه المحادثة. يمكن لجميع أعضاء هذه المجموعة رؤيته. يُحفظ أحدث موقع فقط.';
+      'شارك موقعك الحالي في هذه المحادثة. يمكن لجميع أعضاء هذه المجموعة رؤيته ورؤية مواقعك القليلة الأخيرة لمعرفة اتجاهك. عند انتهاء المشاركة، يُحفظ آخر موقع فقط.';
 
   @override
   String get liveLocationDuration => 'مدة المشاركة';
@@ -332,6 +343,30 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذر بدء المشاركة. اسمح بالوصول إلى الموقع والإشعارات ثم حاول مجددًا.';
 
   @override
+  String get liveLocationNotificationsTitle => 'السماح بالإشعارات';
+
+  @override
+  String get liveLocationNotificationsBody =>
+      'أثناء مشاركة موقعك، يعرض twonly إشعارًا. يحتاجه هاتفك لمواصلة المشاركة في الخلفية، ويمكنك إيقاف المشاركة منه في أي وقت.';
+
+  @override
+  String get liveLocationNotificationsAllow => 'سماح';
+
+  @override
+  String get liveLocationNotificationsSettings => 'فتح الإعدادات';
+
+  @override
+  String get liveLocationNotificationsDenied =>
+      'يحتاج الموقع المباشر إلى الإشعارات. يمكنك السماح بها من الإعدادات.';
+
+  @override
+  String get liveLocationDisabledTitle => 'الموقع متوقف';
+
+  @override
+  String get liveLocationDisabledBody =>
+      'شغّل الموقع على هاتفك حتى يتمكن twonly من تحديد مكانك.';
+
+  @override
   String get liveLocationStopFailed => 'تعذر إيقاف المشاركة. حاول مجددًا.';
 
   @override
@@ -339,6 +374,57 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get liveLocationEnded => 'انتهت مشاركة الموقع';
+
+  @override
+  String get liveLocationShowOwn => 'عرض موقعي';
+
+  @override
+  String get liveLocationFollow => 'متابعة الموقع المشارك';
+
+  @override
+  String get liveLocationOwnUnavailable =>
+      'اسمح بالموقع الدقيق لترى مكانك على الخريطة.';
+
+  @override
+  String get navigateTo => 'الاتجاهات';
+
+  @override
+  String get navigationAppUnavailable =>
+      'لم يتمكن أي تطبيق ملاحة من فتح هذا الموقع.';
+
+  @override
+  String get liveLocationLive => 'مباشر';
+
+  @override
+  String get liveLocationYours => 'موقعك المباشر';
+
+  @override
+  String get liveLocationUpdatedJustNow => 'تم التحديث للتو';
+
+  @override
+  String liveLocationUpdatedSecondsAgo(int count) {
+    return 'تم التحديث قبل $count ث';
+  }
+
+  @override
+  String liveLocationUpdatedMinutesAgo(int count) {
+    return 'تم التحديث قبل $count د';
+  }
+
+  @override
+  String liveLocationUpdatedAt(String time) {
+    return 'تم التحديث في $time';
+  }
+
+  @override
+  String liveLocationUntil(String time, String remaining) {
+    return 'حتى $time · متبقٍ $remaining';
+  }
+
+  @override
+  String liveLocationDistance(String distance) {
+    return 'على بُعد $distance';
+  }
 
   @override
   String liveLocationLastUpdate(String time) {
@@ -603,9 +689,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get contactUsFaq =>
       'هَلْ قَرَأْتَ الأَسْئِلَةَ الأَكْثَرَ تَكْرَاراً حَتَّى الآنَ؟';
-
-  @override
-  String get contactUsEmojis => 'مَا شُعُورُكَ؟ (اِخْتِيَارِيٌّ)';
 
   @override
   String get contactUsSelectOption => 'يُرْجَى تَحْدِيدُ خِيَارٍ';
@@ -886,14 +969,60 @@ class AppLocalizationsAr extends AppLocalizations {
   String get toggleFlashLight => 'تَشْغِيلُ مَصْبَاحِ الوَمْضِ وَإِيقَافُهُ';
 
   @override
-  String userFound(Object username) {
-    return 'تَمَّ العُثُورُ عَلَى $username';
-  }
-
-  @override
   String userFoundBody(String username) {
     return 'هَلْ تُرِيدُ الاِتِّصَالَ بِـ$username؟';
   }
+
+  @override
+  String addContactSheetBody(String username) {
+    return 'أرسل طلب صداقة إلى $username. بمجرد قبوله، يمكنكما الدردشة ومشاركة الصور بتشفير تام بين الطرفين.';
+  }
+
+  @override
+  String get addContactSendRequest => 'إرسال الطلب';
+
+  @override
+  String get searchUsernameIsSelf => 'هذا هو اسم المستخدم الخاص بك';
+
+  @override
+  String searchUsernameAlreadyFriend(String username) {
+    return '$username صديقك بالفعل';
+  }
+
+  @override
+  String searchUsernameAlreadyRequested(String username) {
+    return 'لقد أرسلت طلبًا إلى $username بالفعل';
+  }
+
+  @override
+  String searchUsernameRequestedYou(String username) {
+    return 'أرسل $username طلبًا إليك بالفعل. يمكنك قبوله أدناه.';
+  }
+
+  @override
+  String get addFriendActionShare => 'مشاركة الملف';
+
+  @override
+  String get addFriendActionMyQr => 'رمز QR الخاص بي';
+
+  @override
+  String get addFriendActionScan => 'مسح رمز QR';
+
+  @override
+  String get addFriendEmptyTitle => 'ابحث عن أصدقائك';
+
+  @override
+  String get addFriendEmptyBody =>
+      'ابحث عن اسم مستخدم أو امسح رمز QR أو شارك ملفك الشخصي. ستظهر الطلبات والاقتراحات هنا.';
+
+  @override
+  String get openRequestsIncomingSubtitle => 'يريد إضافتك كصديق';
+
+  @override
+  String get contactActionDecline => 'رفض';
+
+  @override
+  String get friendSuggestionsHide => 'إخفاء الاقتراح';
 
   @override
   String get errorInternalError =>
@@ -1004,9 +1133,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get memoriesEmpty =>
       'بِمُجَرَّدِ حَفْظِكَ لِلصُّوَرِ أَوْ مَقَاطِعِ المَرْئِيَّاتِ سَتَجِدُهَا هُنَا فِي ذِكْرَيَاتِكَ.';
-
-  @override
-  String get deleteTitle => 'هَلْ أَنْتَ مُتَأَكِّدٌ؟';
 
   @override
   String get deleteOkBtnForAll => 'حَذْفٌ لِلْجَمِيعِ';
@@ -1351,6 +1477,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get selectMembers => 'اختر الأعضاء';
 
   @override
+  String get selectAllContacts => 'تحديد الكل';
+
+  @override
+  String get deselectAllContacts => 'إلغاء تحديد الكل';
+
+  @override
   String get selectGroupName => 'اختر اسم المجموعة';
 
   @override
@@ -1588,6 +1720,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String notificationResponseTo(Object inGroup, Object name) {
+    return 'رد على $name$inGroup.';
+  }
+
+  @override
   String get notificationCategoryMessageTitle => 'الرسائل';
 
   @override
@@ -1596,6 +1733,9 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get groupContextMenuDeleteGroup =>
       'سيؤدي هذا إلى حذف جميع الرسائل في هذه المحادثة نهائيًا.';
+
+  @override
+  String get deleteChatHistoryTitle => 'حذف سجل الرسائل؟';
 
   @override
   String get groupYouAreNowLongerAMember => 'لم تعد عضوًا في هذه المجموعة.';
@@ -2502,6 +2642,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get subscriptionManage => 'إدارة الاشتراك';
+
+  @override
+  String get subscriptionPlanUnavailable =>
+      'هذه الخطة غير متاحة حاليًا في بلد متجر التطبيقات أو متجر Play الخاص بك.';
 
   @override
   String get dragToZoom => 'اسحب للتكبير';
@@ -3538,6 +3682,23 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get storyStatusUploading => 'جارٍ الرفع';
+
+  @override
+  String get storyStatusUploadLimit => 'تم بلوغ حد الرفع';
+
+  @override
+  String get storyStatusFileLimit => 'الملف كبير جدًا';
+
+  @override
+  String get storyStatusSent => 'أُرسلت، لم تُستلم بعد';
+
+  @override
+  String storyStatusReceived(int received, int count) {
+    return 'استلمها $received من $count';
+  }
+
+  @override
   String get sticker => 'ملصق';
 
   @override
@@ -3772,6 +3933,22 @@ class AppLocalizationsAr extends AppLocalizations {
   String get storeReviewPromptHide => 'عدم الإظهار مرة أخرى';
 
   @override
+  String get memoriesBackupReminderTitle => 'احمِ ذكرياتك';
+
+  @override
+  String get memoriesBackupReminderDesc =>
+      'تتضمن خطتك النسخ الاحتياطي للذكريات. فعّله لتبقى ذكرياتك آمنة حتى إذا فقدت هاتفك. كل ذلك بتشفير تام بين الطرفين.';
+
+  @override
+  String get memoriesBackupReminderEnable => 'تفعيل النسخ الاحتياطي';
+
+  @override
+  String get memoriesBackupReminderSeePlans => 'عرض الخطط';
+
+  @override
+  String get memoriesBackupReminderHide => 'عدم الإظهار مرة أخرى';
+
+  @override
   String get settingsProfileSubtitle => 'تعديل الملف الشخصي · رمز QR';
 
   @override
@@ -3882,6 +4059,82 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsOnVacationSubtitle => 'جمّد شعلاتك أثناء غيابك';
+
+  @override
+  String get settingsImportFlamesTitle => 'استيراد شعلاتك';
+
+  @override
+  String get settingsImportFlamesSubtitle => 'استورد عدّاد شعلاتك من Snapchat';
+
+  @override
+  String importFlamesExplanation(int days) {
+    return 'هل تنتقل من Snapchat؟ احتفظ بسلسلتك. يمكنك تعيينها مرة واحدة لكل صديق، خلال $days يومًا من إضافته على twonly. سيرى صديقك الرقم نفسه.';
+  }
+
+  @override
+  String get importFlamesEmpty => 'ليس لديك أصدقاء على twonly بعد.';
+
+  @override
+  String get importFlamesSectionAvailable => 'جاهز للاستيراد';
+
+  @override
+  String get importFlamesSectionUnavailable => 'لم يعد ممكنًا';
+
+  @override
+  String importFlamesDaysLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'متاح لـ $count يوم آخر',
+      many: 'متاح لـ $count يومًا آخر',
+      few: 'متاح لـ $count أيام أخرى',
+      two: 'متاح ليومين آخرين',
+      one: 'متاح ليوم واحد آخر',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importFlamesAlreadyImported => 'تم الاستيراد مسبقًا';
+
+  @override
+  String importFlamesTooOld(int days) {
+    return 'أُضيف قبل أكثر من $days يومًا';
+  }
+
+  @override
+  String importFlamesDialogTitle(String name) {
+    return 'الشعلات مع $name';
+  }
+
+  @override
+  String importFlamesDialogBody(String name) {
+    return 'أدخل سلسلتك الحالية على Snapchat مع $name. يمكنك فعل ذلك مرة واحدة فقط، وسيرى $name الرقم نفسه.';
+  }
+
+  @override
+  String get importFlamesFieldLabel => 'السلسلة بالأيام';
+
+  @override
+  String importFlamesInvalid(int max) {
+    return 'أدخل رقمًا من 1 إلى $max.';
+  }
+
+  @override
+  String get importFlamesConfirm => 'استيراد';
+
+  @override
+  String importFlamesSuccess(String name, int count) {
+    return 'سلسلتك مع $name الآن $count يومًا.';
+  }
+
+  @override
+  String get importFlamesRefused =>
+      'تعذّر استيراد هذه السلسلة. يجب أن تكون أكبر من سلسلتك الحالية على twonly.';
+
+  @override
+  String get importFlamesFailed =>
+      'تعذّر استيراد الشعلات. يُرجى المحاولة مرة أخرى.';
 
   @override
   String onVacationActiveUntil(Object date) {

@@ -140,15 +140,34 @@ class PurchasesProvider with ChangeNotifier, DiagnosticableTreeMixin {
     }
   }
 
-  Future<void> _loadProductsAndRestore() async {
+  /// Queries the store again for products that were missing, for example
+  /// because a product was not offered in the user's storefront or the first
+  /// request failed. Unlike [loadPurchases] this does not restore purchases.
+  Future<void> reloadProducts() async {
+    if (_disposed || _loadingPurchases != null) return;
+    storeState = StoreState.loading;
+    notifyListeners();
+    try {
+      await _queryProducts();
+    } catch (e) {
+      Log.error(e);
+      if (!_disposed) {
+        storeState = StoreState.notAvailable;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Returns true when the store is available and the products were queried.
+  Future<bool> _queryProducts() async {
     final available = await iapConnection.isAvailable();
-    if (_disposed) return;
+    if (_disposed) return false;
     Log.info('PurchasesProvider: IAP available: $available');
     if (!available) {
       storeState = StoreState.notAvailable;
       Log.warn('Store is not available');
       notifyListeners();
-      return;
+      return false;
     }
     const ids = <String>{
       SubscriptionKeys.proMonthly,
@@ -156,7 +175,7 @@ class PurchasesProvider with ChangeNotifier, DiagnosticableTreeMixin {
       SubscriptionKeys.familyYearly,
     };
     final response = await iapConnection.queryProductDetails(ids);
-    if (_disposed) return;
+    if (_disposed) return false;
     if (response.notFoundIDs.isNotEmpty) {
       Log.warn(response.notFoundIDs);
     }
@@ -166,6 +185,11 @@ class PurchasesProvider with ChangeNotifier, DiagnosticableTreeMixin {
     }
     storeState = StoreState.available;
     notifyListeners();
+    return true;
+  }
+
+  Future<void> _loadProductsAndRestore() async {
+    if (!await _queryProducts() || _disposed) return;
 
     try {
       await iapConnection.restorePurchases();

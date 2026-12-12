@@ -9,6 +9,7 @@ import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/globals.dart';
 import 'package:twonly/src/localization/generated/app_localizations.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
+import 'package:twonly/src/model/own_story_status.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/visual/components/story_preview.comp.dart';
@@ -224,6 +225,101 @@ void main() {
     );
     expect(find.text('Story map'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('story-map-bubble')));
+    expect(opened, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the own story bubble spins while an item uploads', (
+    tester,
+  ) async {
+    final now = clock.now();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: StoryBubbleStrip(
+            items: const [],
+            ownStory: OwnStoryItem(
+              mediaFile: media,
+              postedAt: now,
+              recipientCount: 1,
+              viewerCount: 0,
+            ),
+            ownStoryStatus: const OwnStoryStatus(
+              phase: OwnStoryPhase.uploading,
+            ),
+            onTap: (_) {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Uploading'), findsOneWidget);
+    expect(find.text('My story'), findsNothing);
+    final ring = tester.widget<CircularProgressIndicator>(
+      find.descendant(
+        of: find.byKey(const ValueKey('own-story-bubble')),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+    );
+    expect(ring.value, isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the own story follows the map and is drawn as seen', (
+    tester,
+  ) async {
+    final now = clock.now();
+    var opened = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: StoryBubbleStrip(
+            items: [
+              StoryBubbleItem(
+                story: story(
+                  senderId: 1,
+                  messageId: 'contact',
+                  postedAt: now.subtract(const Duration(hours: 1)),
+                ),
+                label: 'Alice',
+              ),
+            ],
+            ownStory: OwnStoryItem(
+              mediaFile: media,
+              postedAt: now.subtract(const Duration(hours: 2)),
+              recipientCount: 1,
+              viewerCount: 0,
+            ),
+            onOwnStoryTap: () => opened = true,
+            onTap: (_) {},
+            onMapTap: () {},
+          ),
+        ),
+      ),
+    );
+    final own = find.byKey(const ValueKey('own-story-bubble'));
+    expect(find.text('My story'), findsOneWidget);
+    // The map first, then the own story, then the contacts.
+    final x = [
+      tester.getTopLeft(find.byKey(const ValueKey('story-map-bubble'))).dx,
+      tester.getTopLeft(own).dx,
+      tester.getTopLeft(find.byKey(const ValueKey(1))).dx,
+    ];
+    expect(x, [...x]..sort());
+    expect(
+      tester
+          .widget<StoryPreview>(
+            find.descendant(of: own, matching: find.byType(StoryPreview)),
+          )
+          .faded,
+      isTrue,
+    );
+    await tester.tap(own);
     expect(opened, isTrue);
     await tester.pumpWidget(const SizedBox());
   });

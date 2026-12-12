@@ -69,6 +69,10 @@ void main() {
       await tester.pumpAndSettle();
       final generate = find.text('Generate 40 Mock Contacts');
       await tester.scrollUntilVisible(generate, 300);
+      // scrollUntilVisible can stop with the tile's center still below the
+      // screen edge.
+      await tester.ensureVisible(generate);
+      await tester.pumpAndSettle();
 
       Future<void> generateContacts() async {
         await tester.tap(generate);

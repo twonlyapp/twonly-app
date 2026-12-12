@@ -370,6 +370,14 @@ const LiveLocationData$json = {
       '10': 'fixTimestampMs',
       '17': true
     },
+    {
+      '1': 'history',
+      '3': 10,
+      '4': 3,
+      '5': 11,
+      '6': '.LiveLocationPoint',
+      '10': 'history'
+    },
   ],
   '8': [
     {'1': '_latitude'},
@@ -386,8 +394,25 @@ final $typed_data.Uint8List liveLocationDataDescriptor = $convert.base64Decode(
     'c0F0TXMSIgoNdXBkYXRlZF9hdF9tcxgEIAEoA1ILdXBkYXRlZEF0TXMSHwoIbGF0aXR1ZGUYBS'
     'ABKAFIAFIIbGF0aXR1ZGWIAQESIQoJbG9uZ2l0dWRlGAYgASgBSAFSCWxvbmdpdHVkZYgBARIf'
     'CghhY2N1cmFjeRgHIAEoAUgCUghhY2N1cmFjeYgBARIYCgdzdG9wcGVkGAggASgIUgdzdG9wcG'
-    'VkEi0KEGZpeF90aW1lc3RhbXBfbXMYCSABKANIA1IOZml4VGltZXN0YW1wTXOIAQFCCwoJX2xh'
-    'dGl0dWRlQgwKCl9sb25naXR1ZGVCCwoJX2FjY3VyYWN5QhMKEV9maXhfdGltZXN0YW1wX21z');
+    'VkEi0KEGZpeF90aW1lc3RhbXBfbXMYCSABKANIA1IOZml4VGltZXN0YW1wTXOIAQESLAoHaGlz'
+    'dG9yeRgKIAMoCzISLkxpdmVMb2NhdGlvblBvaW50UgdoaXN0b3J5QgsKCV9sYXRpdHVkZUIMCg'
+    'pfbG9uZ2l0dWRlQgsKCV9hY2N1cmFjeUITChFfZml4X3RpbWVzdGFtcF9tcw==');
+
+@$core.Deprecated('Use liveLocationPointDescriptor instead')
+const LiveLocationPoint$json = {
+  '1': 'LiveLocationPoint',
+  '2': [
+    {'1': 'latitude', '3': 1, '4': 1, '5': 1, '10': 'latitude'},
+    {'1': 'longitude', '3': 2, '4': 1, '5': 1, '10': 'longitude'},
+    {'1': 'fix_timestamp_ms', '3': 3, '4': 1, '5': 3, '10': 'fixTimestampMs'},
+  ],
+};
+
+/// Descriptor for `LiveLocationPoint`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List liveLocationPointDescriptor = $convert.base64Decode(
+    'ChFMaXZlTG9jYXRpb25Qb2ludBIaCghsYXRpdHVkZRgBIAEoAVIIbGF0aXR1ZGUSHAoJbG9uZ2'
+    'l0dWRlGAIgASgBUglsb25naXR1ZGUSKAoQZml4X3RpbWVzdGFtcF9tcxgDIAEoA1IOZml4VGlt'
+    'ZXN0YW1wTXM=');
 
 @$core.Deprecated('Use stickerDataDescriptor instead')
 const StickerData$json = {

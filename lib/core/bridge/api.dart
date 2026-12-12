@@ -366,6 +366,11 @@ class RustApi {
     profileCounter: profileCounter,
   );
 
+  /// True when no local account data exists, so registration can start in
+  /// this process without erasing data and restarting the app.
+  static Future<bool> canRegisterInPlace() =>
+      RustLib.instance.api.crateBridgeApiRustApiCanRegisterInPlace();
+
   static Future<void> changeUsername({required String username}) => RustLib
       .instance
       .api
@@ -484,6 +489,18 @@ class RustApi {
   /// the edit as PNG at sticker size.
   static Future<StickerOutput> encodeEditedSticker({required List<int> png}) =>
       RustLib.instance.api.crateBridgeApiRustApiEncodeEditedSticker(png: png);
+
+  /// Encodes editor pixels (straight RGBA, as Flutter's `rawStraightRgba`
+  /// returns them) as a lossless PNG, much faster than Flutter's encoder.
+  static Future<Uint8List> encodeRgbaPng({
+    required List<int> rgba,
+    required int width,
+    required int height,
+  }) => RustLib.instance.api.crateBridgeApiRustApiEncodeRgbaPng(
+    rgba: rgba,
+    width: width,
+    height: height,
+  );
 
   /// Path to a contact's avatar PNG, rendered from the stored SVG if it is
   /// missing. Returns `None` when the contact has no avatar at all.
@@ -641,6 +658,14 @@ class RustApi {
     verificationData: verificationData,
   );
 
+  /// The bars of a voice message's waveform, 0 to 255 each. Extracted on
+  /// first use and kept next to the audio file; `None` while the audio file
+  /// is not downloaded yet.
+  static Future<Uint8List?> loadAudioWaveform({required String mediaId}) =>
+      RustLib.instance.api.crateBridgeApiRustApiLoadAudioWaveform(
+        mediaId: mediaId,
+      );
+
   static Future<FrbPlanBalance> loadPlanBalance() =>
       RustLib.instance.api.crateBridgeApiRustApiLoadPlanBalance();
 
@@ -667,9 +692,10 @@ class RustApi {
     kind: kind,
   );
 
-  /// The number of pending notification events. iOS cannot derive its app
-  /// icon badge from the delivered alerts, so the running app pushes this
-  /// into `UNUserNotificationCenter` whenever the outbox changes.
+  /// The iOS app icon badge: unread chats as the chat list shows them, not
+  /// counting pending contact requests. iOS cannot derive a badge on its own, so the
+  /// running app pushes this into `UNUserNotificationCenter` whenever the
+  /// chat list's data changes.
   static Future<PlatformInt64> notificationBadgeCount() =>
       RustLib.instance.api.crateBridgeApiRustApiNotificationBadgeCount();
 
@@ -685,6 +711,12 @@ class RustApi {
       .instance
       .api
       .crateBridgeApiRustApiPerformPasswordlessRecoveryHeartbeat();
+
+  /// The capture dates in a photo's EXIF data, as EXIF's "YYYY:MM:DD
+  /// HH:MM:SS" wall-clock text. Empty when the file has none or cannot be
+  /// read.
+  static Future<List<String>> photoCaptureDates({required String path}) =>
+      RustLib.instance.api.crateBridgeApiRustApiPhotoCaptureDates(path: path);
 
   /// Transcodes a captured video while the user is still editing it, so the
   /// send itself only has to encrypt and hand over.
@@ -800,6 +832,8 @@ class RustApi {
         username: username,
       );
 
+  /// For media marked `ready` whose file the viewer could not find. Sends
+  /// nothing while a request is already pending.
   static Future<void> requestMediaReupload({required String mediaId}) => RustLib
       .instance
       .api

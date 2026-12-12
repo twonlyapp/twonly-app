@@ -88,6 +88,15 @@ message LiveLocationData {
     optional double accuracy = 7;
     bool stopped = 8;
     optional int64 fix_timestamp_ms = 9;
+    // Earlier points, oldest first, so receivers can show the direction of
+    // travel. Older clients ignore this field.
+    repeated LiveLocationPoint history = 10;
+}
+
+message LiveLocationPoint {
+    double latitude = 1;
+    double longitude = 2;
+    int64 fix_timestamp_ms = 3;
 }
 
 // A small, self-contained sticker. Keeping the bytes beside the text message

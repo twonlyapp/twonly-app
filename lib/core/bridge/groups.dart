@@ -35,6 +35,24 @@ Future<bool> canRestoreFlames({required String groupId}) =>
 Future<bool> restoreFlames({required String groupId}) =>
     RustLib.instance.api.crateBridgeGroupsRestoreFlames(groupId: groupId);
 
+/// Every direct chat for "Import your flames", newest contact first.
+Future<List<FlameImportCandidate>> flameImportCandidates() =>
+    RustLib.instance.api.crateBridgeGroupsFlameImportCandidates();
+
+/// The largest streak "Import your flames" accepts.
+PlatformInt64 maxFlameImportDays() =>
+    RustLib.instance.api.crateBridgeGroupsMaxFlameImportDays();
+
+/// Sets a new chat's streak to the one it had in another app, once, and
+/// forces it onto the peer. Returns `false` when the chat cannot import.
+Future<bool> importFlames({
+  required String groupId,
+  required PlatformInt64 days,
+}) => RustLib.instance.api.crateBridgeGroupsImportFlames(
+  groupId: groupId,
+  days: days,
+);
+
 VacationOptions vacationOptions() =>
     RustLib.instance.api.crateBridgeGroupsVacationOptions();
 

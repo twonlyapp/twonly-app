@@ -62,3 +62,6 @@ fastlane/repo/status/running.json
 ios/build/
 offline/
 docs/
+# Local fastlane environment (credentials)
+fastlane/.env
+fastlane/.env.*

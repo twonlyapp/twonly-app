@@ -174,17 +174,44 @@ final class DirectMediaTransfer: NSObject, URLSessionTaskDelegate, URLSessionDel
     task: URLSessionTask,
     didFinishCollecting metrics: URLSessionTaskMetrics
   ) {
-    let transferSeconds = metrics.transactionMetrics.reduce(0.0) { total, transaction in
-      guard let start = transaction.requestStartDate, let end = transaction.responseEndDate else {
-        return total
-      }
-      return total + end.timeIntervalSince(start)
+    // Phases come from the last transaction, the one that produced the
+    // response; earlier ones are redirects or retried connection attempts.
+    // `queued` is the wait from task creation until the first fetch started,
+    // which includes nsurlsessiond scheduling and any retry delay.
+    func milliseconds(_ start: Date?, _ end: Date?) -> Int64 {
+      guard let start, let end else { return -1 }
+      return Int64((end.timeIntervalSince(start) * 1000).rounded())
     }
-    NSLog(
-      "twonly: direct-media timing %@ total %.3fs HTTP %.3fs sent %lld bytes",
-      task.taskDescription ?? "unknown", metrics.taskInterval.duration,
-      transferSeconds, task.countOfBytesSent
-    )
+    let last = metrics.transactionMetrics.last
+    let status = Int32((task.response as? HTTPURLResponse)?.statusCode ?? 0)
+    // Domain and code, not the localized description, so logs from every
+    // locale read the same.
+    let error = (task.error as NSError?).map { "\($0.domain) \($0.code)" }
+    let total = Int64((metrics.taskInterval.duration * 1000).rounded())
+
+    withOptionalCString(task.taskDescription) { description in
+      withOptionalCString(error) { error in
+        withOptionalCString(last?.networkProtocolName) { networkProtocol in
+          twonly_direct_media_transfer_timing(
+            description,
+            status,
+            error,
+            networkProtocol,
+            total,
+            milliseconds(metrics.taskInterval.start, metrics.transactionMetrics.first?.fetchStartDate),
+            milliseconds(last?.connectStartDate, last?.connectEndDate),
+            milliseconds(last?.secureConnectionStartDate, last?.secureConnectionEndDate),
+            milliseconds(last?.requestStartDate, last?.requestEndDate),
+            milliseconds(last?.requestEndDate, last?.responseStartDate),
+            milliseconds(last?.responseStartDate, last?.responseEndDate),
+            Int32(metrics.transactionMetrics.count),
+            last?.isReusedConnection ?? false,
+            last?.isCellular ?? false,
+            task.countOfBytesSent
+          )
+        }
+      }
+    }
   }
 
   func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
@@ -198,6 +225,13 @@ final class DirectMediaTransfer: NSObject, URLSessionTaskDelegate, URLSessionDel
       completion?()
     }
   }
+}
+
+private func withOptionalCString<Result>(
+  _ value: String?, _ body: (UnsafePointer<CChar>?) -> Result
+) -> Result {
+  guard let value else { return body(nil) }
+  return value.withCString { body($0) }
 }
 
 /// C ABI called directly by Rust. Flutter and Dart never participate in

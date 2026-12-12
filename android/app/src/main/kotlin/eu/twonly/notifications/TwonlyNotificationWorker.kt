@@ -60,6 +60,7 @@ class TwonlyNotificationWorker(
     }
 
     override fun doWork(): Result {
+        val started = android.os.SystemClock.elapsedRealtime()
         NativeErrorReporting.breadcrumb(applicationContext, "notification_processing_started")
         val run = NativeNotificationBridge.createRun(RUN_BUDGET_MS)
         if (run == 0L) return Result.retry()
@@ -85,6 +86,13 @@ class TwonlyNotificationWorker(
                 if (runAttemptCount >= MAX_RETRIES) {
                     NativeErrorReporting.rustFailure(
                         applicationContext, "notification_processing", response.error,
+                        mapOf(
+                            "elapsed_ms" to (android.os.SystemClock.elapsedRealtime() - started),
+                            "attempt" to runAttemptCount,
+                            "stopped" to isStopped,
+                            "batch_present" to (batch != null),
+                            "response_ok" to response.ok,
+                        ),
                     )
                 }
                 // Rust could not reach the mailbox. Retry rather than guessing

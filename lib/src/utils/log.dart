@@ -62,6 +62,23 @@ class Log {
     }
   }
 
+  /// Opens app.log through Rust right after the bridge is loaded, before the
+  /// Rust context exists. Startup records then reach the file even if Rust
+  /// initialization never returns. On failure they stay buffered until
+  /// [enableRustSink] runs after initialization.
+  static void openRustSinkEarly(String dataDir) {
+    try {
+      rust_logging.openLogFile(dataDir: dataDir);
+    } catch (error) {
+      if (!kReleaseMode) {
+        // ignore: avoid_print
+        print('Could not open app.log before Rust initialization: $error');
+      }
+      return;
+    }
+    enableRustSink();
+  }
+
   static void _buffer(LogRecord record, bool inBackground) {
     if (_bufferedRecords.length == _maxBufferedRecords) {
       _bufferedRecords.removeAt(0);
@@ -112,16 +129,48 @@ class Log {
       // Do not log data which would be inserted into the DB.
       final paramIndex = msg.indexOf('parameters: ');
       if (paramIndex != -1) {
-        return msg.substring(0, paramIndex);
+        msg = msg.substring(0, paramIndex);
       }
     }
-    return msg;
+    return _redactUrls(msg);
   }
 
+  static final _url = RegExp(r'\b[a-z][a-z0-9+.-]*://[^\s)"<>]+');
+  static final _secretSegment = RegExp(
+    r'^(?:[0-9a-fA-F]{32,}|[A-Za-z0-9_\-]{40,})$',
+  );
+
+  /// Errors from `package:http` and others print the URL they failed on.
+  /// Some URLs carry a capability: a backup ID or token in the path, or the
+  /// signature of a presigned upload in the query. Keep the host and the
+  /// shape of the path for diagnosis, and drop everything that can be a
+  /// secret.
+  static String _redactUrls(String msg) {
+    if (!msg.contains('://')) return msg;
+    return msg.replaceAllMapped(_url, (match) {
+      final url = match[0]!;
+      final scheme = url.indexOf('://') + 3;
+      final cut = url.indexOf(RegExp('[?#]'), scheme);
+      final base = cut == -1 ? url : url.substring(0, cut);
+      final pathStart = base.indexOf('/', scheme);
+      if (pathStart == -1) return cut == -1 ? base : '$base?<redacted>';
+      final path = base
+          .substring(pathStart)
+          .split('/')
+          .map((part) => _secretSegment.hasMatch(part) ? '<redacted>' : part)
+          .join('/');
+      final redacted = '${base.substring(0, pathStart)}$path';
+      return cut == -1 ? redacted : '$redacted?<redacted>';
+    });
+  }
+
+  /// [diagnostics] carries fixed operation states, flags and counts. Keep user
+  /// content, identifiers, paths and URLs out of this structured context.
   static void error(
     Object? messageInput, {
     Object? error,
     StackTrace? stackTrace,
+    Map<String, Object?>? diagnostics,
     bool onlyIfSentryEnabled = false,
   }) {
     if (!AppState.allowErrorTrackingViaSentry && onlyIfSentryEnabled) {
@@ -147,10 +196,17 @@ class Log {
       Sentry.captureException(
         exception,
         stackTrace: stackTrace ?? StackTrace.current,
-        withScope: (scope) => scope.setContexts('log', {'message': message}),
+        withScope: (scope) {
+          scope.setContexts('log', {'message': message});
+          if (diagnostics != null) scope.setContexts('operation', diagnostics);
+        },
       );
     }
-    Logger(_getCallerSourceCodeFilename()).shout(message, error, stackTrace);
+    Logger(_getCallerSourceCodeFilename()).shout(
+      diagnostics == null ? message : '$message diagnostics=$diagnostics',
+      error,
+      stackTrace,
+    );
   }
 
   static void warn(
@@ -160,6 +216,24 @@ class Log {
   ]) {
     final message = filterLogMessage('$messageInput');
     Logger(_getCallerSourceCodeFilename()).warning(message, error, stackTrace);
+  }
+
+  /// Records a small state transition locally and in consented crash reports.
+  /// Use the same state-only values as [error]'s diagnostics.
+  static void breadcrumb(
+    String message, {
+    required String category,
+    Map<String, Object?>? data,
+  }) {
+    // Log directly, not through info(): the caller lookup reads a fixed stack
+    // depth and would otherwise attribute every breadcrumb to this file.
+    Logger(
+      _getCallerSourceCodeFilename(),
+    ).fine(filterLogMessage(data == null ? message : '$message $data'));
+    if (!AppState.allowErrorTrackingViaSentry) return;
+    Sentry.addBreadcrumb(
+      Breadcrumb(message: message, category: category, data: data),
+    );
   }
 
   static void info(

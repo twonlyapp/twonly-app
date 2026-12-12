@@ -11,11 +11,15 @@ class StoryStripItem {
     required this.mediaFile,
     required this.postedAt,
     required this.viewerCount,
+    this.badge,
   });
 
   final MediaFile mediaFile;
   final DateTime postedAt;
   final int viewerCount;
+
+  /// Shown along the bottom edge of the preview, as wide as the preview.
+  final Widget? badge;
 }
 
 /// The user's story as a row of previews, newest first, each with how long
@@ -64,10 +68,21 @@ class StoryStrip extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    StoryPreview(
-                      mediaFile: item.mediaFile,
-                      width: 72,
-                      height: 110,
+                    Stack(
+                      children: [
+                        StoryPreview(
+                          mediaFile: item.mediaFile,
+                          width: 72,
+                          height: 110,
+                        ),
+                        if (item.badge case final badge?)
+                          Positioned(
+                            left: 4,
+                            right: 4,
+                            bottom: 4,
+                            child: badge,
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 6),
                     SizedBox(

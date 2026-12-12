@@ -98,7 +98,17 @@ async fn purge_expired_data(ctx: &Arc<Context>) -> Result<()> {
     )
     .await?;
 
+    let expired_games = crate::services::webxdc::WebxdcService::expire_unplayed(
+        &mut transaction,
+        now.timestamp(),
+    )
+    .await?;
+
     transaction.commit().await?;
+
+    if expired_games > 0 {
+        tracing::info!(count = expired_games, "deleted unplayed webxdc games");
+    }
 
     if undelivered > 0 {
         tracing::info!(
@@ -238,7 +248,9 @@ pub(crate) async fn run(ctx: Arc<Context>, job: Job) -> Result<RunOutcome> {
             tracing::warn!(%error, "could not replay the API outbox");
         }
 
-        if let Err(error) = DirectMediaUploadService::new(&ctx).preload_slots().await {
+        // Only when the cache runs low: the foreground connection reconciles
+        // the slot list with the server, a background wake-up only refills.
+        if let Err(error) = DirectMediaUploadService::new(&ctx).top_up_slots().await {
             tracing::warn!(%error, "could not preload direct-media upload slots");
         }
 

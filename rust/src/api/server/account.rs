@@ -13,10 +13,30 @@ use crate::context::Context;
 use crate::error::{Result, TwonlyError};
 use std::sync::Arc;
 
+mod registration;
+
 impl Server {
+    /// Whether `register` would accept this process as it is, so the app can
+    /// skip erasing local data and restarting. Any error counts as not clean.
+    pub async fn can_register_in_place(ctx: &Arc<Context>) -> bool {
+        let _registration = ctx.registration.lock().await;
+
+        match registration::ensure_clean(ctx).await {
+            Ok(()) => true,
+            Err(error) => {
+                tracing::info!("Registration needs a reset first: {error}");
+                false
+            }
+        }
+    }
+
     pub async fn register(
         ctx: &Arc<Context>, username: String, proof_of_work: i64, lang_code: String, is_ios: bool,
     ) -> Result<ServerResult<i64>> {
+        let _registration = ctx.registration.lock().await;
+
+        registration::ensure_clean(ctx).await?;
+
         let mut key_manager = ctx.key_manager.lock().await;
 
         if key_manager.signal_identity.is_none() {

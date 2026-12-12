@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
-import 'package:hashlib/random.dart';
 import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/src/model/message_enums.dart';
 import 'package:twonly/src/utils/database_values.dart';
+import 'package:twonly/src/utils/uuid.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/game_chat_messages.dart';
 
 /// Outgoing rows displayed while Rust is still persisting them.

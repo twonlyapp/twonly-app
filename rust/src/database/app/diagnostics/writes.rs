@@ -1,4 +1,5 @@
-use super::table::MockGalleryItem;
+use super::table::{MockGalleryItem, MockMediaMessage};
+use crate::database::app::groups::native::Group;
 use crate::database::app::AppDatabase;
 use crate::error::{Result, TwonlyError};
 use rand::Rng;
@@ -131,6 +132,147 @@ pub async fn seed_messages(
     .await?;
 
     Ok(count)
+}
+
+/// The contact the mock media comes from. Mock media lives in a chat of its
+/// own, so opening it sends receipts to this made-up contact instead of a
+/// real one.
+const MOCK_MEDIA_SENDER: &str = "mock_media_sender";
+
+/// Media as if received from the mock media contact and downloaded: unopened
+/// snaps, media saved in the chat, and story items. Creates that contact and
+/// its direct chat the first time. Returns the chat's group id.
+///
+/// The server does not know the contact, so the first thing sent to it, such
+/// as the receipt for an opened snap, marks it as a deleted account, which
+/// hides its stories. Every new batch lifts that mark again.
+pub async fn seed_media_messages(
+    tx: &mut Transaction<'_, Sqlite>, local_user_id: i64, items: Vec<MockMediaMessage>, now: i64,
+) -> Result<String> {
+    if items.is_empty() || items.len() > 100 {
+        return Err(TwonlyError::Generic("invalid mock media request".into()));
+    }
+
+    let existing: Option<i64> = sqlx::query_scalar!(
+        r#"SELECT user_id AS "value!" FROM contacts WHERE username = ?"#,
+        MOCK_MEDIA_SENDER,
+    )
+    .fetch_optional(&mut **tx)
+    .await?;
+
+    let sender = match existing {
+        Some(sender) => {
+            sqlx::query!("UPDATE contacts SET account_deleted = 0 WHERE user_id = ?", sender)
+                .execute(&mut **tx)
+                .await?;
+            sender
+        }
+        None => {
+            // Above every known id, so it collides with no contact and not
+            // with the user's own id either.
+            let highest: Option<i64> =
+                sqlx::query_scalar!(r#"SELECT MAX(user_id) AS "value?: i64" FROM contacts"#)
+                    .fetch_one(&mut **tx)
+                    .await?;
+
+            let sender = highest.unwrap_or(0).max(local_user_id).max(999_999_999) + 1;
+
+            sqlx::query!(
+                r#"
+                    INSERT INTO contacts(user_id, username, display_name, accepted,
+                        user_discovery_excluded)
+                    VALUES (?, ?, 'Mock Media', 1, 1)
+                "#,
+                sender,
+                MOCK_MEDIA_SENDER,
+            )
+            .execute(&mut **tx)
+            .await?;
+
+            sender
+        }
+    };
+
+    let group = Group::direct_chat_id(local_user_id, sender);
+
+    sqlx::query!(
+        r#"
+            INSERT INTO groups(group_id, group_name, is_direct_chat, is_group_admin, joined_group)
+            VALUES (?, 'Mock Media', 1, 1, 1)
+            ON CONFLICT(group_id) DO UPDATE SET joined_group = 1
+        "#,
+        group,
+    )
+    .execute(&mut **tx)
+    .await?;
+
+    sqlx::query!(
+        "INSERT OR IGNORE INTO group_members(group_id, contact_id) VALUES (?, ?)",
+        group,
+        sender,
+    )
+    .execute(&mut **tx)
+    .await?;
+
+    for item in items {
+        // The memories backup skips `mock_gen_*`, so mock media never uploads.
+        if !item.media_id.starts_with("mock_gen_") {
+            return Err(TwonlyError::Generic(
+                "mock media ids start with mock_gen_".into(),
+            ));
+        }
+
+        let opened_at = item.stored.then_some(item.created_at);
+
+        sqlx::query!(
+            r#"
+                INSERT INTO media_files(media_id, type, download_state, stored, has_thumbnail,
+                    created_at, created_at_month)
+                VALUES (?, 'image', 'ready', ?, ?, ?, ?)
+            "#,
+            item.media_id,
+            item.stored,
+            item.stored,
+            item.created_at,
+            item.month,
+        )
+        .execute(&mut **tx)
+        .await?;
+
+        sqlx::query!(
+            r#"
+                INSERT INTO messages(message_id, group_id, sender_id, type, media_id, is_story,
+                    media_stored, opened_at, ack_by_server, created_at)
+                VALUES (?, ?, ?, 'media', ?, ?, ?, ?, ?, ?)
+            "#,
+            item.message_id,
+            group,
+            sender,
+            item.media_id,
+            item.is_story,
+            item.stored,
+            opened_at,
+            item.created_at,
+            item.created_at,
+        )
+        .execute(&mut **tx)
+        .await?;
+    }
+
+    sqlx::query!(
+        r#"
+            UPDATE groups
+            SET archived = 0, deleted_content = 0, last_message_received = ?, last_message_exchange = ?
+            WHERE group_id = ?
+        "#,
+        now,
+        now,
+        group,
+    )
+    .execute(&mut **tx)
+    .await?;
+
+    Ok(group)
 }
 
 /// A consistent, unencrypted inspection copy preserving SQLite metadata.

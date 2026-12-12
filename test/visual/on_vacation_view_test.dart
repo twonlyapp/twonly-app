@@ -62,8 +62,11 @@ class _VacationApi implements RustLibApi {
       vacation = VacationWindow(
         from: now.millisecondsSinceEpoch ~/ 1000,
         until:
-            DateTime(now.year, now.month, now.day + days)
-                .millisecondsSinceEpoch ~/
+            DateTime(
+              now.year,
+              now.month,
+              now.day + days,
+            ).millisecondsSinceEpoch ~/
             1000,
         icon: icon,
       );
@@ -206,7 +209,10 @@ void main() {
     await tapText(tester, 'Go on vacation');
 
     expect(api.starts, [(8, '⛵')]);
-    expect(find.text('Enjoy your vacation! 3 chats are frozen.'), findsOneWidget);
+    expect(
+      find.text('Enjoy your vacation! 3 chats are frozen.'),
+      findsOneWidget,
+    );
     // The view switches to the running vacation.
     final lastDay = today().add(const Duration(days: 7));
     expect(find.text('On vacation until ${day(lastDay)}'), findsOneWidget);
@@ -367,7 +373,8 @@ void main() {
     final lastDay = today().add(const Duration(days: 2));
     api.vacation = VacationWindow(
       from: today().millisecondsSinceEpoch ~/ 1000,
-      until: lastDay.add(const Duration(days: 1)).millisecondsSinceEpoch ~/ 1000,
+      until:
+          lastDay.add(const Duration(days: 1)).millisecondsSinceEpoch ~/ 1000,
       icon: '✈️',
     );
     await open(tester);

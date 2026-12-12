@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/model/memory_item.model.dart';
 import 'package:twonly/src/services/memories/memories.service.dart';
 import 'package:twonly/src/services/stickers/sticker.service.dart';
 import 'package:twonly/src/utils/database_values.dart';
+import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
@@ -45,6 +47,9 @@ class MemoriesPickerView extends StatefulWidget {
 class _MemoriesPickerViewState extends State<MemoriesPickerView> {
   late final MemoriesService _memories = MemoriesService();
   String? _resolvingMediaId;
+  bool _pickingGallery = false;
+
+  bool get _busy => _pickingGallery || _resolvingMediaId != null;
 
   @override
   void dispose() {
@@ -53,17 +58,34 @@ class _MemoriesPickerViewState extends State<MemoriesPickerView> {
   }
 
   Future<void> _pickFromGallery() async {
-    if (_resolvingMediaId != null) return;
-    final picker = ImagePicker();
-    final media = widget.allowVideos
-        ? await picker.pickMedia()
-        : await picker.pickImage(source: ImageSource.gallery);
-    if (!mounted || media == null) return;
-    Navigator.pop(context, media.path);
+    if (_busy) return;
+    setState(() => _pickingGallery = true);
+    try {
+      final picker = ImagePicker();
+      final media = widget.allowVideos
+          ? await picker.pickMedia()
+          : await picker.pickImage(source: ImageSource.gallery);
+      if (!mounted || media == null) return;
+      Navigator.pop(context, media.path);
+    } on PlatformException catch (error, stackTrace) {
+      if (error.code == 'already_active') return;
+      Log.error(
+        'Could not pick gallery media',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.lang.memoriesLoadFailed)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pickingGallery = false);
+    }
   }
 
   Future<void> _selectMemory(MemoryItem item) async {
-    if (_resolvingMediaId != null) return;
+    if (_busy) return;
     final mediaId = item.mediaService.mediaFile.mediaId;
     setState(() => _resolvingMediaId = mediaId);
     try {
@@ -95,7 +117,7 @@ class _MemoriesPickerViewState extends State<MemoriesPickerView> {
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: MyButton(
         variant: MyButtonVariant.secondaryMiddle,
-        onPressed: _resolvingMediaId == null ? _pickFromGallery : null,
+        onPressed: _busy ? null : _pickFromGallery,
         child: Text(context.lang.stickerPickFromGallery),
       ),
       body: StreamBuilder<MemoriesState>(
@@ -151,6 +173,7 @@ class _MemoriesPickerViewState extends State<MemoriesPickerView> {
                       galleryItem: item,
                       index: index,
                       onTap: () => _selectMemory(item),
+                      precacheOnPress: false,
                     ),
                   );
                 },

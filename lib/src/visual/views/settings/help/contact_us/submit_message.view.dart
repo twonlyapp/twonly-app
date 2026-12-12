@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/services/feedback.service.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_card.element.dart';
+import 'package:twonly/src/visual/elements/my_input.element.dart';
 
 class SubmitMessage extends StatefulWidget {
   const SubmitMessage({required this.fullMessage, this.debugLog, super.key});
@@ -96,42 +99,49 @@ class _ContactUsState extends State<SubmitMessage> {
         appBar: AppBar(
           title: Text(context.lang.settingsHelpContactUs),
         ),
-        body: Padding(
-          padding: const EdgeInsets.all(16),
-          child: ListView(
-            children: [
-              Text(
-                context.lang.contactUsLastWarning,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _controller,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  hintText: context.lang.contactUsYourMessage,
-                  border: const OutlineInputBorder(),
-                ),
-                minLines: 5,
-                maxLines: 20,
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 40,
-                  horizontal: 40,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    MyButton(
-                      variant: MyButtonVariant.primaryDense,
-                      onPressed: isLoading ? null : _submitFeedback,
-                      child: Text(context.lang.submit),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            MyCard(
+              icon: FontAwesomeIcons.eye,
+              title: context.lang.contactUsLastWarning,
+            ),
+            const SizedBox(height: 20),
+            MyInput(
+              controller: _controller,
+              hintText: context.lang.contactUsYourMessage,
+              textCapitalization: TextCapitalization.sentences,
+              keyboardType: TextInputType.multiline,
+              minLines: 5,
+              maxLines: 20,
+              dense: true,
+            ),
+          ],
+        ),
+        bottomNavigationBar: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: MyButton(
+            onPressed: isLoading ? null : _submitFeedback,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(context.lang.submit),
+                const SizedBox(width: 10),
+                if (isLoading)
+                  SizedBox(
+                    height: 16,
+                    width: 16,
+                    child: CircularProgressIndicator.adaptive(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation(
+                        context.color.onSurface.withValues(alpha: 0.38),
+                      ),
                     ),
-                  ],
-                ),
-              ),
-            ],
+                  )
+                else
+                  const FaIcon(FontAwesomeIcons.paperPlane, size: 16),
+              ],
+            ),
           ),
         ),
       ),

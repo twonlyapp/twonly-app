@@ -205,16 +205,6 @@ class EditorSideToolbar extends StatelessWidget {
             color: context.appColor(AppColor.mediaForeground),
             onPressed: onCreateStickerFromImage,
           ),
-          const SizedBox(height: 8),
-          ActionButton(
-            Icons.crop_rotate_outlined,
-            tooltipText: 'Crop or rotate image',
-            color: context.appColor(AppColor.mediaForeground),
-            onPressed: () {
-              layerStack.toggleBackgroundEditing();
-              onChanged();
-            },
-          ),
         ],
         if (!sendToWidget) ...[
           const SizedBox(height: 8),

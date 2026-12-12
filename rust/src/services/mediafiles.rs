@@ -323,6 +323,8 @@ impl MediaFileService {
 
         let encrypted_path = self.encrypted_path(&media.media_id, &media.media_type);
 
+        let started = std::time::Instant::now();
+
         if !encrypted_path.exists() && !self.fetch_encrypted(&media, &encrypted_path).await? {
             return Ok(());
         }
@@ -351,11 +353,25 @@ impl MediaFileService {
             }
         }
 
+        tracing::info!(
+            media_id,
+            media_type = media.media_type,
+            elapsed_ms = started.elapsed().as_millis() as u64,
+            "media download finished"
+        );
+
         if let Err(error) = MediaUploadService::new(&self.ctx)
             .create_story_thumbnail(media_id)
             .await
         {
             tracing::warn!(media_id, %error, "could not create the story thumbnail");
+        }
+
+        if media.media_type == "audio" {
+            if let Err(error) = self.audio_waveform(media_id).await {
+                // The chat extracts it again when it shows the message.
+                tracing::warn!(media_id, %error, "could not extract the voice message waveform");
+            }
         }
 
         let is_widget = sqlx::query_scalar!(
@@ -518,23 +534,98 @@ impl MediaFileService {
         Ok(())
     }
 
-    pub async fn request_reupload(&self, media_id: &str) -> Result<()> {
-        let database = self.ctx.app_db.read().await.clone();
-
+    /// The received messages whose sender can still be asked for this media.
+    async fn reupload_targets(
+        pool: &sqlx::SqlitePool, media_id: &str,
+    ) -> Result<Vec<ReuploadTarget>> {
         // Widget media is marked opened the moment it arrives, since nobody
         // ever opens it in a chat. Asking only for what has not been opened
-        // would therefore never ask for it at all, and the state set below
-        // hides the message for good. A story replays after it was opened, so
-        // the same holds for it.
-        let targets = sqlx::query_as!(
+        // would therefore never ask for it at all, and the state set by a
+        // request hides the message for good. A story replays after it was
+        // opened, so the same holds for it.
+        Ok(sqlx::query_as!(
             ReuploadTarget,
             r#"SELECT message_id, sender_id AS "sender_id!: i64" FROM messages
                WHERE media_id = ? AND sender_id IS NOT NULL
                  AND (opened_at IS NULL OR is_widget_media = 1 OR is_story = 1)"#,
             media_id,
         )
-        .fetch_all(&database.pool)
+        .fetch_all(pool)
+        .await?)
+    }
+
+    /// Moves a `ready` media file whose plaintext is gone, as after a backup
+    /// restore, which brings back the rows but not the files, back to
+    /// `reuploadRequested`. Only that state lets the copy the sender sends
+    /// again replace the dead download token. Returns whether it did.
+    ///
+    /// A download writes the plaintext before it sets `ready` and does both
+    /// under the download lock, so under that lock a `ready` row without its
+    /// file has really lost it.
+    async fn mark_missing_plaintext(&self, media_id: &str) -> Result<bool> {
+        let lock = download_lock(media_id);
+
+        let _guard = lock.lock().await;
+
+        let database = self.ctx.app_db.read().await.clone();
+
+        let media_type = sqlx::query_scalar!(
+            "SELECT type FROM media_files WHERE media_id = ? AND download_state = 'ready'",
+            media_id,
+        )
+        .fetch_optional(&database.pool)
         .await?;
+
+        let Some(media_type) = media_type else {
+            return Ok(false);
+        };
+
+        if self.temp_path(media_id, &media_type).try_exists()? {
+            return Ok(false);
+        }
+
+        // With nobody to ask, the new state would only show a loader that
+        // never ends.
+        if Self::reupload_targets(&database.pool, media_id)
+            .await?
+            .is_empty()
+        {
+            return Ok(false);
+        }
+
+        let changed = sqlx::query!(
+            r#"UPDATE media_files SET download_state = 'reuploadRequested'
+               WHERE media_id = ? AND download_state = 'ready'"#,
+            media_id,
+        )
+        .execute(&database.pool)
+        .await?
+        .rows_affected();
+
+        Ok(changed > 0)
+    }
+
+    /// Asks the sender again for media marked `ready` whose plaintext the
+    /// viewer could not find. Sends nothing when the file is there after all
+    /// or a request is already pending, so opening the media again does not
+    /// make the sender upload it again.
+    pub async fn request_reupload_of_missing_file(&self, media_id: &str) -> Result<()> {
+        if !self.mark_missing_plaintext(media_id).await? {
+            return Ok(());
+        }
+
+        tracing::warn!(
+            media_id,
+            "media plaintext is missing; requesting a reupload"
+        );
+
+        self.request_reupload(media_id).await
+    }
+
+    pub async fn request_reupload(&self, media_id: &str) -> Result<()> {
+        let database = self.ctx.app_db.read().await.clone();
+
+        let targets = Self::reupload_targets(&database.pool, media_id).await?;
 
         // A concurrent attempt that already produced the plaintext outranks
         // this one; overwriting `ready` would hide a message that is fine.
@@ -547,6 +638,12 @@ impl MediaFileService {
         .await?;
 
         drop(database);
+
+        tracing::info!(
+            media_id,
+            senders = targets.len(),
+            "requesting a media reupload"
+        );
 
         for target in targets {
             let content = EncryptedContent {
@@ -568,7 +665,45 @@ impl MediaFileService {
         Ok(())
     }
 
+    /// Sends every pending reupload request again. Received media that is
+    /// marked `ready` but lost its plaintext, as after a backup restore, is
+    /// asked for as well.
     pub async fn retry_pending_reuploads(&self) -> Result<()> {
+        let database = self.ctx.app_db.read().await.clone();
+
+        // Saved media plays from its stored copy, so a missing temp file does
+        // not make it unavailable.
+        let ready_ids = sqlx::query_scalar!(
+            r#"SELECT f.media_id FROM media_files f
+               WHERE f.download_state = 'ready' AND f.stored = 0
+                 AND EXISTS (
+                     SELECT 1 FROM messages m
+                     WHERE m.media_id = f.media_id AND m.sender_id IS NOT NULL
+                       AND (m.opened_at IS NULL OR m.is_widget_media = 1 OR m.is_story = 1)
+                 )"#
+        )
+        .fetch_all(&database.pool)
+        .await?;
+
+        drop(database);
+
+        // One media file that cannot be handled must not keep the others
+        // waiting.
+        for media_id in ready_ids {
+            match self.mark_missing_plaintext(&media_id).await {
+                Ok(true) => {
+                    tracing::warn!(
+                        media_id,
+                        "media plaintext is missing; requesting a reupload"
+                    );
+                }
+                Ok(false) => {}
+                Err(error) => {
+                    tracing::warn!(media_id, %error, "could not check the media plaintext");
+                }
+            }
+        }
+
         let database = self.ctx.app_db.read().await.clone();
 
         let media_ids = sqlx::query_scalar!(
@@ -580,7 +715,9 @@ impl MediaFileService {
         drop(database);
 
         for media_id in media_ids {
-            self.request_reupload(&media_id).await?;
+            if let Err(error) = self.request_reupload(&media_id).await {
+                tracing::warn!(media_id, %error, "could not request a media reupload");
+            }
         }
 
         Ok(())
@@ -643,6 +780,9 @@ impl MediaFileService {
             base.join("stored").join(format!("{media_id}.{extension}")),
             base.join("stored")
                 .join(format!("{media_id}.thumbnail.webp")),
+            base.join("tmp").join(format!("{media_id}.waveform.bin")),
+            base.join("tmp").join(format!("{media_id}.waveform.partial")),
+            base.join("tmp").join(format!("{media_id}.levels.bin")),
         ]
     }
 
@@ -664,6 +804,62 @@ impl MediaFileService {
 
     pub(crate) fn thumbnail_path(&self, media_id: &str) -> PathBuf {
         self.media_path("stored", media_id, ".thumbnail", "webp")
+    }
+
+    /// The bars of a voice message, see [`crate::native::audio`].
+    pub(crate) fn waveform_path(&self, media_id: &str) -> PathBuf {
+        self.media_path("tmp", media_id, ".waveform", "bin")
+    }
+
+    /// Returns the waveform of a voice message, extracting it on first use.
+    /// `None` while the audio file is not on disk yet.
+    ///
+    /// Downloads extract it right away, so a message received in the
+    /// background can be played without waiting for the decoder. Sent and
+    /// older messages extract it here the first time a chat shows them.
+    pub(crate) async fn audio_waveform(&self, media_id: &str) -> Result<Option<Vec<u8>>> {
+        let path = self.waveform_path(media_id);
+
+        match std::fs::read(&path) {
+            Ok(waveform) if !waveform.is_empty() => return Ok(Some(waveform)),
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+
+        let source = self.temp_path(media_id, "audio");
+
+        if !source.exists() {
+            return Ok(None);
+        }
+
+        let scratch = self.media_path("tmp", media_id, ".levels", "bin");
+
+        let started = std::time::Instant::now();
+
+        let waveform = crate::database::lifecycle::spawn_blocking(move || {
+            crate::native::audio::extract_waveform(&source, &scratch)
+        })
+        .await
+        .map_err(|error| TwonlyError::Generic(error.to_string()))??;
+
+        // The download and an open chat may extract the same message at once;
+        // renaming keeps a reader from ever seeing half a file.
+        let partial = self.media_path("tmp", media_id, ".waveform", "partial");
+
+        Self::ensure_parent(&partial)?;
+
+        std::fs::write(&partial, &waveform)?;
+
+        std::fs::rename(&partial, &path)?;
+
+        tracing::info!(
+            media_id,
+            elapsed_ms = started.elapsed().as_millis() as u64,
+            "voice message waveform extracted"
+        );
+
+        Ok(Some(waveform))
     }
 
     pub(crate) fn original_path(&self, media_id: &str, media_type: &str) -> PathBuf {
@@ -801,6 +997,54 @@ pub(crate) async fn cleanup_pending_file_removals(ctx: &Arc<Context>) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_ready_media_file_without_its_plaintext_awaits_a_reupload() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+        let database = ctx.app_db.read().await.clone();
+        for statement in [
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'sender', 1)",
+            "INSERT INTO groups(group_id, group_name) VALUES ('group', 'Group')",
+            "INSERT INTO media_files(media_id, type, download_state) VALUES ('lost', 'image', \
+             'ready'), ('kept', 'image', 'ready'), ('own', 'image', 'ready')",
+            "INSERT INTO messages(message_id, group_id, sender_id, type, media_id, is_story, \
+             opened_at, created_at) VALUES ('lost-story', 'group', 7, 'media', 'lost', 1, 1, 1), \
+             ('kept-story', 'group', 7, 'media', 'kept', 1, 1, 1)",
+            "INSERT INTO messages(message_id, group_id, sender_id, type, media_id, created_at) \
+             VALUES ('own-media', 'group', NULL, 'media', 'own', 1)",
+        ] {
+            sqlx::query(statement).execute(&database.pool).await?;
+        }
+        let service = MediaFileService::new(&ctx);
+        let kept = service.temp_path("kept", "image");
+        MediaFileService::ensure_parent(&kept)?;
+        std::fs::write(&kept, b"plaintext")?;
+
+        // An opened story is still asked for, as it replays until it expires.
+        assert!(service.mark_missing_plaintext("lost").await?);
+        // Asking twice must not send the sender a second request.
+        assert!(!service.mark_missing_plaintext("lost").await?);
+        assert!(!service.mark_missing_plaintext("kept").await?);
+        // Nobody could send the user's own media again.
+        assert!(!service.mark_missing_plaintext("own").await?);
+
+        let states: Vec<(String, String)> =
+            sqlx::query_as("SELECT media_id, download_state FROM media_files ORDER BY media_id")
+                .fetch_all(&database.pool)
+                .await?;
+        assert_eq!(
+            states,
+            [
+                ("kept".into(), "ready".into()),
+                ("lost".into(), "reuploadRequested".into()),
+                ("own".into(), "ready".into()),
+            ]
+        );
+        Ok(())
+    }
 
     #[tokio::test]
     async fn a_transport_failure_keeps_the_download_pending_and_a_later_retry_completes(

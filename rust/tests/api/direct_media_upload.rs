@@ -486,8 +486,8 @@ async fn test_media_reaches_recipients_when_one_deleted_their_account() -> anyho
 }
 
 /// A manifest the server refuses used to be resent by the native uploader until
-/// the slot expired, while the chat showed the send as in progress. Recovery now
-/// asks the server itself: a refusal first looks for recipients who deleted
+/// the slot expired, while the chat showed the send as in progress. Recovery
+/// now asks the server itself: a refusal first looks for recipients who deleted
 /// their account (older servers refuse the whole manifest for one) and prepares
 /// again without them, and fails the send when there is nobody to leave out.
 #[tokio::test]
@@ -554,8 +554,8 @@ async fn test_refused_manifest_ends_the_send_instead_of_looping() -> anyhow::Res
         )
         .await?;
 
-    // 1. The deleted recipient is still named, and the server refuses the
-    //    manifest. Recovery has to find that account and prepare again.
+    // 1. The deleted recipient is still named, and the server refuses the manifest.
+    //    Recovery has to find that account and prepare again.
     service.start_upload(&media_id).await?;
 
     sender.wait_for_prepared_upload_job(&media_id).await?;
@@ -578,8 +578,8 @@ async fn test_refused_manifest_ends_the_send_instead_of_looping() -> anyhow::Res
         assert_eq!(marked, 1, "the refusal must reveal the deleted account");
     }
 
-    // 2. Prepared again, only the active recipient is left, and the server
-    //    still refuses. Nothing is left to leave out, so the send fails.
+    // 2. Prepared again, only the active recipient is left, and the server still
+    //    refuses. Nothing is left to leave out, so the send fails.
     sender
         .wait_for_media_upload_state(&media_id, "preprocessing")
         .await?;

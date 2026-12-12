@@ -22,6 +22,7 @@ import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/camera/share_image_contact_selection.view.dart';
 import 'package:twonly/src/visual/views/camera/share_image_contact_selection_components/contact_group_shortcut_row.comp.dart';
 import 'package:twonly/src/visual/views/camera/share_image_contact_selection_components/story_target_selector.comp.dart';
+import 'package:twonly/src/visual/views/chats/chat_list_components/empty_chat_list.comp.dart';
 
 import '../helpers/native_database.dart';
 import '../mocks/user_config.dart';
@@ -61,6 +62,7 @@ class _PostApi extends NativeTestApi {
 void main() {
   final api = _PostApi();
   late String friendChat;
+  late TestDatabase db;
   late String otherChat;
   final send = find.byKey(const Key('shareMediaSend'));
   final time = find.byKey(const Key('storyAvailabilityButton'));
@@ -82,7 +84,7 @@ void main() {
           currentSetupPage: null,
         ),
     );
-    final db = await TestDatabase.create();
+    db = await TestDatabase.create();
     friendChat = directChatId(userId: 42, otherUserId: 7);
     otherChat = directChatId(userId: 42, otherUserId: 8);
     await UserConfigApi.save(
@@ -164,11 +166,17 @@ void main() {
       ),
     );
     if (selectStory) {
+      // The chat shortcuts above list the same contact group; this is the
+      // story audience.
+      final storyFriends = find.descendant(
+        of: find.byType(StoryTargetSelector),
+        matching: find.text('Friends'),
+      );
       await pumpNative(
         tester,
-        until: () => find.text('Friends').evaluate().isNotEmpty,
+        until: () => storyFriends.evaluate().isNotEmpty,
       );
-      await tester.tap(find.text('Friends'));
+      await tester.tap(storyFriends);
     }
     if (waitForSend) {
       await pumpNative(
@@ -361,4 +369,50 @@ void main() {
       },
     );
   }
+
+  // Real database work does not complete inside the test's fake async zone.
+  Future<void> deleteRows(WidgetTester tester, List<String> tables) =>
+      tester.runAsync(() async {
+        for (final table in tables) {
+          await db.customStatement('DELETE FROM $table');
+        }
+      });
+
+  Future<void> deleteChats(WidgetTester tester) =>
+      deleteRows(tester, ['group_members', 'groups']);
+
+  testWidgets('without contacts only the invitation to add friends is shown', (
+    tester,
+  ) async {
+    await deleteChats(tester);
+    await deleteRows(tester, [
+      'contact_group_members',
+      'contact_groups',
+      'contacts',
+    ]);
+    await open(tester, selectStory: false, waitForSend: false);
+    await pumpNative(
+      tester,
+      until: () => find.byType(EmptyChatListComp).evaluate().isNotEmpty,
+    );
+    await pumpNative(tester);
+    expect(find.byType(StoryTargetSelector), findsNothing);
+    expect(find.byType(ContactGroupShortcutRow), findsNothing);
+    expect(send, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('contacts whose chats were deleted can still get a story', (
+    tester,
+  ) async {
+    await deleteChats(tester);
+    await open(tester);
+    expect(find.byType(EmptyChatListComp), findsOneWidget);
+    expect(find.byType(ContactGroupShortcutRow), findsOneWidget);
+    await tester.tap(send);
+    await pumpNative(tester, until: () => api.sent.isNotEmpty);
+    expect(api.sent.single.chats, isEmpty);
+    expect(api.sent.single.audience!.contactGroupIds, [BigInt.one]);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

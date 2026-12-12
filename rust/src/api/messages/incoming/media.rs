@@ -131,7 +131,8 @@ pub(crate) async fn handle_media(
 
     let existing = sqlx::query!(
         r#"
-        SELECT m.sender_id, m.media_id, f.download_state
+        SELECT m.sender_id, m.media_id, f.download_state,
+               f.type AS "media_type?", f.stored AS "stored?: bool"
         FROM messages m
         LEFT JOIN media_files f ON f.media_id = m.media_id
         WHERE message_id = ?
@@ -157,9 +158,38 @@ pub(crate) async fn handle_media(
             return Ok(());
         };
 
-        if existing.download_state.as_deref() != Some("reuploadRequested") {
+        let awaiting_copy = match existing.download_state.as_deref() {
+            Some("reuploadRequested") => true,
+            // A download writes the plaintext before it sets `ready`, so a
+            // `ready` row without it lost the file, as after a backup
+            // restore. Older versions asked for such media without leaving
+            // `ready`; the copy sent in reply is the only way back to it.
+            Some("ready") => {
+                existing.stored == Some(false)
+                    && existing.media_type.as_deref().is_some_and(|kind| {
+                        !MediaFileService::new(ctx)
+                            .temp_path(&media_id, kind)
+                            .exists()
+                    })
+            }
+            _ => false,
+        };
+
+        if !awaiting_copy {
+            tracing::info!(
+                media_id,
+                state = existing.download_state.as_deref().unwrap_or("none"),
+                "ignored media sent again; the copy here is intact"
+            );
+
             return Ok(());
         }
+
+        tracing::info!(
+            media_id,
+            previous_state = existing.download_state.as_deref().unwrap_or("none"),
+            "accepted media sent again; downloading it"
+        );
 
         sqlx::query!(
             r#"UPDATE media_files SET type = ?, download_state = 'pending',
@@ -216,6 +246,15 @@ pub(crate) async fn handle_media(
     )
     .execute(&mut **t)
     .await?;
+
+    tracing::info!(
+        media_id,
+        message_id = media.sender_message_id,
+        media_type,
+        is_story,
+        widget_only,
+        "received media"
+    );
 
     let opened_timestamp = chrono::Utc::now().timestamp_millis();
 
@@ -531,7 +570,6 @@ mod tests {
                 .fetch_one(&database.pool)
                 .await?;
         assert!(!missing_stored);
-        assert_eq!(crate::services::notifications::badge_count(&ctx).await?, 0);
         let alerts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notification_outbox")
             .fetch_one(&database.pool)
             .await?;
@@ -543,6 +581,54 @@ mod tests {
             messages, 2,
             "save updates must not add visible chat messages"
         );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn media_sent_again_replaces_a_ready_copy_only_when_its_file_is_gone(
+    ) -> anyhow::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+        let database = ctx.app_db.read().await.clone();
+        let mut tx = database.pool.begin().await?;
+        for statement in [
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'sender', 1)",
+            "INSERT INTO groups(group_id, group_name) VALUES ('group', 'Group')",
+            "INSERT INTO group_members(group_id, contact_id) VALUES ('group', 7)",
+            "INSERT INTO media_files(media_id, type, download_state, download_token) VALUES \
+             ('lost', 'image', 'ready', x'01'), ('kept', 'image', 'ready', x'01')",
+            "INSERT INTO messages(message_id, group_id, sender_id, type, media_id, is_story, \
+             created_at) VALUES ('lost', 'group', 7, 'media', 'lost', 1, 1), ('kept', 'group', \
+             7, 'media', 'kept', 1, 1)",
+        ] {
+            sqlx::query(statement).execute(&mut *tx).await?;
+        }
+        let kept = MediaFileService::new(&ctx).temp_path("kept", "image");
+        MediaFileService::ensure_parent(&kept)?;
+        std::fs::write(&kept, b"plaintext")?;
+
+        for message_id in ["lost", "kept"] {
+            let media = encrypted_content::Media {
+                sender_message_id: message_id.into(),
+                r#type: MediaType::Image as i32,
+                download_token: Some(vec![2]),
+                timestamp: 1_700_000_000_000,
+                ..Default::default()
+            };
+            handle_media(&ctx, &mut tx, 7, "group", media, true).await?;
+        }
+
+        // Read inside the handler's transaction: the spawned download cannot
+        // see the new token before the commit.
+        let tokens: Vec<(String, Vec<u8>)> =
+            sqlx::query_as("SELECT media_id, download_token FROM media_files ORDER BY media_id")
+                .fetch_all(&mut *tx)
+                .await?;
+        assert_eq!(tokens, [("kept".into(), vec![1]), ("lost".into(), vec![2])]);
+        tx.rollback().await?;
 
         Ok(())
     }

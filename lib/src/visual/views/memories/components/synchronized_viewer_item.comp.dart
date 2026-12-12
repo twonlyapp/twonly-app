@@ -1,27 +1,32 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_blurhash/flutter_blurhash.dart';
-import 'package:photo_view/photo_view.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/model/memory_item.model.dart';
 import 'package:twonly/src/services/memories/memories_cloud.service.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
-import 'package:twonly/src/visual/helpers/precache_file_image.dart';
+import 'package:twonly/src/visual/components/viewer_photo.comp.dart';
 import 'package:twonly/src/visual/helpers/video_player_file.helper.dart';
+import 'package:twonly/src/visual/helpers/viewer_image.dart';
 
 class SynchronizedViewerItemComp extends StatefulWidget {
   const SynchronizedViewerItemComp({
     required this.item,
     required this.currentlyViewedMediaIdNotifier,
     required this.onZoomChanged,
+    required this.onTap,
     super.key,
   });
 
   final MemoryItem item;
   final ValueNotifier<String> currentlyViewedMediaIdNotifier;
   final ValueChanged<bool> onZoomChanged;
+
+  /// Called for single taps on a photo, which handles double taps itself.
+  final VoidCallback onTap;
 
   @override
   State<SynchronizedViewerItemComp> createState() =>
@@ -32,9 +37,15 @@ class _SynchronizedViewerItemCompState
     extends State<SynchronizedViewerItemComp> {
   bool _isDownloading = false;
 
+  /// Looked up once instead of on every build, as each check is a file
+  /// system call on the UI thread.
+  File? _source;
+  File? _thumbnail;
+
   @override
   void initState() {
     super.initState();
+    _lookUpFiles();
     _checkAndDownload();
   }
 
@@ -43,77 +54,104 @@ class _SynchronizedViewerItemCompState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.item.mediaService.mediaFile.mediaId !=
         widget.item.mediaService.mediaFile.mediaId) {
+      _lookUpFiles();
       _checkAndDownload();
     }
   }
 
+  void _lookUpFiles() {
+    final media = widget.item.mediaService;
+    _source = viewerSourceFile(media);
+    _thumbnail = isReadableFile(media.thumbnailPath)
+        ? media.thumbnailPath
+        : null;
+  }
+
   void _checkAndDownload() {
     final media = widget.item.mediaService;
-    final hasStored =
-        media.storedPath.existsSync() && media.storedPath.lengthSync() > 0;
-
-    if (!hasStored &&
-        media.mediaFile.cloudState == CloudState.uploaded &&
-        !_isDownloading) {
-      _isDownloading = true;
-      unawaited(
-        MemoriesCloudService.downloadFromCloud(
-          media,
-          isThumbnail: false,
-        ).then((success) async {
-          if (success && mounted) {
-            final fullPath = media.storedPath;
-            if (media.mediaFile.type == MediaType.image ||
-                media.mediaFile.type == MediaType.gif) {
-              if (fullPath.existsSync()) {
-                await precacheFileImage(
-                  fullPath,
-                  context,
-                  source: 'downloaded memory',
-                );
-              }
-            }
-          }
-          if (mounted) {
-            setState(() {
-              _isDownloading = false;
-            });
-          }
-        }),
-      );
+    if (_source == media.storedPath ||
+        media.mediaFile.cloudState != CloudState.uploaded ||
+        _isDownloading) {
+      return;
     }
+    _isDownloading = true;
+    unawaited(
+      MemoriesCloudService.downloadFromCloud(
+        media,
+        isThumbnail: false,
+      ).then((success) async {
+        if (success && mounted) {
+          final fullPath = media.storedPath;
+          if ((media.mediaFile.type == MediaType.image ||
+                  media.mediaFile.type == MediaType.gif) &&
+              isReadableFile(fullPath)) {
+            // Swaps the thumbnail for the download only once it is decoded.
+            await precacheViewerImage(fullPath, source: 'downloaded memory');
+          }
+        }
+        if (mounted) {
+          setState(() {
+            _isDownloading = false;
+            _lookUpFiles();
+          });
+        }
+      }),
+    );
+  }
+
+  Widget _brokenImage(BuildContext context) {
+    return Center(
+      child: Icon(
+        Icons.broken_image_outlined,
+        color: context.appColor(AppColor.mediaForegroundMuted),
+        size: 64,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final itemMediaId = item.mediaService.mediaFile.mediaId;
+    final media = item.mediaService.mediaFile;
+    final itemMediaId = media.mediaId;
+    final source = _source;
+    final thumbnail = _thumbnail;
+    final isVideo = media.type == MediaType.video;
 
-    var filePath = item.mediaService.storedPath;
-    final hasStored = filePath.existsSync() && filePath.lengthSync() > 0;
-    if (!hasStored) {
-      filePath = item.mediaService.tempPath;
-      final hasTemp = filePath.existsSync() && filePath.lengthSync() > 0;
-      if (!hasTemp) {
-        filePath = item.mediaService.thumbnailPath;
-      }
+    final Widget content;
+    if (source == null) {
+      content = media.blurhash != null
+          ? BlurHash(
+              hash: media.blurhash!,
+              optimizationMode: BlurHashOptimizationMode.approximation,
+            )
+          : _brokenImage(context);
+    } else if (isVideo && source != thumbnail) {
+      content = VideoPlayerFileHelper(videoPath: source);
+    } else {
+      content = ViewerPhotoComp(
+        key: ValueKey(source.path),
+        file: source,
+        // The thumbnail is decoded already for the grid, so it shows in the
+        // first frame and matches the end of the opening transition.
+        placeholder: thumbnail == null || thumbnail == source
+            ? null
+            : Image(
+                image: FileImage(thumbnail),
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+              ),
+        errorBuilder: _brokenImage,
+        onZoomChanged: widget.onZoomChanged,
+        onTap: widget.onTap,
+      );
     }
-
-    final isVideo = item.mediaService.mediaFile.type == MediaType.video;
-    final hasVideoFile =
-        isVideo &&
-        (item.mediaService.storedPath.existsSync() &&
-                item.mediaService.storedPath.lengthSync() > 0 ||
-            item.mediaService.tempPath.existsSync() &&
-                item.mediaService.tempPath.lengthSync() > 0);
 
     return Center(
       child: ValueListenableBuilder<String>(
         valueListenable: widget.currentlyViewedMediaIdNotifier,
         builder: (context, activeMediaId, childWidget) {
-          final isActiveTarget = activeMediaId == itemMediaId;
-
-          if (isActiveTarget) {
+          if (activeMediaId == itemMediaId) {
             return Hero(
               tag: itemMediaId,
               transitionOnUserGestures: true,
@@ -122,44 +160,7 @@ class _SynchronizedViewerItemCompState
           }
           return childWidget!;
         },
-        child: !filePath.existsSync() || filePath.lengthSync() == 0
-            ? item.mediaService.mediaFile.blurhash != null
-                  ? BlurHash(
-                      hash: item.mediaService.mediaFile.blurhash!,
-                      optimizationMode: BlurHashOptimizationMode.approximation,
-                    )
-                  : Center(
-                      child: Icon(
-                        Icons.broken_image_outlined,
-                        color: context.appColor(AppColor.mediaForegroundMuted),
-                        size: 64,
-                      ),
-                    )
-            : hasVideoFile
-            ? VideoPlayerFileHelper(videoPath: filePath)
-            : PhotoView(
-                key: ValueKey(filePath.path),
-                imageProvider: FileImage(filePath),
-                initialScale: PhotoViewComputedScale.contained,
-                minScale: PhotoViewComputedScale.contained,
-                maxScale: PhotoViewComputedScale.covered * 4.1,
-                backgroundDecoration: const BoxDecoration(
-                  color: Colors.transparent,
-                ),
-                errorBuilder: (context, error, stackTrace) {
-                  return Center(
-                    child: Icon(
-                      Icons.broken_image_outlined,
-                      color: context.appColor(AppColor.mediaForegroundMuted),
-                      size: 64,
-                    ),
-                  );
-                },
-                scaleStateChangedCallback: (state) {
-                  final zoomed = state != PhotoViewScaleState.initial;
-                  widget.onZoomChanged(zoomed);
-                },
-              ),
+        child: content,
       ),
     );
   }

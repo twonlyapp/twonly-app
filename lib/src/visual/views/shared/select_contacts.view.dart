@@ -1,5 +1,3 @@
-// ignore_for_file: parameter_assignments
-
 import 'dart:async';
 import 'dart:collection';
 
@@ -19,9 +17,9 @@ import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
+import 'package:twonly/src/visual/components/select_all_contacts_button.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/context_menu/user.context_menu.dart';
-import 'package:twonly/src/visual/elements/contact_chip.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 
@@ -231,15 +229,46 @@ class _SelectAdditionalUsers extends State<SelectContactsView> {
     setState(() {});
   }
 
+  /// Contacts in the current list whose checkbox can be changed.
+  List<int> _selectableUserIds(List<ContactPickerEntry>? entries) => [
+    for (final user
+        in entries == null ? contacts : [for (final e in entries) ?e.contact])
+      if (!_alreadySelected.contains(user.userId) &&
+          (!widget.onlyVerified || verifiedUserIds.contains(user.userId)))
+        user.userId,
+  ];
+
+  void _toggleAll(List<int> userIds, {required bool allSelected}) {
+    setState(() {
+      if (allSelected) {
+        selectedUsers.removeAll(userIds);
+      } else {
+        selectedUsers.addAll(userIds);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final entries = _memberEntries;
+    final selectable = _selectableUserIds(entries);
+    final allSelected =
+        selectable.isNotEmpty && selectable.every(selectedUsers.contains);
     final selectedCount = selectedUsers.length + _selectedGroupIds.length;
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         appBar: AppBar(
           title: Text(widget.text.title),
+          actions: [
+            // A limited picker cannot take everyone, so it offers no shortcut.
+            if (widget.limit == null && selectable.isNotEmpty)
+              SelectAllContactsButton(
+                allSelected: allSelected,
+                onPressed: () =>
+                    _toggleAll(selectable, allSelected: allSelected),
+              ),
+          ],
         ),
         floatingActionButtonAnimator: FloatingActionButtonAnimator.noAnimation,
         floatingActionButton: MyButton(
@@ -301,67 +330,10 @@ class _SelectAdditionalUsers extends State<SelectContactsView> {
                     padding: EdgeInsets.only(
                       bottom: 100 + MediaQuery.paddingOf(context).bottom,
                     ),
-                    itemCount:
-                        (entries?.length ?? contacts.length) +
-                        (selectedCount == 0 ? 0 : 2),
+                    // The checkboxes show who is selected; no list of chips
+                    // above repeats it.
+                    itemCount: entries?.length ?? contacts.length,
                     itemBuilder: (context, i) {
-                      if (selectedCount > 0) {
-                        final selected = selectedUsers.toList();
-                        if (i == 0) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 18),
-                            constraints: const BoxConstraints(
-                              maxHeight: 150,
-                            ),
-                            child: SingleChildScrollView(
-                              child: LayoutBuilder(
-                                builder: (context, constraints) {
-                                  return Wrap(
-                                    spacing: 8,
-                                    children: [
-                                      ...selected.map((w) {
-                                        final contact = allContacts
-                                            .where((t) => t.userId == w)
-                                            .firstOrNull;
-                                        if (contact == null) {
-                                          return const SizedBox.shrink();
-                                        }
-                                        return ContactChip(
-                                          key: ValueKey(contact.userId),
-                                          contact: contact,
-                                          onTap: toggleSelectedUser,
-                                        );
-                                      }),
-                                      for (final entry
-                                          in widget.members?.value ??
-                                              const <ContactPickerEntry>[])
-                                        if (entry.group != null &&
-                                            _selectedGroupIds.contains(
-                                              entry.group!.groupId,
-                                            ))
-                                          InputChip(
-                                            key: ValueKey(entry.group!.groupId),
-                                            avatar: AvatarIcon(
-                                              group: entry.group,
-                                              fontSize: 10,
-                                            ),
-                                            label: Text(entry.name),
-                                            onDeleted: () => _toggleGroup(
-                                              entry.group!.groupId,
-                                            ),
-                                          ),
-                                    ],
-                                  );
-                                },
-                              ),
-                            ),
-                          );
-                        }
-                        if (i == 1) {
-                          return const Divider();
-                        }
-                        i -= 2;
-                      }
                       final entry = entries?[i];
                       if (entry?.group != null) return _groupTile(entry!);
                       final user = entry?.contact ?? contacts[i];

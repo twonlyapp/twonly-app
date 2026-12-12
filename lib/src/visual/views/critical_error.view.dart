@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:restart_app/restart_app.dart';
 import 'package:twonly/src/constants/keyvalue.keys.dart';
 import 'package:twonly/src/model/json/onboarding_state.model.dart';
+import 'package:twonly/src/utils/app_restart.dart';
 import 'package:twonly/src/utils/keyvalue.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
@@ -49,14 +49,10 @@ class _CriticalErrorViewState extends State<CriticalErrorView> {
 
     setState(() => _isResetting = true);
     try {
-      await deleteLocalUserData(removeCredentials: true);
-      if (!mounted) return;
-      final restarted = await Restart.restartApp(
+      await prepareNewAccountRegistration(
         notificationTitle: 'twonly',
         notificationBody: context.lang.registeringNewAccount,
-        forceKill: true,
       );
-      if (!restarted) throw StateError('Could not restart twonly');
     } catch (error, stackTrace) {
       Log.error(
         'Could not reset local account data',
@@ -109,12 +105,10 @@ class _CriticalErrorViewState extends State<CriticalErrorView> {
         update: (state) => state.openBackupRecovery = true,
       );
       if (!mounted) return;
-      final restarted = await Restart.restartApp(
+      await restartApp(
         notificationTitle: 'twonly',
         notificationBody: context.lang.twonlySafeRecoverTitle,
-        forceKill: true,
       );
-      if (!restarted) throw StateError('Could not restart twonly');
     } catch (error, stackTrace) {
       Log.error(
         'Could not prepare the backup recovery',
@@ -164,10 +158,9 @@ class _CriticalErrorViewState extends State<CriticalErrorView> {
                 onPressed: _isResetting
                     ? null
                     : () async {
-                        await Restart.restartApp(
+                        await restartApp(
                           notificationTitle: 'App restarted',
                           notificationBody: 'Click here to open the app again',
-                          forceKill: true,
                         );
                       },
                 child: const Text('Try Again'),

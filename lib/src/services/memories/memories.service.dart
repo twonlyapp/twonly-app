@@ -1,11 +1,8 @@
 import 'dart:async';
 
-import 'package:blurhash_dart/blurhash_dart.dart' as bh;
 import 'package:clock/clock.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:image/image.dart' as img;
 import 'package:intl/intl.dart';
 import 'package:twonly/core/bridge/database.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
@@ -17,7 +14,6 @@ import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/core/database/app/messages/table.dart' as db_messages;
-import 'package:twonly/core/database/app/patch.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
 import 'package:twonly/src/model/media_enums.dart';
@@ -441,23 +437,12 @@ class MemoriesService {
           await mediaService.refreshStoredMetadata();
         }
 
-        if (mediaService.mediaFile.blurhash == null) {
-          final imageFile = mediaService.thumbnailPath.existsSync()
-              ? mediaService.thumbnailPath
-              : mediaService.originalPath;
-          if (imageFile.existsSync()) {
-            final bytes = await imageFile.readAsBytes();
-            final blurhash = await compute(_calculateBlurhash, bytes);
-            if (blurhash != null) {
-              await rust_mediafiles.updateMediaFiles(
-                id: mediaFile.mediaId,
-                patch: MediaFilePatch(
-                  blurhash: NullableText(value: blurhash),
-                ),
-                transaction: currentDatabaseSession(),
-              );
-            }
-          }
+        // Rust hashes the thumbnail, rendering it from the stored file first
+        // when it is missing. A memory that is only in the cloud gets its hash
+        // once the gallery downloads its preview.
+        if (mediaService.mediaFile.blurhash == null &&
+            mediaService.mediaFile.type != MediaType.audio) {
+          await mediaService.createThumbnail();
         }
       }, 'Error in background processing of ${mediaFile.mediaId}');
       if (!completed) return;
@@ -606,14 +591,4 @@ class MemoriesService {
     _dbSubscription?.cancel();
     _stateController.close();
   }
-}
-
-String? _calculateBlurhash(Uint8List bytes) {
-  try {
-    final image = img.decodeImage(bytes);
-    if (image != null) {
-      return bh.BlurHash.encode(image).hash;
-    }
-  } catch (_) {}
-  return null;
 }

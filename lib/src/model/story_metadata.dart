@@ -31,8 +31,11 @@ DateTime storyDeadline(DateTime postedAt, List<int>? metadata) {
 DateTime messageStoryDeadline(StoredMessage message) =>
     storyDeadline(message.createdAt, message.additionalMessageData);
 
-PhotoLocationData? storyLocation(StoredMessage message) {
-  final data = storyMetadata(message.additionalMessageData);
+PhotoLocationData? storyLocation(StoredMessage message) =>
+    storyMetadataLocation(message.additionalMessageData);
+
+PhotoLocationData? storyMetadataLocation(List<int>? metadata) {
+  final data = storyMetadata(metadata);
   if (data == null || !data.hasPhotoLocation()) return null;
   final location = data.photoLocation;
   if (!location.latitude.isFinite ||

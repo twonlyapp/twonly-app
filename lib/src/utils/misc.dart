@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -138,21 +139,29 @@ String formatJoinedAt(BuildContext context, DateTime joinedAt) {
   return context.lang.contactJoinedYearsAgo(days ~/ 365);
 }
 
+bool _authenticationInProgress = false;
+
 Future<bool> authenticateUser(
   String localizedReason, {
   bool force = true,
 }) async {
+  // Each protected action needs its own successful prompt. A second tap must
+  // neither start another native prompt nor reuse the first action's result.
+  if (_authenticationInProgress) return false;
+  _authenticationInProgress = true;
   try {
     final auth = LocalAuthentication();
     final didAuthenticate = await auth.authenticate(
       localizedReason: localizedReason,
     );
     if (didAuthenticate) {
+      await waitUntilAppResumed();
       return true;
     }
   } on LocalAuthException catch (e) {
     if (e.code == LocalAuthExceptionCode.userCanceled ||
-        e.code == LocalAuthExceptionCode.systemCanceled) {
+        e.code == LocalAuthExceptionCode.systemCanceled ||
+        e.code == LocalAuthExceptionCode.authInProgress) {
       return false;
     }
     Log.error(e.toString());
@@ -167,8 +176,31 @@ Future<bool> authenticateUser(
     // Catch unexpected platform exceptions (e.g. PlatformException) that
     // would otherwise propagate and leave callers in a broken state.
     Log.error('Unexpected authentication error: $e');
+  } finally {
+    _authenticationInProgress = false;
   }
   return false;
+}
+
+/// The Face ID and passcode sheets make the app inactive on iOS, and it stays
+/// inactive for a moment after they close. Database work refuses to start
+/// until the app is active again, so protected actions wait for that.
+Future<void> waitUntilAppResumed({
+  Duration timeout = const Duration(seconds: 3),
+}) async {
+  final state = WidgetsBinding.instance.lifecycleState;
+  if (state == null || state == AppLifecycleState.resumed) return;
+  final resumed = Completer<void>();
+  final listener = AppLifecycleListener(
+    onResume: () {
+      if (!resumed.isCompleted) resumed.complete();
+    },
+  );
+  try {
+    await resumed.future.timeout(timeout, onTimeout: () {});
+  } finally {
+    listener.dispose();
+  }
 }
 
 bool isDarkMode(BuildContext context) {
