@@ -3,6 +3,7 @@
 ## 0.8.4
 
 - New: Import your flames from Snapchat
+- Improve: App performance
 - Fix: Voice messages sometimes did not play
 
 ## 0.8.3
