@@ -661,17 +661,32 @@ where
     }
 }
 
+/// Opens the process-wide app.log once. Flutter calls this before the Rust
+/// context exists, so its startup records are persisted even if
+/// initialization never returns.
+pub(crate) fn open_app_log(data_dir: &Path) -> Result<()> {
+    if APP_LOG.get().is_some() {
+        return Ok(());
+    }
+
+    match AppLog::open(data_dir.join("app.log")) {
+        Ok(log) => {
+            let _ = APP_LOG.set(log);
+
+            Ok(())
+        }
+        Err(error) => {
+            eprintln!("Failed to open app.log: {error}");
+
+            Err(error.into())
+        }
+    }
+}
+
 pub(crate) fn init_tracing(data_dir: &Path, source: LogSource) {
     RUST_LOG_SOURCE.store(source as u8, Ordering::Relaxed);
 
-    if APP_LOG.get().is_none() {
-        match AppLog::open(data_dir.join("app.log")) {
-            Ok(log) => {
-                let _ = APP_LOG.set(log);
-            }
-            Err(error) => eprintln!("Failed to open app.log: {error}"),
-        }
-    }
+    let _ = open_app_log(data_dir);
 
     TRACING_INIT.get_or_init(|| {
         #[cfg(not(target_os = "android"))]

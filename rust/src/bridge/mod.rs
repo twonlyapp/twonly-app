@@ -94,9 +94,22 @@ pub(super) fn get_twonly_flutter() -> Result<&'static Context> {
 }
 
 pub async fn initialize_twonly_flutter(config: InitConfig) -> Result<()> {
-    Context::init_flutter(config).await?;
+    // Before the first initialization the subscriber is not installed yet and
+    // this record is dropped. In a process a push already started, it shows
+    // whether Flutter reached Rust at all.
+    tracing::info!("Flutter initialization requested");
 
-    Ok(())
+    let started = std::time::Instant::now();
+
+    let result = Context::init_flutter(config).await;
+
+    tracing::info!(
+        elapsed_ms = started.elapsed().as_millis() as u64,
+        ok = result.is_ok(),
+        "Flutter initialization returned"
+    );
+
+    result
 }
 
 /// Initializes the complete Rust runtime without Flutter or callback setup.

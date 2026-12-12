@@ -197,6 +197,8 @@ pub(crate) fn set_active_for_test(active: bool) {
 }
 
 async fn visible() -> Result<()> {
+    let mut logged_wait = false;
+
     loop {
         let changed = CHANGED.notified();
 
@@ -215,7 +217,17 @@ async fn visible() -> Result<()> {
         if active {
             ACTIVE.store(true, Ordering::Release);
 
+            if logged_wait {
+                tracing::info!("foreground activation resumed after visibility wait");
+            }
+
             return Ok(());
+        }
+
+        if !logged_wait {
+            logged_wait = true;
+
+            tracing::info!("foreground activation waiting for the app to become visible");
         }
 
         // Once native events are installed, every transition to active

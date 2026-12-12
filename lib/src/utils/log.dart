@@ -62,6 +62,23 @@ class Log {
     }
   }
 
+  /// Opens app.log through Rust right after the bridge is loaded, before the
+  /// Rust context exists. Startup records then reach the file even if Rust
+  /// initialization never returns. On failure they stay buffered until
+  /// [enableRustSink] runs after initialization.
+  static void openRustSinkEarly(String dataDir) {
+    try {
+      rust_logging.openLogFile(dataDir: dataDir);
+    } catch (error) {
+      if (!kReleaseMode) {
+        // ignore: avoid_print
+        print('Could not open app.log before Rust initialization: $error');
+      }
+      return;
+    }
+    enableRustSink();
+  }
+
   static void _buffer(LogRecord record, bool inBackground) {
     if (_bufferedRecords.length == _maxBufferedRecords) {
       _bufferedRecords.removeAt(0);
