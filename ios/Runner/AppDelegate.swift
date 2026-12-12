@@ -21,6 +21,7 @@ import flutter_sharing_intent
     // Must happen before launching finishes: BGTaskScheduler refuses an
     // identifier registered any later.
     BackgroundWork.register()
+    AppRestartChannel.removeStaleNotification()
 
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
@@ -67,6 +68,10 @@ import flutter_sharing_intent
     NativeBackupScheduleChannel.register(with: engineBridge.pluginRegistry)
     NativeAudioSessionChannel.register(with: engineBridge.pluginRegistry)
     NativeVoiceRecorderChannel.register(with: engineBridge.pluginRegistry)
+    CameraVolumeKeys.register(with: engineBridge.pluginRegistry)
+    ScreenProtectionChannel.register(with: engineBridge.pluginRegistry)
+    AppRestartChannel.register(with: engineBridge.pluginRegistry)
+    AppInfoChannel.register(with: engineBridge.pluginRegistry)
   }
 
   override func userNotificationCenter(

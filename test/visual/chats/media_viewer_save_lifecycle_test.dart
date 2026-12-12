@@ -115,7 +115,7 @@ class _PendingMedia implements MediaFileService {
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
-  const screenProtector = MethodChannel('screen_protector');
+  const screenProtector = MethodChannel('eu.twonly/screen_protection');
   final api = _GalleryApi();
   late _PendingMedia media;
 

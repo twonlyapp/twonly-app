@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:restart_app/restart_app.dart';
 import 'package:twonly/locator.dart';
+import 'package:twonly/src/utils/app_restart.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/utils/storage.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
@@ -42,10 +42,9 @@ class AccountView extends StatelessWidget {
                   return;
                 }
                 await deleteLocalUserData(removeCredentials: true);
-                await Restart.restartApp(
+                await restartApp(
                   notificationTitle: lang.settingsAccountDeleted,
                   notificationBody: lang.settingsOpenAppAgain,
-                  forceKill: true,
                 );
               }
             },

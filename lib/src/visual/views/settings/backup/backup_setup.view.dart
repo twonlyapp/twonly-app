@@ -86,7 +86,6 @@ class _SetupBackupViewState extends State<SetupBackupView> {
       return;
     }
 
-    await Future.delayed(const Duration(milliseconds: 100));
     try {
       await BackupService.updateBackupPassword(_passwordController.text);
     } catch (error, stackTrace) {

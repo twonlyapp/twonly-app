@@ -90,6 +90,8 @@ stream-tungstenite = { version = "0.6.1", default-features = false, features = [
     "rustls-tls-webpki-roots",
 ] }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp"] }
+# Reads EXIF capture dates from imported photos (JPEG, HEIF, PNG, WebP, TIFF).
+kamadak-exif = "0.6.2"
 webp = "0.3.1"
 blurhash = { version = "0.2.3", default-features = false }
 [target.'cfg(unix)'.dependencies]

@@ -3,13 +3,13 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:restart_app/restart_app.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twonly/core/bridge/wrapper/key_manager.dart';
 import 'package:twonly/globals.dart';
 import 'package:twonly/src/constants/keyvalue.keys.dart';
 import 'package:twonly/src/model/json/onboarding_state.model.dart';
 import 'package:twonly/src/services/error_reporting.service.dart';
+import 'package:twonly/src/utils/app_restart.dart';
 import 'package:twonly/src/utils/keyvalue.dart';
 import 'package:twonly/src/utils/log.dart';
 
@@ -63,12 +63,10 @@ Future<void> prepareNewAccountRegistration({
     KeyValueKeys.onboardingState,
     OnboardingState(openRegistration: true).toJson(),
   );
-  final restarted = await Restart.restartApp(
+  await restartApp(
     notificationTitle: notificationTitle,
     notificationBody: notificationBody,
-    forceKill: true,
   );
-  if (!restarted) throw StateError('Could not restart twonly');
 }
 
 void _clearDirectory(Directory directory) {

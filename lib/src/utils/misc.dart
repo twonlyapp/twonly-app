@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -154,6 +155,7 @@ Future<bool> authenticateUser(
       localizedReason: localizedReason,
     );
     if (didAuthenticate) {
+      await waitUntilAppResumed();
       return true;
     }
   } on LocalAuthException catch (e) {
@@ -178,6 +180,27 @@ Future<bool> authenticateUser(
     _authenticationInProgress = false;
   }
   return false;
+}
+
+/// The Face ID and passcode sheets make the app inactive on iOS, and it stays
+/// inactive for a moment after they close. Database work refuses to start
+/// until the app is active again, so protected actions wait for that.
+Future<void> waitUntilAppResumed({
+  Duration timeout = const Duration(seconds: 3),
+}) async {
+  final state = WidgetsBinding.instance.lifecycleState;
+  if (state == null || state == AppLifecycleState.resumed) return;
+  final resumed = Completer<void>();
+  final listener = AppLifecycleListener(
+    onResume: () {
+      if (!resumed.isCompleted) resumed.complete();
+    },
+  );
+  try {
+    await resumed.future.timeout(timeout, onTimeout: () {});
+  } finally {
+    listener.dispose();
+  }
 }
 
 bool isDarkMode(BuildContext context) {

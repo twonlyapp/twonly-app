@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:twonly/src/visual/views/camera/camera_preview_components/android_camera_volume_control.dart';
+import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_volume_control.dart';
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
-  const events = MethodChannel('dart-tools.dev/flutter_android_volume_keydown');
-  late AndroidCameraVolumeControl control;
+  const events = MethodChannel('eu.twonly/camera_volume_keys');
+  late CameraVolumeControl control;
   late List<String> calls;
   late List<FlutterErrorDetails> flutterErrors;
   FlutterExceptionHandler? previousErrorHandler;
@@ -30,7 +30,7 @@ void main() {
     failedRegistration = false;
     failedCleanup = false;
     registration = null;
-    control = AndroidCameraVolumeControl(onPressed: () async => pictures++);
+    control = CameraVolumeControl(onPressed: () async => pictures++);
     binding.defaultBinaryMessenger.setMockMethodCallHandler(events, (
       call,
     ) async {

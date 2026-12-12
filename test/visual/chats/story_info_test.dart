@@ -90,7 +90,7 @@ void main() {
     ))!;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-          const MethodChannel('screen_protector'),
+          const MethodChannel('eu.twonly/screen_protection'),
           (_) async => null,
         );
   });
@@ -98,7 +98,7 @@ void main() {
   tearDown(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-          const MethodChannel('screen_protector'),
+          const MethodChannel('eu.twonly/screen_protection'),
           null,
         );
 

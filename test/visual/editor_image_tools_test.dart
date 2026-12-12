@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:image/image.dart' as img;
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/editor_image_tools.dart';
 
 void main() {
@@ -75,25 +74,27 @@ void main() {
     expect(visibleCenter, const Offset(150, 250));
   });
 
-  test('crops the selected editor region', () {
-    final source = img.Image(width: 4, height: 4);
-    for (var y = 0; y < source.height; y++) {
-      for (var x = 0; x < source.width; x++) {
-        source.setPixelRgba(x, y, x * 50, y * 50, 0, 255);
+  test('crops the selected region from RGBA pixels', () {
+    // A 4x4 image whose red and green channels encode x and y.
+    final rgba = Uint8List(4 * 4 * 4);
+    for (var y = 0; y < 4; y++) {
+      for (var x = 0; x < 4; x++) {
+        rgba.setAll((y * 4 + x) * 4, [x * 50, y * 50, 0, 255]);
       }
     }
 
-    final bytes = cropEditorImage(
-      encodedImage: Uint8List.fromList(img.encodePng(source)),
+    final crop = editorRectToImageCrop(
       selection: const Rect.fromLTWH(1, 1, 2, 2),
       editorSize: const Size(4, 4),
+      imageWidth: 4,
+      imageHeight: 4,
     );
-    final cropped = img.decodePng(bytes)!;
+    final cropped = cropRgba(rgba, imageWidth: 4, crop: crop);
 
-    expect((cropped.width, cropped.height), (2, 2));
-    expect(cropped.getPixel(0, 0).r, 50);
-    expect(cropped.getPixel(0, 0).g, 50);
-    expect(cropped.getPixel(1, 1).r, 100);
-    expect(cropped.getPixel(1, 1).g, 100);
+    expect((crop.width, crop.height), (2, 2));
+    expect(cropped, [
+      50, 50, 0, 255, 100, 50, 0, 255, //
+      50, 100, 0, 255, 100, 100, 0, 255,
+    ]);
   });
 }

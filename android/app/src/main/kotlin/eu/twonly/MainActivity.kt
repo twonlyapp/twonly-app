@@ -3,7 +3,7 @@ package eu.twonly
 import android.graphics.Paint
 import io.flutter.embedding.android.FlutterFragmentActivity
 import android.view.KeyEvent
-import dev.darttools.flutter_android_volume_keydown.FlutterAndroidVolumeKeydownPlugin.eventSink
+import android.view.WindowManager
 import android.view.KeyEvent.KEYCODE_VOLUME_DOWN
 import android.view.KeyEvent.KEYCODE_VOLUME_UP
 import io.flutter.embedding.engine.FlutterEngine
@@ -18,6 +18,7 @@ import java.io.InputStream
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import eu.twonly.notifications.NotificationTapChannel
 import eu.twonly.notifications.NativeNotificationBridge
@@ -49,6 +50,8 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingResult: MethodChannel.Result? = null
     private val photoPickerIo = java.util.concurrent.Executors.newFixedThreadPool(4)
     private var pendingLocationPermissionResult: MethodChannel.Result? = null
+    // Set while the camera listens on eu.twonly/camera_volume_keys.
+    private var volumeKeySink: EventChannel.EventSink? = null
     
     private lateinit var pickMultipleMedia: ActivityResultLauncher<PickVisualMediaRequest>
     private lateinit var requestLocationPermissions: ActivityResultLauncher<Array<String>>
@@ -96,12 +99,10 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KEYCODE_VOLUME_DOWN && eventSink != null) {
-            eventSink!!.success(true)
-            return true
-        }
-        if (keyCode == KEYCODE_VOLUME_UP && eventSink != null) {
-            eventSink!!.success(false)
+        val sink = volumeKeySink
+        if (sink != null && (keyCode == KEYCODE_VOLUME_DOWN || keyCode == KEYCODE_VOLUME_UP)) {
+            // Holding the button repeats onKeyDown; one press takes one picture.
+            if (event.repeatCount == 0) sink.success(keyCode == KEYCODE_VOLUME_DOWN)
             return true
         }
         return super.onKeyDown(keyCode, event)
@@ -131,6 +132,77 @@ class MainActivity : FlutterFragmentActivity() {
         }
 
         Keyring.initializeNdkContext(applicationContext)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "eu.twonly/app_info",
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "get") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            @Suppress("DEPRECATION")
+            val version = packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+            result.success(
+                mapOf(
+                    "version" to version,
+                    "packageName" to packageName,
+                    "osVersion" to "Android ${android.os.Build.VERSION.RELEASE}",
+                    "deviceModel" to "${android.os.Build.MODEL} (${android.os.Build.BRAND})",
+                ),
+            )
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "eu.twonly/screen_protection",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "enable" -> window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                "disable" -> window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                else -> {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+            }
+            result.success(null)
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "eu.twonly/app_restart",
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "restart") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val launch = packageManager.getLaunchIntentForPackage(packageName)
+            if (launch == null) {
+                result.error("restart_failed", "No launchable activity found", null)
+                return@setMethodCallHandler
+            }
+            result.success(null)
+            // Let the reply reach Dart before the engine goes away, then start
+            // a fresh task and end this process so no native state survives.
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                startActivity(launch)
+                Runtime.getRuntime().exit(0)
+            }, 300)
+        }
+
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "eu.twonly/camera_volume_keys",
+        ).setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                volumeKeySink = events
+            }
+
+            override fun onCancel(arguments: Any?) {
+                volumeKeySink = null
+            }
+        })
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

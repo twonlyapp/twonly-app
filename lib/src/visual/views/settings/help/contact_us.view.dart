@@ -1,10 +1,9 @@
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/services/feedback.service.dart';
+import 'package:twonly/src/utils/app_info.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
@@ -49,23 +48,9 @@ class _ContactUsState extends State<ContactUsView> {
     });
     try {
       final locale = context.lang.localeName;
-      final platform = Theme.of(context).platform;
       final feedback = _controller.text;
-      final packageInfo = await PackageInfo.fromPlatform();
-      final deviceInfo = DeviceInfoPlugin();
-      var osVersion = '';
-      var phoneModel = '';
+      final appInfo = await AppInfo.load();
       var debugLogToken = '';
-
-      if (platform == TargetPlatform.android) {
-        final androidInfo = await deviceInfo.androidInfo;
-        osVersion = 'Android version: ${androidInfo.version.release}';
-        phoneModel = ' ${androidInfo.model} (${androidInfo.brand})';
-      } else if (platform == TargetPlatform.iOS) {
-        final iosInfo = await deviceInfo.iosInfo;
-        osVersion = 'iOS version: ${iosInfo.utsname.release}';
-        phoneModel = ' ${iosInfo.name}';
-      }
 
       if (includeDebugLog) {
         final result = await uploadDebugLog();
@@ -80,10 +65,10 @@ $feedback
 ----------
 Reason: ${_selectedReason ?? "Other"}
 Locale: $locale
-Device info: $phoneModel
-twonly Version: ${packageInfo.version}
-twonly Package: ${packageInfo.packageName}
-$osVersion
+Device info: ${appInfo.deviceModel}
+twonly Version: ${appInfo.version}
+twonly Package: ${appInfo.packageName}
+OS version: ${appInfo.osVersion}
 $debugLogToken
 """;
     } catch (error, stackTrace) {

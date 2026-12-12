@@ -192,6 +192,10 @@ def main():
                 )
                 for pkg_name, version in extracted_packages:
                     pubspec_overrides.append(f"  {pkg_name}:\n    path: {out_dir}/{pkg_name}\n")
+                    # Test-only packages are listed by hand under
+                    # dev_dependencies; only their override is managed.
+                    if data.get("dev_only"):
+                        continue
                     if version and version != "any":
                         pubspec_deps.append(f"  {pkg_name}: ^{version}\n")
                     else:

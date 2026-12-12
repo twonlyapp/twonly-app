@@ -8,7 +8,6 @@ import 'package:cryptography_plus/cryptography_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge.dart';
 import 'package:http/http.dart' as http;
-import 'package:mutex/mutex.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/bridge/wrapper/key_manager.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart'
@@ -23,6 +22,7 @@ import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/utils/mutex.dart';
 
 class MemoriesBackupProgress {
   MemoriesBackupProgress({

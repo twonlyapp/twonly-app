@@ -5,12 +5,12 @@ import 'dart:math';
 
 import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
-import 'package:exif/exif.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
+import 'package:twonly/core/bridge/api.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
@@ -224,7 +224,7 @@ class GalleryImportJob {
     bool ownsFile = false,
   }) async {
     final isVideo = asset?.type == AssetType.video;
-    final analysis = await _analyzeInBackground(file.path, readExif: !isVideo);
+    final analysis = await _analyzeInBackground(file.path);
     final hash = analysis.hash;
 
     if (!_claimedHashes.add(hex.encode(hash))) {
@@ -256,7 +256,7 @@ class GalleryImportJob {
 
     final createdAt = _oldest([
       ?asset?.createDateTime,
-      ?analysis.exifDate,
+      if (!isVideo) ?await _exifCreationTime(file.path),
     ]);
 
     var mediaFile = knownMedia != null
@@ -361,13 +361,11 @@ DateTime? _oldest(List<DateTime> dates) =>
 class _FileAnalysis {
   const _FileAnalysis({
     required this.hash,
-    required this.exifDate,
     required this.isGif,
     required this.mayHaveAlpha,
   });
 
   final Uint8List hash;
-  final DateTime? exifDate;
   final bool isGif;
 
   /// False for formats that never carry transparency (JPEG, HEIC/AVIF).
@@ -375,15 +373,10 @@ class _FileAnalysis {
 }
 
 /// Kept top-level so the isolate closure captures nothing but its arguments.
-Future<_FileAnalysis> _analyzeInBackground(
-  String path, {
-  required bool readExif,
-}) => Isolate.run(() => _analyzeFile(path, readExif: readExif));
+Future<_FileAnalysis> _analyzeInBackground(String path) =>
+    Isolate.run(() => _analyzeFile(path));
 
-Future<_FileAnalysis> _analyzeFile(
-  String path, {
-  required bool readExif,
-}) async {
+Future<_FileAnalysis> _analyzeFile(String path) async {
   final file = File(path);
 
   final sink = AccumulatorSink<Digest>();
@@ -409,7 +402,6 @@ Future<_FileAnalysis> _analyzeFile(
 
   return _FileAnalysis(
     hash: Uint8List.fromList(sink.events.single.bytes),
-    exifDate: readExif ? await _exifCreationTime(file) : null,
     isGif: isGif,
     mayHaveAlpha: !isJpeg && !isIsoMedia,
   );
@@ -417,27 +409,24 @@ Future<_FileAnalysis> _analyzeFile(
 
 final _exifDateFormat = DateFormat('yyyy:MM:dd HH:mm:ss');
 
-/// The oldest plausible date stored in the EXIF data, if any.
-Future<DateTime?> _exifCreationTime(File file) async {
+/// The oldest plausible date stored in the EXIF data, if any. Rust reads the
+/// file on its own threads, so this does not block the UI.
+Future<DateTime?> _exifCreationTime(String path) async {
   final dates = <DateTime>[];
   try {
-    final data = await readExifFromFile(file, details: false);
-    for (final MapEntry(:key, :value) in data.entries) {
-      if (!key.toLowerCase().contains('datetime') && !key.contains('Time')) {
-        continue;
-      }
+    for (final value in await RustApi.photoCaptureDates(path: path)) {
       try {
-        final date = _exifDateFormat.parseStrict(value.printable.trim());
+        final date = _exifDateFormat.parseStrict(value);
         // Cameras without a clock write "0000:00:00 00:00:00" and similar.
         if (date.year >= 1990 && date.isBefore(DateTime.now())) {
           dates.add(date);
         }
       } catch (_) {
-        // Not a date (e.g. ExposureTime).
+        // Not a valid date.
       }
     }
-  } catch (_) {
-    // No or unreadable EXIF data.
+  } catch (error, stackTrace) {
+    Log.warn('Could not read EXIF dates', error, stackTrace);
   }
   return _oldest(dates);
 }

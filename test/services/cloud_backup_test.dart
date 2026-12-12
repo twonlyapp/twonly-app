@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twonly/core/bridge.dart' as bridge;
@@ -30,18 +29,6 @@ void main() {
 
     setUpAll(() async {
       TestWidgetsFlutterBinding.ensureInitialized();
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel('dev.fluttercommunity.plus/package_info'),
-            (call) async {
-              return {
-                'appName': 'twonly',
-                'packageName': 'eu.twonly.app',
-                'version': '1.0.0',
-                'buildNumber': '100',
-              };
-            },
-          );
       Log.init();
       setupPlatformChannelMocks();
       HttpOverrides.global = RealHttpOverrides();

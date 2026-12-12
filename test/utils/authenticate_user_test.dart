@@ -8,6 +8,8 @@ import 'package:logging/logging.dart';
 import 'package:twonly/src/utils/misc.dart';
 
 void main() {
+  // authenticateUser waits for the app lifecycle after a successful prompt.
+  TestWidgetsFlutterBinding.ensureInitialized();
   late LocalAuthPlatform previousPlatform;
   late Level previousLogLevel;
   late StreamSubscription<LogRecord> subscription;

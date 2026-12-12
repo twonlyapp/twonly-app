@@ -371,11 +371,21 @@ void main() {
     expect(find.text('Reply'), findsNothing);
   });
 
-  bool hasLiftCard(WidgetTester tester) => tester
-      .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-      .map((box) => box.decoration)
-      .whereType<BoxDecoration>()
-      .any((d) => d.color == lightTheme.scaffoldBackgroundColor);
+  // Only a box around the lifted snapshot counts: the reaction bar has the
+  // same white surface color in the light theme.
+  bool hasLiftCard(WidgetTester tester) => find
+      .ancestor(
+        of: find.byType(RawImage),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration as BoxDecoration).color ==
+                  lightTheme.scaffoldBackgroundColor,
+        ),
+      )
+      .evaluate()
+      .isNotEmpty;
 
   testWidgets('a lifted list row is drawn on a card, not dimmed', (
     tester,

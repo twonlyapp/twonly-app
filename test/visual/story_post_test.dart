@@ -166,11 +166,17 @@ void main() {
       ),
     );
     if (selectStory) {
+      // The chat shortcuts above list the same contact group; this is the
+      // story audience.
+      final storyFriends = find.descendant(
+        of: find.byType(StoryTargetSelector),
+        matching: find.text('Friends'),
+      );
       await pumpNative(
         tester,
-        until: () => find.text('Friends').evaluate().isNotEmpty,
+        until: () => storyFriends.evaluate().isNotEmpty,
       );
-      await tester.tap(find.text('Friends'));
+      await tester.tap(storyFriends);
     }
     if (waitForSend) {
       await pumpNative(

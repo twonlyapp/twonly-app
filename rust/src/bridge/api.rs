@@ -226,6 +226,17 @@ impl RustApi {
         .map_err(|error| TwonlyError::Generic(format!("png encoding task failed: {error}")))?
     }
 
+    /// The capture dates in a photo's EXIF data, as EXIF's "YYYY:MM:DD
+    /// HH:MM:SS" wall-clock text. Empty when the file has none or cannot be
+    /// read.
+    pub async fn photo_capture_dates(path: String) -> Vec<String> {
+        crate::database::lifecycle::spawn_blocking(move || {
+            crate::services::media_exif::capture_dates(Path::new(&path))
+        })
+        .await
+        .unwrap_or_default()
+    }
+
     pub async fn rotate_sticker(webp: Vec<u8>) -> Result<StickerOutput> {
         crate::database::lifecycle::spawn_blocking(move || stickers::rotate(&webp))
             .await

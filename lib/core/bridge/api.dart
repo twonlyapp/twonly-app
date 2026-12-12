@@ -712,6 +712,12 @@ class RustApi {
       .api
       .crateBridgeApiRustApiPerformPasswordlessRecoveryHeartbeat();
 
+  /// The capture dates in a photo's EXIF data, as EXIF's "YYYY:MM:DD
+  /// HH:MM:SS" wall-clock text. Empty when the file has none or cannot be
+  /// read.
+  static Future<List<String>> photoCaptureDates({required String path}) =>
+      RustLib.instance.api.crateBridgeApiRustApiPhotoCaptureDates(path: path);
+
   /// Transcodes a captured video while the user is still editing it, so the
   /// send itself only has to encrypt and hand over.
   static Future<void> prerenderMedia({required String mediaId}) => RustLib

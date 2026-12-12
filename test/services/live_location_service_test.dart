@@ -120,6 +120,8 @@ void main() {
       switch (call.method) {
         case 'requestPrecisePermission':
           return precise;
+        case 'isLocationEnabled':
+          return true;
         case 'startLiveLocation':
           api.events.add('native-start');
           return nativeStarts;
@@ -134,6 +136,10 @@ void main() {
     ) async {
       if (call.method == 'requestPermissions') {
         return {17: notifications ? 1 : 0};
+      }
+      // The sheet checks the notification permission before asking for it.
+      if (call.method == 'checkPermissionStatus') {
+        return notifications ? 1 : 0;
       }
       throw MissingPluginException(call.method);
     });
@@ -268,7 +274,11 @@ void main() {
     tester,
   ) async {
     await showSheet(tester);
-    expect(find.byType(ChoiceChip), findsNWidgets(5));
+    // The preset durations and one chip for a custom duration.
+    expect(
+      find.byType(ChoiceChip),
+      findsNWidgets(LiveLocationService.durations.length + 1),
+    );
     expect(find.byType(CheckboxListTile), findsNothing);
     expect(find.byType(ListView), findsNothing);
     expect(find.text('Start sharing'), findsOneWidget);

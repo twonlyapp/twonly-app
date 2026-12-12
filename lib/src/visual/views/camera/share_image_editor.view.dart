@@ -533,14 +533,26 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
     setState(() => _creatingSticker = true);
     try {
       final screenshot = await mediaWriter.captureCanvasImage(pixelRatio);
-      final screenshotBytes = await screenshot?.getBytes();
-      if (screenshotBytes == null) {
+      final image = screenshot?.image;
+      final pixels = await screenshot?.pixels();
+      if (image == null || pixels == null) {
         throw StateError('Could not capture the editor for a sticker.');
       }
-      final croppedBytes = cropEditorImage(
-        encodedImage: screenshotBytes,
+      // Cut the selection from the raw pixels and encode only that part.
+      final crop = editorRectToImageCrop(
         selection: selection,
         editorSize: editorSize,
+        imageWidth: image.width,
+        imageHeight: image.height,
+      );
+      final croppedBytes = await RustApi.encodeRgbaPng(
+        rgba: cropRgba(
+          pixels.buffer.asUint8List(pixels.offsetInBytes, pixels.lengthInBytes),
+          imageWidth: image.width,
+          crop: crop,
+        ),
+        width: crop.width,
+        height: crop.height,
       );
       final sticker = await StickerService.createFromBytes(croppedBytes);
       if (!mounted) return;

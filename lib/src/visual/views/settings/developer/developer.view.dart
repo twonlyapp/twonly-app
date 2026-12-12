@@ -10,7 +10,6 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:restart_app/restart_app.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:twonly/core/bridge/api.dart' as rust_api;
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
@@ -30,6 +29,7 @@ import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/user.service.dart';
+import 'package:twonly/src/utils/app_restart.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
@@ -593,10 +593,9 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
                   );
                   if (ok) {
                     await deleteLocalUserData(removeCredentials: true);
-                    await Restart.restartApp(
+                    await restartApp(
                       notificationTitle: 'Account successfully deleted',
                       notificationBody: 'Click here to open the app again',
-                      forceKill: true,
                     );
                   }
                 },

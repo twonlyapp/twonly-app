@@ -2,7 +2,6 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:image/image.dart' as img;
 
 /// Integer bounds of an editor selection in the rendered image.
 class EditorImageCrop {
@@ -142,27 +141,17 @@ EditorImageCrop editorRectToImageCrop({
   );
 }
 
-/// Crops an encoded screenshot using logical coordinates from the editor.
-Uint8List cropEditorImage({
-  required Uint8List encodedImage,
-  required Rect selection,
-  required Size editorSize,
+/// Cuts [crop] out of straight RGBA pixels of an image [imageWidth] wide.
+Uint8List cropRgba(
+  Uint8List rgba, {
+  required int imageWidth,
+  required EditorImageCrop crop,
 }) {
-  final decoded = img.decodeImage(encodedImage);
-  if (decoded == null) throw const FormatException('Invalid editor image.');
-
-  final crop = editorRectToImageCrop(
-    selection: selection,
-    editorSize: editorSize,
-    imageWidth: decoded.width,
-    imageHeight: decoded.height,
-  );
-  final cropped = img.copyCrop(
-    decoded,
-    x: crop.x,
-    y: crop.y,
-    width: crop.width,
-    height: crop.height,
-  );
-  return img.encodePng(cropped);
+  final rowBytes = crop.width * 4;
+  final cropped = Uint8List(rowBytes * crop.height);
+  for (var row = 0; row < crop.height; row++) {
+    final start = ((crop.y + row) * imageWidth + crop.x) * 4;
+    cropped.setRange(row * rowBytes, (row + 1) * rowBytes, rgba, start);
+  }
+  return cropped;
 }

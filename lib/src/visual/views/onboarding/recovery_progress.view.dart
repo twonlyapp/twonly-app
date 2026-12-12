@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:restart_app/restart_app.dart';
 import 'package:twonly/src/services/backup.service.dart';
+import 'package:twonly/src/utils/app_restart.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
@@ -92,10 +92,9 @@ class _RecoveryProgressViewState extends State<RecoveryProgressView> {
     setState(() => _isFinishing = true);
 
     try {
-      await Restart.restartApp(
+      await restartApp(
         notificationTitle: context.lang.recoverSuccessTitle,
         notificationBody: context.lang.recoverSuccessBody,
-        forceKill: true,
       );
     } catch (e, stackTrace) {
       // The data is restored at this point, only the restart failed. Show the

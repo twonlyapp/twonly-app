@@ -135,12 +135,12 @@ void main() {
         (_) async => directory.path,
       );
       binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('restart'),
+        const MethodChannel('eu.twonly/app_restart'),
         (_) async {
           restarts++;
           expect(oldFile.existsSync(), isFalse);
           expect(api.credentialRemovals, 1);
-          return 'ok';
+          return null;
         },
       );
       await tester.runAsync(() async {

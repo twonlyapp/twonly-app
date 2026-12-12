@@ -17,6 +17,10 @@ import 'package:twonly/src/visual/views/chats/media_viewer_components/photo_loca
 
 import '../mocks/user_config.dart';
 
+// The source LocationMap uses for the current point; the trail source is
+// ignored here.
+const _pointSource = 'current-location';
+
 class _MapPlatform extends MapLibrePlatform {
   bool created = false;
   int pointerMoves = 0;
@@ -72,7 +76,22 @@ class _MapPlatform extends MapLibrePlatform {
     String sourceId,
     Map<String, dynamic> geojson, {
     String? promoteId,
-  }) async => sources.add(geojson);
+  }) async {
+    if (sourceId == _pointSource) sources.add(geojson);
+  }
+
+  @override
+  Future<void> addLineLayer(
+    String sourceId,
+    String layerId,
+    Map<String, dynamic> properties, {
+    required bool enableInteraction,
+    String? belowLayerId,
+    String? sourceLayer,
+    double? minzoom,
+    double? maxzoom,
+    dynamic filter,
+  }) async {}
 
   @override
   Future<void> addCircleLayer(
@@ -88,8 +107,9 @@ class _MapPlatform extends MapLibrePlatform {
   }) async {}
 
   @override
-  Future<void> setGeoJsonSource(String id, Map<String, dynamic> data) async =>
-      sources.add(data);
+  Future<void> setGeoJsonSource(String id, Map<String, dynamic> data) async {
+    if (id == _pointSource) sources.add(data);
+  }
 
   @override
   Future<bool?> moveCamera(CameraUpdate update) async {

@@ -3,11 +3,11 @@ import 'dart:io';
 import 'package:flutter/foundation.dart'
     show kDebugMode, kProfileMode, kReleaseMode;
 import 'package:flutter/services.dart';
-import 'package:mutex/mutex.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:twonly/core/bridge/performance.dart' as rust_performance;
 import 'package:twonly/globals.dart';
 import 'package:twonly/src/services/performance_tracking.service.dart';
+import 'package:twonly/src/utils/mutex.dart';
 import 'package:twonly/src/utils/sentry_event_filter.dart';
 
 /// Native SDKs own crash handling, including processes started without Flutter.

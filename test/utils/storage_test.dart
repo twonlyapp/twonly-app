@@ -64,19 +64,28 @@ void main() {
           },
         );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('restart'), (call) async {
-          restarts++;
-          expect(api.credentialRemovals, 1);
-          expect(File('${shared.path}/app_db.sqlite').existsSync(), isFalse);
-          expect(File('${documents.path}/export.zip').existsSync(), isFalse);
-          expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
-          final state = await KeyValueStore.getModel<OnboardingState>(
-            KeyValueKeys.onboardingState,
-          );
-          expect(state.openRegistration, isTrue);
-          expect(state.receivedShares, isEmpty);
-          return restartSucceeds ? 'ok' : 'failed';
-        });
+        .setMockMethodCallHandler(
+          const MethodChannel('eu.twonly/app_restart'),
+          (
+            call,
+          ) async {
+            restarts++;
+            expect(api.credentialRemovals, 1);
+            expect(File('${shared.path}/app_db.sqlite').existsSync(), isFalse);
+            expect(File('${documents.path}/export.zip').existsSync(), isFalse);
+            expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
+            final state = await KeyValueStore.getModel<OnboardingState>(
+              KeyValueKeys.onboardingState,
+            );
+            expect(state.openRegistration, isTrue);
+            expect(state.receivedShares, isEmpty);
+            expect(call.method, 'restart');
+            if (!restartSucceeds) {
+              throw PlatformException(code: 'restart_failed');
+            }
+            return null;
+          },
+        );
     api
       ..credentialRemovals = 0
       ..fail = false;
@@ -185,7 +194,7 @@ void main() {
           notificationTitle: 'twonly',
           notificationBody: 'Register',
         ),
-        throwsStateError,
+        throwsA(isA<PlatformException>()),
       );
       expect(restarts, 1);
     },

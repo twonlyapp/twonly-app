@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/src/constants/keyvalue.keys.dart';
@@ -33,7 +34,8 @@ class _BackupRecoveryViewState extends State<BackupRecoveryView> {
   }
 
   Future<void> _recoverTwonlySafe() async {
-    final username = usernameCtrl.text;
+    // Usernames are always lowercase.
+    final username = usernameCtrl.text.trim().toLowerCase();
     final password = passwordCtrl.text;
 
     await Navigator.of(context).push(
@@ -130,6 +132,9 @@ class _BackupRecoveryViewState extends State<BackupRecoveryView> {
                             MyInput(
                               controller: usernameCtrl,
                               onChanged: (value) => setState(() {}),
+                              inputFormatters: const [
+                                _LowerCaseFormatter(),
+                              ],
                               hintText: context.lang.registerUsernameDecoration,
                               prefixIcon: const Icon(Icons.alternate_email),
                             ),
@@ -227,6 +232,27 @@ class _BackupRecoveryViewState extends State<BackupRecoveryView> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Shows the username in lowercase while typing, pasting or autofilling.
+class _LowerCaseFormatter extends TextInputFormatter {
+  const _LowerCaseFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final text = newValue.text.toLowerCase();
+    // A few letters, such as "İ", change length in lowercase.
+    if (text.length == newValue.text.length) {
+      return newValue.copyWith(text: text);
+    }
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
     );
   }
 }

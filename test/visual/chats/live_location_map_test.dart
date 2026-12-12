@@ -17,11 +17,21 @@ import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/chat_list_entry.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/chat_live_location.entry.dart';
 
+// LocationMap's source for the current position; the trail has its own.
+const _pointSource = 'current-location';
+
 class _MapPlatform extends MapLibrePlatform {
   final renderingPaused = <bool>[];
   final cameraUpdates = <CameraUpdate>[];
+
+  /// Data of the current-position source, in the order it was set.
   final points = <Map<String, dynamic>>[];
+
+  /// Circle layers drawn from the current-position source.
   final circleLayers = <Map<String, dynamic>>[];
+
+  /// Data of the trail source, in the order it was set.
+  final trail = <Map<String, dynamic>>[];
   bool styleMissing = false;
   Completer<void>? sourceAdded;
   bool created = false;
@@ -69,9 +79,26 @@ class _MapPlatform extends MapLibrePlatform {
         message: 'Style not found',
       );
     }
+    if (sourceId != _pointSource) {
+      trail.add(geojson);
+      return;
+    }
     points.add(geojson);
     await sourceAdded?.future;
   }
+
+  @override
+  Future<void> addLineLayer(
+    String sourceId,
+    String layerId,
+    Map<String, dynamic> properties, {
+    required bool enableInteraction,
+    String? belowLayerId,
+    String? sourceLayer,
+    double? minzoom,
+    double? maxzoom,
+    dynamic filter,
+  }) async {}
 
   @override
   Future<void> addCircleLayer(
@@ -84,14 +111,26 @@ class _MapPlatform extends MapLibrePlatform {
     double? minzoom,
     double? maxzoom,
     dynamic filter,
-  }) async => circleLayers.add(properties);
+  }) async {
+    if (sourceId == _pointSource) circleLayers.add(properties);
+  }
 
   @override
   Future<void> setGeoJsonSource(String id, Map<String, dynamic> data) async =>
-      points.add(data);
+      (id == _pointSource ? points : trail).add(data);
 
   @override
   Future<bool?> moveCamera(CameraUpdate cameraUpdate) async {
+    cameraUpdates.add(cameraUpdate);
+    return true;
+  }
+
+  // A map that follows the current position animates to it.
+  @override
+  Future<bool?> animateCamera(
+    CameraUpdate cameraUpdate, {
+    Duration? duration,
+  }) async {
     cameraUpdates.add(cameraUpdate);
     return true;
   }

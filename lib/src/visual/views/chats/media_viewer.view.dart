@@ -5,8 +5,6 @@ import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mutex/mutex.dart';
-import 'package:screen_protector/screen_protector.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
@@ -16,8 +14,8 @@ import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
-import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/core/database/app/messages/table.dart' as db_messages;
+import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/core/database/app/patch.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
@@ -35,6 +33,8 @@ import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/utils/mutex.dart';
+import 'package:twonly/src/utils/screen_protection.dart';
 import 'package:twonly/src/visual/components/drag_to_dismiss.comp.dart';
 import 'package:twonly/src/visual/components/mention_editing_controller.dart';
 import 'package:twonly/src/visual/helpers/media_view_sizing.helper.dart';
@@ -219,7 +219,7 @@ class _MediaViewerViewState extends State<MediaViewerView>
     // Only once turning it on finished, or that could land afterwards and
     // leave screenshots blocked outside the viewer.
     unawaited(
-      _screenProtection.whenComplete(ScreenProtector.preventScreenshotOff),
+      _screenProtection.whenComplete(ScreenProtection.disable),
     );
 
     _disposeVideoController();
@@ -266,7 +266,7 @@ class _MediaViewerViewState extends State<MediaViewerView>
 
   static Future<void> _protectScreen() async {
     try {
-      await ScreenProtector.preventScreenshotOn();
+      await ScreenProtection.enable();
     } catch (e) {
       Log.error(e);
     }

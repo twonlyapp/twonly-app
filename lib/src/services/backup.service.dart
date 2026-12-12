@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:clock/clock.dart' as clock;
 import 'package:http/http.dart' as http;
-import 'package:mutex/mutex.dart';
 import 'package:twonly/core/bridge/wrapper/backup.dart';
 import 'package:twonly/core/bridge/wrapper/key_manager.dart';
 import 'package:twonly/globals.dart';
@@ -18,6 +17,7 @@ import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/keyvalue.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/utils/mutex.dart';
 
 class BackupService {
   static final Mutex _protected = Mutex();

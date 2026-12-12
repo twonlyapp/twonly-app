@@ -23,12 +23,11 @@ import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/helpers/media_view_sizing.helper.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
-import 'package:twonly/src/visual/views/camera/camera_preview_components/android_camera_volume_control.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_bottom_controls.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_scanned_overlay.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_selfie_flash.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_top_actions.dart';
-import 'package:twonly/src/visual/views/camera/camera_preview_components/ios_camera_volume_control.dart';
+import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_volume_control.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/main_camera_controller.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/permissions_view.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/send_to.dart';
@@ -174,12 +173,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
 
   MainCameraController get mc => widget.mainCameraController;
 
-  late final _androidVolumeControl = AndroidCameraVolumeControl(
-    onPressed: () async {
-      if (mounted && widget.isVisible) await takePicture();
-    },
-  );
-  late final _iosVolumeControl = IosCameraVolumeControl(
+  late final _volumeControl = CameraVolumeControl(
     onPressed: () async {
       if (mounted && widget.isVisible) await takePicture();
     },
@@ -278,21 +272,11 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
 
   Future<void> initVolumeControl() async {
     if (!mounted || !widget.isVisible || mc.isSharePreviewIsShown) return;
-    if (Platform.isIOS) {
-      await _iosVolumeControl.start();
-    }
-    if (Platform.isAndroid) {
-      await _androidVolumeControl.start();
-    }
+    if (Platform.isIOS || Platform.isAndroid) await _volumeControl.start();
   }
 
   Future<void> _deInitVolumeControl() async {
-    if (Platform.isIOS) {
-      await _iosVolumeControl.stop();
-    }
-    if (Platform.isAndroid) {
-      await _androidVolumeControl.stop();
-    }
+    if (Platform.isIOS || Platform.isAndroid) await _volumeControl.stop();
   }
 
   Future<void> initAsync() async {

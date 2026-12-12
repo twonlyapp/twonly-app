@@ -3,16 +3,18 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:twonly/src/utils/log.dart';
 
-/// Awaits the volume plugin's stream setup and cleanup directly, since
-/// EventChannel reports those failures through FlutterError instead.
-class AndroidCameraVolumeControl {
-  AndroidCameraVolumeControl({required this.onPressed});
+/// Lets the volume buttons work as the camera shutter.
+///
+/// The native side (MainActivity on Android, CameraVolumeKeys on iOS) speaks
+/// the EventChannel protocol, but this drives it as a MethodChannel so setup
+/// and cleanup failures can be awaited: EventChannel reports them through
+/// FlutterError instead, which does not suit an optional camera shortcut.
+class CameraVolumeControl {
+  CameraVolumeControl({required this.onPressed});
 
   final Future<void> Function() onPressed;
 
-  static const _events = MethodChannel(
-    'dart-tools.dev/flutter_android_volume_keydown',
-  );
+  static const _events = MethodChannel('eu.twonly/camera_volume_keys');
 
   Future<void> _pending = Future.value();
   int _generation = 0;
@@ -42,11 +44,11 @@ class AndroidCameraVolumeControl {
     try {
       await _events.invokeMethod<void>('listen');
     } on PlatformException catch (error, stack) {
-      Log.warn('Android volume shutter unavailable', error, stack);
+      Log.warn('Volume shutter unavailable', error, stack);
       if (generation == _generation) _requested = false;
       await _stop();
     } on MissingPluginException catch (error, stack) {
-      Log.warn('Android volume shutter unavailable', error, stack);
+      Log.warn('Volume shutter unavailable', error, stack);
       if (generation == _generation) _requested = false;
       await _stop();
     }
@@ -59,11 +61,11 @@ class AndroidCameraVolumeControl {
       return null;
     }
     try {
-      // Both volume buttons trigger the shutter; the plugin sends their
-      // direction as a boolean in a standard event envelope.
-      _events.codec.decodeEnvelope(message) as bool;
+      // Both volume buttons trigger the shutter. Only an error envelope
+      // matters here; the event's payload is ignored.
+      _events.codec.decodeEnvelope(message);
     } on PlatformException catch (error, stack) {
-      Log.warn('Android volume shutter unavailable', error, stack);
+      Log.warn('Volume shutter unavailable', error, stack);
       unawaited(stop());
       return null;
     }
@@ -79,9 +81,9 @@ class AndroidCameraVolumeControl {
     try {
       await _events.invokeMethod<void>('cancel');
     } on PlatformException catch (error, stack) {
-      Log.warn('Could not clean up Android volume shutter', error, stack);
+      Log.warn('Could not clean up volume shutter', error, stack);
     } on MissingPluginException catch (error, stack) {
-      Log.warn('Could not clean up Android volume shutter', error, stack);
+      Log.warn('Could not clean up volume shutter', error, stack);
     }
   }
 }
