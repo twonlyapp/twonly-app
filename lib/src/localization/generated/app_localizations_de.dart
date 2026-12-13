@@ -1734,6 +1734,15 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String changeDisplayMaxTimeNever(Object username) {
+    return 'Chats werden ab jetzt nicht mehr automatisch gelöscht ($username).';
+  }
+
+  @override
+  String get youChangedDisplayMaxTimeNever =>
+      'Chats werden ab jetzt nicht mehr automatisch gelöscht.';
+
+  @override
   String get userGotReported => 'Benutzer wurde gemeldet.';
 
   @override
@@ -1750,6 +1759,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chatDeletionPresetYear => '1 Jahr';
+
+  @override
+  String get chatDeletionPresetNever => 'Nie';
 
   @override
   String get chatDeletionCustomChoice => 'Eigene';

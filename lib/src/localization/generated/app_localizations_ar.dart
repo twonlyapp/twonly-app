@@ -1770,6 +1770,15 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String changeDisplayMaxTimeNever(Object username) {
+    return 'لن يتم حذف المحادثات تلقائيًا بعد الآن ($username).';
+  }
+
+  @override
+  String get youChangedDisplayMaxTimeNever =>
+      'لن يتم حذف المحادثات تلقائيًا بعد الآن.';
+
+  @override
   String get userGotReported => 'تم الإبلاغ عن المستخدم.';
 
   @override
@@ -1786,6 +1795,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get chatDeletionPresetYear => 'سنة واحدة';
+
+  @override
+  String get chatDeletionPresetNever => 'أبدًا';
 
   @override
   String get chatDeletionCustomChoice => 'مخصص';

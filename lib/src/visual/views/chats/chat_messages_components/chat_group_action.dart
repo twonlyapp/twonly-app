@@ -90,13 +90,18 @@ class _ChatGroupActionState extends State<ChatGroupAction> {
 
     switch (widget.action.type) {
       case GroupActionType.changeDisplayMaxTime:
-        final time = formatChatDeletionDuration(
-          context,
-          widget.action.newDeleteMessagesAfterMilliseconds ?? 0,
-        );
-        text = (contact == null)
-            ? context.lang.youChangedDisplayMaxTime(time)
-            : context.lang.changeDisplayMaxTime(time, maker);
+        final milliseconds =
+            widget.action.newDeleteMessagesAfterMilliseconds ?? 0;
+        if (isUnlimitedChatDeletion(milliseconds)) {
+          text = (contact == null)
+              ? context.lang.youChangedDisplayMaxTimeNever
+              : context.lang.changeDisplayMaxTimeNever(maker);
+        } else {
+          final time = formatChatDeletionDuration(context, milliseconds);
+          text = (contact == null)
+              ? context.lang.youChangedDisplayMaxTime(time)
+              : context.lang.changeDisplayMaxTime(time, maker);
+        }
         icon = FontAwesomeIcons.stopwatch20;
       case GroupActionType.updatedGroupName:
         text = (contact == null)

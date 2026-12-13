@@ -1153,3 +1153,78 @@ async fn raising_the_deletion_timer_does_not_bring_back_disappeared_messages() {
 
     database.pool.close().await;
 }
+
+#[tokio::test]
+
+async fn a_chat_without_automatic_deletion_keeps_old_messages() {
+    // The app's "Never" timer: 100 years, see
+    // unlimitedDeleteMessagesAfterMilliseconds in lib/src/model/group_enums.dart.
+    const NEVER_MS: i64 = 100 * 365 * 86_400_000;
+
+    let directory = tempfile::tempdir().unwrap();
+
+    let database = open(directory.path().join("app.sqlite").to_str().unwrap()).await;
+
+    let mut tx = database.pool.begin().await.unwrap();
+
+    let now = chrono::Utc::now().timestamp();
+
+    let ten_years = 10 * 365 * 86_400;
+
+    sqlx::query(
+        "INSERT INTO groups(group_id, group_name, delete_messages_after_milliseconds)
+            VALUES ('group', 'Group', ?)",
+    )
+    .bind(NEVER_MS)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    for id in ["old", "recent"] {
+        let opened_at = if id == "old" {
+            now - ten_years
+        } else {
+            now - 60
+        };
+
+        sqlx::query(
+            r#"
+                INSERT INTO messages(message_id, group_id, type, content, opened_at,
+                    opened_by_all, created_at)
+                VALUES (?, 'group', 'text', 'text', ?, ?, ?)
+            "#,
+        )
+        .bind(id)
+        .bind(opened_at)
+        .bind(opened_at)
+        .bind(opened_at)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    }
+
+    let now_ms = now * 1000;
+
+    writes::purge(&mut tx, now_ms).await.unwrap();
+
+    assert_eq!(
+        visible(&mut tx, "group", now_ms).await,
+        vec!["old", "recent"]
+    );
+
+    // Turning a timer back on removes what is older than it.
+    sqlx::query(
+        "UPDATE groups SET delete_messages_after_milliseconds = 86400000 WHERE group_id = 'group'",
+    )
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    writes::purge(&mut tx, now_ms).await.unwrap();
+
+    assert_eq!(visible(&mut tx, "group", now_ms).await, vec!["recent"]);
+
+    tx.commit().await.unwrap();
+
+    database.pool.close().await;
+}

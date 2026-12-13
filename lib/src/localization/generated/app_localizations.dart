@@ -2944,6 +2944,18 @@ abstract class AppLocalizations {
   /// **'Chats will now be deleted after {time}.'**
   String youChangedDisplayMaxTime(Object time);
 
+  /// No description provided for @changeDisplayMaxTimeNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats will no longer be deleted automatically ({username}).'**
+  String changeDisplayMaxTimeNever(Object username);
+
+  /// No description provided for @youChangedDisplayMaxTimeNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats will no longer be deleted automatically.'**
+  String get youChangedDisplayMaxTimeNever;
+
   /// No description provided for @userGotReported.
   ///
   /// In en, this message translates to:
@@ -2979,6 +2991,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'1 year'**
   String get chatDeletionPresetYear;
+
+  /// No description provided for @chatDeletionPresetNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get chatDeletionPresetNever;
 
   /// No description provided for @chatDeletionCustomChoice.
   ///
