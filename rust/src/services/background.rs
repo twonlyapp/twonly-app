@@ -98,11 +98,9 @@ async fn purge_expired_data(ctx: &Arc<Context>) -> Result<()> {
     )
     .await?;
 
-    let expired_games = crate::services::webxdc::WebxdcService::expire_unplayed(
-        &mut transaction,
-        now.timestamp(),
-    )
-    .await?;
+    let expired_games =
+        crate::services::webxdc::WebxdcService::expire_unplayed(&mut transaction, now.timestamp())
+            .await?;
 
     transaction.commit().await?;
 

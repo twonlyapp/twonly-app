@@ -109,8 +109,8 @@ async fn test_group_membership_error_healing() -> anyhow::Result<()> {
         let db_a = tester_a.context.app_db.read().await.clone();
 
         sqlx::query(
-            "UPDATE receipts SET last_retry = 0, ack_by_server_at = 0 \
-             WHERE message_id = ? AND contact_id = ?",
+            "UPDATE receipts SET last_retry = 0, ack_by_server_at = 0 WHERE message_id = ? AND \
+             contact_id = ?",
         )
         .bind(&msg_id)
         .bind(tester_b.user_id)

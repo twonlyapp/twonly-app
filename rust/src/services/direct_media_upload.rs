@@ -2291,13 +2291,19 @@ mod tests {
                 .await?;
         crate::api::ApiRuntime::close(&ctx).await?;
         let database = ctx.app_db.read().await.clone();
-        sqlx::raw_sql("INSERT INTO contacts(user_id, username) VALUES (7, 'peer');
+        sqlx::raw_sql(
+            "INSERT INTO contacts(user_id, username) VALUES (7, 'peer');
             INSERT INTO groups(group_id, group_name) VALUES ('g', 'g');
             INSERT INTO group_members(group_id, contact_id) VALUES ('g', 7);
-            INSERT INTO media_files(media_id, type, upload_state) VALUES ('broken', 'video', 'backgroundUploadTaskStarted');
-            INSERT INTO messages(message_id, group_id, type, media_id, is_story) VALUES ('s', 'g', 'media', 'broken', 1);
-            INSERT INTO receipts(receipt_id, contact_id, message_id, message) VALUES ('r', 7, 's', X'00');")
-            .execute(&database.pool).await?;
+            INSERT INTO media_files(media_id, type, upload_state) VALUES ('broken', 'video', \
+             'backgroundUploadTaskStarted');
+            INSERT INTO messages(message_id, group_id, type, media_id, is_story) VALUES ('s', 'g', \
+             'media', 'broken', 1);
+            INSERT INTO receipts(receipt_id, contact_id, message_id, message) VALUES ('r', 7, 's', \
+             X'00');",
+        )
+        .execute(&database.pool)
+        .await?;
         let files = crate::services::mediafiles::MediaFileService::new(&ctx);
         let temp = files.temp_path("broken", "video");
         std::fs::create_dir_all(temp.parent().unwrap())?;

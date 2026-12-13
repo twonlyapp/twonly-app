@@ -715,7 +715,9 @@ impl Tester {
 
     /// Opens every message `sender_id` sent in the chat that is still
     /// unopened, as reading the whole chat in the app does.
-    pub async fn open_received_messages(&self, group_id: &str, sender_id: i64) -> anyhow::Result<()> {
+    pub async fn open_received_messages(
+        &self, group_id: &str, sender_id: i64,
+    ) -> anyhow::Result<()> {
         let database = self.context.app_db.read().await.clone();
 
         let message_ids: Vec<String> = sqlx::query_scalar(

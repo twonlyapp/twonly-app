@@ -2706,13 +2706,19 @@ mod tests {
                 .await?;
         crate::api::ApiRuntime::close(&ctx).await?;
         let database = ctx.app_db.read().await.clone();
-        sqlx::raw_sql("INSERT INTO contacts(user_id, username) VALUES (7, 'peer');
+        sqlx::raw_sql(
+            "INSERT INTO contacts(user_id, username) VALUES (7, 'peer');
             INSERT INTO groups(group_id, group_name) VALUES ('g', 'g');
             INSERT INTO group_members(group_id, contact_id) VALUES ('g', 7);
-            INSERT INTO media_files(media_id, type, upload_state) VALUES ('broken', 'video', 'preprocessing');
-            INSERT INTO messages(message_id, group_id, type, media_id, is_story) VALUES ('s', 'g', 'media', 'broken', 1);
-            INSERT INTO receipts(receipt_id, contact_id, message_id, message) VALUES ('r', 7, 's', X'00');")
-            .execute(&database.pool).await?;
+            INSERT INTO media_files(media_id, type, upload_state) VALUES ('broken', 'video', \
+             'preprocessing');
+            INSERT INTO messages(message_id, group_id, type, media_id, is_story) VALUES ('s', 'g', \
+             'media', 'broken', 1);
+            INSERT INTO receipts(receipt_id, contact_id, message_id, message) VALUES ('r', 7, 's', \
+             X'00');",
+        )
+        .execute(&database.pool)
+        .await?;
         let temp = MediaFileService::new(&ctx).temp_path("broken", "video");
         MediaFileService::ensure_parent(&temp)?;
         std::fs::write(&temp, [])?;
@@ -2725,8 +2731,15 @@ mod tests {
             .await?,
             "preparationFailed"
         );
-        assert_eq!(sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM message_actions WHERE message_id = 's' AND type = 'sendFailed'")
-            .fetch_one(&database.pool).await?, 1);
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>(
+                "SELECT COUNT(*) FROM message_actions WHERE message_id = 's' AND type = \
+                 'sendFailed'"
+            )
+            .fetch_one(&database.pool)
+            .await?,
+            1
+        );
         assert_eq!(
             sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM receipts")
                 .fetch_one(&database.pool)
@@ -2753,12 +2766,28 @@ mod tests {
         .await?;
         let files = MediaFileService::new(&ctx);
         for id in ["recoverable", "lost"] {
-            sqlx::query("INSERT INTO media_files(media_id, type, upload_state) VALUES (?, 'video', 'storedOnly')")
-                .bind(id).execute(&database.pool).await?;
-            sqlx::query("INSERT INTO messages(message_id, group_id, type, media_id, is_story) VALUES (?, 'g', 'media', ?, 1)")
-                .bind(id).bind(id).execute(&database.pool).await?;
-            sqlx::query("INSERT INTO message_actions(message_id, contact_id, type) VALUES (?, 7, 'sendFailed')")
-                .bind(id).execute(&database.pool).await?;
+            sqlx::query(
+                "INSERT INTO media_files(media_id, type, upload_state) VALUES (?, 'video', \
+                 'storedOnly')",
+            )
+            .bind(id)
+            .execute(&database.pool)
+            .await?;
+            sqlx::query(
+                "INSERT INTO messages(message_id, group_id, type, media_id, is_story) VALUES (?, \
+                 'g', 'media', ?, 1)",
+            )
+            .bind(id)
+            .bind(id)
+            .execute(&database.pool)
+            .await?;
+            sqlx::query(
+                "INSERT INTO message_actions(message_id, contact_id, type) VALUES (?, 7, \
+                 'sendFailed')",
+            )
+            .bind(id)
+            .execute(&database.pool)
+            .await?;
             let temp = files.temp_path(id, "video");
             MediaFileService::ensure_parent(&temp)?;
             std::fs::write(temp, [])?;
@@ -3403,8 +3432,8 @@ mod tests {
         let database = ctx.app_db.read().await.clone();
 
         sqlx::query(
-            "INSERT INTO media_files(media_id, type, stored, cloud_state) VALUES \
-             ('rendered', 'image', 1, 'none'), ('cloud-only', 'image', 1, 'uploaded')",
+            "INSERT INTO media_files(media_id, type, stored, cloud_state) VALUES ('rendered', \
+             'image', 1, 'none'), ('cloud-only', 'image', 1, 'uploaded')",
         )
         .execute(&database.pool)
         .await?;

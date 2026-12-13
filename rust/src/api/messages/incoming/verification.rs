@@ -67,8 +67,8 @@ pub(crate) async fn handle_key_verification_proof(
     let now = chrono::Utc::now().timestamp();
 
     let tokens = sqlx::query!(
-        "SELECT token_id, token, created_at FROM verification_tokens WHERE created_at >= ? AND created_at \
-         <= ? AND length(token) = 16 AND proof_version = 1",
+        "SELECT token_id, token, created_at FROM verification_tokens WHERE created_at >= ? AND \
+         created_at <= ? AND length(token) = 16 AND proof_version = 1",
         now - 60 * 60,
         now
     )
@@ -250,12 +250,15 @@ mod tests {
             .bind(blocked)
             .execute(&mut *t)
             .await?;
-            sqlx::query("INSERT INTO verification_tokens(token, created_at, proof_version) VALUES (?, ?, ?)")
-                .bind(&token)
-                .bind(chrono::Utc::now().timestamp() - age)
-                .bind(proof_version)
-                .execute(&mut *t)
-                .await?;
+            sqlx::query(
+                "INSERT INTO verification_tokens(token, created_at, proof_version) VALUES (?, ?, \
+                 ?)",
+            )
+            .bind(&token)
+            .bind(chrono::Utc::now().timestamp() - age)
+            .bind(proof_version)
+            .execute(&mut *t)
+            .await?;
 
             let incoming_proof = encrypted_content::KeyVerificationProof {
                 calculated_mac: if valid { proof.clone() } else { vec![0; 32] },

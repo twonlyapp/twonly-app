@@ -601,8 +601,8 @@ mod tests {
             "INSERT INTO media_files(media_id, type, download_state, download_token) VALUES \
              ('lost', 'image', 'ready', x'01'), ('kept', 'image', 'ready', x'01')",
             "INSERT INTO messages(message_id, group_id, sender_id, type, media_id, is_story, \
-             created_at) VALUES ('lost', 'group', 7, 'media', 'lost', 1, 1), ('kept', 'group', \
-             7, 'media', 'kept', 1, 1)",
+             created_at) VALUES ('lost', 'group', 7, 'media', 'lost', 1, 1), ('kept', 'group', 7, \
+             'media', 'kept', 1, 1)",
         ] {
             sqlx::query(statement).execute(&mut *tx).await?;
         }
@@ -701,8 +701,8 @@ mod tests {
         for statement in [
             "INSERT INTO contacts(user_id, username) VALUES (42, 'author')",
             "INSERT INTO groups(group_id, group_name) VALUES ('group', 'Group')",
-            "INSERT INTO media_files(media_id, type, download_state) VALUES ('arrived', \
-             'image', 'ready'), ('missing', 'image', 'pending')",
+            "INSERT INTO media_files(media_id, type, download_state) VALUES ('arrived', 'image', \
+             'ready'), ('missing', 'image', 'pending')",
             "INSERT INTO messages(message_id, group_id, sender_id, type, media_id, media_stored) \
              VALUES ('arrived', 'group', 42, 'media', 'arrived', 1), ('missing', 'group', 42, \
              'media', 'missing', 1)",

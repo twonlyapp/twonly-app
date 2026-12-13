@@ -426,8 +426,8 @@ async fn set_streak(database: &AppDatabase, exchanged: i64) {
 
 async fn set_own(database: &AppDatabase, window: Option<&VacationWindow>) {
     sqlx::query(
-        "UPDATE groups SET vacation_from = ?, vacation_until = ?, vacation_icon = ? \
-         WHERE group_id = 'chat'",
+        "UPDATE groups SET vacation_from = ?, vacation_until = ?, vacation_icon = ? WHERE \
+         group_id = 'chat'",
     )
     .bind(window.map(|window| window.from))
     .bind(window.map(|window| window.until))
@@ -439,8 +439,8 @@ async fn set_own(database: &AppDatabase, window: Option<&VacationWindow>) {
 
 async fn peer(database: &AppDatabase) -> Option<VacationWindow> {
     let row: (Option<i64>, Option<i64>, Option<String>) = sqlx::query_as(
-        "SELECT peer_vacation_from, peer_vacation_until, peer_vacation_icon FROM groups \
-         WHERE group_id = 'chat'",
+        "SELECT peer_vacation_from, peer_vacation_until, peer_vacation_icon FROM groups WHERE \
+         group_id = 'chat'",
     )
     .fetch_one(&database.pool)
     .await
@@ -690,8 +690,8 @@ async fn a_new_vacation_keeps_what_the_previous_one_carried() {
 
         if replace_own {
             sqlx::query(
-                "UPDATE groups SET vacation_from = ?, vacation_until = ?, vacation_icon = ? \
-                 WHERE group_id = 'chat'",
+                "UPDATE groups SET vacation_from = ?, vacation_until = ?, vacation_icon = ? WHERE \
+                 group_id = 'chat'",
             )
             .bind(previous.from)
             .bind(previous.until)

@@ -1,7 +1,8 @@
 use super::*;
 use crate::api::runtime::client::ApiClient;
 use crate::bridge::api::{ApiConfig, ApiConnectionState};
-use crate::database::app::messages::{table::MessageFilter, table::MessageQuery, watches};
+use crate::database::app::messages::table::{MessageFilter, MessageQuery};
+use crate::database::app::messages::watches;
 use crate::signal::engine::{FrbPreKeyBundle, RustSignalEngine};
 use futures_util::{SinkExt, StreamExt};
 use rand::SeedableRng;
@@ -477,9 +478,15 @@ async fn archived_session_recovery_keeps_chat_reads_and_text_and_media_writes_av
 
     // An explicit peer reset is retried as soon as the fresh bundle is ready,
     // and repeated controls share the cooldown instead of fetching keys again.
-    sqlx::query("UPDATE receipts SET decryption_failures = 1, ack_by_server_at = ?, last_retry = ? WHERE message_id = ?")
-        .bind(chrono::Utc::now().timestamp()).bind(chrono::Utc::now().timestamp()).bind(&id)
-        .execute(&database.pool).await?;
+    sqlx::query(
+        "UPDATE receipts SET decryption_failures = 1, ack_by_server_at = ?, last_retry = ? WHERE \
+         message_id = ?",
+    )
+    .bind(chrono::Utc::now().timestamp())
+    .bind(chrono::Utc::now().timestamp())
+    .bind(&id)
+    .execute(&database.pool)
+    .await?;
     rebuild_session_and_release(&sender, 7, SessionRepair::PeerReset).await?;
     let acknowledged: Option<i64> =
         sqlx::query_scalar("SELECT ack_by_server_at FROM receipts WHERE message_id = ?")

@@ -1032,7 +1032,9 @@ async fn a_late_opener_does_not_bring_back_a_message_that_already_disappeared() 
     .await
     .unwrap();
 
-    Message::record_opened(&mut tx, "sent", 2, 2000).await.unwrap();
+    Message::record_opened(&mut tx, "sent", 2, 2000)
+        .await
+        .unwrap();
 
     // An hour after the first open the message is gone from the chat, but its
     // row stays until the late member has opened it too.
@@ -1040,7 +1042,9 @@ async fn a_late_opener_does_not_bring_back_a_message_that_already_disappeared() 
 
     writes::purge(&mut tx, 6_000_000).await.unwrap();
 
-    Message::record_opened(&mut tx, "sent", 3, 5900).await.unwrap();
+    Message::record_opened(&mut tx, "sent", 3, 5900)
+        .await
+        .unwrap();
 
     let row = queries::get(&mut tx, "sent").await.unwrap().unwrap();
 
@@ -1106,7 +1110,10 @@ async fn raising_the_deletion_timer_does_not_bring_back_disappeared_messages() {
 
     let now_ms = now * 1000;
 
-    assert_eq!(visible(&mut tx, "group", now_ms).await, vec!["unopened", "visible"]);
+    assert_eq!(
+        visible(&mut tx, "group", now_ms).await,
+        vec!["unopened", "visible"]
+    );
 
     sqlx::query(
         "UPDATE groups SET delete_messages_after_milliseconds = 86400000 WHERE group_id = 'group'",
@@ -1115,10 +1122,17 @@ async fn raising_the_deletion_timer_does_not_bring_back_disappeared_messages() {
     .await
     .unwrap();
 
-    assert_eq!(visible(&mut tx, "group", now_ms).await, vec!["unopened", "visible"]);
+    assert_eq!(
+        visible(&mut tx, "group", now_ms).await,
+        vec!["unopened", "visible"]
+    );
 
     assert_eq!(
-        queries::get(&mut tx, "other-gone").await.unwrap().unwrap().opened_at,
+        queries::get(&mut tx, "other-gone")
+            .await
+            .unwrap()
+            .unwrap()
+            .opened_at,
         Some(now - 7200)
     );
 
@@ -1135,7 +1149,11 @@ async fn raising_the_deletion_timer_does_not_bring_back_disappeared_messages() {
     // A message that disappeared keeps waiting for the member who has not
     // opened it, and stays gone once they do.
     assert_eq!(
-        queries::get(&mut tx, "gone-waiting").await.unwrap().unwrap().opened_by_all,
+        queries::get(&mut tx, "gone-waiting")
+            .await
+            .unwrap()
+            .unwrap()
+            .opened_by_all,
         None
     );
 

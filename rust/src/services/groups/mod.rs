@@ -131,8 +131,8 @@ const STALE_MEMBERSHIP_REFRESH_INTERVAL: Duration = Duration::from_secs(300);
 /// state predates the states and is a member.
 async fn active_member_ids(pool: &sqlx::SqlitePool, group_id: &str) -> Result<BTreeSet<i64>> {
     Ok(sqlx::query_scalar::<_, i64>(
-        "SELECT contact_id FROM group_members \
-         WHERE group_id = ? AND (member_state IS NULL OR member_state != 'leftGroup')",
+        "SELECT contact_id FROM group_members WHERE group_id = ? AND (member_state IS NULL OR \
+         member_state != 'leftGroup')",
     )
     .bind(group_id)
     .fetch_all(pool)

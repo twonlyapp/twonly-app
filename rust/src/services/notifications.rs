@@ -812,8 +812,8 @@ async fn clear_visible_webxdc(ctx: &Context, database: &Arc<AppDatabase>) -> Res
 }
 
 /// The iOS app icon badge: the chats the chat list shows as unread. Pending
-/// contact requests do not count. iOS has no way to derive a badge on its own, so
-/// the notification service extension and the running app both write this
+/// contact requests do not count. iOS has no way to derive a badge on its own,
+/// so the notification service extension and the running app both write this
 /// value into `UNUserNotificationCenter`.
 ///
 /// It deliberately ignores the notification outbox. Outbox events are only
@@ -1706,9 +1706,10 @@ mod tests {
         let db = ctx.app_db.read().await.clone();
 
         for statement in [
-            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (8, 'bob', 1)",
-            "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES \
-             ('alice', 'alice', 1), ('bob', 'bob', 1), ('friends', 'Friends', 0)",
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (8, 'bob', \
+             1)",
+            "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES ('alice', 'alice', \
+             1), ('bob', 'bob', 1), ('friends', 'Friends', 0)",
         ] {
             sqlx::query(statement).execute(&db.pool).await?;
         }
@@ -1726,9 +1727,9 @@ mod tests {
 
         // Three unread messages in one chat and one in another: two chats.
         sqlx::query(
-            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES \
-             ('a1', 'alice', 7, 'text', 'hi'), ('a2', 'alice', 7, 'text', 'there'), \
-             ('a3', 'alice', 7, 'text', '!'), ('f1', 'friends', 8, 'text', 'yo')",
+            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES ('a1', \
+             'alice', 7, 'text', 'hi'), ('a2', 'alice', 7, 'text', 'there'), ('a3', 'alice', 7, \
+             'text', '!'), ('f1', 'friends', 8, 'text', 'yo')",
         )
         .execute(&db.pool)
         .await?;
@@ -1738,8 +1739,8 @@ mod tests {
         // Messages the user sent are unopened until the other side opens them,
         // which is not unread for the user.
         sqlx::query(
-            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES \
-             ('mine', 'bob', NULL, 'text', 'sent by me')",
+            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES ('mine', \
+             'bob', NULL, 'text', 'sent by me')",
         )
         .execute(&db.pool)
         .await?;
@@ -1824,8 +1825,8 @@ mod tests {
         let db = ctx.app_db.read().await.clone();
 
         sqlx::query(
-            "INSERT INTO contacts(user_id, username, requested, accepted) VALUES \
-             (9, 'carol', 1, 0), (10, 'dave', 1, 0)",
+            "INSERT INTO contacts(user_id, username, requested, accepted) VALUES (9, 'carol', 1, \
+             0), (10, 'dave', 1, 0)",
         )
         .execute(&db.pool)
         .await?;
@@ -2089,8 +2090,8 @@ mod tests {
         let db = ctx.app_db.read().await.clone();
         let mut tx = db.pool.begin().await?;
         sqlx::query(
-            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (8, \
-             'bob', 1)",
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (8, 'bob', \
+             1)",
         )
         .execute(&mut *tx)
         .await?;
@@ -2101,9 +2102,9 @@ mod tests {
         .execute(&mut *tx)
         .await?;
         sqlx::query(
-            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES \
-             ('mine', 'group', NULL, 'text', 'a'), ('bobs', 'group', 8, 'text', 'b'), \
-             ('alices', 'group', 7, 'text', 'c')",
+            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES ('mine', \
+             'group', NULL, 'text', 'a'), ('bobs', 'group', 8, 'text', 'b'), ('alices', 'group', \
+             7, 'text', 'c')",
         )
         .execute(&mut *tx)
         .await?;
@@ -3525,10 +3526,13 @@ mod tests {
                     card.additional_message_data.as_deref().unwrap(),
                 )?;
                 old.webxdc_origin.as_mut().unwrap().notification_content = None;
-                sqlx::query("UPDATE messages SET additional_message_data = ? WHERE message_id = 'turn-info'")
-                    .bind(prost::Message::encode_to_vec(&old))
-                    .execute(&mut *tx)
-                    .await?;
+                sqlx::query(
+                    "UPDATE messages SET additional_message_data = ? WHERE message_id = \
+                     'turn-info'",
+                )
+                .bind(prost::Message::encode_to_vec(&old))
+                .execute(&mut *tx)
+                .await?;
             }
             let data = proto::AdditionalMessageData {
                 webxdc_update: Some(update),

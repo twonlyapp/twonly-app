@@ -162,8 +162,8 @@ mod tests {
             .await?;
 
         sqlx::query(
-            "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES (?, 'Alice', 1), \
-             (?, 'Bob', 1), ('friends', 'Friends', 0)",
+            "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES (?, 'Alice', 1), (?, \
+             'Bob', 1), ('friends', 'Friends', 0)",
         )
         .bind(&with_alice)
         .bind(&with_bob)
@@ -171,8 +171,7 @@ mod tests {
         .await?;
 
         sqlx::query(
-            "INSERT INTO group_members(group_id, contact_id) VALUES (?, 7), (?, 8), \
-             ('friends', 7)",
+            "INSERT INTO group_members(group_id, contact_id) VALUES (?, 7), (?, 8), ('friends', 7)",
         )
         .bind(&with_alice)
         .bind(&with_bob)
@@ -215,8 +214,8 @@ mod tests {
         .await?;
 
         let peer_windows: Vec<(String, Option<i64>, Option<i64>, Option<String>)> = sqlx::query_as(
-            "SELECT group_id, peer_vacation_from, peer_vacation_until, peer_vacation_icon \
-                 FROM groups ORDER BY group_id",
+            "SELECT group_id, peer_vacation_from, peer_vacation_until, peer_vacation_icon FROM \
+             groups ORDER BY group_id",
         )
         .fetch_all(&mut *tx)
         .await?;
@@ -258,8 +257,8 @@ mod tests {
         .await?;
 
         let forged: (i64, i64, String) = sqlx::query_as(
-            "SELECT peer_vacation_from, peer_vacation_until, peer_vacation_icon FROM groups \
-             WHERE group_id = ?",
+            "SELECT peer_vacation_from, peer_vacation_until, peer_vacation_icon FROM groups WHERE \
+             group_id = ?",
         )
         .bind(&with_alice)
         .fetch_one(&mut *tx)

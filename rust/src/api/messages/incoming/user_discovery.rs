@@ -160,8 +160,8 @@ mod tests {
         )?;
         let database = ctx.app_db.read().await.clone();
         sqlx::query(
-            "INSERT INTO contacts(user_id, username, accepted, blocked, media_send_counter) VALUES \
-             (7, 'stranger', 0, 0, 0), (8, 'blocked', 1, 1, 4), (9, 'friend', 1, 0, 4)",
+            "INSERT INTO contacts(user_id, username, accepted, blocked, media_send_counter) \
+             VALUES (7, 'stranger', 0, 0, 0), (8, 'blocked', 1, 1, 4), (9, 'friend', 1, 0, 4)",
         )
         .execute(&database.pool)
         .await?;

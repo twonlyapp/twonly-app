@@ -1352,9 +1352,9 @@ impl RustApi {
     }
 
     /// The iOS app icon badge: unread chats as the chat list shows them, not
-    /// counting pending contact requests. iOS cannot derive a badge on its own, so the
-    /// running app pushes this into `UNUserNotificationCenter` whenever the
-    /// chat list's data changes.
+    /// counting pending contact requests. iOS cannot derive a badge on its own,
+    /// so the running app pushes this into `UNUserNotificationCenter`
+    /// whenever the chat list's data changes.
     pub async fn notification_badge_count() -> Result<i64> {
         let ctx = Context::get_static()?;
 

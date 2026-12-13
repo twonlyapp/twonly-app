@@ -148,7 +148,10 @@ mod tests {
         let provider = rustls::crypto::CryptoProvider::get_default().expect("installed");
         // aws-lc-rs would add the post-quantum X25519MLKEM768 group.
         let names = |p: &rustls::crypto::CryptoProvider| format!("{:?}", p.kx_groups);
-        assert_eq!(names(provider), names(&rustls::crypto::ring::default_provider()));
+        assert_eq!(
+            names(provider),
+            names(&rustls::crypto::ring::default_provider())
+        );
         let _ = rustls::ClientConfig::builder();
     }
 }

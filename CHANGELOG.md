@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.5
+
+- New: Chats can be kept without a deletion timer
+
 ## 0.8.4
 
 - New: Import your flames from Snapchat

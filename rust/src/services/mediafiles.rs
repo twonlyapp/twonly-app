@@ -781,7 +781,8 @@ impl MediaFileService {
             base.join("stored")
                 .join(format!("{media_id}.thumbnail.webp")),
             base.join("tmp").join(format!("{media_id}.waveform.bin")),
-            base.join("tmp").join(format!("{media_id}.waveform.partial")),
+            base.join("tmp")
+                .join(format!("{media_id}.waveform.partial")),
             base.join("tmp").join(format!("{media_id}.levels.bin")),
         ]
     }

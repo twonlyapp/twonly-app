@@ -233,7 +233,8 @@ pub(crate) fn decode_plan_update_ok(bytes: Vec<u8>) -> Result<ServerResult<()>> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use server_to_client::response::{self, ok::Ok as ResponseOk};
+    use server_to_client::response::ok::Ok as ResponseOk;
+    use server_to_client::response::{self};
 
     fn response(value: response::Response) -> Vec<u8> {
         server_to_client::ServerToClient {

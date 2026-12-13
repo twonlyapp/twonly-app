@@ -162,9 +162,12 @@ pub async fn seed_media_messages(
 
     let sender = match existing {
         Some(sender) => {
-            sqlx::query!("UPDATE contacts SET account_deleted = 0 WHERE user_id = ?", sender)
-                .execute(&mut **tx)
-                .await?;
+            sqlx::query!(
+                "UPDATE contacts SET account_deleted = 0 WHERE user_id = ?",
+                sender
+            )
+            .execute(&mut **tx)
+            .await?;
             sender
         }
         None => {

@@ -42,8 +42,8 @@ async fn debug_batches_preserve_related_rows_and_roll_back_on_conflicts() {
     assert_eq!(stored, 13);
 
     let unrelated: (i64, i64, i64) = sqlx::query_as(
-        "SELECT (SELECT COUNT(*) FROM groups), (SELECT COUNT(*) FROM contacts), \
-         (SELECT COUNT(*) FROM messages)",
+        "SELECT (SELECT COUNT(*) FROM groups), (SELECT COUNT(*) FROM contacts), (SELECT COUNT(*) \
+         FROM messages)",
     )
     .fetch_one(&mut *tx)
     .await

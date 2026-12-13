@@ -34,18 +34,28 @@ async fn decrypt(ctx: &Context, path: &Path) -> Vec<u8> {
 async fn production_backup_compresses_rows_rebuilds_indexes_and_preserves_database_semantics() {
     let (directory, ctx) = context().await;
     let app = ctx.app_db.read().await.clone();
-    app.pool.execute(
-        "CREATE TABLE backup_types (id INTEGER PRIMARY KEY AUTOINCREMENT, rowid TEXT, payload TEXT NOT NULL, binary BLOB, number REAL, optional TEXT, computed INTEGER GENERATED ALWAYS AS (length(payload)) STORED);
+    app.pool
+        .execute(
+            "CREATE TABLE backup_types (id INTEGER PRIMARY KEY AUTOINCREMENT, rowid TEXT, payload \
+             TEXT NOT NULL, binary BLOB, number REAL, optional TEXT, computed INTEGER GENERATED \
+             ALWAYS AS (length(payload)) STORED);
          CREATE INDEX backup_large_index ON backup_types(payload);
-         CREATE UNIQUE INDEX backup_partial_index ON backup_types(rowid) WHERE optional IS NOT NULL;
+         CREATE UNIQUE INDEX backup_partial_index ON backup_types(rowid) WHERE optional IS NOT \
+             NULL;
          CREATE TABLE backup_audit (message TEXT);
-         CREATE TRIGGER backup_insert AFTER INSERT ON backup_types BEGIN INSERT INTO backup_audit VALUES ('inserted'); END;
+         CREATE TRIGGER backup_insert AFTER INSERT ON backup_types BEGIN INSERT INTO backup_audit \
+             VALUES ('inserted'); END;
          CREATE VIEW backup_view AS SELECT id, computed FROM backup_types;
-         INSERT INTO backup_types(id, rowid, payload, binary, number) VALUES (1, 'first', 'hello', x'0001ff', 1.25), (4, 'fourth', 'world', x'', NULL), (900, 'deleted', 'gone', NULL, NULL);
+         INSERT INTO backup_types(id, rowid, payload, binary, number) VALUES (1, 'first', 'hello', \
+             x'0001ff', 1.25), (4, 'fourth', 'world', x'', NULL), (900, 'deleted', 'gone', NULL, \
+             NULL);
          DELETE FROM backup_types WHERE id = 900;
-         CREATE TABLE backup_without_rowid (a TEXT, b INTEGER, payload BLOB, PRIMARY KEY(a,b)) WITHOUT ROWID;
-         INSERT INTO backup_without_rowid VALUES ('key', 9223372036854775807, x'00ff');"
-    ).await.unwrap();
+         CREATE TABLE backup_without_rowid (a TEXT, b INTEGER, payload BLOB, PRIMARY KEY(a,b)) \
+             WITHOUT ROWID;
+         INSERT INTO backup_without_rowid VALUES ('key', 9223372036854775807, x'00ff');",
+        )
+        .await
+        .unwrap();
     // Embedded NUL and non-ASCII text must survive; SQL quote()/text dumps
     // would truncate the NUL-containing value.
     sqlx::query("UPDATE backup_types SET optional = ? WHERE id = 1")
@@ -63,7 +73,13 @@ async fn production_backup_compresses_rows_rebuilds_indexes_and_preserves_databa
             .unwrap();
     }
     // Preserve the high-water mark even though its last row was deleted.
-    app.pool.execute("INSERT INTO backup_types(id, payload) VALUES (9000, 'deleted'); DELETE FROM backup_types WHERE id = 9000;").await.unwrap();
+    app.pool
+        .execute(
+            "INSERT INTO backup_types(id, payload) VALUES (9000, 'deleted'); DELETE FROM \
+             backup_types WHERE id = 9000;",
+        )
+        .await
+        .unwrap();
     let schema_before: Vec<(String, String, Option<String>)> =
         sqlx::query_as("SELECT type, name, sql FROM sqlite_schema ORDER BY type, name")
             .fetch_all(&app.pool)
@@ -74,7 +90,14 @@ async fn production_backup_compresses_rows_rebuilds_indexes_and_preserves_databa
         .await
         .unwrap();
     let live = ctx.rust_db.read().await.clone();
-    live.pool.execute("INSERT INTO signal_sessions VALUES ('peer', 1, zeroblob(262144)); INSERT INTO signal_pre_keys VALUES (1, x'010203'); INSERT INTO signal_identities VALUES ('peer', x'040506', 1);").await.unwrap();
+    live.pool
+        .execute(
+            "INSERT INTO signal_sessions VALUES ('peer', 1, zeroblob(262144)); INSERT INTO \
+             signal_pre_keys VALUES (1, x'010203'); INSERT INTO signal_identities VALUES ('peer', \
+             x'040506', 1);",
+        )
+        .await
+        .unwrap();
 
     let legacy_path = BackupArchive::create_backup(&ctx).await.unwrap();
     let legacy_size = legacy_path.metadata().unwrap().len();
@@ -122,7 +145,13 @@ async fn production_backup_compresses_rows_rebuilds_indexes_and_preserves_databa
         .await
         .unwrap();
     let restored = ctx.app_db.read().await.clone();
-    let row = sqlx::query("SELECT id, rowid, payload, binary, number, optional, computed FROM backup_types WHERE id = 1").fetch_one(&restored.pool).await.unwrap();
+    let row = sqlx::query(
+        "SELECT id, rowid, payload, binary, number, optional, computed FROM backup_types WHERE id \
+         = 1",
+    )
+    .fetch_one(&restored.pool)
+    .await
+    .unwrap();
     assert_eq!(row.get::<i64, _>("id"), 1);
     assert_eq!(row.get::<String, _>("rowid"), "first");
     assert_eq!(row.get::<Vec<u8>, _>("binary"), vec![0, 1, 255]);
@@ -157,7 +186,16 @@ async fn production_backup_compresses_rows_rebuilds_indexes_and_preserves_databa
         audit_before,
         "triggers must not fire while replaying rows"
     );
-    assert!(sqlx::query("INSERT INTO backup_types(rowid,payload,optional) VALUES ('first','duplicate','present')").execute(&restored.pool).await.is_err(), "partial unique index must be rebuilt");
+    assert!(
+        sqlx::query(
+            "INSERT INTO backup_types(rowid,payload,optional) VALUES \
+             ('first','duplicate','present')"
+        )
+        .execute(&restored.pool)
+        .await
+        .is_err(),
+        "partial unique index must be rebuilt"
+    );
     let id: i64 =
         sqlx::query_scalar("INSERT INTO backup_types(payload) VALUES ('next') RETURNING id")
             .fetch_one(&restored.pool)
@@ -300,12 +338,18 @@ async fn backup_with_unknown_migration_requires_an_app_update_and_preserves_live
     let app = ctx.app_db.read().await.clone();
     // A newer app applied a migration this build does not ship.
     app.pool
-        .execute("INSERT INTO _sqlx_migrations(version, description, success, checksum, execution_time) VALUES (999999, 'from the future', 1, x'00', 0)")
+        .execute(
+            "INSERT INTO _sqlx_migrations(version, description, success, checksum, \
+             execution_time) VALUES (999999, 'from the future', 1, x'00', 0)",
+        )
         .await
         .unwrap();
     let (_, path) = BackupArchive::create_backup_with_token(&ctx).await.unwrap();
     app.pool
-        .execute("DELETE FROM _sqlx_migrations WHERE version = 999999; INSERT INTO app_metadata(key,value) VALUES ('preserved','yes')")
+        .execute(
+            "DELETE FROM _sqlx_migrations WHERE version = 999999; INSERT INTO \
+             app_metadata(key,value) VALUES ('preserved','yes')",
+        )
         .await
         .unwrap();
     let error = BackupArchive::restore_from_backup(&ctx, &path)

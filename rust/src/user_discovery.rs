@@ -263,7 +263,8 @@ impl UserDiscovery {
 
         if pending {
             let contacts = sqlx::query_scalar!(
-                "SELECT DISTINCT contact_id FROM user_discovery_own_promotions WHERE promotion != X''",
+                "SELECT DISTINCT contact_id FROM user_discovery_own_promotions WHERE promotion != \
+                 X''",
             )
             .fetch_all(&mut *transaction)
             .await?;
@@ -337,7 +338,8 @@ impl UserDiscovery {
         &self, contact_id: UserID, t: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     ) -> Result<()> {
         let announced: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM user_discovery_announced_users WHERE announced_user_id = ?)",
+            "SELECT EXISTS(SELECT 1 FROM user_discovery_announced_users WHERE announced_user_id = \
+             ?)",
         )
         .bind(contact_id)
         .fetch_one(&mut **t)
@@ -562,7 +564,8 @@ impl UserDiscovery {
 
         if received_version.promotion < config.promotion_version {
             let promoting_messages = sqlx::query!(
-                "SELECT contact_id, promotion FROM user_discovery_own_promotions WHERE version_id > ?",
+                "SELECT contact_id, promotion FROM user_discovery_own_promotions WHERE version_id \
+                 > ?",
                 received_version.promotion,
             )
             .fetch_all(&mut **t)
@@ -777,7 +780,8 @@ impl UserDiscovery {
         .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?;
 
         sqlx::query!(
-            "INSERT INTO user_discovery_own_promotions(version_id, contact_id, promotion) VALUES (?, ?, ?)",
+            "INSERT INTO user_discovery_own_promotions(version_id, contact_id, promotion) VALUES \
+             (?, ?, ?)",
             new_promotion_version,
             contact_id,
             promotion,
@@ -893,7 +897,8 @@ impl UserDiscovery {
         config: &UserDiscoveryConfig, connection: &mut sqlx::SqliteConnection,
     ) -> Result<()> {
         sqlx::query(
-            "INSERT INTO app_metadata(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            "INSERT INTO app_metadata(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET \
+             value = excluded.value",
         )
         .bind(CONFIG_KEY)
         .bind(serde_json::to_string(config)?)
@@ -1007,8 +1012,11 @@ impl UserDiscovery {
         &self, connection: &mut sqlx::SqliteConnection,
     ) -> Result<()> {
         let cached: Vec<(i64, i64, Vec<u8>)> = sqlx::query_as(
-            "SELECT version_id, contact_id, promotion FROM user_discovery_own_promotions WHERE promotion != X''",
-        ).fetch_all(&mut *connection).await?;
+            "SELECT version_id, contact_id, promotion FROM user_discovery_own_promotions WHERE \
+             promotion != X''",
+        )
+        .fetch_all(&mut *connection)
+        .await?;
         let mut changed = false;
         for (version, contact, bytes) in cached {
             let supported = UserDiscoveryMessage::decode(bytes.as_slice())
@@ -1164,8 +1172,8 @@ impl UserDiscovery {
                     .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?;
 
                     sqlx::query!(
-                        "INSERT INTO user_discovery_own_promotions(version_id, contact_id, promotion) VALUES \
-                         (?, ?, ?)",
+                        "INSERT INTO user_discovery_own_promotions(version_id, contact_id, \
+                         promotion) VALUES (?, ?, ?)",
                         new_promotion_version,
                         contact_id,
                         promotion,
@@ -1556,8 +1564,12 @@ mod tests {
     async fn outgoing_discovery_version_uses_the_envelope_transaction() -> Result<()> {
         let (_directory, ctx) = initialized_discovery().await?;
         let database = ctx.app_db.read().await.clone();
-        sqlx::query("INSERT INTO contacts(user_id, username, accepted, media_send_counter) VALUES (7, 'peer', 1, 4)")
-            .execute(&database.pool).await?;
+        sqlx::query(
+            "INSERT INTO contacts(user_id, username, accepted, media_send_counter) VALUES (7, \
+             'peer', 1, 4)",
+        )
+        .execute(&database.pool)
+        .await?;
         let mut tx = database.pool.begin().await?;
         let mut content = crate::api::proto::client::EncryptedContent::default();
         tokio::time::timeout(
@@ -1773,8 +1785,13 @@ mod tests {
                 .fetch_one(&mut *tx)
                 .await?;
         tx.rollback().await?;
-        sqlx::query("UPDATE user_discovery_shares SET share = ? WHERE share_id = (SELECT MAX(share_id) FROM user_discovery_shares)")
-            .bind(foreign).execute(&database.pool).await?;
+        sqlx::query(
+            "UPDATE user_discovery_shares SET share = ? WHERE share_id = (SELECT MAX(share_id) \
+             FROM user_discovery_shares)",
+        )
+        .bind(foreign)
+        .execute(&database.pool)
+        .await?;
         discovery.initialize_from_config(&ctx).await?;
         let current = discovery.get_config_snapshot().await?;
         assert_eq!(current.threshold, 4);
@@ -1795,8 +1812,12 @@ mod tests {
         let (_directory, ctx) = initialized_discovery().await?;
         let discovery = ctx.user_discovery.get().await;
         let database = ctx.app_db.read().await.clone();
-        sqlx::query("INSERT INTO contacts(user_id, username, accepted, media_send_counter, user_discovery_version) VALUES (7, 'old', 1, 4, X'0801'), (8, 'current', 1, 4, NULL)")
-            .execute(&database.pool).await?;
+        sqlx::query(
+            "INSERT INTO contacts(user_id, username, accepted, media_send_counter, \
+             user_discovery_version) VALUES (7, 'old', 1, 4, X'0801'), (8, 'current', 1, 4, NULL)",
+        )
+        .execute(&database.pool)
+        .await?;
         for (contact, threshold) in [(7, 2), (8, 3)] {
             let bytes = UserDiscoveryMessage {
                 version: Some(UserDiscoveryVersion {
@@ -1820,8 +1841,13 @@ mod tests {
             .execute(&database.pool)
             .await?;
         }
-        sqlx::query("INSERT INTO user_discovery_other_promotions(from_contact_id,promotion_id,public_id,threshold,announcement_share) VALUES (7,1,70,2,X'0102')")
-            .execute(&database.pool).await?;
+        sqlx::query(
+            "INSERT INTO \
+             user_discovery_other_promotions(from_contact_id,promotion_id,public_id,threshold,\
+             announcement_share) VALUES (7,1,70,2,X'0102')",
+        )
+        .execute(&database.pool)
+        .await?;
         // Sending must filter legacy caches even before startup cleanup runs.
         let mut tx = database.pool.begin().await?;
         let mut config = UserDiscovery::read_config(&mut tx).await?.unwrap();
@@ -2028,7 +2054,8 @@ mod tests {
             1
         );
         let timestamp: Option<i64> = sqlx::query_scalar(
-            "SELECT public_key_verified_timestamp FROM user_discovery_user_relations WHERE announced_user_id = 7",
+            "SELECT public_key_verified_timestamp FROM user_discovery_user_relations WHERE \
+             announced_user_id = 7",
         )
         .fetch_one(&mut *tx)
         .await?;
@@ -2101,7 +2128,8 @@ mod tests {
             .initialize_from_config(&ctx)
             .await?;
         let identities: Vec<Option<Vec<u8>>> = sqlx::query_scalar(
-            "SELECT session_identity_key FROM user_discovery_announced_users ORDER BY announced_user_id",
+            "SELECT session_identity_key FROM user_discovery_announced_users ORDER BY \
+             announced_user_id",
         )
         .fetch_all(&database.pool)
         .await?;
@@ -2203,8 +2231,11 @@ mod tests {
             .update_verification_state_for_user(2, Some(999), &mut tx)
             .await?;
         let promotion: Vec<u8> = sqlx::query_scalar(
-            "SELECT promotion FROM user_discovery_own_promotions WHERE contact_id = 2 ORDER BY version_id DESC LIMIT 1",
-        ).fetch_one(&mut *tx).await?;
+            "SELECT promotion FROM user_discovery_own_promotions WHERE contact_id = 2 ORDER BY \
+             version_id DESC LIMIT 1",
+        )
+        .fetch_one(&mut *tx)
+        .await?;
         assert!(UserDiscoveryMessage::decode(promotion.as_slice())?
             .user_discovery_promotion
             .unwrap()

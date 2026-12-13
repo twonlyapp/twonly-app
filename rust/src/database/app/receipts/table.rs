@@ -254,9 +254,9 @@ impl Receipt {
         pool: &sqlx::SqlitePool, from_user_id: i64, now: i64,
     ) -> Result<u64> {
         Ok(sqlx::query(
-            "UPDATE received_receipts SET pending_retry_at = ? \
-             WHERE pending_plaintext IS NOT NULL AND pending_waits_for_acceptance = 0 \
-               AND pending_from_user_id = ? AND COALESCE(pending_retry_at, 0) > ?",
+            "UPDATE received_receipts SET pending_retry_at = ? WHERE pending_plaintext IS NOT \
+             NULL AND pending_waits_for_acceptance = 0 AND pending_from_user_id = ? AND \
+             COALESCE(pending_retry_at, 0) > ?",
         )
         .bind(now)
         .bind(from_user_id)

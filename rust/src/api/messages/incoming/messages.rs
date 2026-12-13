@@ -1497,8 +1497,11 @@ mod tests {
         .execute(&database.pool)
         .await?;
         let failed: (i64, Option<i64>, Option<i64>) = sqlx::query_as(
-            "SELECT will_be_retried_by_media_upload, deferred_until_session, ack_by_server_at FROM receipts WHERE receipt_id = 'failed'",
-        ).fetch_one(&database.pool).await?;
+            "SELECT will_be_retried_by_media_upload, deferred_until_session, ack_by_server_at \
+             FROM receipts WHERE receipt_id = 'failed'",
+        )
+        .fetch_one(&database.pool)
+        .await?;
         assert_eq!(failed, (0, Some(123), Some(456)));
         let uploading: i64 = sqlx::query_scalar(
             "SELECT will_be_retried_by_media_upload FROM receipts WHERE receipt_id = 'uploading'",

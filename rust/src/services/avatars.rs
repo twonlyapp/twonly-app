@@ -689,9 +689,9 @@ pub(crate) async fn ensure_group_avatar_png(
         let database = ctx.app_db.read().await.clone();
 
         let members: Vec<i64> = sqlx::query_scalar!(
-            "SELECT c.user_id FROM contacts c JOIN group_members m ON m.contact_id = c.user_id WHERE \
-         m.group_id = ? AND (m.member_state IS NULL OR m.member_state != 'leftGroup') ORDER BY \
-         m.last_message DESC, c.user_id ASC",
+            "SELECT c.user_id FROM contacts c JOIN group_members m ON m.contact_id = c.user_id \
+             WHERE m.group_id = ? AND (m.member_state IS NULL OR m.member_state != 'leftGroup') \
+             ORDER BY m.last_message DESC, c.user_id ASC",
             group_id
         )
         .fetch_all(&database.pool)
@@ -1065,7 +1065,8 @@ mod tests {
         let local = directory.path().join("local.svg");
         std::fs::write(&local, SVG).unwrap();
 
-        let inline = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='20'%3E%3Crect width='10' height='20' fill='red'/%3E%3C/svg%3E";
+        let inline = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' \
+                      height='20'%3E%3Crect width='10' height='20' fill='red'/%3E%3C/svg%3E";
 
         for href in [local.to_str().unwrap(), inline] {
             let svg = format!(

@@ -56,7 +56,9 @@ pub async fn delete_media_file(id: String, transaction: &DatabaseSession) -> Res
 
     // Only the memories page deletes media rows from Flutter. A memory that is
     // also a chat message's media must not take that message with it.
-    let result = writes::delete_memory(tx.transaction(), &id).await.map(|_| ());
+    let result = writes::delete_memory(tx.transaction(), &id)
+        .await
+        .map(|_| ());
 
     tx.finish(result).await
 }
