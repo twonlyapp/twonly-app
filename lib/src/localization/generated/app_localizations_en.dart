@@ -290,6 +290,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeNavMemories => 'Memories';
 
   @override
+  String get homeNewChat => 'New chat';
+
+  @override
   String get memoriesLoadFailed => 'The memory could not be loaded.';
 
   @override
@@ -545,6 +548,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get contactTwonlyScoreDescription =>
       'The twonly Score reflects a person\'s activity on twonly. It is calculated from several factors, such as how many photos and videos they send and receive.';
+
+  @override
+  String get twonlyScoreRankLabel => 'among your contacts';
+
+  @override
+  String get twonlyScoreRankHint =>
+      'The rank compares this score with your contacts and you.';
 
   @override
   String get contactJoinedToday => 'Joined today';
@@ -1352,6 +1362,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportUser => 'Report contact';
 
   @override
+  String get reportUserConfirm => 'Report';
+
+  @override
   String get newDeviceRegistered =>
       'You have logged in on another device. You have therefore been logged out here.';
 
@@ -1838,6 +1851,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get customAvatarCustomize => 'Customize';
+
+  @override
+  String get customAvatarSvgExplanation =>
+      'Everyone on twonly sees this avatar.';
+
+  @override
+  String get customAvatarCreateSvg => 'Create avatar';
 
   @override
   String get customAvatarPhotoTab => 'Personal avatar';

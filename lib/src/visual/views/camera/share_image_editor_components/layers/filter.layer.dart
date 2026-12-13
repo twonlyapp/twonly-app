@@ -89,7 +89,7 @@ class _FilterLayerState extends State<FilterLayer> {
     const FilterSkeleton(),
     if (widget.layerData.flashbackLabel case final label?)
       FlashbackFilter(label: label),
-    const DateTimeFilter(),
+    DateTimeFilter(layerData: widget.layerData),
     if (userService.currentUser.locationFilter)
       LocationFilter(layerData: widget.layerData),
     const FilterSkeleton(),

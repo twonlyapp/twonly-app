@@ -92,7 +92,6 @@ class _ChatListViewState extends State<ChatListView>
   Timer? _flameDayTimer;
   final Map<String, Map<String, MediaFile>> _mediaByGroup = {};
   StreamSubscription<List<Group>>? _contactsSub;
-  StreamSubscription<int>? _contactsCountSub;
   StreamSubscription<List<MediaFile>>? _precacheSub;
   StreamSubscription<List<GroupMember>>? _typingMembersSub;
   StreamSubscription<List<ChatListContact>>? _groupMembersSub;
@@ -129,7 +128,6 @@ class _ChatListViewState extends State<ChatListView>
   /// Keeps stories that were seen completely in the strip, see Appearance.
   bool _alwaysShowStories = false;
 
-  final ValueNotifier<bool> _hasContacts = ValueNotifier(false);
   bool _loading = true;
   bool get _hasOpenGroup =>
       _groupsNotPinned.isNotEmpty ||
@@ -301,17 +299,6 @@ class _ChatListViewState extends State<ChatListView>
         _loading = false;
       });
     });
-
-    _contactsCountSub =
-        watchRustDatabase(
-          (control) => rust_contacts.watchContactsCount(
-            metric: db_contacts.ContactCount.accepted,
-            control: control,
-          ),
-        ).listen((count) {
-          if (!mounted || !_watching) return;
-          _hasContacts.value = count > 0;
-        });
 
     _countContactRequestStream =
         watchRustDatabase(
@@ -722,7 +709,6 @@ class _ChatListViewState extends State<ChatListView>
     _flamesSub?.cancel();
     _flameDayTimer?.cancel();
     _contactsSub?.cancel();
-    _contactsCountSub?.cancel();
     _countContactRequestStream?.cancel();
     _countAnnouncedStream?.cancel();
     _precacheSub?.cancel();
@@ -749,7 +735,6 @@ class _ChatListViewState extends State<ChatListView>
     _stopWatches();
     unawaited(_flameRefresh.close());
     unawaited(_clockRefresh.close());
-    _hasContacts.dispose();
     _badgeCount.dispose();
     super.dispose();
   }
@@ -1049,49 +1034,6 @@ class _ChatListViewState extends State<ChatListView>
               ),
           ],
         ),
-      ),
-      floatingActionButtonAnimator: FloatingActionButtonAnimator.noAnimation,
-      floatingActionButton: ValueListenableBuilder<bool>(
-        valueListenable: _hasContacts,
-        builder: (context, hasContacts, child) {
-          if (!hasContacts) return const SizedBox.shrink();
-          // The home view's bottom bar floats over this list; its height is
-          // the bottom padding above this scaffold, which removes all
-          // padding inside its button slot.
-          return Padding(
-            padding: EdgeInsets.only(
-              bottom: 30 + MediaQuery.paddingOf(this.context).bottom,
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                FloatingActionButton(
-                  heroTag: 'qrcode_fab',
-                  elevation: 2,
-                  backgroundColor: context.color.surfaceContainerHigh,
-                  foregroundColor: context.color.onSurface,
-                  onPressed: () => context.push(Routes.settingsPublicProfile),
-                  child: FaIcon(
-                    FontAwesomeIcons.qrcode,
-                    color: context.color.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FloatingActionButton(
-                  heroTag: 'new_chat_fab',
-                  elevation: 2,
-                  backgroundColor: context.color.primary,
-                  foregroundColor: context.color.onPrimary,
-                  onPressed: () => context.push(Routes.chatsStartNewChat),
-                  child: FaIcon(
-                    FontAwesomeIcons.penToSquare,
-                    color: context.color.onPrimary,
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
       ),
     );
   }

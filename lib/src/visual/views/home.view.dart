@@ -4,9 +4,13 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
+import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
@@ -21,6 +25,7 @@ import 'package:twonly/src/services/intent/share_intent.service.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/notifications/native.notifications.dart';
 import 'package:twonly/src/services/notifications/setup.notifications.dart';
+import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
@@ -56,6 +61,14 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   /// [_offsetRatio] for the fades, which follow the swipe without rebuilding
   /// this view on every frame.
   final ValueNotifier<double> _offsetRatioNotifier = ValueNotifier(0);
+
+  /// How much of the chat list shows, 1 on it and 0 from the camera on: the
+  /// chat buttons by the bottom bar fade with it.
+  final ValueNotifier<double> _chatsShownNotifier = ValueNotifier(0);
+
+  /// The chat buttons are only offered once there is someone to write to.
+  final ValueNotifier<bool> _hasContacts = ValueNotifier(false);
+  StreamSubscription<int>? _contactsCountSub;
   bool _isBottomNavVisible = true;
   Timer? _disableCameraTimer;
 
@@ -107,8 +120,19 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     _offsetFromOne = 1.0 - initialPage;
     _offsetRatio = _offsetFromOne.abs();
     _offsetRatioNotifier.value = _offsetRatio;
+    _chatsShownNotifier.value = _offsetFromOne.clamp(0.0, 1.0);
     _mainCameraController.qrScanningPaused = _offsetRatio != 0;
     _homeViewPageController = PageController(initialPage: initialPage);
+
+    _contactsCountSub =
+        watchRustDatabase(
+          (control) => rust_contacts.watchContactsCount(
+            metric: db_contacts.ContactCount.accepted,
+            control: control,
+          ),
+        ).listen((count) {
+          if (mounted) _hasContacts.value = count > 0;
+        });
 
     _mainCameraController.setState = () {
       if (mounted) setState(() {});
@@ -414,6 +438,9 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     _disableCameraTimer?.cancel();
     _storeReviewTimer?.cancel();
     _offsetRatioNotifier.dispose();
+    _contactsCountSub?.cancel();
+    _chatsShownNotifier.dispose();
+    _hasContacts.dispose();
     _mainCameraController.pinchZoomActive.removeListener(
       _onCameraPinchChanged,
     );
@@ -628,6 +655,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     final before = _layoutState;
     _offsetFromOne = 1.0 - page;
     _offsetRatio = _offsetFromOne.abs();
+    _chatsShownNotifier.value = _offsetFromOne.clamp(0.0, 1.0);
     _offsetRatioNotifier.value = _offsetRatio;
     _mainCameraController.qrScanningPaused = _offsetRatio != 0;
     _activePageIdx = page.round();
@@ -747,7 +775,52 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
               ? MediaQuery.sizeOf(context).height * 2
               : null,
         ),
+        _qrCodeButton(),
       ],
+    );
+  }
+
+  /// The QR code button floats centered above the new chat button at the
+  /// end of the bottom bar, and comes and goes with it.
+  Widget _qrCodeButton() {
+    const size = 44.0;
+    final screen = MediaQuery.of(context);
+    return PositionedDirectional(
+      end:
+          HomeNavigationBar.trailingCenterFromEnd(
+            screen.size.width,
+            screen.padding,
+          ) -
+          size / 2,
+      bottom: HomeNavigationBar.topFromBottom(screen.padding) + 12,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _hasContacts,
+        builder: (context, hasContacts, button) => hasContacts
+            ? ValueListenableBuilder<double>(
+                valueListenable: _chatsShownNotifier,
+                builder: (context, shown, button) {
+                  final t = Curves.easeOut.transform(shown);
+                  return IgnorePointer(
+                    ignoring: t < 0.5,
+                    child: Opacity(
+                      opacity: t,
+                      child: Transform.scale(
+                        scale: 0.6 + 0.4 * t,
+                        child: button,
+                      ),
+                    ),
+                  );
+                },
+                child: button,
+              )
+            : const SizedBox.shrink(),
+        child: HomeBarButton(
+          icon: FontAwesomeIcons.qrcode,
+          label: context.lang.profileYourQrCode,
+          size: size,
+          onPressed: () => context.push(Routes.settingsPublicProfile),
+        ),
+      ),
     );
   }
 
@@ -780,11 +853,23 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeInOut,
         child: (_activePageIdx != 2 || _isBottomNavVisible)
-            ? HomeNavigationBar(
-                pageController: _homeViewPageController,
-                currentIndex: _activePageIdx,
-                onSelect: _selectPage,
-                dragEnabled: !_mainCameraController.pinchZoomActive.value,
+            ? ValueListenableBuilder<bool>(
+                valueListenable: _hasContacts,
+                builder: (context, hasContacts, _) => HomeNavigationBar(
+                  pageController: _homeViewPageController,
+                  currentIndex: _activePageIdx,
+                  onSelect: _selectPage,
+                  dragEnabled: !_mainCameraController.pinchZoomActive.value,
+                  trailing: hasContacts
+                      ? HomeBarButton(
+                          icon: FontAwesomeIcons.penToSquare,
+                          label: context.lang.homeNewChat,
+                          primary: true,
+                          onPressed: () =>
+                              context.push(Routes.chatsStartNewChat),
+                        )
+                      : null,
+                ),
               )
             : const SizedBox.shrink(),
       ),

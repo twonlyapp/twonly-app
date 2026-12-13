@@ -544,6 +544,15 @@ pub(crate) fn current_user_avatar_path(ctx: &Context) -> Result<Option<PathBuf>>
 pub(crate) async fn ensure_contact_avatar_png(
     ctx: &Context, contact_id: i64,
 ) -> Result<Option<PathBuf>> {
+    ensure_contact_avatar_variant(ctx, contact_id, None).await
+}
+
+/// Like [`ensure_contact_avatar_png`], but `photo` picks the photo (`true`) or
+/// the illustrated avatar (`false`) regardless of the local preference, without
+/// falling back to the other kind. `None` follows the preference.
+pub(crate) async fn ensure_contact_avatar_variant(
+    ctx: &Context, contact_id: i64, photo: Option<bool>,
+) -> Result<Option<PathBuf>> {
     crate::performance::measure("avatar.resolve", "media.avatar", async {
         let database = ctx.app_db.read().await.clone();
 
@@ -567,7 +576,9 @@ pub(crate) async fn ensure_contact_avatar_png(
 
         // Preferences are local, just like nicknames. If the preferred kind is no
         // longer shared by this contact, continue to use whichever is available.
-        if prefer_photo.unwrap_or(1) != 0 || svg.is_none() {
+        let try_photo = photo.unwrap_or(prefer_photo.unwrap_or(1) != 0 || svg.is_none());
+
+        if try_photo {
             let custom_path = |counter: i64| {
                 Path::new(&ctx.config.data_dir)
                     .join("avatars")
@@ -606,6 +617,10 @@ pub(crate) async fn ensure_contact_avatar_png(
                     .await
                     .map(Some);
             }
+        }
+
+        if photo == Some(true) {
+            return Ok(None);
         }
 
         let Some(svg) = svg else {
@@ -1193,9 +1208,26 @@ mod tests {
 
         assert_eq!(illustrated, contact_avatar_path(&ctx, 7, 0));
 
+        // The contact view previews both versions, whatever the preference is.
+        assert_eq!(
+            ensure_contact_avatar_variant(&ctx, 7, Some(true)).await?,
+            Some(photo.clone())
+        );
+
+        assert_eq!(
+            ensure_contact_avatar_variant(&ctx, 7, Some(false)).await?,
+            Some(illustrated.clone())
+        );
+
         sqlx::query("UPDATE contacts SET avatar_svg_compressed = NULL WHERE user_id = 7")
             .execute(&db.pool)
             .await?;
+
+        // An explicit choice does not fall back to the other version.
+        assert_eq!(
+            ensure_contact_avatar_variant(&ctx, 7, Some(false)).await?,
+            None
+        );
 
         assert_eq!(
             ensure_contact_avatar_png(&ctx, 7).await?,

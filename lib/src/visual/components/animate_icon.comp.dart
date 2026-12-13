@@ -258,6 +258,7 @@ class EmojiAnimationComp extends StatelessWidget {
     '🏁': 'chequered-flag.lottie',
     '🚩': 'triangular-flag.lottie',
     '🏴': 'black-flag.lottie',
+    '🏆': 'trophy.lottie',
   };
 
   static bool supported(String emoji) {

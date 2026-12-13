@@ -421,6 +421,17 @@ class RustApi {
   static Future<ApiConnectionState> connectionState() =>
       RustLib.instance.api.crateBridgeApiRustApiConnectionState();
 
+  /// Path to one version of a contact's avatar, the photo (`photo`) or the
+  /// illustrated one, whatever the contact's avatar preference is. Returns
+  /// `None` when the contact does not share that version.
+  static Future<String?> contactAvatarVariantPath({
+    required PlatformInt64 contactId,
+    required bool photo,
+  }) => RustLib.instance.api.crateBridgeApiRustApiContactAvatarVariantPath(
+    contactId: contactId,
+    photo: photo,
+  );
+
   static Future<CustomAvatarInfo> createCustomAvatar({
     required String imagePath,
     required bool acceptedContactsOnly,
@@ -693,9 +704,9 @@ class RustApi {
   );
 
   /// The iOS app icon badge: unread chats as the chat list shows them, not
-  /// counting pending contact requests. iOS cannot derive a badge on its own, so the
-  /// running app pushes this into `UNUserNotificationCenter` whenever the
-  /// chat list's data changes.
+  /// counting pending contact requests. iOS cannot derive a badge on its own,
+  /// so the running app pushes this into `UNUserNotificationCenter`
+  /// whenever the chat list's data changes.
   static Future<PlatformInt64> notificationBadgeCount() =>
       RustLib.instance.api.crateBridgeApiRustApiNotificationBadgeCount();
 

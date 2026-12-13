@@ -117,6 +117,12 @@ class FilterLayerData extends Layer {
   /// False while the editor captures the media. The location card never ends
   /// up in the pixels; the receiver draws the map from the sent coordinates.
   final showLocationCard = ValueNotifier<bool>(true);
+
+  /// Where the user moved the date and time clock, relative to its default
+  /// spot, and how they scaled and rotated it.
+  Offset clockOffset = Offset.zero;
+  double clockScale = 1;
+  double clockRotation = 0;
 }
 
 class EmojiLayerData extends Layer {

@@ -628,6 +628,12 @@ abstract class AppLocalizations {
   /// **'Memories'**
   String get homeNavMemories;
 
+  /// No description provided for @homeNewChat.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get homeNewChat;
+
   /// No description provided for @memoriesLoadFailed.
   ///
   /// In en, this message translates to:
@@ -1041,6 +1047,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The twonly Score reflects a person\'s activity on twonly. It is calculated from several factors, such as how many photos and videos they send and receive.'**
   String get contactTwonlyScoreDescription;
+
+  /// No description provided for @twonlyScoreRankLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'among your contacts'**
+  String get twonlyScoreRankLabel;
+
+  /// No description provided for @twonlyScoreRankHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The rank compares this score with your contacts and you.'**
+  String get twonlyScoreRankHint;
 
   /// No description provided for @contactJoinedToday.
   ///
@@ -2380,6 +2398,12 @@ abstract class AppLocalizations {
   /// **'Report contact'**
   String get reportUser;
 
+  /// No description provided for @reportUserConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get reportUserConfirm;
+
   /// No description provided for @newDeviceRegistered.
   ///
   /// In en, this message translates to:
@@ -3171,6 +3195,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Customize'**
   String get customAvatarCustomize;
+
+  /// No description provided for @customAvatarSvgExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone on twonly sees this avatar.'**
+  String get customAvatarSvgExplanation;
+
+  /// No description provided for @customAvatarCreateSvg.
+  ///
+  /// In en, this message translates to:
+  /// **'Create avatar'**
+  String get customAvatarCreateSvg;
 
   /// No description provided for @customAvatarPhotoTab.
   ///

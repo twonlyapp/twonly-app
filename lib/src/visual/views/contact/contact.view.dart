@@ -24,16 +24,19 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
+import 'package:twonly/src/visual/components/confirm_sheet.comp.dart';
 import 'package:twonly/src/visual/components/contact_groups.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
 import 'package:twonly/src/visual/components/select_chat_deletion_time.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/components/text_input_sheet.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_chip.element.dart';
 import 'package:twonly/src/visual/views/contact/contact_components/avatar_preference.comp.dart';
 import 'package:twonly/src/visual/views/contact/contact_components/mutual_groups_expansion_tile.comp.dart';
 import 'package:twonly/src/visual/views/contact/contact_components/restore_flame.comp.dart';
+import 'package:twonly/src/visual/views/contact/contact_components/twonly_score_sheet.comp.dart';
 import 'package:twonly/src/visual/views/contact/contact_components/verification_expansion_tile.comp.dart';
 import 'package:twonly/src/visual/views/contact/select_contact_groups.view.dart';
 import 'package:twonly/src/visual/views/groups/group.view.dart';
@@ -142,10 +145,13 @@ class _ContactViewState extends State<ContactView> {
   }
 
   Future<void> handleUserBlockRequest(Contact contact) async {
-    final block = await showAlertDialog(
+    final block = await showConfirmSheet(
       context,
-      context.lang.contactBlockTitle(getContactDisplayName(contact)),
-      context.lang.contactBlockBody,
+      leading: AvatarIcon(contactId: contact.userId, fontSize: 32),
+      title: context.lang.contactBlockTitle(getContactDisplayName(contact)),
+      description: context.lang.contactBlockBody,
+      confirmLabel: context.lang.contactBlock,
+      destructive: true,
     );
     if (block) {
       const update = ContactPatch(blocked: true);
@@ -291,23 +297,7 @@ class _ContactViewState extends State<ContactView> {
                               Text('$twonlyScore'),
                             ],
                           ),
-                          onTap: () => showDialog<void>(
-                            context: context,
-                            builder: (context) => AlertDialog(
-                              title: Text(
-                                context.lang.publicProfileTwonlyScore,
-                              ),
-                              content: Text(
-                                context.lang.contactTwonlyScoreDescription,
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  child: Text(context.lang.ok),
-                                ),
-                              ],
-                            ),
-                          ),
+                          onTap: () => showTwonlyScoreSheet(context, contact),
                         ),
                       ),
                     if (contact.joinedAt != null && !contact.accountDeleted)
@@ -510,41 +500,14 @@ Future<String?> showNicknameChangeDialog(
   BuildContext context,
   Contact contact,
 ) {
-  final controller = TextEditingController(
-    text: getContactDisplayName(contact),
-  );
-
-  return showDialog<String>(
-    context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: Text(context.lang.contactNickname),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: InputDecoration(
-            hintText: context.lang.contactNicknameNew,
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            child: Text(context.lang.cancel),
-            onPressed: () {
-              Navigator.of(context).pop(); // Close the dialog
-            },
-          ),
-          TextButton(
-            child: Text(context.lang.ok),
-            onPressed: () {
-              Navigator.of(
-                context,
-              ).pop(controller.text); // Return the input text
-            },
-          ),
-        ],
-      );
-    },
+  return showTextInputSheet(
+    context,
+    leading: AvatarIcon(contactId: contact.userId, fontSize: 32),
+    title: context.lang.contactNickname,
+    confirmLabel: context.lang.save,
+    initialText: getContactDisplayName(contact),
+    hintText: context.lang.contactNicknameNew,
+    textCapitalization: TextCapitalization.words,
   );
 }
 
@@ -552,36 +515,13 @@ Future<String?> showReportDialog(
   BuildContext context,
   Contact contact,
 ) {
-  final controller = TextEditingController();
-
-  return showDialog<String>(
-    context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: Text(
-          context.lang.reportUserTitle(getContactDisplayName(contact)),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(hintText: context.lang.reportUserReason),
-        ),
-        actions: <Widget>[
-          TextButton(
-            child: Text(context.lang.cancel),
-            onPressed: () {
-              Navigator.of(context).pop();
-            },
-          ),
-          TextButton(
-            child: Text(context.lang.ok),
-            onPressed: () {
-              Navigator.of(context).pop(controller.text);
-            },
-          ),
-        ],
-      );
-    },
+  return showTextInputSheet(
+    context,
+    leading: AvatarIcon(contactId: contact.userId, fontSize: 32),
+    title: context.lang.reportUserTitle(getContactDisplayName(contact)),
+    confirmLabel: context.lang.reportUserConfirm,
+    hintText: context.lang.reportUserReason,
+    textCapitalization: TextCapitalization.sentences,
+    maxLines: 5,
   );
 }

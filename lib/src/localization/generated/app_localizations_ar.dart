@@ -297,6 +297,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get homeNavMemories => 'الذكريات';
 
   @override
+  String get homeNewChat => 'محادثة جديدة';
+
+  @override
   String get memoriesLoadFailed => 'تعذّر تحميل الذكرى.';
 
   @override
@@ -551,6 +554,13 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get contactTwonlyScoreDescription =>
       'تعكس نقاط twonly نشاط الشخص على twonly. ويتم احتسابها استنادًا إلى عدة عوامل، مثل عدد الصور ومقاطع الفيديو التي يرسلها ويستلمها.';
+
+  @override
+  String get twonlyScoreRankLabel => 'بين جهات اتصالك';
+
+  @override
+  String get twonlyScoreRankHint =>
+      'يقارن الترتيب هذه النقاط بجهات اتصالك وبك.';
 
   @override
   String get contactJoinedToday => 'انضم اليوم';
@@ -1397,6 +1407,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get reportUser => 'الإبلاغ عن جهة الاتصال';
 
   @override
+  String get reportUserConfirm => 'إبلاغ';
+
+  @override
   String get newDeviceRegistered =>
       'لقد سجّلت الدخول على جهاز آخر، لذلك تم تسجيل خروجك هنا.';
 
@@ -1888,6 +1901,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get customAvatarCustomize => 'تخصيص';
+
+  @override
+  String get customAvatarSvgExplanation =>
+      'يرى الجميع على twonly هذه الصورة الرمزية.';
+
+  @override
+  String get customAvatarCreateSvg => 'إنشاء صورة رمزية';
 
   @override
   String get customAvatarPhotoTab => 'الصورة الرمزية الشخصية';

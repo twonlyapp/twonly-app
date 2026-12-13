@@ -275,6 +275,23 @@ impl RustApi {
         Ok(path.map(|path| path.display().to_string()))
     }
 
+    /// Path to one version of a contact's avatar, the photo (`photo`) or the
+    /// illustrated one, whatever the contact's avatar preference is. Returns
+    /// `None` when the contact does not share that version.
+    pub async fn contact_avatar_variant_path(
+        contact_id: i64, photo: bool,
+    ) -> Result<Option<String>> {
+        let ctx = Context::get_static()?;
+
+        let path = ctx
+            .foreground_database_call(|| {
+                avatars::ensure_contact_avatar_variant(ctx, contact_id, Some(photo))
+            })
+            .await?;
+
+        Ok(path.map(|path| path.display().to_string()))
+    }
+
     pub async fn current_user_avatar_path() -> Result<Option<String>> {
         let ctx = Context::get_static()?.clone();
 

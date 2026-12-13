@@ -12,6 +12,7 @@ import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/components/text_input_sheet.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/views/groups/group.view.dart';
@@ -155,12 +156,13 @@ class _ProfileViewState extends State<ProfileView> {
                 text: context.lang.registerUsernameDecoration,
                 subtitle: Text(userService.currentUser.username),
                 onTap: () async {
-                  final username = await showDisplayNameChangeDialog(
+                  final username = await showTextInputSheet(
                     context,
-                    userService.currentUser.username,
-                    context.lang.registerUsernameDecoration,
-                    context.lang.registerUsernameDecoration,
-                    maxLength: 12,
+                    leading: const AvatarIcon(myAvatar: true, fontSize: 32),
+                    title: context.lang.registerUsernameDecoration,
+                    confirmLabel: context.lang.save,
+                    initialText: userService.currentUser.username,
+                    hintText: context.lang.registerUsernameDecoration,
                     inputFormatters: [
                       LengthLimitingTextInputFormatter(12),
                       FilteringTextInputFormatter.allow(
@@ -178,12 +180,14 @@ class _ProfileViewState extends State<ProfileView> {
                 text: context.lang.settingsProfileEditDisplayName,
                 subtitle: Text(userService.currentUser.displayName),
                 onTap: () async {
-                  final displayName = await showDisplayNameChangeDialog(
+                  final displayName = await showTextInputSheet(
                     context,
-                    userService.currentUser.displayName,
-                    context.lang.settingsProfileEditDisplayName,
-                    context.lang.settingsProfileEditDisplayNameNew,
-                    maxLength: 30,
+                    leading: const AvatarIcon(myAvatar: true, fontSize: 32),
+                    title: context.lang.settingsProfileEditDisplayName,
+                    confirmLabel: context.lang.save,
+                    initialText: userService.currentUser.displayName,
+                    hintText: context.lang.settingsProfileEditDisplayNameNew,
+                    inputFormatters: [LengthLimitingTextInputFormatter(30)],
                     textCapitalization: TextCapitalization.words,
                   );
                   if (context.mounted &&
@@ -210,49 +214,4 @@ class _ProfileViewState extends State<ProfileView> {
       ),
     );
   }
-}
-
-Future<String?> showDisplayNameChangeDialog(
-  BuildContext context,
-  String currentName,
-  String title,
-  String hintText, {
-  List<TextInputFormatter>? inputFormatters,
-  int? maxLength,
-  TextCapitalization textCapitalization = TextCapitalization.none,
-}) {
-  final controller = TextEditingController(text: currentName);
-
-  return showDialog<String>(
-    context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          inputFormatters: inputFormatters,
-          maxLength: maxLength,
-          textCapitalization: textCapitalization,
-          decoration: InputDecoration(
-            hintText: hintText,
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            child: Text(context.lang.cancel),
-            onPressed: () {
-              Navigator.of(context).pop();
-            },
-          ),
-          TextButton(
-            child: Text(context.lang.ok),
-            onPressed: () {
-              Navigator.of(context).pop(controller.text);
-            },
-          ),
-        ],
-      );
-    },
-  );
 }

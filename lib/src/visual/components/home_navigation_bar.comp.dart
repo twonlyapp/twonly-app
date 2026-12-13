@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/reactive_tap_feedback.element.dart';
 
 /// The bar at the bottom of the home view: a floating, frosted pill with one
 /// entry per page. Tapping an entry opens its page, and dragging along the
@@ -23,6 +24,7 @@ class HomeNavigationBar extends StatefulWidget {
     required this.currentIndex,
     required this.onSelect,
     this.dragEnabled = true,
+    this.trailing,
     super.key,
   });
 
@@ -33,15 +35,48 @@ class HomeNavigationBar extends StatefulWidget {
   final ValueChanged<int> onSelect;
   final bool dragEnabled;
 
+  /// A round button at the end of the bar that belongs to the first page,
+  /// such as starting a new chat. It shows while that page does and gives
+  /// way as the pages slide on, the pill growing into its place.
+  final Widget? trailing;
+
+  /// Height of the pill and of the [trailing] button.
+  static const double height = 58;
+
+  /// Space between the pill and the [trailing] button.
+  static const double trailingGap = 10;
+
+  static const double _maxWidth = 340;
+  static const double _sidePadding = 20;
+  static const double _bottomPadding = 10;
+
+  /// Where the center of the [trailing] button is when it is fully shown,
+  /// measured from the end edge of a screen [screenWidth] wide whose safe
+  /// area has [padding], so other buttons can line up above it.
+  static double trailingCenterFromEnd(double screenWidth, EdgeInsets padding) {
+    final available =
+        screenWidth - padding.left - padding.right - 2 * _sidePadding;
+    const slot = trailingGap + height;
+    final pill = math.min(available - slot, _maxWidth);
+    final free = available - pill - slot;
+    // The safe area of the end edge, whichever side that is.
+    final endInset = math.max(padding.left, padding.right);
+    return endInset + _sidePadding + free / 2 + height / 2;
+  }
+
+  /// The distance from the bottom of the screen to the top of the pill.
+  static double topFromBottom(EdgeInsets padding) =>
+      padding.bottom + _bottomPadding + height;
+
   @override
   State<HomeNavigationBar> createState() => _HomeNavigationBarState();
 }
 
 class _HomeNavigationBarState extends State<HomeNavigationBar>
     with TickerProviderStateMixin {
-  static const double _maxWidth = 340;
+  static const double _maxWidth = HomeNavigationBar._maxWidth;
   static const double _inset = 5;
-  static const double _height = 58;
+  static const double _height = HomeNavigationBar.height;
   static const int _count = 3;
 
   static const SpringDescription _pressSpring = SpringDescription(
@@ -303,36 +338,84 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
       (FontAwesomeIcons.photoFilm, context.lang.homeNavMemories),
     ];
     final drag = widget.dragEnabled;
+    final trailing = widget.trailing;
+    // How much of the trailing button shows: all of it on the first page,
+    // none from the second on.
+    final shown = trailing == null
+        ? 0.0
+        : Curves.easeOut.transform((1 - _page).clamp(0.0, 1.0));
+    const slotWidth = HomeNavigationBar.trailingGap + _height;
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
+        padding: const EdgeInsets.fromLTRB(
+          HomeNavigationBar._sidePadding,
+          6,
+          HomeNavigationBar._sidePadding,
+          HomeNavigationBar._bottomPadding,
+        ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final width = math.min(constraints.maxWidth, _maxWidth);
+            final slot = slotWidth * shown;
+            final width = math.min(constraints.maxWidth - slot, _maxWidth);
             final segmentWidth = (width - 2 * _inset) / _count;
             if (segmentWidth != _segmentWidth) {
+              // The pill narrows while the trailing button comes in: the
+              // indicator keeps its place relative to the entries.
+              final scale = segmentWidth / _segmentWidth;
+              if (_left != null) _left = _inset + (_left! - _inset) * scale;
+              if (_right != null) _right = _inset + (_right! - _inset) * scale;
               _segmentWidth = segmentWidth;
-              _left = null;
-              _right = null;
             }
+            final bar = Listener(
+              onPointerDown: _onPointerDown,
+              onPointerMove: _onPointerMove,
+              onPointerUp: _onPointerUp,
+              onPointerCancel: _onPointerUp,
+              child: GestureDetector(
+                onHorizontalDragStart: drag ? _onDragStart : null,
+                onHorizontalDragUpdate: drag ? _onDragUpdate : null,
+                onHorizontalDragEnd: drag ? _onDragEnd : null,
+                onHorizontalDragCancel: drag ? _onDragCancel : null,
+                child: AnimatedBuilder(
+                  animation: Listenable.merge([_press, _lean]),
+                  builder: (context, _) => _buildBar(context, width, items),
+                ),
+              ),
+            );
             return Center(
               heightFactor: 1,
-              child: Listener(
-                onPointerDown: _onPointerDown,
-                onPointerMove: _onPointerMove,
-                onPointerUp: _onPointerUp,
-                onPointerCancel: _onPointerUp,
-                child: GestureDetector(
-                  onHorizontalDragStart: drag ? _onDragStart : null,
-                  onHorizontalDragUpdate: drag ? _onDragUpdate : null,
-                  onHorizontalDragEnd: drag ? _onDragEnd : null,
-                  onHorizontalDragCancel: drag ? _onDragCancel : null,
-                  child: AnimatedBuilder(
-                    animation: Listenable.merge([_press, _lean]),
-                    builder: (context, _) => _buildBar(context, width, items),
-                  ),
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  bar,
+                  if (trailing != null && slot > 0)
+                    SizedBox(
+                      width: slot,
+                      height: _height,
+                      child: OverflowBox(
+                        alignment: AlignmentDirectional.centerEnd,
+                        minWidth: _height,
+                        maxWidth: _height,
+                        child: IgnorePointer(
+                          ignoring: shown < 0.5,
+                          child: Opacity(
+                            opacity: shown,
+                            // Never wider than the room the pill has made
+                            // for it, so the two do not overlap mid-swipe.
+                            child: Transform.scale(
+                              scale:
+                                  ((slot - HomeNavigationBar.trailingGap) /
+                                          _height)
+                                      .clamp(0.0, 1.0),
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: trailing,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             );
           },
@@ -472,14 +555,14 @@ class _GlowPainter extends CustomPainter {
 
 /// The pill itself: translucent over a blur of what scrolls beneath it.
 class _FrostedBackground extends StatelessWidget {
-  const _FrostedBackground();
+  const _FrostedBackground({this.radius = HomeNavigationBar.height / 2});
 
-  static const double _radius = 29;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.color;
-    const radius = BorderRadius.all(Radius.circular(_radius));
+    final radius = BorderRadius.all(Radius.circular(this.radius));
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -618,6 +701,69 @@ class _HomeNavigationItem extends StatelessWidget {
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A round button that floats with the home bar: [primary] for the main
+/// action of a page, otherwise frosted like the bar itself.
+class HomeBarButton extends StatelessWidget {
+  const HomeBarButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.primary = false,
+    this.size = HomeNavigationBar.height,
+    super.key,
+  });
+
+  final FaIconData icon;
+  final String label;
+  final VoidCallback onPressed;
+  final bool primary;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.color;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: ReactiveTapFeedback(
+        onTap: onPressed,
+        child: SizedBox.square(
+          dimension: size,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (primary)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(30),
+                        blurRadius: 20,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                _FrostedBackground(radius: size / 2),
+              Center(
+                child: FaIcon(
+                  icon,
+                  size: size * 0.36,
+                  color: primary ? colors.onPrimary : colors.onSurface,
+                ),
+              ),
+            ],
           ),
         ),
       ),

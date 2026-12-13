@@ -22,6 +22,7 @@ import 'package:twonly/src/visual/components/contact_groups.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
 import 'package:twonly/src/visual/components/select_chat_deletion_time.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/components/text_input_sheet.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/views/contact/contact.view.dart';
@@ -383,35 +384,14 @@ Future<String?> showGroupNameChangeDialog(
   BuildContext context,
   Group group,
 ) {
-  final controller = TextEditingController(text: group.groupName);
-
-  return showDialog<String>(
-    context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: Text(context.lang.groupNameInput),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: InputDecoration(hintText: context.lang.groupNameInput),
-        ),
-        actions: <Widget>[
-          TextButton(
-            child: Text(context.lang.cancel),
-            onPressed: () {
-              Navigator.of(context).pop();
-            },
-          ),
-          TextButton(
-            child: Text(context.lang.ok),
-            onPressed: () {
-              Navigator.of(context).pop(controller.text);
-            },
-          ),
-        ],
-      );
-    },
+  return showTextInputSheet(
+    context,
+    leading: AvatarIcon(group: group, fontSize: 32),
+    title: context.lang.groupNameInput,
+    confirmLabel: context.lang.save,
+    initialText: group.groupName,
+    hintText: context.lang.groupNameInput,
+    textCapitalization: TextCapitalization.words,
   );
 }
 
