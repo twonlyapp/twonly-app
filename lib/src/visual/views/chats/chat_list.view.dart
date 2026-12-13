@@ -1055,8 +1055,13 @@ class _ChatListViewState extends State<ChatListView>
         valueListenable: _hasContacts,
         builder: (context, hasContacts, child) {
           if (!hasContacts) return const SizedBox.shrink();
+          // The home view's bottom bar floats over this list; its height is
+          // the bottom padding above this scaffold, which removes all
+          // padding inside its button slot.
           return Padding(
-            padding: const EdgeInsets.only(bottom: 30),
+            padding: EdgeInsets.only(
+              bottom: 30 + MediaQuery.paddingOf(this.context).bottom,
+            ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [

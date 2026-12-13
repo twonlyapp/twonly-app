@@ -282,6 +282,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get memoriesMenu => 'Memories';
 
   @override
+  String get homeNavChats => 'Chats';
+
+  @override
+  String get homeNavCamera => 'Kamera';
+
+  @override
+  String get homeNavMemories => 'Memories';
+
+  @override
   String get memoriesLoadFailed =>
       'Das Bild aus Memories konnte nicht geladen werden.';
 

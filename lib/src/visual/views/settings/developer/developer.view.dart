@@ -57,6 +57,7 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
   bool _isGeneratingFlashbackImages = false;
   bool _isGeneratingMockMessages = false;
   bool _isGeneratingMockContacts = false;
+  bool _isGeneratingMockChats = false;
   bool _isGeneratingMockMedia = false;
 
   @override
@@ -343,6 +344,110 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
       if (mounted) showSnackbar(context, 'Could not generate contacts: $error');
     } finally {
       if (mounted) setState(() => _isGeneratingMockContacts = false);
+    }
+  }
+
+  static const _mockChatNames = [
+    'Anna Becker',
+    'Ben Schulz',
+    'Clara Wagner',
+    'David Klein',
+    'Emma Wolf',
+    'Felix Neumann',
+    'Greta Schwarz',
+    'Hannah Braun',
+    'Ida Zimmermann',
+    'Jonas Krüger',
+    'Katharina Hofmann',
+    'Leon Hartmann',
+    'Mia Lange',
+    'Noah Schmitt',
+    'Olivia Werner',
+    'Paul Krause',
+    'Quentin Meier',
+    'Rosa Lehmann',
+    'Samuel Köhler',
+    'Tara Herrmann',
+    'Umut Yilmaz',
+    'Valentina König',
+    'Wim Walter',
+    'Xenia Mayer',
+    'Yusuf Huber',
+    'Zoe Kaiser',
+    'Lina Fuchs',
+    'Max Peters',
+    'Sofia Lang',
+    'Tom Weiß',
+  ];
+
+  /// Contacts with a direct chat each and a few received messages, spread
+  /// over the last days, so the chat list is full.
+  Future<void> _generateMockChats() async {
+    if (kReleaseMode || _isGeneratingMockChats) return;
+    setState(() => _isGeneratingMockChats = true);
+    try {
+      final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+      final ownId = userService.currentUser.userId;
+      await withDatabaseTransaction(() async {
+        final contacts = await rust_contacts.listContacts(
+          input: db_contacts.ContactQuery(
+            filter: db_contacts.ContactFilter.all,
+            ids: Int64List(0),
+          ),
+          transaction: currentDatabaseSession(),
+        );
+        final usedIds = {ownId, ...contacts.map((contact) => contact.userId)};
+        var nextId = 1100000000;
+        for (var i = 0; i < _mockChatNames.length; i++) {
+          while (usedIds.contains(nextId)) {
+            nextId++;
+          }
+          final id = nextId++;
+          final name = _mockChatNames[i];
+          await rust_contacts.upsertContact(
+            patch: db_contacts.ContactPatch(
+              userId: id,
+              username: name.toLowerCase().replaceAll(' ', '_'),
+              displayName: NullableText(value: name),
+              accepted: true,
+              signalVersion: 'v2',
+              userDiscoveryExcluded: true,
+            ),
+            transaction: currentDatabaseSession(),
+          );
+          // From a few minutes up to a few days ago, newest first.
+          final lastExchange = now - (i * i * 900 + i * 240 + 60);
+          final group = await rust_groups.createDirectGroup(
+            contact: id,
+            ownId: ownId,
+            patch: GroupPatch(
+              groupName: name,
+              pinned: i < 2,
+              lastMessageExchange: lastExchange,
+              createdAt: lastExchange - 86400 * 30,
+            ),
+            transaction: currentDatabaseSession(),
+          );
+          await rust_diagnostics.seedMockMessages(
+            group: group.groupId,
+            count: 3 + i % 6,
+            now: lastExchange,
+            prefix: 'mock_chat_${now}_$i',
+            transaction: currentDatabaseSession(),
+          );
+        }
+      });
+      if (mounted) {
+        showSnackbar(
+          context,
+          'Generated ${_mockChatNames.length} mock chats.',
+          level: SnackbarLevel.success,
+        );
+      }
+    } catch (error) {
+      if (mounted) showSnackbar(context, 'Could not generate chats: $error');
+    } finally {
+      if (mounted) setState(() => _isGeneratingMockChats = false);
     }
   }
 
@@ -699,6 +804,19 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
                   onTap: _isGeneratingMockContacts
                       ? null
                       : _generate40MockContacts,
+                ),
+                ListTile(
+                  title: const Text('Generate 30 Mock Chats'),
+                  trailing: _isGeneratingMockChats
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator.adaptive(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : null,
+                  onTap: _isGeneratingMockChats ? null : _generateMockChats,
                 ),
                 ListTile(
                   title: const Text('Generate 1000 Random Messages'),

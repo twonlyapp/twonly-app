@@ -288,6 +288,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get memoriesMenu => 'الذكريات';
 
   @override
+  String get homeNavChats => 'المحادثات';
+
+  @override
+  String get homeNavCamera => 'الكاميرا';
+
+  @override
+  String get homeNavMemories => 'الذكريات';
+
+  @override
   String get memoriesLoadFailed => 'تعذّر تحميل الذكرى.';
 
   @override

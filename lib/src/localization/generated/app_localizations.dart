@@ -610,6 +610,24 @@ abstract class AppLocalizations {
   /// **'Memories'**
   String get memoriesMenu;
 
+  /// No description provided for @homeNavChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get homeNavChats;
+
+  /// No description provided for @homeNavCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get homeNavCamera;
+
+  /// No description provided for @homeNavMemories.
+  ///
+  /// In en, this message translates to:
+  /// **'Memories'**
+  String get homeNavMemories;
+
   /// No description provided for @memoriesLoadFailed.
   ///
   /// In en, this message translates to:

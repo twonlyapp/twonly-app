@@ -3,6 +3,7 @@
 ## 0.8.5
 
 - New: Chats can be kept without a deletion timer
+- Improve: Redesigned bottom navigation bar
 
 ## 0.8.4
 
