@@ -25,6 +25,7 @@ class InChatMediaViewer extends StatefulWidget {
     required this.color,
     required this.galleryItems,
     required this.canBeReopened,
+    required this.reservesStoredPreviewSpace,
     required this.borderRadius,
     required this.info,
     this.useSharedData = false,
@@ -37,6 +38,10 @@ class InChatMediaViewer extends StatefulWidget {
   final List<MemoryItem> galleryItems;
   final Color color;
   final bool canBeReopened;
+
+  /// Whether the parent reserved the full preview frame for this message.
+  /// The status then fills that frame instead of its compact height.
+  final bool reservesStoredPreviewSpace;
   final BorderRadius borderRadius;
   final BubbleInfo info;
   final bool useSharedData;
@@ -155,8 +160,7 @@ class _InChatMediaViewerState extends State<InChatMediaViewer> {
         )?.failedMessageIds.contains(widget.message.messageId) ??
         false;
     final awaitsStoredPreview =
-        !widget.message.isWidgetMedia &&
-        widget.message.mediaStored &&
+        widget.reservesStoredPreviewSpace &&
         (!widget.mediaService.imagePreviewAvailable || sendFailed);
     if (sendFailed ||
         widget.message.isWidgetMedia ||

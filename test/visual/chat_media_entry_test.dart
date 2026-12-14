@@ -35,12 +35,16 @@ StoredMessage buildStoredMessage({bool stored = true, int? sender}) =>
       createdAtSeconds: databaseSeconds(DateTime(2026)),
     );
 
-MediaFile buildStoredVideoWithoutThumbnail() => MediaFile(
+MediaFile buildStoredVideoWithoutThumbnail({
+  bool stored = true,
+  DownloadState? downloadState,
+}) => MediaFile(
   mediaId: 'media-1',
   typeName: MediaType.video.name,
   cloudStateName: CloudState.none.name,
+  downloadStateName: downloadState?.name,
   requiresAuthentication: false,
-  stored: true,
+  stored: stored,
   isDraftMedia: false,
   isWidgetMedia: false,
   isFavorite: false,
@@ -132,6 +136,22 @@ class _ReopenApi implements RustLibApi {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// What a deleted memory leaves behind when a message still points at it:
+/// the row stays as expired media without its flags or files.
+class _DeletedMemoryMedia extends MediaFileService {
+  _DeletedMemoryMedia()
+    : super(
+        buildStoredVideoWithoutThumbnail(
+          stored: false,
+          downloadState: DownloadState.ready,
+        ),
+      );
+  @override
+  File get tempPath => File('/missing-temp.mp4');
+  @override
+  File get originalPath => File('/missing-original.mp4');
+}
+
 class _ReopenMedia extends MediaFileService {
   _ReopenMedia() : super(buildStoredVideoWithoutThumbnail());
   @override
@@ -215,6 +235,41 @@ void main() {
       );
       expect(frame, findsOneWidget);
       expect(tester.getSize(frame), const Size(150, 271));
+    },
+  );
+
+  testWidgets(
+    'a saved message whose memory was deleted shrinks to the status bubble',
+    (tester) async {
+      final message = buildStoredMessage(sender: 7);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: lightTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: ChatMediaEntry(
+                message: message,
+                group: buildGroup(),
+                galleryItems: const [],
+                mediaService: _DeletedMemoryMedia(),
+                borderRadius: BorderRadius.circular(12),
+                info: buildInfo(),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final frame = find.byKey(
+        ValueKey('chat_media_frame_${message.messageId}'),
+      );
+      expect(frame, findsOneWidget);
+      expect(tester.getSize(frame).height, lessThan(100));
+      expect(tester.takeException(), isNull);
     },
   );
 }
