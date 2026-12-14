@@ -749,6 +749,179 @@ Color _readableOn(Color color, Color background) {
   return hsl.toColor();
 }
 
+/// One action of a [HomeSelectionBar].
+@immutable
+class HomeSelectionAction {
+  const HomeSelectionAction({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+  final bool destructive;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HomeSelectionAction &&
+      other.icon == icon &&
+      other.label == label &&
+      other.onPressed == onPressed &&
+      other.destructive == destructive;
+
+  @override
+  int get hashCode => Object.hash(icon, label, onPressed, destructive);
+}
+
+/// Takes the place of the [HomeNavigationBar] while items of a page are
+/// selected: the same frosted pill, with a button that ends the selection
+/// and the actions for the selected items.
+class HomeSelectionBar extends StatelessWidget {
+  const HomeSelectionBar({
+    required this.onBack,
+    required this.backLabel,
+    required this.actions,
+    super.key,
+  });
+
+  final VoidCallback onBack;
+  final String backLabel;
+  final List<HomeSelectionAction> actions;
+
+  static const double _inset = 5;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.color;
+    const height = HomeNavigationBar.height;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          HomeNavigationBar._sidePadding,
+          HomeNavigationBar.topPadding,
+          HomeNavigationBar._sidePadding,
+          HomeNavigationBar._bottomPadding,
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = math.min(
+              constraints.maxWidth,
+              HomeNavigationBar._maxWidth,
+            );
+            return Center(
+              heightFactor: 1,
+              child: SizedBox(
+                width: width,
+                height: height,
+                child: Stack(
+                  children: [
+                    const Positioned.fill(child: _FrostedBackground()),
+                    Padding(
+                      padding: const EdgeInsets.all(_inset),
+                      child: Row(
+                        children: [
+                          // Tinted like the page indicator of the navigation
+                          // bar, which it replaces.
+                          _SelectionBarButton(
+                            icon: Icons.arrow_back,
+                            label: backLabel,
+                            onPressed: onBack,
+                            width: height - 2 * _inset + 8,
+                            background: colors.primary.withAlpha(44),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                            ),
+                            child: SizedBox(
+                              width: 1,
+                              height: 24,
+                              child: ColoredBox(
+                                color: colors.onSurface.withAlpha(30),
+                              ),
+                            ),
+                          ),
+                          for (final action in actions)
+                            Expanded(
+                              child: _SelectionBarButton(
+                                icon: action.icon,
+                                label: action.label,
+                                onPressed: action.onPressed,
+                                color: action.destructive ? colors.error : null,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _SelectionBarButton extends StatelessWidget {
+  const _SelectionBarButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.width,
+    this.color,
+    this.background,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+  final double? width;
+  final Color? color;
+  final Color? background;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.color;
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: ReactiveTapFeedback(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onPressed();
+          },
+          child: SizedBox(
+            width: width,
+            height: double.infinity,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(HomeNavigationBar.height),
+              ),
+              child: Center(
+                child: Icon(
+                  icon,
+                  size: 22,
+                  color: color ?? colors.onSurface,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A round button that floats with the home bar: [primary] for the main
 /// action of a page, otherwise frosted like the bar itself.
 class HomeBarButton extends StatelessWidget {

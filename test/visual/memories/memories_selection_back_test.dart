@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -25,6 +26,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/memories/components/memory_thumbnail.comp.dart';
+import 'package:twonly/src/visual/views/memories/components/selection_menu.comp.dart';
 import 'package:twonly/src/visual/views/memories/memories.view.dart';
 
 import '../../helpers/native_database.dart';
@@ -59,6 +61,38 @@ class _PurchasesProvider extends ChangeNotifier
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The memories as the home view shows them: the selection's actions in a
+/// bar at the bottom while one is open.
+class _MemoriesHarness extends StatefulWidget {
+  const _MemoriesHarness();
+
+  @override
+  State<_MemoriesHarness> createState() => _MemoriesHarnessState();
+}
+
+class _MemoriesHarnessState extends State<_MemoriesHarness> {
+  final ValueNotifier<MemoriesSelection?> _selection = ValueNotifier(null);
+
+  @override
+  void dispose() {
+    _selection.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: MemoriesView(selection: _selection),
+      bottomNavigationBar: ValueListenableBuilder<MemoriesSelection?>(
+        valueListenable: _selection,
+        builder: (context, selection, _) => selection == null
+            ? const SizedBox.shrink()
+            : MemoriesSelectionBar(selection: selection),
+      ),
+    );
+  }
 }
 
 void main() {
@@ -159,7 +193,7 @@ void main() {
               locale: const Locale('en'),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              home: const MemoriesView(),
+              home: const _MemoriesHarness(),
             ),
           ),
         );
@@ -249,14 +283,14 @@ void main() {
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               home: isRoot
-                  ? const MemoriesView()
+                  ? const _MemoriesHarness()
                   : const Scaffold(body: Text('Previous screen')),
             ),
           ),
         );
         if (!isRoot) {
           navigator.currentState!.push(
-            MaterialPageRoute<void>(builder: (_) => const MemoriesView()),
+            MaterialPageRoute<void>(builder: (_) => const _MemoriesHarness()),
           );
         }
         await showGallery(tester);
@@ -302,4 +336,62 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'dragging after a long press selects every memory passed, and the '
+    'selection bar ends it',
+    (tester) async {
+      await tester.pumpWidget(
+        ChangeNotifierProvider<PurchasesProvider>.value(
+          value: purchases,
+          child: MaterialApp(
+            theme: lightTheme,
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const _MemoriesHarness(),
+          ),
+        ),
+      );
+      await showGallery(tester);
+
+      final thumbnails = find.byType(MemoriesThumbnailComp);
+      expect(thumbnails, findsNWidgets(2));
+      expect(find.byType(MemoriesSelectionBar), findsNothing);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(thumbnails.first),
+      );
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await gesture.moveTo(tester.getCenter(thumbnails.last));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widgetList<MemoriesThumbnailComp>(thumbnails)
+            .every((thumbnail) => thumbnail.isSelected),
+        isTrue,
+      );
+      expect(find.byType(MemoriesSelectionBar), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widgetList<MemoriesThumbnailComp>(thumbnails)
+            .every((thumbnail) => !thumbnail.isSelected),
+        isTrue,
+      );
+      expect(find.byType(MemoriesSelectionBar), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
 }

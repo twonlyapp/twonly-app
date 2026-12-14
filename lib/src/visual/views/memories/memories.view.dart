@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
@@ -27,14 +30,20 @@ import 'package:twonly/src/visual/views/memories/memories_map.view.dart';
 import 'package:twonly/src/visual/views/memories/synchronized_viewer.view.dart';
 
 class MemoriesView extends StatefulWidget {
-  const MemoriesView({super.key});
+  const MemoriesView({required this.selection, super.key});
+
+  /// Where the view publishes its selection while one is open, for the home
+  /// view to show the actions in place of its navigation bar.
+  final ValueNotifier<MemoriesSelection?> selection;
 
   @override
   State<MemoriesView> createState() => MemoriesViewState();
 }
 
 class MemoriesViewState extends State<MemoriesView>
-    with AutomaticKeepAliveClientMixin<MemoriesView> {
+    with
+        AutomaticKeepAliveClientMixin<MemoriesView>,
+        SingleTickerProviderStateMixin<MemoriesView> {
   late final MemoriesService _service;
   final ValueNotifier<String?> _activeMediaIdNotifier = ValueNotifier(null);
   final ScrollController _scrollController = ScrollController();
@@ -45,7 +54,31 @@ class MemoriesViewState extends State<MemoriesView>
 
   final Set<String> _selectedMediaIds = {};
   bool _filterFavoritesOnly = false;
-  bool get _selectionMode => _selectedMediaIds.isNotEmpty;
+  bool get _selectionMode =>
+      _selectedMediaIds.isNotEmpty || _dragAnchorId != null;
+
+  /// The media ids in the order the grid shows them, for selecting the
+  /// range a finger sweeps over.
+  List<String> _gridOrder = const [];
+  Map<String, int> _gridIndex = const {};
+
+  /// The tile a drag selection started on; null when none is under way.
+  String? _dragAnchorId;
+  String? _dragLastId;
+
+  /// The selection from before the drag, which tiles the drag leaves again
+  /// return to.
+  Set<String> _dragBaseSelection = const {};
+
+  /// Whether the drag selects tiles or, started on a selected one, clears
+  /// them.
+  bool _dragSelects = true;
+  Offset? _dragPointer;
+
+  final GlobalKey _scrollAreaKey = GlobalKey();
+  late final Ticker _autoScrollTicker = createTicker(_onAutoScrollTick);
+  Duration _lastAutoScrollTick = Duration.zero;
+  bool _publishScheduled = false;
 
   bool _isUsageLimitReached = false;
 
@@ -78,6 +111,7 @@ class MemoriesViewState extends State<MemoriesView>
 
   @override
   void dispose() {
+    _autoScrollTicker.dispose();
     _activeMediaIdNotifier.removeListener(_onActiveMediaChanged);
     _scrollController.dispose();
     _service.dispose();
@@ -274,9 +308,182 @@ class MemoriesViewState extends State<MemoriesView>
     });
   }
 
-  void _onLongPressItem(String mediaId) {
+  void _clearSelection() {
+    _endDragSelection();
+    setState(_selectedMediaIds.clear);
+  }
+
+  void _deleteSelection() => unawaited(_batchDelete());
+
+  void _deleteSelectionLocally() =>
+      unawaited(_batchDelete(forceDeleteCompletely: false));
+
+  void _exportSelection() => unawaited(_batchExport());
+
+  void _favoriteSelection() => unawaited(_batchFavorite());
+
+  /// Hands the selection to the home view after the frame, as its bar
+  /// rebuilds from it.
+  void _schedulePublishSelection() {
+    if (_publishScheduled) return;
+    _publishScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _publishScheduled = false;
+      if (!mounted) return;
+      widget.selection.value = _selectionMode ? _currentSelection() : null;
+    });
+  }
+
+  MemoriesSelection _currentSelection() {
+    final items = _service.currentState.galleryItems;
+    var visibleCount = 0;
+    var favoriteCount = 0;
+    for (final item in items) {
+      final file = item.mediaService.mediaFile;
+      if (!_filterFavoritesOnly || file.isFavorite) visibleCount++;
+      if (file.isFavorite && _selectedMediaIds.contains(file.mediaId)) {
+        favoriteCount++;
+      }
+    }
+    return MemoriesSelection(
+      count: _selectedMediaIds.length,
+      areAllSelected:
+          visibleCount > 0 && _selectedMediaIds.length >= visibleCount,
+      areAllFavorite:
+          _selectedMediaIds.isNotEmpty &&
+          favoriteCount == _selectedMediaIds.length,
+      onDone: _clearSelection,
+      onSelectAll: _selectAll,
+      onFavorite: _favoriteSelection,
+      onExport: _exportSelection,
+      onDelete: _deleteSelection,
+      onDeleteLocally: userService.currentUser.isCloudBackupEnabled
+          ? _deleteSelectionLocally
+          : null,
+    );
+  }
+
+  /// The id of the grid tile at [globalPosition], if one is built there.
+  String? _tileIdAt(Offset globalPosition) {
+    for (final MapEntry(key: mediaId, value: key) in _tileKeys.entries) {
+      final box = key.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      final local = box.globalToLocal(globalPosition);
+      if (box.paintBounds.contains(local)) return mediaId;
+    }
+    return null;
+  }
+
+  bool _startsOnTile(Offset globalPosition) =>
+      _tileIdAt(globalPosition) != null;
+
+  /// Starts selecting the tiles a finger sweeps over, from the tile at
+  /// [globalPosition]: all of them, or, started on a selected tile, none.
+  void _startDragSelection(Offset globalPosition) {
+    final mediaId = _tileIdAt(globalPosition);
+    if (mediaId == null || !_gridIndex.containsKey(mediaId)) return;
+    HapticFeedback.mediumImpact();
+    _dragAnchorId = mediaId;
+    _dragLastId = null;
+    _dragPointer = globalPosition;
+    _dragBaseSelection = Set.of(_selectedMediaIds);
+    _dragSelects = !_selectedMediaIds.contains(mediaId);
+    _selectDragRange(mediaId);
+  }
+
+  void _updateDragSelection(Offset globalPosition) {
+    if (_dragAnchorId == null) return;
+    _dragPointer = globalPosition;
+    final mediaId = _tileIdAt(globalPosition);
+    if (mediaId != null) _selectDragRange(mediaId);
+    if (_autoScrollSpeed() != 0 && !_autoScrollTicker.isActive) {
+      _lastAutoScrollTick = Duration.zero;
+      _autoScrollTicker.start();
+    }
+  }
+
+  void _endDragSelection() {
+    if (_autoScrollTicker.isActive) _autoScrollTicker.stop();
+    if (_dragAnchorId == null) return;
     setState(() {
-      _selectedMediaIds.add(mediaId);
+      _dragAnchorId = null;
+      _dragLastId = null;
+      _dragPointer = null;
+      _dragBaseSelection = const {};
+    });
+  }
+
+  /// Sets every tile from the anchor to [mediaId] to the drag's state, and
+  /// every other tile back to how it was before the drag.
+  void _selectDragRange(String mediaId) {
+    if (mediaId == _dragLastId) return;
+    final from = _gridIndex[_dragAnchorId];
+    final to = _gridIndex[mediaId];
+    if (from == null || to == null) return;
+    final first = from < to ? from : to;
+    final last = from < to ? to : from;
+    final next = Set.of(_dragBaseSelection);
+    for (var i = first; i <= last; i++) {
+      if (_dragSelects) {
+        next.add(_gridOrder[i]);
+      } else {
+        next.remove(_gridOrder[i]);
+      }
+    }
+    if (_dragLastId != null) HapticFeedback.selectionClick();
+    _dragLastId = mediaId;
+    setState(() {
+      _selectedMediaIds
+        ..clear()
+        ..addAll(next);
+    });
+  }
+
+  /// How fast the grid scrolls while the finger rests near its top or bottom
+  /// edge during a drag selection, in pixels a second.
+  double _autoScrollSpeed() {
+    final pointer = _dragPointer;
+    final box = _scrollAreaKey.currentContext?.findRenderObject();
+    if (pointer == null || box is! RenderBox || !box.hasSize) return 0;
+    const zone = 80.0;
+    const maxSpeed = 1600.0;
+    final y = box.globalToLocal(pointer).dy;
+    // The app bar stays pinned in selection mode and the bottom bar floats
+    // over the grid, so the edges are where those end.
+    const top = kToolbarHeight;
+    final bottom = box.size.height - MediaQuery.paddingOf(context).bottom;
+    double ramp(double depth) {
+      final t = (depth / zone).clamp(0.0, 1.0);
+      return t * t * maxSpeed;
+    }
+
+    if (y < top + zone) return -ramp(top + zone - y);
+    if (y > bottom - zone) return ramp(y - (bottom - zone));
+    return 0;
+  }
+
+  void _onAutoScrollTick(Duration elapsed) {
+    final dt = _lastAutoScrollTick == Duration.zero
+        ? 1 / 60
+        : (elapsed - _lastAutoScrollTick).inMicroseconds / 1e6;
+    _lastAutoScrollTick = elapsed;
+    final speed = _autoScrollSpeed();
+    if (_dragAnchorId == null || speed == 0 || !_scrollController.hasClients) {
+      _autoScrollTicker.stop();
+      return;
+    }
+    final position = _scrollController.position;
+    final target = (position.pixels + speed * dt).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (target != position.pixels) _scrollController.jumpTo(target);
+    // Once the grid has moved, a different tile is under the finger.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pointer = _dragPointer;
+      if (!mounted || pointer == null) return;
+      final mediaId = _tileIdAt(pointer);
+      if (mediaId != null) _selectDragRange(mediaId);
     });
   }
 
@@ -527,15 +734,61 @@ class MemoriesViewState extends State<MemoriesView>
     setState(_selectedMediaIds.clear);
   }
 
+  /// A long press on a tile selects it, and moving the finger on selects
+  /// every tile up to the one under it. Once a selection is open a sideways
+  /// drag that starts on a tile does the same without the wait, while an
+  /// upward or downward one still scrolls.
+  Map<Type, GestureRecognizerFactory> _dragSelectionGestures() {
+    return {
+      LongPressGestureRecognizer:
+          GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+            () => LongPressGestureRecognizer(debugOwner: this),
+            (recognizer) {
+              recognizer
+                ..onLongPressStart = (details) {
+                  _startDragSelection(details.globalPosition);
+                }
+                ..onLongPressMoveUpdate = (details) {
+                  _updateDragSelection(details.globalPosition);
+                }
+                ..onLongPressEnd = (_) {
+                  _endDragSelection();
+                }
+                ..onLongPressCancel = _endDragSelection;
+            },
+          ),
+      if (_selectionMode)
+        _TileDragGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<_TileDragGestureRecognizer>(
+              () => _TileDragGestureRecognizer(
+                startsOnTile: _startsOnTile,
+                debugOwner: this,
+              ),
+              (recognizer) {
+                recognizer
+                  ..dragStartBehavior = DragStartBehavior.down
+                  ..onStart = (details) {
+                    _startDragSelection(details.globalPosition);
+                  }
+                  ..onUpdate = (details) {
+                    _updateDragSelection(details.globalPosition);
+                  }
+                  ..onEnd = (_) {
+                    _endDragSelection();
+                  }
+                  ..onCancel = _endDragSelection;
+              },
+            ),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     return PopScope<Object?>(
       canPop: !_selectionMode,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _selectionMode) {
-          setState(_selectedMediaIds.clear);
-        }
+        if (!didPop && _selectionMode) _clearSelection();
       },
       child: _buildScaffold(context),
     );
@@ -553,6 +806,7 @@ class MemoriesViewState extends State<MemoriesView>
               final state = snapshot.data ?? _service.currentState;
 
               if (state.isEmpty) {
+                _schedulePublishSelection();
                 return Center(
                   child: Padding(
                     padding: const EdgeInsets.all(32),
@@ -580,6 +834,16 @@ class MemoriesViewState extends State<MemoriesView>
 
               final (months, orderedByMonth) = _visibleMonths(state);
               final flashbacks = state.flashbacks;
+              final gridOrder = <String>[
+                for (final month in months)
+                  for (final idx in orderedByMonth[month]!)
+                    state.galleryItems[idx].mediaService.mediaFile.mediaId,
+              ];
+              _gridOrder = gridOrder;
+              _gridIndex = {
+                for (var i = 0; i < gridOrder.length; i++) gridOrder[i]: i,
+              };
+              _schedulePublishSelection();
 
               return Column(
                 children: [
@@ -645,231 +909,190 @@ class MemoriesViewState extends State<MemoriesView>
                             }
                             return state.months.last;
                           },
-                          child: CustomScrollView(
-                            controller: _scrollController,
-                            physics: const BouncingScrollPhysics(),
-                            slivers: [
-                              SliverAppBar(
-                                leading: _selectionMode
-                                    ? IconButton(
-                                        icon: const Icon(Icons.arrow_back),
-                                        onPressed: () =>
-                                            setState(_selectedMediaIds.clear),
-                                      )
-                                    : null,
-                                title: _selectionMode
-                                    ? Builder(
-                                        builder: (context) => Text(
-                                          context.lang.memoriesSelectedCount(
-                                            _selectedMediaIds.length,
+                          child: RawGestureDetector(
+                            key: _scrollAreaKey,
+                            gestures: _dragSelectionGestures(),
+                            child: CustomScrollView(
+                              controller: _scrollController,
+                              physics: const BouncingScrollPhysics(),
+                              slivers: [
+                                SliverAppBar(
+                                  automaticallyImplyLeading: false,
+                                  title: _selectionMode
+                                      ? Builder(
+                                          builder: (context) => Text(
+                                            context.lang.memoriesSelectedCount(
+                                              _selectedMediaIds.length,
+                                            ),
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                           ),
-                                          style: const TextStyle(
+                                        )
+                                      : const Text(
+                                          'Memories',
+                                          style: TextStyle(
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
-                                      )
-                                    : const Text(
-                                        'Memories',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                pinned: _selectionMode,
-                                floating: true,
-                                snap: true,
-                                elevation: 0,
-                                backgroundColor: context.color.surface,
-                                actions: _selectionMode
-                                    ? [
-                                        IconButton(
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                          ),
-                                          onPressed: _batchDelete,
-                                        ),
-                                        Builder(
-                                          builder: (context) {
-                                            final visibleCount =
-                                                _filterFavoritesOnly
-                                                ? state.galleryItems
-                                                      .where(
-                                                        (e) => e
-                                                            .mediaService
-                                                            .mediaFile
-                                                            .isFavorite,
-                                                      )
-                                                      .length
-                                                : state.galleryItems.length;
-                                            final areAllSelected =
-                                                visibleCount > 0 &&
-                                                _selectedMediaIds.length >=
-                                                    visibleCount;
-
-                                            return MemoriesSelectionMenuComp(
-                                              areAllSelected: areAllSelected,
-                                              onSelectAll: _selectAll,
-                                              onExport: _batchExport,
-                                              onFavorite: _batchFavorite,
-                                              onDeleteCompletely: () =>
-                                                  _batchDelete(
-                                                    forceDeleteCompletely: true,
+                                  pinned: _selectionMode,
+                                  floating: true,
+                                  snap: true,
+                                  elevation: 0,
+                                  backgroundColor: context.color.surface,
+                                  actions: _selectionMode
+                                      ? null
+                                      : [
+                                          if (state.isLoading)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 16,
                                                   ),
-                                              onDeleteLocally: () =>
-                                                  _batchDelete(
-                                                    forceDeleteCompletely:
-                                                        false,
-                                                  ),
-                                            );
-                                          },
-                                        ),
-                                      ]
-                                    : [
-                                        if (state.isLoading)
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 16,
-                                            ),
-                                            child: Center(
-                                              child: Tooltip(
-                                                message: context.lang
-                                                    .migrationOfMemories(
-                                                      state.filesToMigrate,
+                                              child: Center(
+                                                child: Tooltip(
+                                                  message: context.lang
+                                                      .migrationOfMemories(
+                                                        state.filesToMigrate,
+                                                      ),
+                                                  child: SizedBox(
+                                                    width: 20,
+                                                    height: 20,
+                                                    child: CircularProgressIndicator(
+                                                      value: state
+                                                          .migrationProgress,
+                                                      strokeWidth: 2.5,
+                                                      valueColor:
+                                                          AlwaysStoppedAnimation(
+                                                            context
+                                                                .color
+                                                                .primary,
+                                                          ),
+                                                      backgroundColor: context
+                                                          .color
+                                                          .primary
+                                                          .withValues(
+                                                            alpha: 0.2,
+                                                          ),
                                                     ),
-                                                child: SizedBox(
-                                                  width: 20,
-                                                  height: 20,
-                                                  child: CircularProgressIndicator(
-                                                    value:
-                                                        state.migrationProgress,
-                                                    strokeWidth: 2.5,
-                                                    valueColor:
-                                                        AlwaysStoppedAnimation(
-                                                          context.color.primary,
-                                                        ),
-                                                    backgroundColor: context
-                                                        .color
-                                                        .primary
-                                                        .withValues(alpha: 0.2),
                                                   ),
                                                 ),
                                               ),
                                             ),
+                                          IconButton(
+                                            icon: Icon(
+                                              _filterFavoritesOnly
+                                                  ? Icons.favorite
+                                                  : Icons.favorite_border,
+                                              color: _filterFavoritesOnly
+                                                  ? context.color.error
+                                                  : null,
+                                            ),
+                                            onPressed: () {
+                                              setState(() {
+                                                _filterFavoritesOnly =
+                                                    !_filterFavoritesOnly;
+                                              });
+                                            },
                                           ),
-                                        IconButton(
-                                          icon: Icon(
-                                            _filterFavoritesOnly
-                                                ? Icons.favorite
-                                                : Icons.favorite_border,
-                                            color: _filterFavoritesOnly
-                                                ? context.color.error
-                                                : null,
-                                          ),
-                                          onPressed: () {
-                                            setState(() {
-                                              _filterFavoritesOnly =
-                                                  !_filterFavoritesOnly;
-                                            });
-                                          },
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(
-                                            Icons.location_on_outlined,
-                                          ),
-                                          tooltip:
-                                              context.lang.memoriesMapTitle,
-                                          onPressed: () => context.navPush(
-                                            MemoriesMapView(
-                                              favoritesOnly:
-                                                  _filterFavoritesOnly,
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.location_on_outlined,
+                                            ),
+                                            tooltip:
+                                                context.lang.memoriesMapTitle,
+                                            onPressed: () => context.navPush(
+                                              MemoriesMapView(
+                                                favoritesOnly:
+                                                    _filterFavoritesOnly,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(
-                                            Icons.settings_outlined,
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.settings_outlined,
+                                            ),
+                                            tooltip:
+                                                context.lang.settingsMemories,
+                                            onPressed: () => context.push<void>(
+                                              Routes.settingsMemories,
+                                            ),
                                           ),
-                                          tooltip:
-                                              context.lang.settingsMemories,
-                                          onPressed: () => context.push<void>(
-                                            Routes.settingsMemories,
-                                          ),
+                                        ],
+                                ),
+                                MemoriesFlashbackBannerComp(
+                                  flashbacks: flashbacks,
+                                  onOpenFlashback: (elapsed) =>
+                                      _openFlashback(flashbacks, elapsed),
+                                ),
+                                const MemoriesCloudBackupPromoComp(),
+                                for (final month in months) ...[
+                                  SliverPadding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      8,
+                                      12,
+                                      8,
+                                      6,
+                                    ),
+                                    sliver: SliverToBoxAdapter(
+                                      child: Text(
+                                        month,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
                                         ),
-                                      ],
-                              ),
-                              MemoriesFlashbackBannerComp(
-                                flashbacks: flashbacks,
-                                onOpenFlashback: (elapsed) =>
-                                    _openFlashback(flashbacks, elapsed),
-                              ),
-                              const MemoriesCloudBackupPromoComp(),
-                              for (final month in months) ...[
-                                SliverPadding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    8,
-                                    12,
-                                    8,
-                                    6,
-                                  ),
-                                  sliver: SliverToBoxAdapter(
-                                    child: Text(
-                                      month,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
                                       ),
                                     ),
                                   ),
-                                ),
-                                SliverGrid(
-                                  gridDelegate:
-                                      const SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: 4,
-                                        mainAxisSpacing: 2,
-                                        crossAxisSpacing: 2,
-                                        childAspectRatio: 9 / 16,
-                                      ),
-                                  delegate: SliverChildBuilderDelegate(
-                                    (context, idx) {
-                                      final globalIndex =
-                                          orderedByMonth[month]![idx];
-                                      final item =
-                                          state.galleryItems[globalIndex];
-                                      final mediaId =
-                                          item.mediaService.mediaFile.mediaId;
-                                      final isSelected = _selectedMediaIds
-                                          .contains(
-                                            mediaId,
-                                          );
-
-                                      return MemoriesThumbnailComp(
-                                        key: _tileKeys.putIfAbsent(
-                                          mediaId,
-                                          GlobalKey.new,
+                                  SliverGrid(
+                                    gridDelegate:
+                                        const SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: 4,
+                                          mainAxisSpacing: 2,
+                                          crossAxisSpacing: 2,
+                                          childAspectRatio: 9 / 16,
                                         ),
-                                        galleryItem: item,
-                                        index: globalIndex,
-                                        selectionMode: _selectionMode,
-                                        isSelected: isSelected,
-                                        activeMediaIdNotifier:
-                                            _activeMediaIdNotifier,
-                                        onLongPress: () =>
-                                            _onLongPressItem(mediaId),
-                                        onTap: () =>
-                                            _onTapItem(mediaId, globalIndex),
-                                      );
-                                    },
-                                    childCount: orderedByMonth[month]!.length,
+                                    delegate: SliverChildBuilderDelegate(
+                                      (context, idx) {
+                                        final globalIndex =
+                                            orderedByMonth[month]![idx];
+                                        final item =
+                                            state.galleryItems[globalIndex];
+                                        final mediaId =
+                                            item.mediaService.mediaFile.mediaId;
+                                        final isSelected = _selectedMediaIds
+                                            .contains(
+                                              mediaId,
+                                            );
+
+                                        return MemoriesThumbnailComp(
+                                          key: _tileKeys.putIfAbsent(
+                                            mediaId,
+                                            GlobalKey.new,
+                                          ),
+                                          galleryItem: item,
+                                          index: globalIndex,
+                                          selectionMode: _selectionMode,
+                                          isSelected: isSelected,
+                                          activeMediaIdNotifier:
+                                              _activeMediaIdNotifier,
+                                          onTap: () =>
+                                              _onTapItem(mediaId, globalIndex),
+                                        );
+                                      },
+                                      childCount: orderedByMonth[month]!.length,
+                                    ),
+                                  ),
+                                ],
+                                SliverPadding(
+                                  padding: EdgeInsets.only(
+                                    bottom:
+                                        MediaQuery.of(context).padding.bottom +
+                                        150,
                                   ),
                                 ),
                               ],
-                              SliverPadding(
-                                padding: EdgeInsets.only(
-                                  bottom:
-                                      MediaQuery.of(context).padding.bottom +
-                                      150,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         );
                       },
@@ -883,4 +1106,16 @@ class MemoriesViewState extends State<MemoriesView>
       ),
     );
   }
+}
+
+/// A sideways drag that only competes for pointers that land on a grid tile,
+/// so the rest of the view keeps its own gestures.
+class _TileDragGestureRecognizer extends HorizontalDragGestureRecognizer {
+  _TileDragGestureRecognizer({required this.startsOnTile, super.debugOwner});
+
+  final bool Function(Offset globalPosition) startsOnTile;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      super.isPointerAllowed(event) && startsOnTile(event.position);
 }

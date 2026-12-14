@@ -38,6 +38,7 @@ import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_
 import 'package:twonly/src/visual/views/camera/camera_preview_components/main_camera_controller.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor.view.dart';
 import 'package:twonly/src/visual/views/chats/chat_list.view.dart';
+import 'package:twonly/src/visual/views/memories/components/selection_menu.comp.dart';
 import 'package:twonly/src/visual/views/memories/memories.view.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/backup_reminder_sheet.comp.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/memories_backup_reminder_sheet.comp.dart';
@@ -96,6 +97,22 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     presence: _chatListPresence,
   );
 
+  /// The selection open in the memories, shown in place of the navigation
+  /// bar.
+  final ValueNotifier<MemoriesSelection?> _memoriesSelection = ValueNotifier(
+    null,
+  );
+  late final MemoriesView _memoriesView = MemoriesView(
+    selection: _memoriesSelection,
+  );
+
+  /// Whether a selection is open in the memories. The pages hold still
+  /// meanwhile, as the bar that switches them is replaced.
+  bool _memoriesSelecting = false;
+
+  /// The last selection shown, kept for the selection bar to fade out with.
+  MemoriesSelection? _lastMemoriesSelection;
+
   final MainCameraController _mainCameraController = MainCameraController();
   late final PageController _homeViewPageController;
 
@@ -144,6 +161,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     _mainCameraController.setState = () {
       if (mounted) setState(() {});
     };
+    _memoriesSelection.addListener(_onMemoriesSelectionChanged);
     _mainCameraController.pinchZoomActive.addListener(_onCameraPinchChanged);
 
     _homeViewPageIndexSub = streamHomeViewPageIndex.stream.listen((index) {
@@ -449,12 +467,28 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     _chatsShownNotifier.dispose();
     _chatListPresence.dispose();
     _hasContacts.dispose();
+    _memoriesSelection
+      ..removeListener(_onMemoriesSelectionChanged)
+      ..dispose();
     _mainCameraController.pinchZoomActive.removeListener(
       _onCameraPinchChanged,
     );
     _mainCameraController.setState = null;
     _mainCameraController.closeCamera();
     super.dispose();
+  }
+
+  void _onMemoriesSelectionChanged() {
+    final selection = _memoriesSelection.value;
+    if (selection != null) _lastMemoriesSelection = selection;
+    final selecting = selection != null;
+    if (selecting == _memoriesSelecting || !mounted) return;
+    setState(() {
+      _memoriesSelecting = selecting;
+      // The navigation bar comes back with the selection's end, even if the
+      // memories were scrolled down when it began.
+      if (!selecting) _isBottomNavVisible = true;
+    });
   }
 
   /// Locks the page swipe while two fingers pinch the camera, see the
@@ -732,7 +766,9 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
               scrollDirection: Axis.horizontal,
               // Dropping the drag ability also ends a swipe already under
               // way, so the pinch's fingers no longer move the pages.
-              physics: _mainCameraController.pinchZoomActive.value
+              physics:
+                  _mainCameraController.pinchZoomActive.value ||
+                      _memoriesSelecting
                   ? const NeverScrollableScrollPhysics()
                   : const PageScrollPhysics(),
               controller: _homeViewPageController,
@@ -748,7 +784,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                       child: _chatListView,
                     ),
                     Container(),
-                    const MemoriesView(),
+                    _memoriesView,
                   ]),
                 ),
               ],
@@ -849,9 +885,72 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     }
   }
 
+  /// Cross-fades from the [navigationBar] to the memories' selection bar
+  /// while [selecting], the one sinking and shrinking a little as the other
+  /// rises into its place. The navigation bar stays built underneath, so its
+  /// indicator is where it was when the selection ends.
+  Widget _withSelectionBar({
+    required bool selecting,
+    required Widget navigationBar,
+  }) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: selecting ? 1 : 0),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      child: navigationBar,
+      builder: (context, t, navigationBar) {
+        final lastSelection = _lastMemoriesSelection;
+        final navShown = (1 - t * 1.4).clamp(0.0, 1.0);
+        final selectionShown = ((t - 0.15) / 0.85).clamp(0.0, 1.0);
+        return Stack(
+          children: [
+            IgnorePointer(
+              ignoring: t > 0.5,
+              child: Opacity(
+                opacity: navShown,
+                child: Transform.translate(
+                  offset: Offset(0, 12 * t),
+                  child: Transform.scale(
+                    scale: 1 - 0.06 * t,
+                    child: navigationBar,
+                  ),
+                ),
+              ),
+            ),
+            if (lastSelection != null && t > 0)
+              Positioned.fill(
+                child: IgnorePointer(
+                  ignoring: t < 0.5,
+                  child: Opacity(
+                    opacity: selectionShown,
+                    child: Transform.translate(
+                      offset: Offset(0, 12 * (1 - t)),
+                      child: Transform.scale(
+                        scale: 0.94 + 0.06 * t,
+                        // Rebuilt as the selection changes, which does not
+                        // rebuild this view.
+                        child: ValueListenableBuilder<MemoriesSelection?>(
+                          valueListenable: _memoriesSelection,
+                          builder: (context, selection, _) =>
+                              MemoriesSelectionBar(
+                                selection: selection ?? lastSelection,
+                              ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final barShown = _activePageIdx != 2 || _isBottomNavVisible;
+    final selecting = _memoriesSelecting && _activePageIdx == 2;
+    final barShown = _activePageIdx != 2 || _isBottomNavVisible || selecting;
     // The frosted navigation bar and QR code button blur the same backdrop:
     // grouped, the GPU reads it once a frame instead of once per filter.
     return BackdropGroup(
@@ -883,20 +982,23 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                 maintainSize: true,
                 maintainAnimation: true,
                 maintainState: true,
-                child: HomeNavigationBar(
-                  pageController: _homeViewPageController,
-                  currentIndex: _activePageIdx,
-                  onSelect: _selectPage,
-                  dragEnabled: !_mainCameraController.pinchZoomActive.value,
-                  trailing: hasContacts
-                      ? HomeBarButton(
-                          icon: FontAwesomeIcons.penToSquare,
-                          label: context.lang.homeNewChat,
-                          primary: true,
-                          onPressed: () =>
-                              context.push(Routes.chatsStartNewChat),
-                        )
-                      : null,
+                child: _withSelectionBar(
+                  selecting: selecting,
+                  navigationBar: HomeNavigationBar(
+                    pageController: _homeViewPageController,
+                    currentIndex: _activePageIdx,
+                    onSelect: _selectPage,
+                    dragEnabled: !_mainCameraController.pinchZoomActive.value,
+                    trailing: hasContacts
+                        ? HomeBarButton(
+                            icon: FontAwesomeIcons.penToSquare,
+                            label: context.lang.homeNewChat,
+                            primary: true,
+                            onPressed: () =>
+                                context.push(Routes.chatsStartNewChat),
+                          )
+                        : null,
+                  ),
                 ),
               ),
             ),

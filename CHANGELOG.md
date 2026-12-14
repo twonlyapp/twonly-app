@@ -5,9 +5,9 @@
 - New: Chats can be kept without a deletion timer
 - New: Choose your own streak icon
 - New: Mute chats, and turn off notifications for reactions or altogether
-- New: Dual camera for a photos
+- New: Dual camera for photos
 - New: HQ photos straight from the camera
-- Improve: Redesigned bottom navigation bar
+- Improve: Reworked user interface
 
 ## 0.8.4
 
