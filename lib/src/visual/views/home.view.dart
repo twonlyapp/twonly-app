@@ -851,6 +851,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final barShown = _activePageIdx != 2 || _isBottomNavVisible;
     // The frosted navigation bar and QR code button blur the same backdrop:
     // grouped, the GPU reads it once a frame instead of once per filter.
     return BackdropGroup(
@@ -862,39 +863,44 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         body: Builder(
           builder: _buildBody,
         ),
-        bottomNavigationBar: AnimatedSize(
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeInOut,
-          child: (_activePageIdx != 2 || _isBottomNavVisible)
-              ? ValueListenableBuilder<bool>(
-                  valueListenable: _hasContacts,
-                  // The editor opens over the camera as a see-through route,
-                  // so the bar's shadow would show below its buttons. It is
-                  // not painted while the editor is shown, but keeps its
-                  // place so the camera underneath does not move.
-                  builder: (context, hasContacts, _) => Visibility(
-                    visible: !_mainCameraController.isSharePreviewIsShown,
-                    maintainSize: true,
-                    maintainAnimation: true,
-                    maintainState: true,
-                    child: HomeNavigationBar(
-                      pageController: _homeViewPageController,
-                      currentIndex: _activePageIdx,
-                      onSelect: _selectPage,
-                      dragEnabled: !_mainCameraController.pinchZoomActive.value,
-                      trailing: hasContacts
-                          ? HomeBarButton(
-                              icon: FontAwesomeIcons.penToSquare,
-                              label: context.lang.homeNewChat,
-                              primary: true,
-                              onPressed: () =>
-                                  context.push(Routes.chatsStartNewChat),
-                            )
-                          : null,
-                    ),
-                  ),
-                )
-              : const SizedBox.shrink(),
+        // While the memories scroll down, the bar slides off the bottom
+        // and comes back up when they scroll up. It keeps its place in the
+        // layout, so the pages under it do not jump as it goes.
+        bottomNavigationBar: IgnorePointer(
+          ignoring: !barShown,
+          child: AnimatedSlide(
+            offset: barShown ? Offset.zero : const Offset(0, 1.1),
+            duration: const Duration(milliseconds: 280),
+            curve: barShown ? Curves.easeOutCubic : Curves.easeInCubic,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _hasContacts,
+              // The editor opens over the camera as a see-through route,
+              // so the bar's shadow would show below its buttons. It is
+              // not painted while the editor is shown, but keeps its
+              // place so the camera underneath does not move.
+              builder: (context, hasContacts, _) => Visibility(
+                visible: !_mainCameraController.isSharePreviewIsShown,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: HomeNavigationBar(
+                  pageController: _homeViewPageController,
+                  currentIndex: _activePageIdx,
+                  onSelect: _selectPage,
+                  dragEnabled: !_mainCameraController.pinchZoomActive.value,
+                  trailing: hasContacts
+                      ? HomeBarButton(
+                          icon: FontAwesomeIcons.penToSquare,
+                          label: context.lang.homeNewChat,
+                          primary: true,
+                          onPressed: () =>
+                              context.push(Routes.chatsStartNewChat),
+                        )
+                      : null,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
