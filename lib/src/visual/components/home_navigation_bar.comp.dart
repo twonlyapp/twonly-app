@@ -584,7 +584,11 @@ class _FrostedBackground extends StatelessWidget {
           filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: colors.surfaceContainerHigh.withAlpha(185),
+              // More opaque in the light theme, where bright content
+              // behind the pill would otherwise wash out the icons.
+              color: colors.surfaceContainerHigh.withAlpha(
+                Theme.of(context).brightness == Brightness.light ? 225 : 185,
+              ),
               borderRadius: radius,
               border: Border.all(color: colors.onSurface.withAlpha(18)),
             ),
@@ -627,9 +631,14 @@ class _HomeNavigationItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.color;
+    final light = Theme.of(context).brightness == Brightness.light;
+    // On the pale pill of the light theme the bright primary and the muted
+    // variant fade into the background, so both are deepened there.
     final iconColor = Color.lerp(
-      colors.onSurfaceVariant,
-      colors.primary,
+      light ? colors.onSurface : colors.onSurfaceVariant,
+      light
+          ? _readableOn(colors.primary, colors.surfaceContainerHigh)
+          : colors.primary,
       Curves.easeOut.transform(emphasis),
     );
     return Semantics(
@@ -710,6 +719,23 @@ class _HomeNavigationItem extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [color] darkened just enough to reach a contrast of 4.5:1 against
+/// [background], keeping its hue, so a light accent stays recognizable but
+/// can be read on a light surface.
+Color _readableOn(Color color, Color background) {
+  double contrast(Color c) {
+    final a = c.computeLuminance();
+    final b = background.computeLuminance();
+    return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05);
+  }
+
+  var hsl = HSLColor.fromColor(color);
+  while (contrast(hsl.toColor()) < 4.5 && hsl.lightness > 0.05) {
+    hsl = hsl.withLightness(hsl.lightness - 0.02);
+  }
+  return hsl.toColor();
 }
 
 /// A round button that floats with the home bar: [primary] for the main
