@@ -1246,3 +1246,128 @@ async fn a_chat_without_automatic_deletion_keeps_old_messages() {
 
     database.pool.close().await;
 }
+
+#[tokio::test]
+
+async fn own_media_every_recipient_failed_or_opened_leaves_after_the_chat_timer() {
+    let directory = tempfile::tempdir().unwrap();
+
+    let database = open(directory.path().join("app.sqlite").to_str().unwrap()).await;
+
+    let now = chrono::Utc::now().timestamp();
+
+    // The chats delete after a day; `old` is past that, `recent` is not.
+    let (old, recent) = (now - 2 * 86_400, now - 60);
+
+    let mut tx = database.pool.begin().await.unwrap();
+
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO contacts(user_id, username) VALUES (7, 'alice'), (8, 'bob');
+         INSERT INTO groups(group_id, group_name, delete_messages_after_milliseconds) VALUES
+             ('direct', 'Alice', 86400000), ('group', 'Friends', 86400000);
+         INSERT INTO group_members(group_id, contact_id) VALUES
+             ('direct', 7), ('group', 7), ('group', 8);
+         INSERT INTO media_files(media_id, type, stored) VALUES
+             ('failed', 'image', 0), ('failed-recently', 'image', 0), ('waiting', 'image', 0),
+             ('settled', 'image', 0), ('memory', 'image', 1), ('incoming', 'image', 0);
+         INSERT INTO messages(message_id, group_id, sender_id, type, media_id, ack_by_user,
+                              created_at) VALUES
+             ('failed', 'direct', NULL, 'media', 'failed', {old}, {old}),
+             ('failed-recently', 'direct', NULL, 'media', 'failed-recently', {old}, {old}),
+             ('waiting', 'group', NULL, 'media', 'waiting', {old}, {old}),
+             ('settled', 'group', NULL, 'media', 'settled', {old}, {old}),
+             ('memory', 'direct', NULL, 'media', 'memory', {old}, {old}),
+             ('incoming', 'direct', 7, 'media', 'incoming', NULL, {old});
+         INSERT INTO message_actions(message_id, contact_id, type, action_at) VALUES
+             ('failed', 7, 'ackByUserAt', {old}), ('failed', 7, 'sendFailed', {old}),
+             ('failed-recently', 7, 'sendFailed', {recent}),
+             ('waiting', 7, 'sendFailed', {old}),
+             ('settled', 7, 'sendFailed', {old}), ('settled', 8, 'openedAt', {old}),
+             ('memory', 7, 'sendFailed', {old});"
+    )))
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    writes::purge(&mut tx, now * 1000).await.unwrap();
+
+    tx.commit().await.unwrap();
+
+    let messages: Vec<String> =
+        sqlx::query_scalar("SELECT message_id FROM messages ORDER BY message_id")
+            .fetch_all(&database.pool)
+            .await
+            .unwrap();
+
+    // A reupload whose source was gone used to stay in the chat for good.
+    // Bob can still open `waiting`, and the timer for `failed-recently` only
+    // started when it failed.
+    assert_eq!(messages, vec!["failed-recently", "incoming", "waiting"]);
+
+    let media: Vec<String> =
+        sqlx::query_scalar("SELECT media_id FROM media_files ORDER BY media_id")
+            .fetch_all(&database.pool)
+            .await
+            .unwrap();
+
+    // An auto-stored send is a Memory: it outlives its message.
+    assert_eq!(
+        media,
+        vec!["failed-recently", "incoming", "memory", "waiting"]
+    );
+
+    let removals: Vec<String> =
+        sqlx::query_scalar("SELECT media_id FROM pending_media_file_removals ORDER BY media_id")
+            .fetch_all(&database.pool)
+            .await
+            .unwrap();
+
+    assert_eq!(removals, vec!["failed", "settled"]);
+}
+
+#[tokio::test]
+
+async fn an_undelivered_send_that_was_auto_stored_keeps_its_memory() {
+    let directory = tempfile::tempdir().unwrap();
+
+    let database = open(directory.path().join("app.sqlite").to_str().unwrap()).await;
+
+    let cutoff = 1_000_000;
+
+    let old = cutoff - 10;
+
+    let mut tx = database.pool.begin().await.unwrap();
+
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO groups(group_id, group_name) VALUES ('g', 'G');
+         INSERT INTO media_files(media_id, type, stored) VALUES ('memory', 'image', 1);
+         INSERT INTO messages(message_id, group_id, sender_id, type, media_id, created_at)
+             VALUES ('lost', 'g', NULL, 'media', 'memory', {old});"
+    )))
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    assert_eq!(
+        writes::purge_undelivered_media(&mut tx, cutoff)
+            .await
+            .unwrap(),
+        1
+    );
+
+    tx.commit().await.unwrap();
+
+    let media: Vec<String> = sqlx::query_scalar("SELECT media_id FROM media_files")
+        .fetch_all(&database.pool)
+        .await
+        .unwrap();
+
+    assert_eq!(media, vec!["memory"]);
+
+    let removals: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pending_media_file_removals")
+        .fetch_one(&database.pool)
+        .await
+        .unwrap();
+
+    assert_eq!(removals, 0);
+}

@@ -1144,6 +1144,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteOnlyForMe => 'Delete only for me';
 
   @override
+  String get messageDeleteFailed =>
+      'The message could not be deleted. Please try again.';
+
+  @override
   String get deleteImageTitle => 'Are you sure?';
 
   @override

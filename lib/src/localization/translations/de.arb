@@ -401,6 +401,7 @@
   "deleteOkBtnForAll": "Für alle löschen",
   "deleteOkBtnForMe": "Für mich löschen",
   "deleteOnlyForMe": "Nur für mich löschen",
+  "messageDeleteFailed": "Die Nachricht konnte nicht gelöscht werden. Bitte versuche es erneut.",
   "deleteImageTitle": "Bist du dir sicher?",
   "deleteMemoriesBody": "{count, plural, =1 {Das Bild wird unwiderruflich gelöscht.} other {Die {count} Bilder werden unwiderruflich gelöscht.}}",
   "@deleteMemoriesBody": {

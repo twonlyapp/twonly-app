@@ -285,10 +285,48 @@ Future<StartupResult> _startup(SettingsChangeProvider settings) async {
 
 /// Startup normally takes well under a second. If it stalls, the user only
 /// sees the splash, so record which step it is waiting on.
-Timer _startStartupWatchdog(Stopwatch stopwatch) {
-  return Timer.periodic(const Duration(seconds: 5), (timer) {
+_StartupWatchdog _startStartupWatchdog(Stopwatch stopwatch) =>
+    _StartupWatchdog(stopwatch);
+
+/// Counts only the time the app is visible. iOS also launches the app ahead
+/// of time in the background, and Rust then holds startup until the app comes
+/// to the foreground: that wait is no stall, but counting it reported nearly
+/// every prewarmed launch as one, some after half an hour.
+class _StartupWatchdog {
+  _StartupWatchdog(this._sinceLaunch) {
+    _track(WidgetsBinding.instance.lifecycleState);
+    _listener = AppLifecycleListener(onStateChange: _track);
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _check());
+  }
+
+  static const _interval = Duration(seconds: 5);
+  static const _maxReports = 12;
+
+  final Stopwatch _sinceLaunch;
+  final Stopwatch _visible = Stopwatch();
+  late final AppLifecycleListener _listener;
+  late final Timer _timer;
+  AppLifecycleState? _state;
+  var _reports = 0;
+  var _cancelled = false;
+
+  void _track(AppLifecycleState? state) {
+    _state = state;
+    // Before the platform reports a state, assume the user can see the app,
+    // so a stall at that point is still reported.
+    if (state == null || state == AppLifecycleState.resumed) {
+      _visible.start();
+    } else {
+      _visible.stop();
+    }
+  }
+
+  void _check() {
+    if (_visible.elapsed < _interval * (_reports + 1)) return;
+    _reports++;
     final message =
-        'Startup still waiting after ${stopwatch.elapsed.inSeconds}s '
+        'Startup still waiting after ${_visible.elapsed.inSeconds}s visible '
+        '(${_sinceLaunch.elapsed.inSeconds}s since launch) '
         'on step: $_startupStep';
     // Records before Rust initialization may only be buffered. The console
     // reaches logcat even then; debug builds already print every record.
@@ -296,19 +334,28 @@ Timer _startStartupWatchdog(Stopwatch stopwatch) {
       // ignore: avoid_print
       print(message);
     }
-    if (timer.tick == 1) {
+    if (_reports == 1) {
       Log.error(
         'Startup stalled',
         diagnostics: {
           'step': _startupStep,
-          'elapsed_ms': stopwatch.elapsedMilliseconds,
+          'visible_ms': _visible.elapsedMilliseconds,
+          'elapsed_ms': _sinceLaunch.elapsedMilliseconds,
+          'lifecycle': _state?.name ?? 'unknown',
         },
       );
     } else {
       Log.warn(message);
     }
-    if (timer.tick >= 12) timer.cancel();
-  });
+    if (_reports >= _maxReports) cancel();
+  }
+
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    _timer.cancel();
+    _listener.dispose();
+  }
 }
 
 /// Shows the splash until [startup] resolves, then hands over to [App].

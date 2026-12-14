@@ -141,6 +141,27 @@ void main() {
     expect(shared.listSync(), isEmpty);
   });
 
+  test(
+    'an undeletable file does not keep the database after credentials are gone',
+    () async {
+      final locked = await Directory('${shared.path}/locked').create();
+      await File('${locked.path}/stuck.bin').writeAsString('stuck');
+      await Process.run('chmod', ['500', locked.path]);
+      addTearDown(() => Process.run('chmod', ['700', locked.path]));
+
+      await expectLater(
+        deleteLocalUserData(removeCredentials: true),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      expect(api.credentialRemovals, 1);
+      expect(File('${shared.path}/app_db.sqlite').existsSync(), isFalse);
+      expect(File('${private.path}/twonly.sqlite').existsSync(), isFalse);
+      expect(documents.listSync(), isEmpty);
+      expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
+    },
+  );
+
   test('default cleanup keeps recovery credentials', () async {
     await deleteLocalUserData();
     expect(api.credentialRemovals, 0);

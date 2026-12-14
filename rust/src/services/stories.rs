@@ -357,16 +357,7 @@ pub async fn purge_expired(ctx: &Arc<Context>) -> Result<()> {
 
     let mut transaction = database.pool.begin().await?;
 
-    let expired = sqlx::query!(
-        r#"SELECT message_id, created_at, additional_message_data FROM messages
-           WHERE is_story = 1 AND media_stored = 0"#,
-    )
-    .fetch_all(&mut *transaction)
-    .await?
-    .into_iter()
-    .filter(|row| expires_at(row.created_at, row.additional_message_data.as_deref()) <= now)
-    .map(|row| row.message_id)
-    .collect::<Vec<_>>();
+    let expired = expired_rows(&mut transaction, now).await?;
 
     if expired.is_empty() {
         return Ok(());
@@ -381,6 +372,27 @@ pub async fn purge_expired(ctx: &Arc<Context>) -> Result<()> {
     tracing::info!(count = expired.len(), "purged expired story rows");
 
     Ok(())
+}
+
+/// The story rows past their deadline that still have to be retired.
+///
+/// A tombstone `retire_rows` kept for a quote is already retired. Taking it up
+/// again on every run did nothing but report it as purged once more. It comes
+/// back here, to be deleted, once nothing quotes it any more.
+async fn expired_rows(t: &mut Transaction<'_, Sqlite>, now: i64) -> Result<Vec<String>> {
+    Ok(sqlx::query!(
+        r#"SELECT message_id, created_at, additional_message_data FROM messages
+           WHERE is_story = 1 AND media_stored = 0
+             AND NOT (media_id IS NULL
+                 AND EXISTS (SELECT 1 FROM messages quote
+                             WHERE quote.quotes_message_id = messages.message_id))"#,
+    )
+    .fetch_all(&mut **t)
+    .await?
+    .into_iter()
+    .filter(|row| expires_at(row.created_at, row.additional_message_data.as_deref()) <= now)
+    .map(|row| row.message_id)
+    .collect())
 }
 
 /// Takes one of the user's own story items down before it expires. Saved
@@ -1333,6 +1345,18 @@ mod tests {
             .await?;
 
         assert_eq!(receipts, 0);
+
+        // The tombstone is retired already: later runs leave it alone instead
+        // of reporting it as purged again every time.
+        {
+            let mut transaction = database.pool.begin().await?;
+
+            let pending = expired_rows(&mut transaction, now).await?;
+
+            transaction.rollback().await?;
+
+            assert!(pending.is_empty(), "{pending:?}");
+        }
 
         // Once nothing quotes the tombstone any more, it goes too.
         sqlx::query("DELETE FROM messages WHERE message_id = 'reply'")

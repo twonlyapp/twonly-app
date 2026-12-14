@@ -231,9 +231,15 @@ class MainActivity : FlutterFragmentActivity() {
                             "Could not clear local account files"
                         }
                     }
+                    // Only plugins write here, never account state, and some
+                    // Android 11 devices refuse to delete these app-owned
+                    // directories. Failing would strand the reset after the
+                    // credentials are gone, so empty them on a best-effort basis.
                     for (directory in listOfNotNull(getExternalFilesDir(null), externalCacheDir)) {
-                        check(!directory.exists() || directory.deleteRecursively()) {
-                            "Could not clear external account files"
+                        directory.listFiles()?.forEach { entry ->
+                            if (!entry.deleteRecursively()) {
+                                android.util.Log.w("twonly", "Could not clear external file ${entry.name}")
+                            }
                         }
                     }
                     val notifications = getSystemService(Context.NOTIFICATION_SERVICE)

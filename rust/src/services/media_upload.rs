@@ -1184,7 +1184,16 @@ impl MediaUploadService {
         let config = UserConfig::load_required_from(&self.ctx)?;
 
         if config.store_media_files_in_gallery {
-            if let Err(error) = self.save_to_gallery(media_id).await {
+            if !gallery::available() {
+                // The iOS notification extension stores a Memory when a chat
+                // member saves it, but cannot reach Photos. Without this the
+                // export was dropped for good; the app finishes it instead.
+                self.update_media(sqlx::query!(
+                    "UPDATE media_files SET gallery_export_pending = 1 WHERE media_id = ?",
+                    media_id
+                ))
+                .await?;
+            } else if let Err(error) = self.save_to_gallery(media_id).await {
                 tracing::warn!(media_id, %error, "could not export the media to the gallery");
             }
         }
@@ -2103,6 +2112,18 @@ impl MediaUploadService {
             return Ok(());
         }
 
+        // Without the platform's video decoder, as in the iOS notification
+        // extension, there is no frame to render. The app recreates missing
+        // Memory thumbnails when it shows them, so this is not a failure.
+        if media.media_type == "video" && !video::frame_extraction_available() {
+            tracing::debug!(
+                media_id = media.media_id,
+                "video thumbnail left to the app: no frame decoder in this process"
+            );
+
+            return Ok(());
+        }
+
         let rendered = render_thumbnail(
             &media.media_id,
             stored,
@@ -2273,6 +2294,35 @@ impl MediaUploadService {
         self.export_to_gallery_now(media_id, location).await
     }
 
+    /// Exports the Memories the iOS notification extension stored: it keeps a
+    /// Memory when a chat member saves it, but cannot reach Photos. Exports
+    /// still waiting for their location are `location_metadata::resume`'s.
+    pub async fn finish_deferred_gallery_exports(&self) -> Result<()> {
+        if !gallery::available() {
+            return Ok(());
+        }
+
+        let database = self.ctx.app_db.read().await.clone();
+
+        let pending = sqlx::query_scalar!(
+            r#"SELECT media_id AS "media_id!" FROM media_files
+               WHERE gallery_export_pending = 1 AND stored = 1
+                 AND location_status IS NOT 'pending'"#,
+        )
+        .fetch_all(&database.pool)
+        .await?;
+
+        drop(database);
+
+        for media_id in pending {
+            if let Err(error) = self.finish_pending_gallery_export(&media_id).await {
+                tracing::warn!(media_id, %error, "could not finish a deferred gallery export");
+            }
+        }
+
+        Ok(())
+    }
+
     pub(crate) async fn finish_pending_gallery_export(&self, media_id: &str) -> Result<()> {
         let database = self.ctx.app_db.read().await.clone();
 
@@ -2296,8 +2346,9 @@ impl MediaUploadService {
             return Ok(());
         }
 
-        // This flag represents waiting for location, not a general gallery
-        // retry queue. Clear it before handing the export to the platform.
+        // The flag marks an export that had to wait, for the location or for
+        // the app, not a general retry queue. Clear it before handing the
+        // export to the platform, so a failed export is not repeated forever.
         sqlx::query!(
             "UPDATE media_files SET gallery_export_pending = 0 WHERE media_id = ?",
             media_id

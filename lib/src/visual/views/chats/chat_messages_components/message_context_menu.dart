@@ -24,6 +24,7 @@ import 'package:twonly/src/services/stickers/sticker.service.dart';
 import 'package:twonly/src/services/webxdc/webxdc.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
+import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/mentions.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/emoji_picker.bottom.dart';
@@ -31,6 +32,7 @@ import 'package:twonly/src/visual/components/mention_decoration.dart';
 import 'package:twonly/src/visual/components/mention_editing_controller.dart';
 import 'package:twonly/src/visual/components/mention_suggestions.dart';
 import 'package:twonly/src/visual/components/mention_text.dart';
+import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/context_menu/context_menu.helper.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layer_data.dart';
@@ -247,40 +249,66 @@ class MessageContextMenu extends StatelessWidget {
         ContextMenuItem(
           title: context.lang.delete,
           onTap: () async {
+            final sheetContext = navigator.context;
             final action = await showDeleteMessageOptions(
-              navigator.context,
+              sheetContext,
               message,
               group,
               galleryItems,
             );
-            if (action == null) return;
-            if (message.type == MessageType.webxdcApp.name) {
-              // Removing the rows is only half of it. An app is free to keep
-              // its whole state in localStorage or IndexedDB, which no database
-              // delete reaches, so the instance goes first and takes its origin
-              // with it.
-              await WebxdcService.deleteInstance(message.messageId);
+            if (action != 'delete_for_all' && action != 'delete_for_me') {
+              return;
             }
-            if (action == 'delete_for_all') {
-              await rust_messages.deleteMessageFromSender(
-                id: message.messageId,
-                transaction: currentDatabaseSession(),
+            // A delete that did nothing used to leave no trace at all, neither
+            // for the user nor in the log they send with a report.
+            final diagnostics = {
+              'action': action,
+              'type': message.type,
+              'own': message.senderId == null,
+            };
+            Log.info('Deleting a message: $diagnostics');
+            try {
+              if (message.type == MessageType.webxdcApp.name) {
+                // Removing the rows is only half of it. An app is free to keep
+                // its whole state in localStorage or IndexedDB, which no
+                // database delete reaches, so the instance goes first and takes
+                // its origin with it.
+                await WebxdcService.deleteInstance(message.messageId);
+              }
+              if (action == 'delete_for_all') {
+                await rust_messages.deleteMessageFromSender(
+                  id: message.messageId,
+                  transaction: currentDatabaseSession(),
+                );
+                await RustApi.sendEncryptedContentToGroup(
+                  groupId: message.groupId,
+                  content: pb.EncryptedContent(
+                    messageUpdate: pb.EncryptedContent_MessageUpdate(
+                      type: pb.EncryptedContent_MessageUpdate_Type.DELETE,
+                      senderMessageId: message.messageId,
+                    ),
+                  ).writeToBuffer(),
+                  onlySendIfNoReceiptsAreOpen: false,
+                );
+              } else {
+                await rust_messages.deleteMessage(
+                  id: message.messageId,
+                  transaction: currentDatabaseSession(),
+                );
+              }
+            } catch (error, stackTrace) {
+              Log.error(
+                'Deleting a message failed',
+                error: error,
+                stackTrace: stackTrace,
+                diagnostics: diagnostics,
               );
-              await RustApi.sendEncryptedContentToGroup(
-                groupId: message.groupId,
-                content: pb.EncryptedContent(
-                  messageUpdate: pb.EncryptedContent_MessageUpdate(
-                    type: pb.EncryptedContent_MessageUpdate_Type.DELETE,
-                    senderMessageId: message.messageId,
-                  ),
-                ).writeToBuffer(),
-                onlySendIfNoReceiptsAreOpen: false,
-              );
-            } else if (action == 'delete_for_me') {
-              await rust_messages.deleteMessage(
-                id: message.messageId,
-                transaction: currentDatabaseSession(),
-              );
+              if (sheetContext.mounted) {
+                showSnackbar(
+                  sheetContext,
+                  sheetContext.lang.messageDeleteFailed,
+                );
+              }
             }
           },
           icon: FontAwesomeIcons.trashCan,
@@ -301,6 +329,11 @@ Future<String?> showDeleteMessageOptions(
   return showModalBottomSheet<String>(
     context: context,
     backgroundColor: Colors.transparent,
+    // A saved media preview alone is 271 points tall. In a sheet capped at the
+    // default 9/16 of the screen it pushed the buttons below the bottom edge
+    // on smaller phones, so the sheet may grow and scroll instead.
+    isScrollControlled: true,
+    useSafeArea: true,
     builder: (context) {
       // A game changes sides with the last player, but its original author
       // still decides who can delete the shared card for everyone.
@@ -323,86 +356,88 @@ Future<String?> showDeleteMessageOptions(
             topRight: Radius.circular(24),
           ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Stack(
-              children: [
-                ChatListEntry(
-                  group: group,
-                  message: message,
-                  galleryItems: galleryItems,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Stack(
+                children: [
+                  ChatListEntry(
+                    group: group,
+                    message: message,
+                    galleryItems: galleryItems,
+                  ),
+                  Positioned.fill(
+                    child: GestureDetector(
+                      onTap: () {
+                        // Prevent clicks
+                      },
+                      child: Container(
+                        color: Colors.transparent,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              const Divider(),
+              const SizedBox(height: 24),
+              // Deleting an app is not the same as deleting a message: the whole
+              // update log and everything the app saved on this device go with
+              // it, so the sheet says so rather than letting the usual wording
+              // stand in for it.
+              if (message.type == MessageType.webxdcApp.name) ...[
+                Text(
+                  context.lang.webxdcDeleteConfirm,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: context.color.onSurfaceVariant),
                 ),
-                Positioned.fill(
-                  child: GestureDetector(
-                    onTap: () {
-                      // Prevent clicks
+                const SizedBox(height: 24),
+              ],
+              if (isForAll) ...[
+                Center(
+                  child: MyButton(
+                    variant: MyButtonVariant.errorMiddle,
+                    onPressed: () {
+                      Navigator.pop(context, 'delete_for_all');
                     },
-                    child: Container(
-                      color: Colors.transparent,
+                    child: Text(
+                      context.lang.deleteOkBtnForAll,
+                      textAlign: TextAlign.center,
                     ),
                   ),
                 ),
+                const SizedBox(height: 12),
               ],
-            ),
-            const SizedBox(height: 24),
-            const Divider(),
-            const SizedBox(height: 24),
-            // Deleting an app is not the same as deleting a message: the whole
-            // update log and everything the app saved on this device go with
-            // it, so the sheet says so rather than letting the usual wording
-            // stand in for it.
-            if (message.type == MessageType.webxdcApp.name) ...[
-              Text(
-                context.lang.webxdcDeleteConfirm,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: context.color.onSurfaceVariant),
-              ),
-              const SizedBox(height: 24),
-            ],
-            if (isForAll) ...[
               Center(
                 child: MyButton(
-                  variant: MyButtonVariant.errorMiddle,
+                  variant: isForAll
+                      ? MyButtonVariant.secondaryDense
+                      : MyButtonVariant.errorMiddle,
                   onPressed: () {
-                    Navigator.pop(context, 'delete_for_all');
+                    Navigator.pop(context, 'delete_for_me');
                   },
                   child: Text(
-                    context.lang.deleteOkBtnForAll,
+                    isForAll
+                        ? context.lang.deleteOnlyForMe
+                        : context.lang.deleteOkBtnForMe,
                     textAlign: TextAlign.center,
                   ),
                 ),
               ),
               const SizedBox(height: 12),
-            ],
-            Center(
-              child: MyButton(
-                variant: isForAll
-                    ? MyButtonVariant.secondaryDense
-                    : MyButtonVariant.errorMiddle,
-                onPressed: () {
-                  Navigator.pop(context, 'delete_for_me');
-                },
-                child: Text(
-                  isForAll
-                      ? context.lang.deleteOnlyForMe
-                      : context.lang.deleteOkBtnForMe,
-                  textAlign: TextAlign.center,
+              Center(
+                child: MyButton(
+                  variant: MyButtonVariant.text,
+                  onPressed: () {
+                    Navigator.pop(context, 'cancel');
+                  },
+                  child: Text(context.lang.cancel, textAlign: TextAlign.center),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Center(
-              child: MyButton(
-                variant: MyButtonVariant.text,
-                onPressed: () {
-                  Navigator.pop(context, 'cancel');
-                },
-                child: Text(context.lang.cancel, textAlign: TextAlign.center),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     },

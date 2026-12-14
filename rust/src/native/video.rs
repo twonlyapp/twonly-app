@@ -492,6 +492,23 @@ fn render_platform(_request: &RenderRequest) -> Result<()> {
     ))
 }
 
+/// Whether this process can grab video frames. On iOS the decoder lives in the
+/// main app target, which the notification service extension does not have.
+#[cfg(target_os = "ios")]
+pub(crate) fn frame_extraction_available() -> bool {
+    !unsafe { libc::dlsym(libc::RTLD_DEFAULT, c"twonly_extract_video_frame".as_ptr()) }.is_null()
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn frame_extraction_available() -> bool {
+    true
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub(crate) fn frame_extraction_available() -> bool {
+    false
+}
+
 /// Extracts a frame as PNG so Rust can encode the thumbnail itself. The frame
 /// grab needs the platform's video decoder; everything after it does not.
 #[cfg(target_os = "ios")]

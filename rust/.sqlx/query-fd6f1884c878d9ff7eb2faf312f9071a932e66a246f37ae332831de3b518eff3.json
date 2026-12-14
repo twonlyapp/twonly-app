@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT message_id, created_at, additional_message_data FROM messages\n           WHERE is_story = 1 AND media_stored = 0",
+  "query": "SELECT message_id, created_at, additional_message_data FROM messages\n           WHERE is_story = 1 AND media_stored = 0\n             AND NOT (media_id IS NULL\n                 AND EXISTS (SELECT 1 FROM messages quote\n                             WHERE quote.quotes_message_id = messages.message_id))",
   "describe": {
     "columns": [
       {
@@ -46,5 +46,5 @@
       true
     ]
   },
-  "hash": "51e216dc88caa641623b05dcc3454adf5ace42cdc2aed4dfc4450680fc4f007f"
+  "hash": "fd6f1884c878d9ff7eb2faf312f9071a932e66a246f37ae332831de3b518eff3"
 }

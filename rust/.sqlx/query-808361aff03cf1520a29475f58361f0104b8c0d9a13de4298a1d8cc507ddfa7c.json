@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            INSERT INTO pending_media_file_removals(media_id, media_type)\n            SELECT media_id, type\n            FROM media_files\n            WHERE media_id = ?\n            ON CONFLICT(media_id) DO UPDATE SET media_type = excluded.media_type\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "808361aff03cf1520a29475f58361f0104b8c0d9a13de4298a1d8cc507ddfa7c"
+}

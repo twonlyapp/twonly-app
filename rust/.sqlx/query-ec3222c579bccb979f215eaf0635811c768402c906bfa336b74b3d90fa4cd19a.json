@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT media_id AS \"media_id!\" FROM media_files\n               WHERE gallery_export_pending = 1 AND stored = 1\n                 AND location_status IS NOT 'pending'",
+  "describe": {
+    "columns": [
+      {
+        "name": "media_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "media_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ec3222c579bccb979f215eaf0635811c768402c906bfa336b74b3d90fa4cd19a"
+}

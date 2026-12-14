@@ -1173,6 +1173,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deleteOnlyForMe => 'حَذْفٌ لِي فَقَطْ';
 
   @override
+  String get messageDeleteFailed =>
+      'تَعَذَّرَ حَذْفُ الرِّسَالَةِ. يُرْجَى المُحَاوَلَةُ مَرَّةً أُخْرَى.';
+
+  @override
   String get deleteImageTitle => 'هَلْ أَنْتَ مُتَأَكِّدٌ؟';
 
   @override

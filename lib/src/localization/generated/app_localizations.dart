@@ -2032,6 +2032,12 @@ abstract class AppLocalizations {
   /// **'Delete only for me'**
   String get deleteOnlyForMe;
 
+  /// No description provided for @messageDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The message could not be deleted. Please try again.'**
+  String get messageDeleteFailed;
+
   /// No description provided for @deleteImageTitle.
   ///
   /// In en, this message translates to:

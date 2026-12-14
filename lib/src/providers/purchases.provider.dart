@@ -165,7 +165,9 @@ class PurchasesProvider with ChangeNotifier, DiagnosticableTreeMixin {
     Log.info('PurchasesProvider: IAP available: $available');
     if (!available) {
       storeState = StoreState.notAvailable;
-      Log.warn('Store is not available');
+      // Expected wherever in-app purchases are switched off, for example by
+      // Screen Time on a child's iPhone: it repeated on every launch.
+      Log.info('Store is not available');
       notifyListeners();
       return false;
     }

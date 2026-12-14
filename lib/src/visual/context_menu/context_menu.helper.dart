@@ -9,6 +9,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/visual/components/animate_icon.comp.dart';
 
 /// Quick reactions shown in a bar above a lifted context menu.
@@ -183,7 +184,12 @@ class _ContextMenuState extends State<ContextMenu>
         onItemSelected: (item) async {
           // The overlay can outlive its row. Only run the action while the
           // row's context and the contexts captured by it are still valid.
-          if (!mounted) return;
+          if (!mounted) {
+            // The tap is dropped. Say so, or a menu item that did nothing
+            // cannot be told apart from one that failed.
+            Log.warn('Context menu item ignored: its row left the screen');
+            return;
+          }
           await item.onTap();
         },
         onReaction: (emoji) async {
