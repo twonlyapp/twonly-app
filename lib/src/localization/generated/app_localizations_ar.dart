@@ -1093,11 +1093,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'يَجِبُ دَفْعُ تَرْقِيَةِ الخُطَّةِ سَنَوِيًّا، لِأَنَّ الخُطَّةَ الحَالِيَّةَ تُفْرَضُ رُسُومُهَا سَنَوِيًّا أَيْضًا.';
 
   @override
-  String upgradeToPaidPlanButton(Object planId, Object sufix) {
-    return 'التَّرْقِيَةُ إِلَى $planId $sufix';
-  }
-
-  @override
   String get partOfPaidPlanFrom => 'ضِمْنَ الخُطَّةِ المَدْفُوعَةِ لِـ';
 
   @override
@@ -1114,31 +1109,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get monthly => 'شَهْرِيّ';
-
-  @override
-  String get proFeature2 =>
-      'مُسْتَخْدِمٌ إِضَافِيٌّ وَاحِدٌ مِنْ مُشْتَرِكِي Plus';
-
-  @override
-  String get proFeature3 =>
-      '25 غِيغَابَايْتَ مِنْ سِعَةِ تَخْزِينِ الذِّكْرَيَاتِ';
-
-  @override
-  String get proFeature4 => 'اِسْتِعَادَةُ سِلْسِلَةِ التَّوَاصُلِ';
-
-  @override
-  String get familyFeature2 =>
-      '4 مُسْتَخْدِمِينَ إِضَافِيِّينَ مِنْ مُشْتَرِكِي Plus';
-
-  @override
-  String get familyFeature3 =>
-      '50 غِيغَابَايْتَ مِنْ سِعَةِ تَخْزِينِ الذِّكْرَيَاتِ';
-
-  @override
-  String get familyFeature4 => 'اِسْتِعَادَةُ سِلْسِلَةِ التَّوَاصُلِ';
-
-  @override
-  String get freeFeature1 => '10 مَلَفَّاتِ وَسَائِطٍ مَرْفُوعَةٍ يَوْمِيًّا';
 
   @override
   String get manageAdditionalUsers =>
@@ -2679,28 +2649,65 @@ class AppLocalizationsAr extends AppLocalizations {
   String get selectEmoji => 'اختر رمزًا تعبيريًا';
 
   @override
-  String get subscriptionPledgeSecureTitle => 'آمن من حيث التصميم';
-
-  @override
-  String get subscriptionPledgeSecureDesc =>
-      'رسائلك ولحظاتك المشتركة مشفّرة بالكامل بين الطرفين.';
-
-  @override
-  String get subscriptionPledgeNoAdsTitle => 'لا إعلانات ولا بيع للبيانات';
-
-  @override
-  String get subscriptionPledgeNoAdsDesc =>
-      'لن يعرض twonly إعلانات أبدًا ولن يبيع بياناتك الخاصة.';
-
-  @override
-  String get subscriptionPledgeSubtitle => 'بلا إعلانات. خصوصية تامة.';
-
-  @override
   String get subscriptionManage => 'إدارة الاشتراك';
 
   @override
   String get subscriptionPlanUnavailable =>
       'هذه الخطة غير متاحة حاليًا في بلد متجر التطبيقات أو متجر Play الخاص بك.';
+
+  @override
+  String get subscriptionBenefitsTitleUpgrade => 'احصل على المزيد من twonly';
+
+  @override
+  String get subscriptionBenefitsTitleCurrent => 'كل ما في خطتك';
+
+  @override
+  String get subscriptionPlanMemories => 'تخزين الذكريات';
+
+  @override
+  String subscriptionPlanPlusUsers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'مستخدمو Plus',
+      one: 'مستخدم Plus',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscriptionBenefitMemoriesBackup => 'نسخ احتياطي مشفّر للذكريات';
+
+  @override
+  String get subscriptionBenefitRestoreFlames =>
+      'استعادة سلاسل التواصل المفقودة';
+
+  @override
+  String get subscriptionBenefitOnVacation => 'وضع الإجازة لسلاسل التواصل';
+
+  @override
+  String get subscriptionBenefitStreakIcon => 'أيقونة سلسلة خاصة بك';
+
+  @override
+  String get subscriptionBenefitSupport => 'ادعم twonly';
+
+  @override
+  String get subscriptionBenefitInTransitDesc =>
+      'تبقى الوسائط التي ترسلها على الخادم حتى يقوم جميع المستلمين بتنزيلها، وتُحتسب ضمن هذا الحد حتى ذلك الحين.';
+
+  @override
+  String get subscriptionLimitFileSize => 'حجم الملف';
+
+  @override
+  String get subscriptionLimitInTransit => 'الوسائط قيد الإرسال';
+
+  @override
+  String get subscriptionCompareTitle => 'Pro أم Family؟';
+
+  @override
+  String subscriptionPlusNote(String size) {
+    return 'يحصل مستخدمو Plus على كل ما سبق، لكن مع $size فقط لتخزين الذكريات.';
+  }
 
   @override
   String get dragToZoom => 'اسحب للتكبير';

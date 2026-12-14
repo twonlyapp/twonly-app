@@ -479,20 +479,12 @@
   "errorPlanLimitReached": "You have reached your plans limit. Please upgrade your plan.",
   "errorPlanNotAllowed": "This feature is not available in your current plan.",
   "errorPlanUpgradeNotYearly": "The plan upgrade must be paid for annually, as the current plan is also billed annually.",
-  "upgradeToPaidPlanButton": "Upgrade to {planId}{sufix}",
   "partOfPaidPlanFrom": "Part of the paid plan of",
   "subscriptionCurrentPlanBadge": "Current",
   "year": "year",
   "yearly": "Yearly",
   "month": "month",
   "monthly": "Monthly",
-  "proFeature2": "1 additional Plus user",
-  "proFeature3": "25GB Memories storage",
-  "proFeature4": "Restore flames",
-  "familyFeature2": "4 additional Plus user",
-  "familyFeature3": "50GB Memories storage",
-  "familyFeature4": "Restore flames",
-  "freeFeature1": "10 Media file uploads per day",
   "manageAdditionalUsers": "Manage additional users",
   "open": "Open",
   "buy": "Buy",
@@ -1043,13 +1035,36 @@
   "tryRestoreAgain": "Try Restore Again",
   "registeringNewAccount": "Registering new account",
   "selectEmoji": "Select Emoji",
-  "subscriptionPledgeSecureTitle": "Secure by Design",
-  "subscriptionPledgeSecureDesc": "Your messages and shared moments are fully end-to-end encrypted.",
-  "subscriptionPledgeNoAdsTitle": "No Ads or Data selling",
-  "subscriptionPledgeNoAdsDesc": "twonly will never show advertisements or sell your private data.",
-  "subscriptionPledgeSubtitle": "Zero ads. Total privacy.",
   "subscriptionManage": "Manage subscription",
   "subscriptionPlanUnavailable": "This plan is currently not available in your App Store or Play Store country.",
+  "subscriptionBenefitsTitleUpgrade": "Get more out of twonly",
+  "subscriptionBenefitsTitleCurrent": "Everything in your plan",
+  "subscriptionPlanMemories": "Memories storage",
+  "subscriptionPlanPlusUsers": "{count, plural, =1{Plus user} other{Plus users}}",
+  "@subscriptionPlanPlusUsers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subscriptionBenefitMemoriesBackup": "Encrypted Memories backup",
+  "subscriptionBenefitRestoreFlames": "Restore lost flames",
+  "subscriptionBenefitOnVacation": "Vacation mode for your flames",
+  "subscriptionBenefitStreakIcon": "Your own streak icon",
+  "subscriptionBenefitSupport": "Support twonly",
+  "subscriptionBenefitInTransitDesc": "Media you send stays on the server until every recipient has downloaded it, and counts toward this limit until then.",
+  "subscriptionLimitFileSize": "File size",
+  "subscriptionLimitInTransit": "Media in transit",
+  "subscriptionCompareTitle": "Pro or Family?",
+  "subscriptionPlusNote": "Plus users get everything above, but only {size} of Memories storage.",
+  "@subscriptionPlusNote": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "dragToZoom": "Drag to Zoom",
   "onboardingProfileSelectionTitle": "Choose your\nsetup path",
   "onboardingProfileSelectionSubtitle": "Choose how you want to configure your security and privacy settings.",

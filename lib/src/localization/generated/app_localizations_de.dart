@@ -1077,11 +1077,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das Upgrade des Plans muss jährlich bezahlt werden, da der aktuelle Plan ebenfalls jährlich abgerechnet wird.';
 
   @override
-  String upgradeToPaidPlanButton(Object planId, Object sufix) {
-    return 'Auf $planId upgraden$sufix';
-  }
-
-  @override
   String get partOfPaidPlanFrom => 'Teil des bezahlten Plans von';
 
   @override
@@ -1098,27 +1093,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get monthly => 'Monatlich';
-
-  @override
-  String get proFeature2 => '1 zusätzlicher Plus Benutzer';
-
-  @override
-  String get proFeature3 => '25GB Memories Speicher';
-
-  @override
-  String get proFeature4 => 'Flammen wiederherstellen';
-
-  @override
-  String get familyFeature2 => '4 zusätzliche Plus Benutzer';
-
-  @override
-  String get familyFeature3 => '50GB Memories Speicher';
-
-  @override
-  String get familyFeature4 => 'Flammen wiederherstellen';
-
-  @override
-  String get freeFeature1 => '10 Medien-Datei-Uploads pro Tag';
 
   @override
   String get manageAdditionalUsers => 'Zusätzliche Benutzer verwalten';
@@ -2648,28 +2622,66 @@ class AppLocalizationsDe extends AppLocalizations {
   String get selectEmoji => 'Emoji auswählen';
 
   @override
-  String get subscriptionPledgeSecureTitle => 'Secure by Design';
-
-  @override
-  String get subscriptionPledgeSecureDesc =>
-      'Deine Nachrichten und Bilder sind immer vollständig Ende-zu-Ende verschlüsselt.';
-
-  @override
-  String get subscriptionPledgeNoAdsTitle => 'Keine Werbung oder Datenverkauf';
-
-  @override
-  String get subscriptionPledgeNoAdsDesc =>
-      'twonly wird niemals Werbung anzeigen oder deine privaten Daten verkaufen.';
-
-  @override
-  String get subscriptionPledgeSubtitle => 'Keine Werbung. Volle Privatsphäre.';
-
-  @override
   String get subscriptionManage => 'Abonnement verwalten';
 
   @override
   String get subscriptionPlanUnavailable =>
       'Dieser Plan ist in deinem App Store oder Play Store Land derzeit nicht verfügbar.';
+
+  @override
+  String get subscriptionBenefitsTitleUpgrade => 'Mehr aus twonly herausholen';
+
+  @override
+  String get subscriptionBenefitsTitleCurrent => 'Alles in deinem Plan';
+
+  @override
+  String get subscriptionPlanMemories => 'Memories-Speicher';
+
+  @override
+  String subscriptionPlanPlusUsers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Plus-Benutzer',
+      one: 'Plus-Benutzer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscriptionBenefitMemoriesBackup =>
+      'Verschlüsseltes Memories-Backup';
+
+  @override
+  String get subscriptionBenefitRestoreFlames =>
+      'Verlorene Flammen wiederherstellen';
+
+  @override
+  String get subscriptionBenefitOnVacation => 'Urlaubsmodus für deine Flammen';
+
+  @override
+  String get subscriptionBenefitStreakIcon => 'Eigenes Streak-Icon';
+
+  @override
+  String get subscriptionBenefitSupport => 'twonly unterstützen';
+
+  @override
+  String get subscriptionBenefitInTransitDesc =>
+      'Gesendete Medien bleiben auf dem Server, bis alle Empfänger sie heruntergeladen haben, und zählen bis dahin zu diesem Limit.';
+
+  @override
+  String get subscriptionLimitFileSize => 'Dateigröße';
+
+  @override
+  String get subscriptionLimitInTransit => 'Medien unterwegs';
+
+  @override
+  String get subscriptionCompareTitle => 'Pro oder Family?';
+
+  @override
+  String subscriptionPlusNote(String size) {
+    return 'Plus-Benutzer bekommen alles oben, aber nur $size Memories-Speicher.';
+  }
 
   @override
   String get dragToZoom => 'Zum Zoomen ziehen';

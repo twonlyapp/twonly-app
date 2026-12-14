@@ -1918,12 +1918,6 @@ abstract class AppLocalizations {
   /// **'The plan upgrade must be paid for annually, as the current plan is also billed annually.'**
   String get errorPlanUpgradeNotYearly;
 
-  /// No description provided for @upgradeToPaidPlanButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Upgrade to {planId}{sufix}'**
-  String upgradeToPaidPlanButton(Object planId, Object sufix);
-
   /// No description provided for @partOfPaidPlanFrom.
   ///
   /// In en, this message translates to:
@@ -1959,48 +1953,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Monthly'**
   String get monthly;
-
-  /// No description provided for @proFeature2.
-  ///
-  /// In en, this message translates to:
-  /// **'1 additional Plus user'**
-  String get proFeature2;
-
-  /// No description provided for @proFeature3.
-  ///
-  /// In en, this message translates to:
-  /// **'25GB Memories storage'**
-  String get proFeature3;
-
-  /// No description provided for @proFeature4.
-  ///
-  /// In en, this message translates to:
-  /// **'Restore flames'**
-  String get proFeature4;
-
-  /// No description provided for @familyFeature2.
-  ///
-  /// In en, this message translates to:
-  /// **'4 additional Plus user'**
-  String get familyFeature2;
-
-  /// No description provided for @familyFeature3.
-  ///
-  /// In en, this message translates to:
-  /// **'50GB Memories storage'**
-  String get familyFeature3;
-
-  /// No description provided for @familyFeature4.
-  ///
-  /// In en, this message translates to:
-  /// **'Restore flames'**
-  String get familyFeature4;
-
-  /// No description provided for @freeFeature1.
-  ///
-  /// In en, this message translates to:
-  /// **'10 Media file uploads per day'**
-  String get freeFeature1;
 
   /// No description provided for @manageAdditionalUsers.
   ///
@@ -4474,36 +4426,6 @@ abstract class AppLocalizations {
   /// **'Select Emoji'**
   String get selectEmoji;
 
-  /// No description provided for @subscriptionPledgeSecureTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Secure by Design'**
-  String get subscriptionPledgeSecureTitle;
-
-  /// No description provided for @subscriptionPledgeSecureDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Your messages and shared moments are fully end-to-end encrypted.'**
-  String get subscriptionPledgeSecureDesc;
-
-  /// No description provided for @subscriptionPledgeNoAdsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No Ads or Data selling'**
-  String get subscriptionPledgeNoAdsTitle;
-
-  /// No description provided for @subscriptionPledgeNoAdsDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'twonly will never show advertisements or sell your private data.'**
-  String get subscriptionPledgeNoAdsDesc;
-
-  /// No description provided for @subscriptionPledgeSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Zero ads. Total privacy.'**
-  String get subscriptionPledgeSubtitle;
-
   /// No description provided for @subscriptionManage.
   ///
   /// In en, this message translates to:
@@ -4515,6 +4437,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This plan is currently not available in your App Store or Play Store country.'**
   String get subscriptionPlanUnavailable;
+
+  /// No description provided for @subscriptionBenefitsTitleUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Get more out of twonly'**
+  String get subscriptionBenefitsTitleUpgrade;
+
+  /// No description provided for @subscriptionBenefitsTitleCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything in your plan'**
+  String get subscriptionBenefitsTitleCurrent;
+
+  /// No description provided for @subscriptionPlanMemories.
+  ///
+  /// In en, this message translates to:
+  /// **'Memories storage'**
+  String get subscriptionPlanMemories;
+
+  /// No description provided for @subscriptionPlanPlusUsers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Plus user} other{Plus users}}'**
+  String subscriptionPlanPlusUsers(int count);
+
+  /// No description provided for @subscriptionBenefitMemoriesBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted Memories backup'**
+  String get subscriptionBenefitMemoriesBackup;
+
+  /// No description provided for @subscriptionBenefitRestoreFlames.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore lost flames'**
+  String get subscriptionBenefitRestoreFlames;
+
+  /// No description provided for @subscriptionBenefitOnVacation.
+  ///
+  /// In en, this message translates to:
+  /// **'Vacation mode for your flames'**
+  String get subscriptionBenefitOnVacation;
+
+  /// No description provided for @subscriptionBenefitStreakIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own streak icon'**
+  String get subscriptionBenefitStreakIcon;
+
+  /// No description provided for @subscriptionBenefitSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Support twonly'**
+  String get subscriptionBenefitSupport;
+
+  /// No description provided for @subscriptionBenefitInTransitDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Media you send stays on the server until every recipient has downloaded it, and counts toward this limit until then.'**
+  String get subscriptionBenefitInTransitDesc;
+
+  /// No description provided for @subscriptionLimitFileSize.
+  ///
+  /// In en, this message translates to:
+  /// **'File size'**
+  String get subscriptionLimitFileSize;
+
+  /// No description provided for @subscriptionLimitInTransit.
+  ///
+  /// In en, this message translates to:
+  /// **'Media in transit'**
+  String get subscriptionLimitInTransit;
+
+  /// No description provided for @subscriptionCompareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pro or Family?'**
+  String get subscriptionCompareTitle;
+
+  /// No description provided for @subscriptionPlusNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Plus users get everything above, but only {size} of Memories storage.'**
+  String subscriptionPlusNote(String size);
 
   /// No description provided for @dragToZoom.
   ///

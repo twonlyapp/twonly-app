@@ -1069,11 +1069,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The plan upgrade must be paid for annually, as the current plan is also billed annually.';
 
   @override
-  String upgradeToPaidPlanButton(Object planId, Object sufix) {
-    return 'Upgrade to $planId$sufix';
-  }
-
-  @override
   String get partOfPaidPlanFrom => 'Part of the paid plan of';
 
   @override
@@ -1090,27 +1085,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get monthly => 'Monthly';
-
-  @override
-  String get proFeature2 => '1 additional Plus user';
-
-  @override
-  String get proFeature3 => '25GB Memories storage';
-
-  @override
-  String get proFeature4 => 'Restore flames';
-
-  @override
-  String get familyFeature2 => '4 additional Plus user';
-
-  @override
-  String get familyFeature3 => '50GB Memories storage';
-
-  @override
-  String get familyFeature4 => 'Restore flames';
-
-  @override
-  String get freeFeature1 => '10 Media file uploads per day';
 
   @override
   String get manageAdditionalUsers => 'Manage additional users';
@@ -2627,28 +2601,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selectEmoji => 'Select Emoji';
 
   @override
-  String get subscriptionPledgeSecureTitle => 'Secure by Design';
-
-  @override
-  String get subscriptionPledgeSecureDesc =>
-      'Your messages and shared moments are fully end-to-end encrypted.';
-
-  @override
-  String get subscriptionPledgeNoAdsTitle => 'No Ads or Data selling';
-
-  @override
-  String get subscriptionPledgeNoAdsDesc =>
-      'twonly will never show advertisements or sell your private data.';
-
-  @override
-  String get subscriptionPledgeSubtitle => 'Zero ads. Total privacy.';
-
-  @override
   String get subscriptionManage => 'Manage subscription';
 
   @override
   String get subscriptionPlanUnavailable =>
       'This plan is currently not available in your App Store or Play Store country.';
+
+  @override
+  String get subscriptionBenefitsTitleUpgrade => 'Get more out of twonly';
+
+  @override
+  String get subscriptionBenefitsTitleCurrent => 'Everything in your plan';
+
+  @override
+  String get subscriptionPlanMemories => 'Memories storage';
+
+  @override
+  String subscriptionPlanPlusUsers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Plus users',
+      one: 'Plus user',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscriptionBenefitMemoriesBackup => 'Encrypted Memories backup';
+
+  @override
+  String get subscriptionBenefitRestoreFlames => 'Restore lost flames';
+
+  @override
+  String get subscriptionBenefitOnVacation => 'Vacation mode for your flames';
+
+  @override
+  String get subscriptionBenefitStreakIcon => 'Your own streak icon';
+
+  @override
+  String get subscriptionBenefitSupport => 'Support twonly';
+
+  @override
+  String get subscriptionBenefitInTransitDesc =>
+      'Media you send stays on the server until every recipient has downloaded it, and counts toward this limit until then.';
+
+  @override
+  String get subscriptionLimitFileSize => 'File size';
+
+  @override
+  String get subscriptionLimitInTransit => 'Media in transit';
+
+  @override
+  String get subscriptionCompareTitle => 'Pro or Family?';
+
+  @override
+  String subscriptionPlusNote(String size) {
+    return 'Plus users get everything above, but only $size of Memories storage.';
+  }
 
   @override
   String get dragToZoom => 'Drag to Zoom';

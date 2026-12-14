@@ -55,6 +55,19 @@ const Map<PremiumFeatures, List<SubscriptionPlan>> planPermissions = {
   ],
 };
 
+/// Mirrors `upload_size_limit` of the server's plans: how many bytes of sent
+/// media the server holds for a user at once. An upload counts until every
+/// recipient has downloaded it. Every paid plan, Plus included, shares it.
+const int freePlanInTransitLimitBytes = 250000000;
+const int paidPlanInTransitLimitBytes = 2000000000;
+
+/// Mirrors `memories_size_limit` of the server's plans. It is the only limit
+/// in which a Plus user differs from the Pro or Family owner who added them.
+const int plusPlanMemoriesLimitBytes = 2000000000;
+const int proPlanMemoriesLimitBytes = 25000000000;
+const int familyPlanMemoriesLimitBytes = 50000000000;
+const int testerPlanMemoriesLimitBytes = 250000000000;
+
 bool isUserAllowed(SubscriptionPlan plan, PremiumFeatures feature) {
   final allowedPlans = planPermissions[feature] ?? [];
   return allowedPlans.contains(plan);
