@@ -82,6 +82,14 @@ bool hqImagesAllowed(String subscriptionPlan) =>
 bool hqImagesEnabled(UserConfig user) =>
     user.hqImages && hqImagesAllowed(user.subscriptionPlan);
 
+/// How many friends a plan's owner can add as Plus users. Mirrors the
+/// server's limit of additional accounts per plan.
+int plusSpotsFor(SubscriptionPlan plan) => switch (plan) {
+  SubscriptionPlan.Pro || SubscriptionPlan.Tester => 1,
+  SubscriptionPlan.Family => 4,
+  SubscriptionPlan.Free || SubscriptionPlan.Plus => 0,
+};
+
 bool isPayingUser(SubscriptionPlan plan) {
   return plan == SubscriptionPlan.Family ||
       plan == SubscriptionPlan.Pro ||

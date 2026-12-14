@@ -1040,7 +1040,7 @@
   "subscriptionBenefitsTitleUpgrade": "Get more out of twonly",
   "subscriptionBenefitsTitleCurrent": "Everything in your plan",
   "subscriptionPlanMemories": "Memories storage",
-  "subscriptionPlanPlusUsers": "{count, plural, =1{Plus user} other{Plus users}}",
+  "subscriptionPlanPlusUsers": "{count, plural, =1{friend gets Plus} other{friends get Plus}}",
   "@subscriptionPlanPlusUsers": {
     "placeholders": {
       "count": {
@@ -1053,9 +1053,6 @@
   "subscriptionBenefitOnVacation": "Vacation mode for your flames",
   "subscriptionBenefitStreakIcon": "Your own streak icon",
   "subscriptionBenefitSupport": "Support twonly",
-  "subscriptionBenefitInTransitDesc": "Media you send stays on the server until every recipient has downloaded it, and counts toward this limit until then.",
-  "subscriptionLimitFileSize": "File size",
-  "subscriptionLimitInTransit": "Media in transit",
   "subscriptionCompareTitle": "Pro or Family?",
   "subscriptionPlusNote": "Plus users get everything above, but only {size} of Memories storage.",
   "@subscriptionPlusNote": {
@@ -1065,6 +1062,72 @@
       }
     }
   },
+  "subscriptionPlanForFriends": "{count, plural, =1{For you and 1 friend} other{For you and {count} friends}}",
+  "@subscriptionPlanForFriends": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subscriptionHeroSupport": "No ads, and your data is never sold. Subscriptions are what keep twonly running and independent.",
+  "subscriptionHeroThanks": "Thank you! Your plan keeps twonly free of ads and independent.",
+  "subscriptionCompareSubtitle": "Every plan includes Plus spots: friends you add get everything above too, at no cost to them.",
+  "subscriptionOwnPlanTitle": "Get your own plan",
+  "subscriptionOwnPlanSubtitle": "With your own plan you get more Memories storage and can give Plus to your friends yourself.",
+  "subscriptionBestValue": "Best value",
+  "subscriptionPricePerMonth": "{price} / month",
+  "@subscriptionPricePerMonth": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "subscriptionPricePerPerson": "{price} per person / month",
+  "@subscriptionPricePerPerson": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "subscriptionYearlySave": "save {percent}%",
+  "@subscriptionYearlySave": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "subscriptionLimitFileSize": "File size",
+  "subscriptionLimitWaitingVideos": "Videos waiting for friends",
+  "subscriptionLimitWaitingVideosDesc": "Media you send stays on the server until every recipient has downloaded it. Free can keep {free} there at once, paid plans {paid}: up to {freeCount} or {paidCount} full-length videos.",
+  "@subscriptionLimitWaitingVideosDesc": {
+    "placeholders": {
+      "free": {
+        "type": "String"
+      },
+      "paid": {
+        "type": "String"
+      },
+      "freeCount": {
+        "type": "int"
+      },
+      "paidCount": {
+        "type": "int"
+      }
+    }
+  },
+  "subscriptionPlusSpotsFree": "{count, plural, =1{1 Plus spot free} other{{count} Plus spots free}}",
+  "@subscriptionPlusSpotsFree": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subscriptionPlusSpotsFull": "All Plus spots in use",
   "dragToZoom": "Drag to Zoom",
   "onboardingProfileSelectionTitle": "Choose your\nsetup path",
   "onboardingProfileSelectionSubtitle": "Choose how you want to configure your security and privacy settings.",

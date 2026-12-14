@@ -2621,8 +2621,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Plus users',
-      one: 'Plus user',
+      other: 'friends get Plus',
+      one: 'friend gets Plus',
     );
     return '$_temp0';
   }
@@ -2643,22 +2643,90 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subscriptionBenefitSupport => 'Support twonly';
 
   @override
-  String get subscriptionBenefitInTransitDesc =>
-      'Media you send stays on the server until every recipient has downloaded it, and counts toward this limit until then.';
-
-  @override
-  String get subscriptionLimitFileSize => 'File size';
-
-  @override
-  String get subscriptionLimitInTransit => 'Media in transit';
-
-  @override
   String get subscriptionCompareTitle => 'Pro or Family?';
 
   @override
   String subscriptionPlusNote(String size) {
     return 'Plus users get everything above, but only $size of Memories storage.';
   }
+
+  @override
+  String subscriptionPlanForFriends(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'For you and $count friends',
+      one: 'For you and 1 friend',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscriptionHeroSupport =>
+      'No ads, and your data is never sold. Subscriptions are what keep twonly running and independent.';
+
+  @override
+  String get subscriptionHeroThanks =>
+      'Thank you! Your plan keeps twonly free of ads and independent.';
+
+  @override
+  String get subscriptionCompareSubtitle =>
+      'Every plan includes Plus spots: friends you add get everything above too, at no cost to them.';
+
+  @override
+  String get subscriptionOwnPlanTitle => 'Get your own plan';
+
+  @override
+  String get subscriptionOwnPlanSubtitle =>
+      'With your own plan you get more Memories storage and can give Plus to your friends yourself.';
+
+  @override
+  String get subscriptionBestValue => 'Best value';
+
+  @override
+  String subscriptionPricePerMonth(String price) {
+    return '$price / month';
+  }
+
+  @override
+  String subscriptionPricePerPerson(String price) {
+    return '$price per person / month';
+  }
+
+  @override
+  String subscriptionYearlySave(int percent) {
+    return 'save $percent%';
+  }
+
+  @override
+  String get subscriptionLimitFileSize => 'File size';
+
+  @override
+  String get subscriptionLimitWaitingVideos => 'Videos waiting for friends';
+
+  @override
+  String subscriptionLimitWaitingVideosDesc(
+    String free,
+    String paid,
+    int freeCount,
+    int paidCount,
+  ) {
+    return 'Media you send stays on the server until every recipient has downloaded it. Free can keep $free there at once, paid plans $paid: up to $freeCount or $paidCount full-length videos.';
+  }
+
+  @override
+  String subscriptionPlusSpotsFree(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Plus spots free',
+      one: '1 Plus spot free',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscriptionPlusSpotsFull => 'All Plus spots in use';
 
   @override
   String get dragToZoom => 'Drag to Zoom';

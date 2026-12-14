@@ -8,6 +8,10 @@ class PurchasableProduct {
   String get title => productDetails.title;
   String get description => productDetails.description;
   String get price => productDetails.price;
+
+  /// The price as a number, for working out per-month and per-person prices.
+  double get rawPrice => productDetails.rawPrice;
+  String get currencyCode => productDetails.currencyCode;
   ProductStatus status;
   ProductDetails productDetails;
 }

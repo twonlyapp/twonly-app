@@ -4459,7 +4459,7 @@ abstract class AppLocalizations {
   /// No description provided for @subscriptionPlanPlusUsers.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Plus user} other{Plus users}}'**
+  /// **'{count, plural, =1{friend gets Plus} other{friends get Plus}}'**
   String subscriptionPlanPlusUsers(int count);
 
   /// No description provided for @subscriptionBenefitMemoriesBackup.
@@ -4492,24 +4492,6 @@ abstract class AppLocalizations {
   /// **'Support twonly'**
   String get subscriptionBenefitSupport;
 
-  /// No description provided for @subscriptionBenefitInTransitDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Media you send stays on the server until every recipient has downloaded it, and counts toward this limit until then.'**
-  String get subscriptionBenefitInTransitDesc;
-
-  /// No description provided for @subscriptionLimitFileSize.
-  ///
-  /// In en, this message translates to:
-  /// **'File size'**
-  String get subscriptionLimitFileSize;
-
-  /// No description provided for @subscriptionLimitInTransit.
-  ///
-  /// In en, this message translates to:
-  /// **'Media in transit'**
-  String get subscriptionLimitInTransit;
-
   /// No description provided for @subscriptionCompareTitle.
   ///
   /// In en, this message translates to:
@@ -4521,6 +4503,101 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Plus users get everything above, but only {size} of Memories storage.'**
   String subscriptionPlusNote(String size);
+
+  /// No description provided for @subscriptionPlanForFriends.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{For you and 1 friend} other{For you and {count} friends}}'**
+  String subscriptionPlanForFriends(int count);
+
+  /// No description provided for @subscriptionHeroSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'No ads, and your data is never sold. Subscriptions are what keep twonly running and independent.'**
+  String get subscriptionHeroSupport;
+
+  /// No description provided for @subscriptionHeroThanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you! Your plan keeps twonly free of ads and independent.'**
+  String get subscriptionHeroThanks;
+
+  /// No description provided for @subscriptionCompareSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Every plan includes Plus spots: friends you add get everything above too, at no cost to them.'**
+  String get subscriptionCompareSubtitle;
+
+  /// No description provided for @subscriptionOwnPlanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get your own plan'**
+  String get subscriptionOwnPlanTitle;
+
+  /// No description provided for @subscriptionOwnPlanSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'With your own plan you get more Memories storage and can give Plus to your friends yourself.'**
+  String get subscriptionOwnPlanSubtitle;
+
+  /// No description provided for @subscriptionBestValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Best value'**
+  String get subscriptionBestValue;
+
+  /// No description provided for @subscriptionPricePerMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} / month'**
+  String subscriptionPricePerMonth(String price);
+
+  /// No description provided for @subscriptionPricePerPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} per person / month'**
+  String subscriptionPricePerPerson(String price);
+
+  /// No description provided for @subscriptionYearlySave.
+  ///
+  /// In en, this message translates to:
+  /// **'save {percent}%'**
+  String subscriptionYearlySave(int percent);
+
+  /// No description provided for @subscriptionLimitFileSize.
+  ///
+  /// In en, this message translates to:
+  /// **'File size'**
+  String get subscriptionLimitFileSize;
+
+  /// No description provided for @subscriptionLimitWaitingVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos waiting for friends'**
+  String get subscriptionLimitWaitingVideos;
+
+  /// No description provided for @subscriptionLimitWaitingVideosDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Media you send stays on the server until every recipient has downloaded it. Free can keep {free} there at once, paid plans {paid}: up to {freeCount} or {paidCount} full-length videos.'**
+  String subscriptionLimitWaitingVideosDesc(
+    String free,
+    String paid,
+    int freeCount,
+    int paidCount,
+  );
+
+  /// No description provided for @subscriptionPlusSpotsFree.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 Plus spot free} other{{count} Plus spots free}}'**
+  String subscriptionPlusSpotsFree(int count);
+
+  /// No description provided for @subscriptionPlusSpotsFull.
+  ///
+  /// In en, this message translates to:
+  /// **'All Plus spots in use'**
+  String get subscriptionPlusSpotsFull;
 
   /// No description provided for @dragToZoom.
   ///

@@ -2669,8 +2669,8 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'مستخدمو Plus',
-      one: 'مستخدم Plus',
+      other: 'أصدقاء يحصلون على Plus',
+      one: 'صديق يحصل على Plus',
     );
     return '$_temp0';
   }
@@ -2692,22 +2692,90 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subscriptionBenefitSupport => 'ادعم twonly';
 
   @override
-  String get subscriptionBenefitInTransitDesc =>
-      'تبقى الوسائط التي ترسلها على الخادم حتى يقوم جميع المستلمين بتنزيلها، وتُحتسب ضمن هذا الحد حتى ذلك الحين.';
-
-  @override
-  String get subscriptionLimitFileSize => 'حجم الملف';
-
-  @override
-  String get subscriptionLimitInTransit => 'الوسائط قيد الإرسال';
-
-  @override
   String get subscriptionCompareTitle => 'Pro أم Family؟';
 
   @override
   String subscriptionPlusNote(String size) {
     return 'يحصل مستخدمو Plus على كل ما سبق، لكن مع $size فقط لتخزين الذكريات.';
   }
+
+  @override
+  String subscriptionPlanForFriends(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'لك ولـ $count أصدقاء',
+      one: 'لك ولصديق واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscriptionHeroSupport =>
+      'بلا إعلانات، ولا تُباع بياناتك أبدًا. الاشتراكات هي ما يُبقي twonly قائمًا ومستقلًا.';
+
+  @override
+  String get subscriptionHeroThanks =>
+      'شكرًا لك! خطتك تُبقي twonly خاليًا من الإعلانات ومستقلًا.';
+
+  @override
+  String get subscriptionCompareSubtitle =>
+      'تتضمن كل خطة أماكن Plus: يحصل الأصدقاء الذين تضيفهم على كل ما سبق أيضًا دون أي تكلفة عليهم.';
+
+  @override
+  String get subscriptionOwnPlanTitle => 'احصل على خطتك الخاصة';
+
+  @override
+  String get subscriptionOwnPlanSubtitle =>
+      'مع خطتك الخاصة تحصل على مساحة أكبر لتخزين الذكريات ويمكنك منح Plus لأصدقائك بنفسك.';
+
+  @override
+  String get subscriptionBestValue => 'أفضل قيمة';
+
+  @override
+  String subscriptionPricePerMonth(String price) {
+    return '$price / شهر';
+  }
+
+  @override
+  String subscriptionPricePerPerson(String price) {
+    return '$price للشخص / شهر';
+  }
+
+  @override
+  String subscriptionYearlySave(int percent) {
+    return 'وفّر $percent%';
+  }
+
+  @override
+  String get subscriptionLimitFileSize => 'حجم الملف';
+
+  @override
+  String get subscriptionLimitWaitingVideos => 'فيديوهات بانتظار الأصدقاء';
+
+  @override
+  String subscriptionLimitWaitingVideosDesc(
+    String free,
+    String paid,
+    int freeCount,
+    int paidCount,
+  ) {
+    return 'تبقى الوسائط التي ترسلها على الخادم حتى يقوم جميع المستلمين بتنزيلها. يمكن أن يبقى هناك في الوقت نفسه $free في Free و$paid في الخطط المدفوعة: أي حتى $freeCount أو $paidCount فيديوهات بالطول الكامل.';
+  }
+
+  @override
+  String subscriptionPlusSpotsFree(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count أماكن Plus متاحة',
+      one: 'مكان Plus واحد متاح',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscriptionPlusSpotsFull => 'جميع أماكن Plus مستخدمة';
 
   @override
   String get dragToZoom => 'اسحب للتكبير';

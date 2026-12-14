@@ -29,20 +29,14 @@ class _AdditionalUsersViewState extends State<AdditionalUsersView> {
   FrbPlanBalance? ballance;
 
   late int _unusedAdditionalAccounts;
-  int _planLimit = 0;
+  late int _planLimit;
 
   @override
   void initState() {
     super.initState();
     ballance = widget.ballance;
 
-    final currentPlan = context.read<PurchasesProvider>().plan;
-    if (currentPlan == SubscriptionPlan.Pro ||
-        currentPlan == SubscriptionPlan.Tester) {
-      _planLimit = 1;
-    } else if (currentPlan == SubscriptionPlan.Family) {
-      _planLimit = 4;
-    }
+    _planLimit = plusSpotsFor(context.read<PurchasesProvider>().plan);
     _unusedAdditionalAccounts =
         _planLimit - (ballance?.additionalAccounts.length ?? _planLimit);
     unawaited(initAsync(force: false));

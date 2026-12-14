@@ -2642,8 +2642,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Plus-Benutzer',
-      one: 'Plus-Benutzer',
+      other: 'Personen bekommen Plus',
+      one: 'Person bekommt Plus',
     );
     return '$_temp0';
   }
@@ -2666,22 +2666,90 @@ class AppLocalizationsDe extends AppLocalizations {
   String get subscriptionBenefitSupport => 'twonly unterstützen';
 
   @override
-  String get subscriptionBenefitInTransitDesc =>
-      'Gesendete Medien bleiben auf dem Server, bis alle Empfänger sie heruntergeladen haben, und zählen bis dahin zu diesem Limit.';
-
-  @override
-  String get subscriptionLimitFileSize => 'Dateigröße';
-
-  @override
-  String get subscriptionLimitInTransit => 'Medien unterwegs';
-
-  @override
   String get subscriptionCompareTitle => 'Pro oder Family?';
 
   @override
   String subscriptionPlusNote(String size) {
     return 'Plus-Benutzer bekommen alles oben, aber nur $size Memories-Speicher.';
   }
+
+  @override
+  String subscriptionPlanForFriends(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Für dich und $count weitere Personen',
+      one: 'Für dich und eine weitere Person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscriptionHeroSupport =>
+      'Keine Werbung, und deine Daten werden nie verkauft. Abos halten twonly am Laufen und unabhängig.';
+
+  @override
+  String get subscriptionHeroThanks =>
+      'Danke! Dein Plan hält twonly werbefrei und unabhängig.';
+
+  @override
+  String get subscriptionCompareSubtitle =>
+      'Jeder Plan enthält Plus-Plätze: Personen, die du hinzufügst, bekommen ebenfalls alles oben, ohne dafür zu zahlen.';
+
+  @override
+  String get subscriptionOwnPlanTitle => 'Dein eigener Plan';
+
+  @override
+  String get subscriptionOwnPlanSubtitle =>
+      'Mit deinem eigenen Plan bekommst du mehr Memories-Speicher und kannst selbst Plus an deine Freunde vergeben.';
+
+  @override
+  String get subscriptionBestValue => 'Bestes Angebot';
+
+  @override
+  String subscriptionPricePerMonth(String price) {
+    return '$price / Monat';
+  }
+
+  @override
+  String subscriptionPricePerPerson(String price) {
+    return '$price pro Person / Monat';
+  }
+
+  @override
+  String subscriptionYearlySave(int percent) {
+    return '$percent % sparen';
+  }
+
+  @override
+  String get subscriptionLimitFileSize => 'Dateigröße';
+
+  @override
+  String get subscriptionLimitWaitingVideos => 'Videos, die auf Freunde warten';
+
+  @override
+  String subscriptionLimitWaitingVideosDesc(
+    String free,
+    String paid,
+    int freeCount,
+    int paidCount,
+  ) {
+    return 'Gesendete Medien bleiben auf dem Server, bis alle Empfänger sie heruntergeladen haben. Mit Free können dort gleichzeitig $free liegen, mit bezahlten Plänen $paid: bis zu $freeCount bzw. $paidCount Videos in voller Länge.';
+  }
+
+  @override
+  String subscriptionPlusSpotsFree(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Plus-Plätze frei',
+      one: '1 Plus-Platz frei',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscriptionPlusSpotsFull => 'Alle Plus-Plätze vergeben';
 
   @override
   String get dragToZoom => 'Zum Zoomen ziehen';

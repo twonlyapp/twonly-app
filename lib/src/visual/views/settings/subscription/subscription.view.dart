@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:lottie/lottie.dart' show RenderCache;
 import 'package:provider/provider.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
@@ -32,7 +33,6 @@ class SubscriptionView extends StatefulWidget {
 }
 
 class _SubscriptionViewState extends State<SubscriptionView> {
-  bool loaded = false;
   bool testerRequested = true;
   FrbPlanBalance? ballance;
   Contact? additionalOwner;
@@ -94,6 +94,9 @@ class _SubscriptionViewState extends State<SubscriptionView> {
             title: hasBenefits
                 ? context.lang.subscriptionBenefitsTitleCurrent
                 : context.lang.subscriptionBenefitsTitleUpgrade,
+            subtitle: isPayingUser(currentPlan)
+                ? context.lang.subscriptionHeroThanks
+                : context.lang.subscriptionHeroSupport,
           ),
           if (additionalOwnerName != null)
             PlanOwnerCard(
@@ -106,7 +109,18 @@ class _SubscriptionViewState extends State<SubscriptionView> {
             PlanCard(plan: currentPlan),
           ],
           if (showPurchaseOptions) ...[
-            _SectionHeader(title: context.lang.subscriptionCompareTitle),
+            // Someone on Plus already has the benefits, so for them the
+            // reason to buy is having a plan of their own.
+            if (currentPlan == SubscriptionPlan.Plus)
+              _SectionHeader(
+                title: context.lang.subscriptionOwnPlanTitle,
+                subtitle: context.lang.subscriptionOwnPlanSubtitle,
+              )
+            else
+              _SectionHeader(
+                title: context.lang.subscriptionCompareTitle,
+                subtitle: context.lang.subscriptionCompareSubtitle,
+              ),
             _PlanColumns(onPurchase: initAsync),
           ],
           Padding(
@@ -127,7 +141,9 @@ class _SubscriptionViewState extends State<SubscriptionView> {
             BetterListTile(
               icon: FontAwesomeIcons.userPlus,
               text: context.lang.manageAdditionalUsers,
-              subtitle: loaded ? Text('${context.lang.open}: 3') : null,
+              subtitle: ballance == null
+                  ? null
+                  : Text(_plusSpotsStatus(context, currentPlan, ballance!)),
               onTap: () async {
                 await context.navPush(
                   AdditionalUsersView(
@@ -174,6 +190,18 @@ class _SubscriptionViewState extends State<SubscriptionView> {
       ),
     );
   }
+}
+
+/// How many of the plan's Plus spots are still free to give to a friend.
+String _plusSpotsStatus(
+  BuildContext context,
+  SubscriptionPlan plan,
+  FrbPlanBalance ballance,
+) {
+  final unused = plusSpotsFor(plan) - ballance.additionalAccounts.length;
+  return unused > 0
+      ? context.lang.subscriptionPlusSpotsFree(unused)
+      : context.lang.subscriptionPlusSpotsFull;
 }
 
 /// The owner whose paid plan is covering this account. Tapping it opens their
@@ -259,6 +287,17 @@ class CurrentPlanBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return _PlanPill(label: context.lang.subscriptionCurrentPlanBadge);
+  }
+}
+
+class _PlanPill extends StatelessWidget {
+  const _PlanPill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -266,7 +305,7 @@ class CurrentPlanBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        context.lang.subscriptionCurrentPlanBadge,
+        label,
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.bold,
@@ -292,8 +331,12 @@ class PlanCard extends StatefulWidget {
     this.onPurchase,
     this.paidMonthly,
     this.compact = false,
+    this.bestValue = false,
   });
   final SubscriptionPlan plan;
+
+  /// Marks the plan with the lowest price per person while it can be bought.
+  final bool bestValue;
 
   /// Narrow layout for showing two plans side by side: everything stacks,
   /// and the parent provides the spacing around the card.
@@ -307,6 +350,46 @@ class PlanCard extends StatefulWidget {
 
 String getFormattedPrice(PurchasableProduct product) {
   return product.price;
+}
+
+/// [amount] in the currency of [product], formatted for the app's language.
+/// Null when the currency cannot be formatted, so the caller leaves the price
+/// out instead of showing a wrong one.
+String? _formatAmount(
+  BuildContext context,
+  PurchasableProduct product,
+  double amount,
+) {
+  try {
+    return NumberFormat.simpleCurrency(
+      locale: Localizations.localeOf(context).toString(),
+      name: product.currencyCode,
+    ).format(amount);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// What one month of a yearly [product] costs each person on [plan]: the
+/// owner and every friend they can add as Plus.
+double perPersonMonthlyPrice(
+  SubscriptionPlan plan,
+  PurchasableProduct product,
+) => product.rawPrice / (1 + plusSpotsFor(plan)) / 12;
+
+/// How much cheaper a year is when paid yearly instead of monthly, in whole
+/// percent. Null when the two cannot be compared or the saving is too small
+/// to be worth pointing out.
+int? yearlySavingPercent(
+  PurchasableProduct yearly,
+  PurchasableProduct monthly,
+) {
+  if (yearly.currencyCode != monthly.currencyCode || monthly.rawPrice <= 0) {
+    return null;
+  }
+  final percent = ((1 - yearly.rawPrice / (monthly.rawPrice * 12)) * 100)
+      .floor();
+  return percent >= 5 ? percent : null;
 }
 
 class _PlanCardState extends State<PlanCard> {
@@ -344,17 +427,64 @@ class _PlanCardState extends State<PlanCard> {
 
     // Only what sets the plans apart: everything they share is shown once in
     // the benefits above them.
-    final (memoriesBytes, plusUsers) = switch (widget.plan) {
-      SubscriptionPlan.Family => (familyPlanMemoriesLimitBytes, 4),
-      SubscriptionPlan.Tester => (testerPlanMemoriesLimitBytes, 1),
-      _ => (proPlanMemoriesLimitBytes, 1),
+    final memoriesBytes = switch (widget.plan) {
+      SubscriptionPlan.Family => familyPlanMemoriesLimitBytes,
+      SubscriptionPlan.Tester => testerPlanMemoriesLimitBytes,
+      _ => proPlanMemoriesLimitBytes,
     };
+    final plusUsers = plusSpotsFor(widget.plan);
 
     final isCurrent = currentPlan == widget.plan;
     final canBuy = widget.onPurchase != null && !isPayingUser(currentPlan);
     final buyable = [?yearlyProduct, ?monthlyProduct];
 
     final compact = widget.compact;
+    final showBestValue = widget.bestValue && canBuy && !isCurrent;
+
+    // What the yearly price comes down to, so it can be weighed against the
+    // monthly one: per person where the plan is shared with several friends,
+    // otherwise per month, with the saving over paying monthly.
+    String? yearlyNote;
+    if (yearlyProduct != null) {
+      final parts = <String>[];
+      if (plusUsers > 1) {
+        final price = _formatAmount(
+          context,
+          yearlyProduct,
+          perPersonMonthlyPrice(widget.plan, yearlyProduct),
+        );
+        if (price != null) {
+          parts.add(context.lang.subscriptionPricePerPerson(price));
+        }
+      } else {
+        final price = _formatAmount(
+          context,
+          yearlyProduct,
+          yearlyProduct.rawPrice / 12,
+        );
+        if (price != null) {
+          parts.add(context.lang.subscriptionPricePerMonth(price));
+        }
+      }
+      final saving = monthlyProduct == null
+          ? null
+          : yearlySavingPercent(yearlyProduct, monthlyProduct);
+      if (saving != null) {
+        parts.add(context.lang.subscriptionYearlySave(saving));
+      }
+      if (parts.isNotEmpty) yearlyNote = parts.join(' · ');
+    }
+    final yearlyNoteText = yearlyNote == null
+        ? null
+        : Text(
+            yearlyNote,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: context.color.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          );
+
     final stats = [
       _PlanStat(
         value: _size(memoriesBytes),
@@ -365,122 +495,166 @@ class _PlanCardState extends State<PlanCard> {
         label: context.lang.subscriptionPlanPlusUsers(plusUsers),
       ),
     ];
-    final priceButtons = [
+    final priceButtons = <(PurchasableProduct, Widget)>[
       for (final product in buyable)
-        _PriceButton(
-          // The yearly price is the better deal, so it gets the stronger
-          // button.
-          primary: product == yearlyProduct,
-          loading: _isLoading == product,
-          onPressed: _isLoading != null ? null : () => onButtonPressed(product),
-          label:
-              '${getFormattedPrice(product)} / '
-              '${product == yearlyProduct ? context.lang.year : context.lang.month}',
+        (
+          product,
+          _PriceButton(
+            // The yearly price is the better deal, so it gets the stronger
+            // button.
+            primary: product == yearlyProduct,
+            loading: _isLoading == product,
+            onPressed: _isLoading != null
+                ? null
+                : () => onButtonPressed(product),
+            label:
+                '${getFormattedPrice(product)} / '
+                '${product == yearlyProduct ? context.lang.year : context.lang.month}',
+          ),
         ),
     ];
+
+    final card = Container(
+      decoration: BoxDecoration(
+        color: context.color.surfaceContainer,
+        borderRadius: BorderRadius.circular(20),
+        border: isCurrent || showBestValue
+            ? Border.all(color: context.color.primary, width: 2)
+            : null,
+      ),
+      padding: EdgeInsets.all(compact ? 12 : 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: compact ? 32 : 40,
+                height: compact ? 32 : 40,
+                decoration: BoxDecoration(
+                  color: context.color.primaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Center(
+                  child: FaIcon(
+                    planIcon(widget.plan),
+                    color: context.color.onPrimaryContainer,
+                    size: compact ? 15 : 18,
+                  ),
+                ),
+              ),
+              SizedBox(width: compact ? 10 : 12),
+              Expanded(
+                child: Text(
+                  widget.plan.name,
+                  style:
+                      (compact
+                              ? Theme.of(context).textTheme.titleMedium
+                              : Theme.of(context).textTheme.titleLarge)
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ),
+              if (isCurrent) const CurrentPlanBadge(),
+            ],
+          ),
+          if (plusUsers > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              context.lang.subscriptionPlanForFriends(plusUsers),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          SizedBox(height: compact ? 12 : 14),
+          if (compact) ...[
+            stats[0],
+            const SizedBox(height: 8),
+            stats[1],
+            // Keeps the buttons of both cards on one line.
+            const Spacer(),
+          ] else
+            _TileRow(left: stats[0], right: stats[1]),
+          if (isCurrent && widget.plan != SubscriptionPlan.Tester) ...[
+            const SizedBox(height: 14),
+            MyButton(
+              variant: MyButtonVariant.secondaryMiddle,
+              onPressed: () async {
+                var url = 'https://apps.apple.com/account/subscriptions';
+                if (Platform.isAndroid) {
+                  url =
+                      'https://play.google.com/store/account/subscriptions?sku=${userService.currentUser.subscriptionPlanIdStore}&package=eu.twonly';
+                }
+                await launchUrl(
+                  Uri.parse(url),
+                  mode: LaunchMode.externalApplication,
+                );
+              },
+              child: Text(context.lang.subscriptionManage),
+            ),
+          ],
+          // Side by side the explanation would be cramped, so _PlanColumns
+          // shows it once below both cards instead.
+          if (canBuy && buyable.isEmpty && !compact) ...[
+            const SizedBox(height: 14),
+            _PlanUnavailable(
+              loading: purchases.storeState == StoreState.loading,
+            ),
+          ],
+          if (canBuy && buyable.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            if (compact)
+              for (final (index, (product, button))
+                  in priceButtons.indexed) ...[
+                if (index > 0) const SizedBox(height: 8),
+                button,
+                if (product == yearlyProduct && yearlyNoteText != null) ...[
+                  const SizedBox(height: 6),
+                  yearlyNoteText,
+                ],
+              ]
+            else ...[
+              Row(
+                children: [
+                  for (final (index, (_, button)) in priceButtons.indexed) ...[
+                    if (index > 0) const SizedBox(width: 10),
+                    Expanded(child: button),
+                  ],
+                ],
+              ),
+              if (yearlyNoteText != null) ...[
+                const SizedBox(height: 6),
+                yearlyNoteText,
+              ],
+            ],
+          ],
+        ],
+      ),
+    );
 
     return Padding(
       padding: compact
           ? EdgeInsets.zero
           : const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.color.surfaceContainer,
-          borderRadius: BorderRadius.circular(20),
-          border: isCurrent
-              ? Border.all(color: context.color.primary, width: 2)
-              : null,
-        ),
-        padding: EdgeInsets.all(compact ? 12 : 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+      child: showBestValue
+          ? Stack(
+              // Passes the parent's constraints on unchanged, so the card
+              // still stretches to the height of the card next to it.
+              fit: StackFit.passthrough,
+              clipBehavior: Clip.none,
               children: [
-                Container(
-                  width: compact ? 32 : 40,
-                  height: compact ? 32 : 40,
-                  decoration: BoxDecoration(
-                    color: context.color.primaryContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                card,
+                Positioned(
+                  top: -11,
+                  left: 0,
+                  right: 0,
                   child: Center(
-                    child: FaIcon(
-                      planIcon(widget.plan),
-                      color: context.color.onPrimaryContainer,
-                      size: compact ? 15 : 18,
-                    ),
+                    child: _PlanPill(label: context.lang.subscriptionBestValue),
                   ),
                 ),
-                SizedBox(width: compact ? 10 : 12),
-                Expanded(
-                  child: Text(
-                    widget.plan.name,
-                    style:
-                        (compact
-                                ? Theme.of(context).textTheme.titleMedium
-                                : Theme.of(context).textTheme.titleLarge)
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                ),
-                if (isCurrent) const CurrentPlanBadge(),
               ],
-            ),
-            SizedBox(height: compact ? 12 : 14),
-            if (compact) ...[
-              stats[0],
-              const SizedBox(height: 8),
-              stats[1],
-              // Keeps the buttons of both cards on one line.
-              const Spacer(),
-            ] else
-              _TileRow(left: stats[0], right: stats[1]),
-            if (isCurrent && widget.plan != SubscriptionPlan.Tester) ...[
-              const SizedBox(height: 14),
-              MyButton(
-                variant: MyButtonVariant.secondaryMiddle,
-                onPressed: () async {
-                  var url = 'https://apps.apple.com/account/subscriptions';
-                  if (Platform.isAndroid) {
-                    url =
-                        'https://play.google.com/store/account/subscriptions?sku=${userService.currentUser.subscriptionPlanIdStore}&package=eu.twonly';
-                  }
-                  await launchUrl(
-                    Uri.parse(url),
-                    mode: LaunchMode.externalApplication,
-                  );
-                },
-                child: Text(context.lang.subscriptionManage),
-              ),
-            ],
-            // Side by side the explanation would be cramped, so _PlanColumns
-            // shows it once below both cards instead.
-            if (canBuy && buyable.isEmpty && !compact) ...[
-              const SizedBox(height: 14),
-              _PlanUnavailable(
-                loading: purchases.storeState == StoreState.loading,
-              ),
-            ],
-            if (canBuy && buyable.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              if (compact)
-                for (final (index, button) in priceButtons.indexed) ...[
-                  if (index > 0) const SizedBox(height: 8),
-                  button,
-                ]
-              else
-                Row(
-                  children: [
-                    for (final (index, button) in priceButtons.indexed) ...[
-                      if (index > 0) const SizedBox(width: 10),
-                      Expanded(child: button),
-                    ],
-                  ],
-                ),
-            ],
-          ],
-        ),
-      ),
+            )
+          : card,
     );
   }
 }
@@ -649,9 +823,12 @@ Future<void> _showInfo(BuildContext context, String title, String info) {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.title, this.badge});
+  const _Hero({required this.title, this.badge, this.subtitle});
 
   final String title;
+
+  /// Why the subscription matters, below the title.
+  final String? subtitle;
 
   /// The plan the user is on, if any.
   final String? badge;
@@ -680,6 +857,16 @@ class _Hero extends StatelessWidget {
               fontWeight: FontWeight.w800,
             ),
           ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              subtitle!,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: context.color.onSurfaceVariant,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -725,10 +912,15 @@ class _BenefitList extends StatelessWidget {
               ),
               _BenefitLine(
                 emoji: '🚀',
-                title: lang.subscriptionLimitInTransit,
-                free: _size(freePlanInTransitLimitBytes),
-                paid: _size(paidPlanInTransitLimitBytes),
-                info: lang.subscriptionBenefitInTransitDesc,
+                title: lang.subscriptionLimitWaitingVideos,
+                free: '$_freeWaitingVideos',
+                paid: '$_paidWaitingVideos',
+                info: lang.subscriptionLimitWaitingVideosDesc(
+                  _size(freePlanInTransitLimitBytes),
+                  _size(paidPlanInTransitLimitBytes),
+                  _freeWaitingVideos,
+                  _paidWaitingVideos,
+                ),
               ),
             ],
           ),
@@ -737,6 +929,15 @@ class _BenefitList extends StatelessWidget {
     );
   }
 }
+
+/// How many videos of the longest length each plan can have waiting on the
+/// server at once, for friends who have not downloaded them yet.
+const int _freeWaitingVideos =
+    freePlanInTransitLimitBytes ~/
+    VideoRecordingBudget.freePlanUploadLimitBytes;
+const int _paidWaitingVideos =
+    paidPlanInTransitLimitBytes ~/
+    VideoRecordingBudget.paidPlanUploadLimitBytes;
 
 /// Rows grouped on one rounded surface with hairline dividers between them.
 class _Group extends StatelessWidget {
@@ -877,6 +1078,7 @@ class _PlanColumns extends StatelessWidget {
     );
     final unavailable =
         !offered(SubscriptionPlan.Pro) || !offered(SubscriptionPlan.Family);
+    final bestValue = _bestValuePlan(purchases.products);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Column(
@@ -887,11 +1089,13 @@ class _PlanColumns extends StatelessWidget {
               plan: SubscriptionPlan.Pro,
               onPurchase: onPurchase,
               compact: true,
+              bestValue: bestValue == SubscriptionPlan.Pro,
             ),
             right: PlanCard(
               plan: SubscriptionPlan.Family,
               onPurchase: onPurchase,
               compact: true,
+              bestValue: bestValue == SubscriptionPlan.Family,
             ),
           ),
           if (unavailable && !isPayingUser(purchases.plan)) ...[
@@ -906,20 +1110,62 @@ class _PlanColumns extends StatelessWidget {
   }
 }
 
+/// The plan whose yearly price is lowest per person, or null when the two
+/// yearly prices are not both known in the same currency.
+SubscriptionPlan? _bestValuePlan(List<PurchasableProduct> products) {
+  PurchasableProduct? yearly(SubscriptionPlan plan) {
+    for (final product in products) {
+      final id = product.id.toLowerCase();
+      if (id.startsWith(plan.name.toLowerCase()) && id.contains('yearly')) {
+        return product;
+      }
+    }
+    return null;
+  }
+
+  final pro = yearly(SubscriptionPlan.Pro);
+  final family = yearly(SubscriptionPlan.Family);
+  if (pro == null ||
+      family == null ||
+      pro.currencyCode != family.currencyCode) {
+    return null;
+  }
+  return perPersonMonthlyPrice(SubscriptionPlan.Family, family) <
+          perPersonMonthlyPrice(SubscriptionPlan.Pro, pro)
+      ? SubscriptionPlan.Family
+      : SubscriptionPlan.Pro;
+}
+
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title});
+  const _SectionHeader({required this.title, this.subtitle});
 
   final String title;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-          fontWeight: FontWeight.w800,
-        ),
+      // Leaves room above the cards for the pill on the best value plan.
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              subtitle!,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: context.color.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
