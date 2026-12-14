@@ -1101,24 +1101,8 @@
     }
   },
   "subscriptionLimitFileSize": "File size",
-  "subscriptionLimitWaitingVideos": "Videos waiting for friends",
-  "subscriptionLimitWaitingVideosDesc": "Media you send stays on the server until every recipient has downloaded it. Free can keep {free} there at once, paid plans {paid}: up to {freeCount} or {paidCount} full-length videos.",
-  "@subscriptionLimitWaitingVideosDesc": {
-    "placeholders": {
-      "free": {
-        "type": "String"
-      },
-      "paid": {
-        "type": "String"
-      },
-      "freeCount": {
-        "type": "int"
-      },
-      "paidCount": {
-        "type": "int"
-      }
-    }
-  },
+  "subscriptionBenefitInTransitDesc": "Media you send stays on the server until every recipient has downloaded it, and counts toward this limit until then.",
+  "subscriptionLimitInTransit": "Media in transit",
   "subscriptionPlusSpotsFree": "{count, plural, =1{1 Plus spot free} other{{count} Plus spots free}}",
   "@subscriptionPlusSpotsFree": {
     "placeholders": {

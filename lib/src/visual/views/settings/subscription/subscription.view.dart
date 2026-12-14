@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:lottie/lottie.dart' show RenderCache;
 import 'package:provider/provider.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/database/app/contacts/table.dart';
@@ -17,7 +16,6 @@ import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/misc.dart';
-import 'package:twonly/src/visual/components/animate_icon.comp.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
@@ -881,7 +879,6 @@ class _BenefitList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
-    // Each must be one of the animated emoji in EmojiAnimationComp.
     final features = <(String, String)>[
       ('🔒', lang.subscriptionBenefitMemoriesBackup),
       ('🤩', lang.subscriptionHqImages),
@@ -912,15 +909,10 @@ class _BenefitList extends StatelessWidget {
               ),
               _BenefitLine(
                 emoji: '🚀',
-                title: lang.subscriptionLimitWaitingVideos,
-                free: '$_freeWaitingVideos',
-                paid: '$_paidWaitingVideos',
-                info: lang.subscriptionLimitWaitingVideosDesc(
-                  _size(freePlanInTransitLimitBytes),
-                  _size(paidPlanInTransitLimitBytes),
-                  _freeWaitingVideos,
-                  _paidWaitingVideos,
-                ),
+                title: lang.subscriptionLimitInTransit,
+                free: _size(freePlanInTransitLimitBytes),
+                paid: _size(paidPlanInTransitLimitBytes),
+                info: lang.subscriptionBenefitInTransitDesc,
               ),
             ],
           ),
@@ -929,15 +921,6 @@ class _BenefitList extends StatelessWidget {
     );
   }
 }
-
-/// How many videos of the longest length each plan can have waiting on the
-/// server at once, for friends who have not downloaded them yet.
-const int _freeWaitingVideos =
-    freePlanInTransitLimitBytes ~/
-    VideoRecordingBudget.freePlanUploadLimitBytes;
-const int _paidWaitingVideos =
-    paidPlanInTransitLimitBytes ~/
-    VideoRecordingBudget.paidPlanUploadLimitBytes;
 
 /// Rows grouped on one rounded surface with hairline dividers between them.
 class _Group extends StatelessWidget {
@@ -997,14 +980,14 @@ class _BenefitLine extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       child: Row(
         children: [
+          // Plain emoji instead of the animated ones: nine animations
+          // running at once made the page stutter, and still ones are drawn
+          // once and then cost nothing.
           SizedBox(
             width: 32,
             height: 32,
-            child: EmojiAnimationComp(
-              emoji: emoji,
-              // Small and always on screen together: a raster per frame is
-              // far cheaper than redrawing nine vectors.
-              renderCache: RenderCache.raster,
+            child: Center(
+              child: Text(emoji, style: const TextStyle(fontSize: 24)),
             ),
           ),
           const SizedBox(width: 14),

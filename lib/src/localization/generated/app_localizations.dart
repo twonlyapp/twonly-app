@@ -4570,22 +4570,17 @@ abstract class AppLocalizations {
   /// **'File size'**
   String get subscriptionLimitFileSize;
 
-  /// No description provided for @subscriptionLimitWaitingVideos.
+  /// No description provided for @subscriptionBenefitInTransitDesc.
   ///
   /// In en, this message translates to:
-  /// **'Videos waiting for friends'**
-  String get subscriptionLimitWaitingVideos;
+  /// **'Media you send stays on the server until every recipient has downloaded it, and counts toward this limit until then.'**
+  String get subscriptionBenefitInTransitDesc;
 
-  /// No description provided for @subscriptionLimitWaitingVideosDesc.
+  /// No description provided for @subscriptionLimitInTransit.
   ///
   /// In en, this message translates to:
-  /// **'Media you send stays on the server until every recipient has downloaded it. Free can keep {free} there at once, paid plans {paid}: up to {freeCount} or {paidCount} full-length videos.'**
-  String subscriptionLimitWaitingVideosDesc(
-    String free,
-    String paid,
-    int freeCount,
-    int paidCount,
-  );
+  /// **'Media in transit'**
+  String get subscriptionLimitInTransit;
 
   /// No description provided for @subscriptionPlusSpotsFree.
   ///

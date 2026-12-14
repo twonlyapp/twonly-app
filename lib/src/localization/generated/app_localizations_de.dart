@@ -2725,17 +2725,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get subscriptionLimitFileSize => 'Dateigröße';
 
   @override
-  String get subscriptionLimitWaitingVideos => 'Videos, die auf Freunde warten';
+  String get subscriptionBenefitInTransitDesc =>
+      'Gesendete Medien bleiben auf dem Server, bis alle Empfänger sie heruntergeladen haben, und zählen bis dahin zu diesem Limit.';
 
   @override
-  String subscriptionLimitWaitingVideosDesc(
-    String free,
-    String paid,
-    int freeCount,
-    int paidCount,
-  ) {
-    return 'Gesendete Medien bleiben auf dem Server, bis alle Empfänger sie heruntergeladen haben. Mit Free können dort gleichzeitig $free liegen, mit bezahlten Plänen $paid: bis zu $freeCount bzw. $paidCount Videos in voller Länge.';
-  }
+  String get subscriptionLimitInTransit => 'Medien unterwegs';
 
   @override
   String subscriptionPlusSpotsFree(int count) {
