@@ -4588,6 +4588,12 @@ abstract class AppLocalizations {
   /// **'File size'**
   String get subscriptionLimitFileSize;
 
+  /// No description provided for @subscriptionBenefitFileSizeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The largest single photo or video you can send. A higher limit lets you record longer videos.'**
+  String get subscriptionBenefitFileSizeDesc;
+
   /// No description provided for @subscriptionBenefitInTransitDesc.
   ///
   /// In en, this message translates to:

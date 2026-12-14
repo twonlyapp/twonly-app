@@ -2713,6 +2713,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subscriptionLimitFileSize => 'File size';
 
   @override
+  String get subscriptionBenefitFileSizeDesc =>
+      'The largest single photo or video you can send. A higher limit lets you record longer videos.';
+
+  @override
   String get subscriptionBenefitInTransitDesc =>
       'Media you send stays on the server until every recipient has downloaded it, and counts toward this limit until then.';
 

@@ -2763,6 +2763,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subscriptionLimitFileSize => 'حجم الملف';
 
   @override
+  String get subscriptionBenefitFileSizeDesc =>
+      'الحد الأقصى لحجم صورة أو فيديو واحد يمكنك إرساله. يتيح لك الحد الأعلى تسجيل مقاطع فيديو أطول.';
+
+  @override
   String get subscriptionBenefitInTransitDesc =>
       'تبقى الوسائط التي ترسلها على الخادم حتى يقوم جميع المستلمين بتنزيلها، وتُحتسب ضمن هذا الحد حتى ذلك الحين.';
 

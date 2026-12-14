@@ -958,6 +958,7 @@
   "subscriptionPricePerPerson": "{price} pro Person / Monat",
   "subscriptionYearlySave": "{percent} % sparen",
   "subscriptionLimitFileSize": "Dateigröße",
+  "subscriptionBenefitFileSizeDesc": "Die maximale Größe eines einzelnen Fotos oder Videos, das du sendest. Mit einem höheren Limit kannst du längere Videos aufnehmen.",
   "subscriptionBenefitInTransitDesc": "Gesendete Medien bleiben auf dem Server, bis alle Empfänger sie heruntergeladen haben, und zählen bis dahin zu diesem Limit.",
   "subscriptionLimitInTransit": "Medien unterwegs",
   "subscriptionPlusSpotsFree": "{count, plural, =1{1 Plus-Platz frei} other{{count} Plus-Plätze frei}}",

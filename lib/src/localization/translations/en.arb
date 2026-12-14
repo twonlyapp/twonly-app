@@ -1104,6 +1104,7 @@
     }
   },
   "subscriptionLimitFileSize": "File size",
+  "subscriptionBenefitFileSizeDesc": "The largest single photo or video you can send. A higher limit lets you record longer videos.",
   "subscriptionBenefitInTransitDesc": "Media you send stays on the server until every recipient has downloaded it, and counts toward this limit until then.",
   "subscriptionLimitInTransit": "Media in transit",
   "subscriptionPlusSpotsFree": "{count, plural, =1{1 Plus spot free} other{{count} Plus spots free}}",

@@ -906,6 +906,7 @@ class _BenefitList extends StatelessWidget {
                 title: lang.subscriptionLimitFileSize,
                 free: _size(VideoRecordingBudget.freePlanUploadLimitBytes),
                 paid: _size(VideoRecordingBudget.paidPlanUploadLimitBytes),
+                info: lang.subscriptionBenefitFileSizeDesc,
               ),
               _BenefitLine(
                 emoji: '🚀',
