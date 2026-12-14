@@ -2298,9 +2298,16 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String askForFriendPromotionsPrompt(Object username) {
-    return 'Hilf $username, bekannte Gesichter auf twonly zu finden, indem du gemeinsame Freunde teilst.';
+  String askForFriendPromotionsTitle(Object username) {
+    return 'Hilf $username beim Ankommen';
   }
+
+  @override
+  String get askForFriendPromotionsSubtitle =>
+      'Teile Freunde, die ihr beide kennt.';
+
+  @override
+  String get askForFriendPromotionsButton => 'Freunde teilen';
 
   @override
   String mutualGroupsTitle(num count) {

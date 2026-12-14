@@ -43,6 +43,14 @@ class HomeNavigationBar extends StatefulWidget {
   /// Height of the pill and of the [trailing] button.
   static const double height = 58;
 
+  /// How a press swells the bar and settles back. Shared with other floating
+  /// controls, such as the chat composer, so they move the same way.
+  static const SpringDescription pressSpring = SpringDescription(
+    mass: 1,
+    stiffness: 380,
+    damping: 18,
+  );
+
   /// Space between the pill and the [trailing] button.
   static const double trailingGap = 10;
 
@@ -90,11 +98,7 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
   static const double _height = HomeNavigationBar.height;
   static const int _count = 3;
 
-  static const SpringDescription _pressSpring = SpringDescription(
-    mass: 1,
-    stiffness: 380,
-    damping: 18,
-  );
+  static const SpringDescription _pressSpring = HomeNavigationBar.pressSpring;
   static const SpringDescription _leanSpring = SpringDescription(
     mass: 1,
     stiffness: 260,
@@ -467,14 +471,14 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            const Positioned.fill(child: _FrostedBackground()),
+            const Positioned.fill(child: FrostedBackground()),
             if (fingerX != null && pressed > 0.01)
               Positioned.fill(
                 child: IgnorePointer(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(_height / 2),
                     child: CustomPaint(
-                      painter: _GlowPainter(
+                      painter: FingerGlowPainter(
                         x: fingerX,
                         color: colors.primary.withAlpha(
                           (pressed * 46).round(),
@@ -540,9 +544,9 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
   }
 }
 
-/// A soft light under the finger.
-class _GlowPainter extends CustomPainter {
-  _GlowPainter({required this.x, required this.color});
+/// A soft light under the finger at [x], across the middle of the canvas.
+class FingerGlowPainter extends CustomPainter {
+  FingerGlowPainter({required this.x, required this.color});
 
   final double x;
   final Color color;
@@ -562,13 +566,17 @@ class _GlowPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_GlowPainter oldDelegate) =>
+  bool shouldRepaint(FingerGlowPainter oldDelegate) =>
       oldDelegate.x != x || oldDelegate.color != color;
 }
 
 /// The pill itself: translucent over a blur of what scrolls beneath it.
-class _FrostedBackground extends StatelessWidget {
-  const _FrostedBackground({this.radius = HomeNavigationBar.height / 2});
+/// Other floating controls use it too, so they share the bar's glass.
+class FrostedBackground extends StatelessWidget {
+  const FrostedBackground({
+    this.radius = HomeNavigationBar.height / 2,
+    super.key,
+  });
 
   final double radius;
 
@@ -579,6 +587,7 @@ class _FrostedBackground extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
+        // The soft shadow that lifts the glass off the content.
         boxShadow: [
           BoxShadow(
             color: Colors.black.withAlpha(30),
@@ -647,9 +656,7 @@ class _HomeNavigationItem extends StatelessWidget {
     // variant fade into the background, so both are deepened there.
     final iconColor = Color.lerp(
       light ? colors.onSurface : colors.onSurfaceVariant,
-      light
-          ? _readableOn(colors.primary, colors.surfaceContainerHigh)
-          : colors.primary,
+      selectedIconColor(context),
       Curves.easeOut.transform(emphasis),
     );
     return Semantics(
@@ -731,6 +738,21 @@ class _HomeNavigationItem extends StatelessWidget {
     );
   }
 }
+
+/// Colour of a selected icon in the bar. Other controls with a selected state,
+/// such as the chat composer, use it too so they read the same way.
+Color selectedIconColor(BuildContext context) {
+  final colors = context.color;
+  // On the pale pill of the light theme the bright primary fades into the
+  // background, so it is deepened there.
+  return Theme.of(context).brightness == Brightness.light
+      ? _readableOn(colors.primary, colors.surfaceContainerHigh)
+      : colors.primary;
+}
+
+/// Fill of the bar's selection pill at rest, see [selectedIconColor].
+Color selectedIndicatorColor(BuildContext context) =>
+    context.color.primary.withAlpha(44);
 
 /// [color] darkened just enough to reach a contrast of 4.5:1 against
 /// [background], keeping its hue, so a light accent stays recognizable but
@@ -819,7 +841,7 @@ class HomeSelectionBar extends StatelessWidget {
                 height: height,
                 child: Stack(
                   children: [
-                    const Positioned.fill(child: _FrostedBackground()),
+                    const Positioned.fill(child: FrostedBackground()),
                     Padding(
                       padding: const EdgeInsets.all(_inset),
                       child: Row(
@@ -969,7 +991,7 @@ class HomeBarButton extends StatelessWidget {
                   ),
                 )
               else
-                _FrostedBackground(radius: size / 2),
+                FrostedBackground(radius: size / 2),
               Center(
                 child: FaIcon(
                   icon,

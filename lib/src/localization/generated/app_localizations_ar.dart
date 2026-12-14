@@ -2326,9 +2326,15 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String askForFriendPromotionsPrompt(Object username) {
-    return 'ساعد $username في العثور على وجوه مألوفة على twonly من خلال مشاركة الأصدقاء المشتركين.';
+  String askForFriendPromotionsTitle(Object username) {
+    return 'ساعد $username على البداية';
   }
+
+  @override
+  String get askForFriendPromotionsSubtitle => 'شارك أصدقاء تعرفانهم كلاكما.';
+
+  @override
+  String get askForFriendPromotionsButton => 'مشاركة الأصدقاء';
 
   @override
   String mutualGroupsTitle(num count) {

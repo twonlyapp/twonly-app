@@ -3898,11 +3898,23 @@ abstract class AppLocalizations {
   /// **'{username} has scanned your QR code and is now verified.'**
   String secretQrTokenVerifiedSnackbar(Object username);
 
-  /// No description provided for @askForFriendPromotionsPrompt.
+  /// No description provided for @askForFriendPromotionsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Help {username} find familiar faces on twonly by sharing mutual friends.'**
-  String askForFriendPromotionsPrompt(Object username);
+  /// **'Help {username} get started'**
+  String askForFriendPromotionsTitle(Object username);
+
+  /// No description provided for @askForFriendPromotionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share friends you both know.'**
+  String get askForFriendPromotionsSubtitle;
+
+  /// No description provided for @askForFriendPromotionsButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Share friends'**
+  String get askForFriendPromotionsButton;
 
   /// No description provided for @mutualGroupsTitle.
   ///

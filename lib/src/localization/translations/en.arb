@@ -876,12 +876,14 @@
       "username": {}
     }
   },
-  "askForFriendPromotionsPrompt": "Help {username} find familiar faces on twonly by sharing mutual friends.",
-  "@askForFriendPromotionsPrompt": {
+  "askForFriendPromotionsTitle": "Help {username} get started",
+  "@askForFriendPromotionsTitle": {
     "placeholders": {
       "username": {}
     }
   },
+  "askForFriendPromotionsSubtitle": "Share friends you both know.",
+  "askForFriendPromotionsButton": "Share friends",
   "mutualGroupsTitle": "{count, plural, =1{1 mutual group} other{{count} mutual groups}}",
   "@mutualGroupsTitle": {
     "placeholders": {

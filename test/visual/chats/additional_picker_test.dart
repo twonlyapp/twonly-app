@@ -142,8 +142,9 @@ void main() {
     final originalInputTop = tester.getTopLeft(find.byType(TextField)).dy;
     await tester.tap(icon(FontAwesomeIcons.plus));
     await tester.pump();
-    // Lets the panel's catalog check land and show the Apps entry.
-    await tester.pump();
+    // Lets the panel's catalog check land and show the Apps entry, and the
+    // panel finish rising.
+    await tester.pump(const Duration(milliseconds: 500));
 
     final panel = find.byType(ShareAdditionalView);
     expect(panel, findsOneWidget);
@@ -155,10 +156,12 @@ void main() {
     expect(icon(FontAwesomeIcons.plus), findsOneWidget);
     expect(find.byIcon(Icons.apps_rounded), findsOneWidget);
     expect(find.byIcon(Icons.location_on_outlined), findsOneWidget);
-    expect(tester.getSize(panel).height, 180);
+    // As tall as the emoji picker, which takes 300 until it has seen the
+    // keyboard.
+    expect(tester.getSize(panel).height, 300);
     expect(
       tester.getTopLeft(find.byType(TextField)).dy,
-      originalInputTop - 180,
+      originalInputTop - 300,
     );
     expect(
       tester.getTopLeft(panel).dy,
@@ -174,16 +177,56 @@ void main() {
     await tester.pump();
     expect(
       tester.getTopLeft(find.byType(TextField)).dy,
-      originalInputTop - 180,
+      originalInputTop - 300,
     );
     tester.view.viewInsets = FakeViewPadding.zero;
     await tester.pump();
 
     await tester.tap(icon(FontAwesomeIcons.plus));
     await tester.pump();
+    // Sinks back down instead of vanishing at once.
+    expect(panel, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
     expect(panel, findsNothing);
     expect(tester.getTopLeft(find.byType(TextField)).dy, originalInputTop);
     expect(tester.takeException(), isNull);
+    await closeChat(tester);
+  });
+
+  testWidgets('a tap held over several frames focuses the input', (
+    tester,
+  ) async {
+    await openChat(tester);
+    // A finger stays down for a few frames, during which the pill's press
+    // animation runs; the text field must survive it to take the tap.
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(TextField)),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+      isTrue,
+    );
+    expect(tester.takeException(), isNull);
+    await closeChat(tester);
+  });
+
+  testWidgets('typing folds the camera and microphone away cleanly', (
+    tester,
+  ) async {
+    await openChat(tester);
+    await tester.enterText(find.byType(TextField), 'a');
+    // Frame by frame through the spring, which swings a little past its
+    // end: no frame may lay out a negative width.
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.takeException(), isNull);
+    }
+    expect(icon(FontAwesomeIcons.solidPaperPlane), findsOneWidget);
     await closeChat(tester);
   });
 
@@ -224,6 +267,8 @@ void main() {
     await openChat(tester);
     await tester.tap(icon(FontAwesomeIcons.plus));
     await tester.pump();
+    // The panel rises from the bottom before its entries can be reached.
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(icon(FontAwesomeIcons.circleUser));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));

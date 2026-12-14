@@ -775,6 +775,66 @@ void main() {
     );
   }
 
+  testWidgets(
+    'sending from far up scrolls the new message above the composer',
+    (tester) async {
+      final now = databaseSeconds(DateTime.now()) - 600;
+      await runNative(tester, () async {
+        for (var i = 0; i < 40; i++) {
+          await testDatabase.insert(
+            StoredMessage(
+              groupId: 'chat',
+              messageId: 'older-$i',
+              type: 'text',
+              content: 'Older message $i',
+              mediaStored: false,
+              mediaReopened: false,
+              isDeletedFromSender: false,
+              isWidgetMedia: false,
+              isStory: false,
+              createdAtSeconds: now + i,
+            ),
+          );
+        }
+      });
+      await openChat(tester);
+      await pumpNative(
+        tester,
+        until: () => find.byKey(const Key('older-39')).evaluate().isNotEmpty,
+      );
+      // Far enough up that the newest end is no longer laid out.
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(find.text('Older message 30'), const Offset(0, 400));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const Key('older-39')), findsNothing);
+
+      final composer = tester.widget<TextField>(find.byType(TextField));
+      composer.controller!.text = 'Newest message';
+      composer.onSubmitted!('Newest message');
+      await tester.pump();
+      final message = api.requests.single;
+      // The stored row arrives while the first scroll still runs and asks
+      // for a second one.
+      await tester.pump(const Duration(milliseconds: 100));
+      await runNative(tester, () => testDatabase.insert(message));
+      api.completions.single.complete(message.messageId);
+      await flush(tester);
+      await tester.pump(const Duration(seconds: 1));
+
+      final bubble = tester.getRect(find.byKey(Key(message.messageId)));
+      // The text field spans the pill's full height.
+      final pillTop = tester.getRect(find.byType(TextField)).top;
+      expect(bubble.bottom, lessThanOrEqualTo(pillTop));
+      // Right above it: at the very bottom, not just somewhere in view.
+      expect(bubble.bottom, greaterThan(pillTop - 24));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await flush(tester);
+    },
+  );
+
   testWidgets('a persistence failure offers retry with the original identity', (
     tester,
   ) async {

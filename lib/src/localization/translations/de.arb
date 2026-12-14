@@ -772,12 +772,14 @@
       "username": {}
     }
   },
-  "askForFriendPromotionsPrompt": "Hilf {username}, bekannte Gesichter auf twonly zu finden, indem du gemeinsame Freunde teilst.",
-  "@askForFriendPromotionsPrompt": {
+  "askForFriendPromotionsTitle": "Hilf {username} beim Ankommen",
+  "@askForFriendPromotionsTitle": {
     "placeholders": {
       "username": {}
     }
   },
+  "askForFriendPromotionsSubtitle": "Teile Freunde, die ihr beide kennt.",
+  "askForFriendPromotionsButton": "Freunde teilen",
   "mutualGroupsTitle": "{count, plural, =1{1 gemeinsame Gruppe} other{{count} gemeinsame Gruppen}}",
   "@mutualGroupsTitle": {
     "placeholders": {

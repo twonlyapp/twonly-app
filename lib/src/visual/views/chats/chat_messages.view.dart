@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart' show listEquals, mapEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
@@ -61,7 +60,6 @@ import 'package:twonly/src/visual/views/chats/chat_messages_components/game_chat
 import 'package:twonly/src/visual/views/chats/chat_messages_components/in_chat_group_overview.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/message_input.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/pending_chat_messages.dart';
-import 'package:twonly/src/visual/views/chats/chat_messages_components/response_container.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/typing_indicator.dart';
 
 /// The longest a page waits for its media, reactions and receipts before it
@@ -181,6 +179,13 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
   /// Set by the composer while it is announcing that the user is typing.
   final ValueNotifier<bool> _composing = ValueNotifier(false);
 
+  /// How much of the message list's bottom the floating composer covers.
+  final ValueNotifier<double> _composerInset = ValueNotifier(0);
+
+  /// Height of the message list's viewport, to turn the composer's inset
+  /// into a scroll alignment.
+  double _listViewportHeight = 0;
+
   late final AppLifecycleListener _lifecycleListener;
   bool _routeWasCurrent = false;
 
@@ -219,6 +224,7 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
     _nextTypingIndicator?.cancel();
     _gameWarmUp?.cancel();
     _composing.dispose();
+    _composerInset.dispose();
     if (userService.currentUser.typingIndicators) {
       unawaitedRustCall(
         RustApi.sendChatClosed(groupId: widget.groupId),
@@ -259,7 +265,59 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
     setState(() => quotesMessage = null);
     _showPendingMessages();
     unawaited(_persistOutgoingMessage(message, sticker));
+    // Once the message is laid out, bring it into view, wherever the list
+    // was scrolled to.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToNewest());
   }
+
+  /// Scrolls to the very bottom of the list, so the newest message rests
+  /// just above the floating composer.
+  ///
+  /// Sending asks for this twice, once when the message shows and once when
+  /// it is stored. A second request while one runs is folded into it, as
+  /// overlapping scrolls cancel each other halfway.
+  Future<void> _scrollToNewest() async {
+    if (_scrollingToNewest) {
+      _scrollToNewestAgain = true;
+      return;
+    }
+    _scrollingToNewest = true;
+    try {
+      do {
+        _scrollToNewestAgain = false;
+        if (!mounted || !itemScrollController.isAttached) return;
+        final touchedBefore = _lastPointerAt;
+        // Glides down when the bottom is near. From further up it jumps:
+        // the list's long scroll can stop short of its target.
+        final viewport = _listViewportHeight;
+        final bottomLaidOut = itemPositionsListener.itemPositions.value.any(
+          (position) => position.index == 0,
+        );
+        if (bottomLaidOut && viewport > 0) {
+          // This short scroll ignores the list's padding, so the composer's
+          // inset is given as alignment instead.
+          await scrollToItemIfAttached(
+            itemScrollController,
+            index: 0,
+            duration: const Duration(milliseconds: 350),
+            alignment: (_composerInset.value / viewport).clamp(0.0, 1.0),
+          );
+          // The user took hold of the list meanwhile.
+          if (_lastPointerAt != touchedBefore) return;
+        }
+        if (!mounted || !itemScrollController.isAttached) return;
+        // Settles on the bottom itself, padding included. Anchored there,
+        // the list also follows the composer as it grows or shrinks, for
+        // example when a quote is added.
+        itemScrollController.jumpTo(index: 0);
+      } while (_scrollToNewestAgain);
+    } finally {
+      _scrollingToNewest = false;
+    }
+  }
+
+  bool _scrollingToNewest = false;
+  bool _scrollToNewestAgain = false;
 
   void _showPendingMessages() {
     final messages = _pendingMessages.merge([
@@ -908,16 +966,11 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
     _warmUpGamesWhenIdle(newMessages);
 
     if (wasSentByMe) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        unawaited(
-          scrollToItemIfAttached(
-            itemScrollController,
-            index: 0,
-            duration: const Duration(milliseconds: 150),
-          ),
-        );
-      });
+      // The same scroll as on sending, which keeps the newest message
+      // above the floating composer instead of at the screen's edge.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_scrollToNewest()),
+      );
     }
   }
 
@@ -1128,6 +1181,148 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
 
   void _onPointer(PointerEvent _) => _lastPointerAt = clock.now();
 
+  Widget _buildChatBody(BuildContext context, Group group) {
+    final showsComposer = !group.leftGroup && !_receiverDeletedAccount;
+    final messages = ValueListenableBuilder<double>(
+      valueListenable: _composerInset,
+      builder: (context, inset, _) {
+        final bottomInset = showsComposer ? inset : 0.0;
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            _listViewportHeight = constraints.maxHeight;
+            return ValueListenableBuilder<int>(
+              valueListenable: _messageDataVersion,
+              builder: (context, _, _) =>
+                  _chatLoadFailed && _data.allMessages.isEmpty
+                  ? _chatLoadError()
+                  : Align(
+                      alignment: Alignment.topCenter,
+                      child: ChatMessageActionScope(
+                        ackedMessageIds: _data.ackedMessageIds,
+                        failedMessageIds: _data.failedMessageIds,
+                        deferredMessageIds: _data.deferredMessageIds,
+                        child: ScrollablePositionedList.builder(
+                          // Lets the newest message rest above the
+                          // floating composer, and older ones scroll
+                          // on beneath it.
+                          padding: EdgeInsets.only(bottom: bottomInset),
+                          reverse: true,
+                          itemCount:
+                              _data.chatItems.length +
+                              1 +
+                              (_loadingMessages ? 0 : 1),
+                          itemScrollController: itemScrollController,
+                          itemPositionsListener: itemPositionsListener,
+                          itemBuilder: (context, i) {
+                            if (i == 0) {
+                              return userService.currentUser.typingIndicators
+                                  ? TypingIndicator(group: group)
+                                  : Container();
+                            }
+                            i -= 1;
+                            if (i == _data.chatItems.length) {
+                              return Padding(
+                                key: Key('overview_${group.groupId}'),
+                                padding: const EdgeInsets.only(top: 10),
+                                child: InChatGroupOverview(
+                                  group: group,
+                                ),
+                              );
+                            }
+                            if (_data.chatItems[i].isDate) {
+                              return ChatDateChip(
+                                item: _data.chatItems[i],
+                              );
+                            } else if (_data.chatItems[i].isGroupAction) {
+                              return ChatGroupAction(
+                                key: Key(
+                                  _data
+                                      .chatItems[i]
+                                      .groupAction!
+                                      .groupHistoryId,
+                                ),
+                                action: _data.chatItems[i].groupAction!,
+                                contactsById: _data.contactsById,
+                              );
+                            } else {
+                              final chatMessage = _data.chatItems[i].message!;
+                              return BlinkWidget(
+                                key: Key('blink_${chatMessage.messageId}'),
+                                enabled: focusedScrollItem == i,
+                                child: AnimatedNewMessage(
+                                  key: Key('anim_${chatMessage.messageId}'),
+                                  messageId: chatMessage.messageId,
+                                  animateIds: _animationState.animateMessageIds,
+                                  isOwnMessage: chatMessage.senderId == null,
+                                  child: ChatListEntry(
+                                    key: Key(chatMessage.messageId),
+                                    message: _data.chatItems[i].message!,
+                                    nextMessage: (i > 0)
+                                        ? _data.chatItems[i - 1].message
+                                        : null,
+                                    prevMessage:
+                                        ((i + 1) < _data.chatItems.length)
+                                        ? _data.chatItems[i + 1].message
+                                        : null,
+                                    group: group,
+                                    galleryItems: _data.galleryItems,
+                                    userIdToContact: _data.contactsById,
+                                    mediaFile: chatMessage.mediaId == null
+                                        ? null
+                                        : _data.mediaFilesById[chatMessage
+                                              .mediaId],
+                                    reactions:
+                                        _data.reactionsByMessageId[chatMessage
+                                            .messageId] ??
+                                        const [],
+                                    messagesById: _data.messagesById,
+                                    mediaFilesById: _data.mediaFilesById,
+                                    useSharedData: true,
+                                    scrollToMessage: scrollToMessage,
+                                    onResponseTriggered: () {
+                                      setState(() {
+                                        quotesMessage = chatMessage;
+                                      });
+                                      textFieldFocus?.requestFocus();
+                                    },
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+            );
+          },
+        );
+      },
+    );
+    if (!showsComposer) {
+      return Column(
+        children: [
+          Expanded(child: messages),
+          if (_receiverDeletedAccount) Text(context.lang.userDeletedAccount),
+        ],
+      );
+    }
+    return MessageInput(
+      group: group,
+      quotesMessage: quotesMessage,
+      textFieldFocus: textFieldFocus!,
+      composing: _composing,
+      panel: _inputPanel,
+      onMessageSend: _sendMessage,
+      onPanelChanged: (panel) {
+        if (_inputPanel == panel) return;
+        setState(() => _inputPanel = panel);
+      },
+      body: messages,
+      floatingInset: _composerInset,
+      onQuoteDismissed: () => setState(() => quotesMessage = null),
+    );
+  }
+
   Widget _buildScaffold(BuildContext context, Group group) {
     return GestureDetector(
       onTap: () {
@@ -1203,164 +1398,8 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
         ),
         body: ChatBodySafeArea(
           showingPicker: _inputPanel != ChatInputPanel.none,
-          child: Column(
-            children: [
-              Expanded(
-                child: ValueListenableBuilder<int>(
-                  valueListenable: _messageDataVersion,
-                  builder: (context, _, _) =>
-                      _chatLoadFailed && _data.allMessages.isEmpty
-                      ? _chatLoadError()
-                      : Align(
-                          alignment: Alignment.topCenter,
-                          child: ChatMessageActionScope(
-                            ackedMessageIds: _data.ackedMessageIds,
-                            failedMessageIds: _data.failedMessageIds,
-                            deferredMessageIds: _data.deferredMessageIds,
-                            child: ScrollablePositionedList.builder(
-                              reverse: true,
-                              itemCount:
-                                  _data.chatItems.length +
-                                  1 +
-                                  (_loadingMessages ? 0 : 1),
-                              itemScrollController: itemScrollController,
-                              itemPositionsListener: itemPositionsListener,
-                              itemBuilder: (context, i) {
-                                if (i == 0) {
-                                  return userService
-                                          .currentUser
-                                          .typingIndicators
-                                      ? TypingIndicator(group: group)
-                                      : Container();
-                                }
-                                i -= 1;
-                                if (i == _data.chatItems.length) {
-                                  return Padding(
-                                    key: Key('overview_${group.groupId}'),
-                                    padding: const EdgeInsets.only(top: 10),
-                                    child: InChatGroupOverview(
-                                      group: group,
-                                    ),
-                                  );
-                                }
-                                if (_data.chatItems[i].isDate) {
-                                  return ChatDateChip(
-                                    item: _data.chatItems[i],
-                                  );
-                                } else if (_data.chatItems[i].isGroupAction) {
-                                  return ChatGroupAction(
-                                    key: Key(
-                                      _data
-                                          .chatItems[i]
-                                          .groupAction!
-                                          .groupHistoryId,
-                                    ),
-                                    action: _data.chatItems[i].groupAction!,
-                                    contactsById: _data.contactsById,
-                                  );
-                                } else {
-                                  final chatMessage =
-                                      _data.chatItems[i].message!;
-                                  return BlinkWidget(
-                                    key: Key('blink_${chatMessage.messageId}'),
-                                    enabled: focusedScrollItem == i,
-                                    child: AnimatedNewMessage(
-                                      key: Key('anim_${chatMessage.messageId}'),
-                                      messageId: chatMessage.messageId,
-                                      animateIds:
-                                          _animationState.animateMessageIds,
-                                      isOwnMessage:
-                                          chatMessage.senderId == null,
-                                      child: ChatListEntry(
-                                        key: Key(chatMessage.messageId),
-                                        message: _data.chatItems[i].message!,
-                                        nextMessage: (i > 0)
-                                            ? _data.chatItems[i - 1].message
-                                            : null,
-                                        prevMessage:
-                                            ((i + 1) < _data.chatItems.length)
-                                            ? _data.chatItems[i + 1].message
-                                            : null,
-                                        group: group,
-                                        galleryItems: _data.galleryItems,
-                                        userIdToContact: _data.contactsById,
-                                        mediaFile: chatMessage.mediaId == null
-                                            ? null
-                                            : _data.mediaFilesById[chatMessage
-                                                  .mediaId],
-                                        reactions:
-                                            _data
-                                                .reactionsByMessageId[chatMessage
-                                                .messageId] ??
-                                            const [],
-                                        messagesById: _data.messagesById,
-                                        mediaFilesById: _data.mediaFilesById,
-                                        useSharedData: true,
-                                        scrollToMessage: scrollToMessage,
-                                        onResponseTriggered: () {
-                                          setState(() {
-                                            quotesMessage = chatMessage;
-                                          });
-                                          textFieldFocus?.requestFocus();
-                                        },
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-                ),
-              ),
-              if (quotesMessage != null)
-                Container(
-                  padding: const EdgeInsets.only(
-                    left: 20,
-                    right: 20,
-                    top: 10,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ResponsePreview(
-                          message: quotesMessage,
-                          showBorder: true,
-                          group: group,
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () {
-                          setState(() {
-                            quotesMessage = null;
-                          });
-                        },
-                        icon: const FaIcon(
-                          FontAwesomeIcons.xmark,
-                          size: 16,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-              if (!group.leftGroup && !_receiverDeletedAccount)
-                MessageInput(
-                  group: group,
-                  quotesMessage: quotesMessage,
-                  textFieldFocus: textFieldFocus!,
-                  composing: _composing,
-                  panel: _inputPanel,
-                  onMessageSend: _sendMessage,
-                  onPanelChanged: (panel) {
-                    if (_inputPanel == panel) return;
-                    setState(() => _inputPanel = panel);
-                  },
-                ),
-              if (_receiverDeletedAccount)
-                Text(context.lang.userDeletedAccount),
-            ],
-          ),
+          floatingBottom: !group.leftGroup && !_receiverDeletedAccount,
+          child: _buildChatBody(context, group),
         ),
       ),
     );

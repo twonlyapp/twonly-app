@@ -14,18 +14,65 @@ import 'package:twonly/core/database/app/patch.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
 import 'package:twonly/src/model/media_enums.dart';
+import 'package:twonly/src/model/memory_item.model.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
+import 'package:twonly/src/services/memories/memories.service.dart';
+import 'package:twonly/src/services/stickers/sticker.service.dart';
 import 'package:twonly/src/services/webxdc/webxdc.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor.view.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/bottom_sheets/share_location.bottom_sheet.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/bottom_sheets/webxdc_store.bottom_sheet.dart';
+import 'package:twonly/src/visual/views/memories/components/memory_thumbnail.comp.dart';
 import 'package:twonly/src/visual/views/memories/memories_picker.view.dart';
 import 'package:twonly/src/visual/views/shared/select_contacts.view.dart';
+
+/// Lets the user pick contacts and shares them in [group]. Sharing in a direct
+/// chat also settles the hint that suggests it for that contact.
+Future<void> pickAndShareContacts(BuildContext context, Group group) async {
+  final lang = context.lang;
+  final selectedContacts =
+      await context.navPush(
+            SelectContactsView(
+              text: SelectedContactView(
+                title: lang.shareContactsTitle,
+                submitButton: (_, _) => lang.shareContactsSubmit,
+                submitIcon: FontAwesomeIcons.shareNodes,
+              ),
+            ),
+          )
+          as List<int>?;
+  if (selectedContacts == null || selectedContacts.isEmpty) return;
+  await RustApi.insertAndSendContactShare(
+    groupId: group.groupId,
+    contactIds: Int64List.fromList(selectedContacts),
+  );
+  if (!group.isDirectChat) return;
+  final members = joinedGroupContacts(
+    await watchRustDatabase(
+      (control) => rust_groups.watchGroupContacts(
+        input: db_groups.GroupMembersQuery(
+          groupId: group.groupId,
+          orderForChats: true,
+        ),
+        control: control,
+      ),
+    ).first,
+  ).map((row) => row.$1).toList(growable: false);
+  if (members.isEmpty) return;
+  await rust_contacts.updateContact(
+    id: members.first.userId,
+    patch: ContactPatch(
+      askForFriendPromotions: NullableInt(value: databaseNullableFlag(false)),
+    ),
+    transaction: currentDatabaseSession(),
+  );
+}
 
 class ShareAdditionalView extends StatefulWidget {
   const ShareAdditionalView({
@@ -70,49 +117,9 @@ class _ShareAdditionalViewState extends State<ShareAdditionalView> {
 
   Future<void> openShareContactView() async {
     final group = widget.group;
-    final lang = context.lang;
+    final pushContext = context;
     widget.onDismiss();
-    final selectedContacts =
-        await context.navPush(
-              SelectContactsView(
-                text: SelectedContactView(
-                  title: lang.shareContactsTitle,
-                  submitButton: (_, _) => lang.shareContactsSubmit,
-                  submitIcon: FontAwesomeIcons.shareNodes,
-                ),
-              ),
-            )
-            as List<int>?;
-    if (selectedContacts != null && selectedContacts.isNotEmpty) {
-      await RustApi.insertAndSendContactShare(
-        groupId: group.groupId,
-        contactIds: Int64List.fromList(selectedContacts),
-      );
-      if (group.isDirectChat) {
-        final members = joinedGroupContacts(
-          await watchRustDatabase(
-            (control) => rust_groups.watchGroupContacts(
-              input: db_groups.GroupMembersQuery(
-                groupId: group.groupId,
-                orderForChats: true,
-              ),
-              control: control,
-            ),
-          ).first,
-        ).map((row) => row.$1).toList(growable: false);
-        if (members.isNotEmpty) {
-          await rust_contacts.updateContact(
-            id: members.first.userId,
-            patch: ContactPatch(
-              askForFriendPromotions: NullableInt(
-                value: databaseNullableFlag(false),
-              ),
-            ),
-            transaction: currentDatabaseSession(),
-          );
-        }
-      }
-    }
+    await pickAndShareContacts(pushContext, group);
   }
 
   Future<void> openAppStore() async {
@@ -145,7 +152,18 @@ class _ShareAdditionalViewState extends State<ShareAdditionalView> {
       MemoriesPickerView.route(title: title),
     );
     if (path == null) return;
+    await _openInEditor(navigator, path);
+  }
 
+  /// Shares a memory picked straight from the strip below the buttons.
+  Future<void> shareMemory(String path) async {
+    final navigator = Navigator.of(context);
+    widget.onDismiss();
+    await _openInEditor(navigator, path);
+  }
+
+  /// Opens the image at [path] in the editor, addressed to this chat.
+  Future<void> _openInEditor(NavigatorState navigator, String path) async {
     final mediaId = await RustApi.initializeMediaUpload(
       mediaType: MediaType.image.name,
       displayLimitInMilliseconds: userService.currentUser.defaultShowTime,
@@ -171,58 +189,78 @@ class _ShareAdditionalViewState extends State<ShareAdditionalView> {
 
   @override
   Widget build(BuildContext context) {
+    final entries = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        Expanded(
+          child: _entry(
+            icon: const FaIcon(FontAwesomeIcons.circleUser),
+            label: context.lang.shareContactsMenu,
+            onTap: openShareContactView,
+          ),
+        ),
+        Expanded(
+          child: _entry(
+            icon: const Icon(Icons.photo_library_outlined),
+            label: context.lang.memoriesMenu,
+            onTap: openMemories,
+          ),
+        ),
+        if (_showAppStore)
+          Expanded(
+            child: _entry(
+              icon: const Icon(Icons.apps_rounded),
+              label: context.lang.webxdcStoreMenu,
+              onTap: openAppStore,
+            ),
+          ),
+        Expanded(
+          child: _entry(
+            icon: const Icon(Icons.location_on_outlined),
+            label: context.lang.liveLocationMenu,
+            onTap: openLocationSharing,
+          ),
+        ),
+      ],
+    );
     return Container(
-      height: 180,
       clipBehavior: Clip.antiAlias,
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.only(
+      decoration: BoxDecoration(
+        color: context.color.surfaceContainer,
+        borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(18),
           topRight: Radius.circular(18),
         ),
       ),
-      child: ColoredBox(
-        color: context.color.surfaceContainer,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 12,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Too short for the strip (or unbounded): just the entries.
+          if (!constraints.hasBoundedHeight ||
+              constraints.maxHeight < _minHeightWithStrip) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              child: entries,
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: _entry(
-                  icon: const FaIcon(FontAwesomeIcons.circleUser),
-                  label: context.lang.shareContactsMenu,
-                  onTap: openShareContactView,
-                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+                child: entries,
               ),
-              Expanded(
-                child: _entry(
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: context.lang.memoriesMenu,
-                  onTap: openMemories,
-                ),
-              ),
-              if (_showAppStore)
-                Expanded(
-                  child: _entry(
-                    icon: const Icon(Icons.apps_rounded),
-                    label: context.lang.webxdcStoreMenu,
-                    onTap: openAppStore,
-                  ),
-                ),
-              Expanded(
-                child: _entry(
-                  icon: const Icon(Icons.location_on_outlined),
-                  label: context.lang.liveLocationMenu,
-                  onTap: openLocationSharing,
-                ),
-              ),
+              // Recent memories fill the rest, one tap away from the editor.
+              Expanded(child: _MemoriesStrip(onSelected: shareMemory)),
             ],
-          ),
-        ),
+          );
+        },
       ),
     );
   }
+
+  /// Below this the panel only has room for its entries.
+  static const _minHeightWithStrip = 220.0;
 
   Widget _entry({
     required Widget icon,
@@ -247,6 +285,118 @@ class _ShareAdditionalViewState extends State<ShareAdditionalView> {
           Text(label, textAlign: TextAlign.center),
         ],
       ),
+    );
+  }
+}
+
+/// A horizontal row of the newest image memories. Tapping one hands its
+/// full-resolution file to [onSelected].
+class _MemoriesStrip extends StatefulWidget {
+  const _MemoriesStrip({required this.onSelected});
+
+  final Future<void> Function(String path) onSelected;
+
+  @override
+  State<_MemoriesStrip> createState() => _MemoriesStripState();
+}
+
+class _MemoriesStripState extends State<_MemoriesStrip> {
+  late final MemoriesService _memories = MemoriesService();
+  String? _resolvingMediaId;
+
+  @override
+  void dispose() {
+    _memories.dispose();
+    super.dispose();
+  }
+
+  Future<void> _select(MemoryItem item) async {
+    if (_resolvingMediaId != null) return;
+    setState(() => _resolvingMediaId = item.mediaService.mediaFile.mediaId);
+    String? path;
+    try {
+      path = await StickerService.resolveMediaPath(item.mediaService);
+    } on Object catch (error, stackTrace) {
+      Log.error(
+        'Could not resolve a memory for sharing',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+    if (!mounted) return;
+    setState(() => _resolvingMediaId = null);
+    if (path == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.lang.memoriesLoadFailed)),
+      );
+      return;
+    }
+    await widget.onSelected(path);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<MemoriesState>(
+      stream: _memories.watchState,
+      initialData: _memories.currentState,
+      builder: (context, snapshot) {
+        final state = snapshot.data ?? _memories.currentState;
+        final items = state.galleryItems
+            .where(
+              (item) => item.mediaService.mediaFile.type == MediaType.image,
+            )
+            .toList(growable: false);
+        if (items.isEmpty) {
+          return Center(
+            child: state.isLoading
+                ? const ThreeRotatingDots(size: 24)
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Text(
+                      context.lang.memoriesEmpty,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: context.color.onSurfaceVariant),
+                    ),
+                  ),
+          );
+        }
+        return ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (context, index) {
+            final item = items[index];
+            final resolving =
+                _resolvingMediaId == item.mediaService.mediaFile.mediaId;
+            return AspectRatio(
+              aspectRatio: 9 / 16,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    HeroMode(
+                      enabled: false,
+                      child: MemoriesThumbnailComp(
+                        galleryItem: item,
+                        index: index,
+                        onTap: () => _select(item),
+                        precacheOnPress: false,
+                      ),
+                    ),
+                    if (resolving)
+                      const ColoredBox(
+                        color: Color(0x66000000),
+                        child: Center(child: ThreeRotatingDots(size: 20)),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }
