@@ -4,6 +4,7 @@
 
 - New: Chats can be kept without a deletion timer
 - New: Choose your own streak icon
+- New: Mute chats, and turn off notifications for reactions or altogether
 - Improve: Redesigned bottom navigation bar
 
 ## 0.8.4

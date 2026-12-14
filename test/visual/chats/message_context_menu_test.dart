@@ -60,6 +60,7 @@ void main() {
                           flameCounter: 0,
                           maxFlameCounter: 0,
                           lastMessageExchangeSeconds: databaseSeconds(now),
+                          notificationsMuted: false,
                         ),
                         onResponseTriggered: () {},
                         galleryItems: const [],

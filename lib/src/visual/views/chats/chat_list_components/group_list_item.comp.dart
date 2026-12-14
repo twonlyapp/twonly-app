@@ -33,6 +33,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/contact_groups.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
+import 'package:twonly/src/visual/components/muted_icon.comp.dart';
 import 'package:twonly/src/visual/components/story_preview.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/context_menu/group.context_menu.dart';
@@ -90,6 +91,7 @@ class _UserListItem extends State<GroupListItemComp> {
   StreamSubscription<StoredReaction?>? _lastReactionStream;
   StreamSubscription<List<MediaFile>>? _lastMediaFilesStream;
   int? _directContactId;
+  bool _directContactMuted = false;
   StreamSubscription<List<Contact>>? _directContactStream;
   List<StoryItem> _storyItems = const [];
   StreamSubscription<List<StoryItem>>? _storyItemsStream;
@@ -144,6 +146,9 @@ class _UserListItem extends State<GroupListItemComp> {
       _directContactId = widget.group.isDirectChat
           ? shared.firstOrNull?.userId
           : null;
+      _directContactMuted =
+          widget.group.isDirectChat &&
+          (shared.firstOrNull?.notificationsMuted ?? false);
       _receiverDeletedAccount =
           shared.length == 1 && shared.first.accountDeleted;
       return;
@@ -152,6 +157,9 @@ class _UserListItem extends State<GroupListItemComp> {
     _directContactId = widget.group.isDirectChat
         ? widget.contacts!.firstOrNull?.userId
         : null;
+    _directContactMuted =
+        widget.group.isDirectChat &&
+        (widget.contacts!.firstOrNull?.notificationsMuted ?? false);
     _receiverDeletedAccount =
         widget.contacts!.length == 1 && widget.contacts!.first.accountDeleted;
   }
@@ -297,6 +305,7 @@ class _UserListItem extends State<GroupListItemComp> {
                 if (contacts.isNotEmpty) {
                   setState(() {
                     _directContactId = contacts.first.userId;
+                    _directContactMuted = contacts.first.notificationsMuted;
                     _receiverDeletedAccount = contacts.first.accountDeleted;
                   });
                 }
@@ -535,8 +544,13 @@ class _UserListItem extends State<GroupListItemComp> {
 
   @override
   Widget build(BuildContext context) {
+    final muted = widget.group.isDirectChat
+        ? _directContactMuted
+        : widget.group.notificationsMuted;
     return GroupContextMenu(
       group: widget.group,
+      directContactId: _directContactId,
+      muted: muted,
       child: ListTile(
         title: LayoutBuilder(
           builder: (context, constraints) {
@@ -566,6 +580,10 @@ class _UserListItem extends State<GroupListItemComp> {
                   clickable: false,
                   size: 12,
                 ),
+                if (muted) ...[
+                  const SizedBox(width: 4),
+                  const MutedIcon(size: 12),
+                ],
                 if (showBadges) ...[
                   const SizedBox(width: 6),
                   Expanded(

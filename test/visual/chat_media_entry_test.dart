@@ -68,6 +68,7 @@ Group buildGroup() => Group(
   flameCounter: 0,
   maxFlameCounter: 0,
   lastMessageExchangeSeconds: databaseSeconds(DateTime(2026)),
+  notificationsMuted: false,
 );
 
 BubbleInfo buildInfo() => BubbleInfo()

@@ -229,6 +229,7 @@ Group _group() => Group(
   flameCounter: 0,
   maxFlameCounter: 0,
   lastMessageExchangeSeconds: databaseSeconds(DateTime(2026)),
+  notificationsMuted: false,
 );
 
 Widget _app({required Widget home, GlobalKey<NavigatorState>? navigator}) =>

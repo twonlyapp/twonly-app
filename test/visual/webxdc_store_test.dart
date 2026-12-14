@@ -54,6 +54,7 @@ void main() {
                   deletedContent: false,
                   createdAtSeconds: databaseSeconds(DateTime(2026)),
                   lastMessageExchangeSeconds: databaseSeconds(DateTime(2026)),
+                  notificationsMuted: false,
                 ),
               ),
             ),

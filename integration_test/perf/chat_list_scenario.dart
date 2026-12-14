@@ -80,7 +80,6 @@ class _Chat {
   bool get isGroup => members > 0;
 }
 
-
 /// The chat list from the three screenshots, top to bottom.
 const List<_Chat> _chats = [
   _Chat(
@@ -186,7 +185,13 @@ const List<_Chat> _chats = [
     expiring: true,
     members: 6,
   ),
-  _Chat('simson', _Last.none, Duration(days: 1), label: 'Raphael', verified: false),
+  _Chat(
+    'simson',
+    _Last.none,
+    Duration(days: 1),
+    label: 'Raphael',
+    verified: false,
+  ),
   _Chat(
     'hensch.a',
     _Last.none,
@@ -333,6 +338,8 @@ class ChatListScenario {
             autoStoreAllSendUnlimitedMediaFiles: false,
             typingIndicators: true,
             storyNotifications: true,
+            notificationsDisabled: false,
+            reactionNotificationsDisabled: false,
             alwaysShowStories: false,
             showRestoreFlame: false,
             animateStreakIcon: true,

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/database/messages.dart' as rust_messages;
+import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/utils/database/session.dart';
@@ -14,16 +16,45 @@ class GroupContextMenu extends StatelessWidget {
   const GroupContextMenu({
     required this.group,
     required this.child,
+    this.directContactId,
+    this.muted,
     super.key,
   });
   final Widget child;
   final Group group;
+
+  /// The other person in a direct chat. A direct chat is muted through its
+  /// contact, so without it the menu offers no mute entry for one.
+  final int? directContactId;
+
+  /// Whether the chat is muted right now. Defaults to the group's own flag.
+  final bool? muted;
+
+  Future<void> _setMuted(bool muted) async {
+    final contactId = directContactId;
+    if (group.isDirectChat) {
+      if (contactId == null) return;
+      await rust_contacts.updateContact(
+        id: contactId,
+        patch: ContactPatch(notificationsMuted: muted),
+        transaction: currentDatabaseSession(),
+      );
+    } else {
+      await rust_groups.updateGroup(
+        id: group.groupId,
+        patch: GroupPatch(notificationsMuted: muted),
+        transaction: currentDatabaseSession(),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     // `late` so the ancestor lookup only runs if the menu is actually
     // opened, rather than once per row on every rebuild.
     late final navigator = Navigator.of(context);
+    final isMuted = muted ?? group.notificationsMuted;
+    final canMute = !group.isDirectChat || directContactId != null;
     return ContextMenu(
       items: () => [
         if (!group.archived)
@@ -76,6 +107,14 @@ class GroupContextMenu extends StatelessWidget {
             icon: group.pinned
                 ? FontAwesomeIcons.thumbtackSlash
                 : FontAwesomeIcons.thumbtack,
+          ),
+        if (canMute)
+          ContextMenuItem(
+            title: isMuted
+                ? context.lang.contextMenuUnmute
+                : context.lang.contactMuteNotifications,
+            onTap: () => _setMuted(!isMuted),
+            icon: isMuted ? FontAwesomeIcons.bell : FontAwesomeIcons.bellSlash,
           ),
         ContextMenuItem(
           title: context.lang.delete,

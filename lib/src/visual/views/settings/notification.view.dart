@@ -1,7 +1,10 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/services/notifications/fcm.notifications.dart';
+import 'package:twonly/src/services/notifications/native.notifications.dart';
 import 'package:twonly/src/services/notifications/periodic_poll.service.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/log.dart';
@@ -121,11 +124,40 @@ class _NotificationViewState extends State<NotificationView>
     if (mounted) setState(() => _hasNotificationPermission = isGranted);
   }
 
-  Future<void> _toggleStoryNotifications() async {
+  Future<void> _toggleNotifications(bool enabled) async {
+    await UserService.update((user) => user.notificationsDisabled = !enabled);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleReactionNotifications(bool enabled) async {
     await UserService.update(
-      (user) => user.storyNotifications = !user.storyNotifications,
+      (user) => user.reactionNotificationsDisabled = !enabled,
     );
     if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleStoryNotifications(bool enabled) async {
+    await UserService.update((user) => user.storyNotifications = enabled);
+    if (mounted) setState(() {});
+  }
+
+  /// Sound and vibration belong to the system: Android keeps them on the
+  /// message channel, iOS in the app's notification settings.
+  Future<void> _openSoundSettings() async {
+    try {
+      if (Platform.isAndroid) {
+        await NativeNotificationService.openChannelSettings();
+      } else {
+        await openAppSettings();
+      }
+    } catch (error, stackTrace) {
+      Log.warn(
+        'Could not open notification sound settings.',
+        error,
+        stackTrace,
+      );
+      if (mounted) showSnackbar(context, context.lang.recoverErrorUnknown);
+    }
   }
 
   Future<void> _resetTokens() async {
@@ -150,6 +182,9 @@ class _NotificationViewState extends State<NotificationView>
   Widget build(BuildContext context) {
     final lang = context.lang;
     final poll = _periodicPoll;
+    final user = userService.currentUser;
+    final enabled = !user.notificationsDisabled;
+    final showPoll = poll != null && poll.showSettings;
     return Scaffold(
       appBar: AppBar(title: Text(lang.settingsNotification)),
       body: SettingsList(
@@ -165,13 +200,34 @@ class _NotificationViewState extends State<NotificationView>
             const SettingsDivider(),
           ],
           SwitchListTile.adaptive(
+            title: Text(lang.settingsNotifyEnabled),
+            value: enabled,
+            onChanged: _toggleNotifications,
+          ),
+          SwitchListTile.adaptive(
+            title: Text(lang.settingsNotifyReactions),
+            subtitle: Text(lang.settingsNotifyReactionsSubtitle),
+            value: enabled && !user.reactionNotificationsDisabled,
+            onChanged: enabled ? _toggleReactionNotifications : null,
+          ),
+          SwitchListTile.adaptive(
             title: Text(lang.settingsNotifyStories),
             subtitle: Text(lang.settingsNotifyStoriesSubtitle),
-            value: userService.currentUser.storyNotifications,
-            onChanged: (_) => _toggleStoryNotifications(),
+            value: enabled && user.storyNotifications,
+            onChanged: enabled ? _toggleStoryNotifications : null,
           ),
-          if (poll != null && poll.showSettings) ...[
+          const SettingsDivider(),
+          SettingsSectionTitle(lang.settingsNotifySounds),
+          ListTile(
+            title: Text(lang.settingsNotifySoundsChange),
+            subtitle: Text(lang.settingsNotifySoundsChangeSubtitle),
+            onTap: _openSoundSettings,
+          ),
+          if (showPoll || _fcmAvailable) ...[
             const SettingsDivider(),
+            SettingsSectionTitle(lang.settingsNotifyTroubleshooting),
+          ],
+          if (poll != null && showPoll) ...[
             SwitchListTile.adaptive(
               title: Text(lang.settingsNotifyPollTitle),
               subtitle: Text(

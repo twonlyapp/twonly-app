@@ -341,6 +341,45 @@ void main() {
   );
 
   testWidgets(
+    'turning notifications off persists and locks the kinds below it',
+    (tester) async {
+      await pumpSettings(
+        tester,
+        location: Routes.settingsNotification,
+        locale: 'en',
+      );
+      SwitchListTile tile(String title) => tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, title),
+      );
+
+      expect(tile('Show notifications').value, isTrue);
+      expect(tile('Reaction notifications').value, isTrue);
+
+      await tester.tap(find.text('Reaction notifications'));
+      await pumpNative(
+        tester,
+        until: () => userService.currentUser.reactionNotificationsDisabled,
+      );
+      expect(tile('Reaction notifications').value, isFalse);
+
+      await tester.tap(find.text('Show notifications'));
+      await pumpNative(
+        tester,
+        until: () => userService.currentUser.notificationsDisabled,
+      );
+      expect(tile('Show notifications').value, isFalse);
+      expect(tile('Reaction notifications').onChanged, isNull);
+      expect(tile('Story notifications').onChanged, isNull);
+
+      final saved = await runNative(tester, UserConfigApi.load);
+      expect(saved!.notificationsDisabled, isTrue);
+      expect(saved.reactionNotificationsDisabled, isTrue);
+      expect(find.text('Change sound and vibration'), findsOneWidget);
+      expect(find.text('Troubleshooting'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'notification permission refreshes after returning from system settings',
     (tester) async {
       notificationPermission = 0;
@@ -375,6 +414,8 @@ void main() {
       expect(toggle, findsOneWidget);
       expect(find.text('Reset notification tokens'), findsNothing);
       expect(find.textContaining('every 15 minutes'), findsOneWidget);
+      // The switch sits in the troubleshooting section at the end.
+      await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(find.textContaining('several hours'), findsOneWidget);
@@ -382,6 +423,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(pollChanges, isEmpty);
 
+      await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Enable'));
@@ -435,6 +477,7 @@ void main() {
         'Check for new messages periodically',
       );
       expect(toggle, findsOneWidget);
+      await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(pollChanges, [false]);

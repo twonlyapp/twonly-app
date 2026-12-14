@@ -54,12 +54,17 @@ class CameraPreviewControllerView extends StatefulWidget {
     this.hideControllers = false,
     super.key,
     this.sendToGroup,
+    this.editorBottomBarHeight,
   });
 
   final MainCameraController mainController;
   final Group? sendToGroup;
   final bool isVisible;
   final bool hideControllers;
+
+  /// Passed on as [ShareImageEditorView.bottomBarHeight]: what lies below the
+  /// camera preview, such as the home navigation bar.
+  final double? editorBottomBarHeight;
 
   @override
   State<CameraPreviewControllerView> createState() =>
@@ -94,6 +99,7 @@ class _CameraPreviewControllerViewState
         mainCameraController: widget.mainController,
         isVisible: widget.isVisible,
         hideControllers: widget.hideControllers,
+        editorBottomBarHeight: widget.editorBottomBarHeight,
       );
     }
 
@@ -107,6 +113,7 @@ class _CameraPreviewControllerViewState
               mainCameraController: widget.mainController,
               isVisible: widget.isVisible,
               hideControllers: widget.hideControllers,
+              editorBottomBarHeight: widget.editorBottomBarHeight,
             );
           } else {
             return PermissionHandlerView(
@@ -135,12 +142,16 @@ class CameraPreviewView extends StatefulWidget {
     required this.hideControllers,
     super.key,
     this.sendToGroup,
+    this.editorBottomBarHeight,
   });
 
   final MainCameraController mainCameraController;
   final Group? sendToGroup;
   final bool isVisible;
   final bool hideControllers;
+
+  /// See [CameraPreviewControllerView.editorBottomBarHeight].
+  final double? editorBottomBarHeight;
 
   @override
   State<CameraPreviewView> createState() => _CameraPreviewViewState();
@@ -465,6 +476,9 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       return;
     }
 
+    // A light tap the moment the picture is in, like a shutter.
+    unawaited(HapticFeedback.lightImpact());
+
     final shouldReturn = await pushMediaEditor(image, null);
     if (!mounted || shouldReturn) {
       return;
@@ -550,6 +564,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
                   mediaFileService: mediaFileService,
                   mainCameraController: mc,
                   previewLink: mc.sharedLinkForPreview,
+                  bottomBarHeight: widget.editorBottomBarHeight,
                 ),
                 transitionsBuilder:
                     (context, animation, secondaryAnimation, child) {
@@ -901,13 +916,21 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     // seen wherever the fingers land, while the swipe between the home pages,
     // tap to focus and the shutter keep their own gestures. Kept above every
     // branch below, so a rebuild mid-pinch does not lose its fingers.
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: _onPinchPointerDown,
-      onPointerMove: _onPinchPointerMove,
-      onPointerUp: _onPinchPointerGone,
-      onPointerCancel: _onPinchPointerGone,
-      child: _buildCamera(context),
+    //
+    // From the shutter until the editor is pushed, the picture is still being
+    // captured and stored. A back gesture in that time would reach the home
+    // route and close the app, so it is held back until the editor, with its
+    // own back handling, is on top.
+    return PopScope(
+      canPop: !mc.isSharePreviewIsShown,
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: _onPinchPointerDown,
+        onPointerMove: _onPinchPointerMove,
+        onPointerUp: _onPinchPointerGone,
+        onPointerCancel: _onPinchPointerGone,
+        child: _buildCamera(context),
+      ),
     );
   }
 

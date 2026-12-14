@@ -131,7 +131,7 @@ pub async fn with_contacts(
             recovery_last_heartbeat, recovery_secret_share, recovery_contacts_secret_share,
             recovery_contacts_last_heartbeat, recovery_contacts_threshold, ask_for_friend_promotions,
             media_send_counter, media_received_counter, widget_sharing_allowed, widget_sharing_granted,
-            twonly_score, joined_at
+            twonly_score, joined_at, notifications_muted
             FROM contacts
             WHERE user_id IN (
                 SELECT sender_id

@@ -64,6 +64,9 @@ pub struct Contact {
     pub twonly_score: Option<i64>,
     #[frb(name = "joinedAtSeconds")]
     pub joined_at: Option<i64>,
+    /// Nothing this contact sends raises a notification on this device.
+    #[frb(name = "notificationsMutedFlag")]
+    pub notifications_muted: i64,
 }
 
 #[derive(bon::Builder)]
@@ -229,7 +232,8 @@ impl Contact {
                     widget_sharing_allowed AS "widget_sharing_allowed!",
                     widget_sharing_granted AS "widget_sharing_granted!",
                     twonly_score AS "twonly_score?",
-                    joined_at AS "joined_at?"
+                    joined_at AS "joined_at?",
+                    notifications_muted AS "notifications_muted!"
                 FROM contacts WHERE user_id = ?
             "#,
             user_id,
@@ -370,6 +374,7 @@ pub struct ContactPatch {
     pub joined_at: Option<NullableInt>,
     pub media_send_counter: Option<i64>,
     pub media_received_counter: Option<i64>,
+    pub notifications_muted: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy)]

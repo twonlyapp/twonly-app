@@ -172,6 +172,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get contextMenuUnpin => 'إِلْغَاءُ التَّثْبِيتِ';
 
   @override
+  String get contextMenuUnmute => 'إلغاء الكتم';
+
+  @override
   String get contextMenuViewAgain => 'عَرْضٌ مَرَّةً أُخْرَى';
 
   @override
@@ -846,6 +849,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get contactBlock => 'حَظْر';
+
+  @override
+  String get contactMuteNotifications => 'كتم الإشعارات';
 
   @override
   String get contactTroubleshoot => 'اِسْتَكْشِفْ أَخْطَاءَ الاِتِّصَالِ';
@@ -3653,6 +3659,29 @@ class AppLocalizationsAr extends AppLocalizations {
       'تلقَّ إشعارًا بأول قصة في اليوم من جهات الاتصال التي راسلتها خلال الأسبوعين الماضيين.';
 
   @override
+  String get settingsNotifyEnabled => 'إظهار الإشعارات';
+
+  @override
+  String get settingsNotifyReactions => 'إشعارات التفاعلات';
+
+  @override
+  String get settingsNotifyReactionsSubtitle =>
+      'تلقَّ إشعارًا عندما يتفاعل أحد مع رسائلك أو قصصك.';
+
+  @override
+  String get settingsNotifySounds => 'الأصوات';
+
+  @override
+  String get settingsNotifySoundsChange => 'تغيير الصوت والاهتزاز';
+
+  @override
+  String get settingsNotifySoundsChangeSubtitle =>
+      'يفتح إعدادات الإشعارات في هاتفك.';
+
+  @override
+  String get settingsNotifyTroubleshooting => 'استكشاف الأخطاء وإصلاحها';
+
+  @override
   String get contactGroupShareStories => 'مشاركة القصص';
 
   @override
@@ -4012,7 +4041,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsChatsSubtitle => 'التفاعلات والقصص والتصوير والإرسال';
 
   @override
-  String get settingsNotificationsSubtitle => 'تنبيهات القصص ومشاكل الإشعارات';
+  String get settingsNotificationsSubtitle =>
+      'التفاعلات والقصص والأصوات والمشاكل';
 
   @override
   String get settingsAppearanceSubtitle =>

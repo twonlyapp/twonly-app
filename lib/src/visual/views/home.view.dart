@@ -682,12 +682,18 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   /// controls end where the bar starts. [context] is the scaffold body's,
   /// whose bottom padding is the height of the bar.
   Widget _cameraLayer(BuildContext context, Widget child, {double? bottom}) {
+    // The bar's height, less its empty top margin: the camera ends at the
+    // pill. See HomeNavigationBar.occupiedHeight, which the editor keeps
+    // free below the picture to match.
     final inset = MediaQuery.paddingOf(context).bottom;
+    final barTop = inset > HomeNavigationBar.topPadding
+        ? inset - HomeNavigationBar.topPadding
+        : inset;
     return Positioned(
       left: 0,
       top: 0,
       right: 0,
-      bottom: bottom ?? inset,
+      bottom: bottom ?? barTop,
       child: MediaQuery.removePadding(
         context: context,
         removeBottom: true,
@@ -768,6 +774,8 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
             child: CameraPreviewControllerView(
               key: const ValueKey('camera_controls'),
               mainController: _mainCameraController,
+              // The camera preview ends at the navigation bar's pill.
+              editorBottomBarHeight: HomeNavigationBar.occupiedHeight,
               isVisible:
                   ((1 - (_offsetRatio * 4) % 1) == 1) &&
                   _activePageIdx == 1 &&
@@ -860,20 +868,30 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           child: (_activePageIdx != 2 || _isBottomNavVisible)
               ? ValueListenableBuilder<bool>(
                   valueListenable: _hasContacts,
-                  builder: (context, hasContacts, _) => HomeNavigationBar(
-                    pageController: _homeViewPageController,
-                    currentIndex: _activePageIdx,
-                    onSelect: _selectPage,
-                    dragEnabled: !_mainCameraController.pinchZoomActive.value,
-                    trailing: hasContacts
-                        ? HomeBarButton(
-                            icon: FontAwesomeIcons.penToSquare,
-                            label: context.lang.homeNewChat,
-                            primary: true,
-                            onPressed: () =>
-                                context.push(Routes.chatsStartNewChat),
-                          )
-                        : null,
+                  // The editor opens over the camera as a see-through route,
+                  // so the bar's shadow would show below its buttons. It is
+                  // not painted while the editor is shown, but keeps its
+                  // place so the camera underneath does not move.
+                  builder: (context, hasContacts, _) => Visibility(
+                    visible: !_mainCameraController.isSharePreviewIsShown,
+                    maintainSize: true,
+                    maintainAnimation: true,
+                    maintainState: true,
+                    child: HomeNavigationBar(
+                      pageController: _homeViewPageController,
+                      currentIndex: _activePageIdx,
+                      onSelect: _selectPage,
+                      dragEnabled: !_mainCameraController.pinchZoomActive.value,
+                      trailing: hasContacts
+                          ? HomeBarButton(
+                              icon: FontAwesomeIcons.penToSquare,
+                              label: context.lang.homeNewChat,
+                              primary: true,
+                              onPressed: () =>
+                                  context.push(Routes.chatsStartNewChat),
+                            )
+                          : null,
+                    ),
                   ),
                 )
               : const SizedBox.shrink(),

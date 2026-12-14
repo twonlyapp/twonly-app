@@ -17678,6 +17678,7 @@ impl SseDecode for crate::database::app::groups::table::ChatListContact {
         let mut var_senderProfileCounter = <i64>::sse_decode(deserializer);
         let mut var_preferPhotoAvatar = <Option<bool>>::sse_decode(deserializer);
         let mut var_accountDeleted = <bool>::sse_decode(deserializer);
+        let mut var_notificationsMuted = <bool>::sse_decode(deserializer);
         return crate::database::app::groups::table::ChatListContact {
             has_svg_avatar: var_hasSvgAvatar,
             group_id: var_groupId,
@@ -17688,6 +17689,7 @@ impl SseDecode for crate::database::app::groups::table::ChatListContact {
             sender_profile_counter: var_senderProfileCounter,
             prefer_photo_avatar: var_preferPhotoAvatar,
             account_deleted: var_accountDeleted,
+            notifications_muted: var_notificationsMuted,
         };
     }
 }
@@ -17756,6 +17758,7 @@ impl SseDecode for crate::database::app::contacts::table::Contact {
         let mut var_widgetSharingGrantedFlag = <i64>::sse_decode(deserializer);
         let mut var_twonlyScore = <Option<i64>>::sse_decode(deserializer);
         let mut var_joinedAtSeconds = <Option<i64>>::sse_decode(deserializer);
+        let mut var_notificationsMutedFlag = <i64>::sse_decode(deserializer);
         return crate::database::app::contacts::table::Contact {
             user_id: var_userId,
             username: var_username,
@@ -17789,6 +17792,7 @@ impl SseDecode for crate::database::app::contacts::table::Contact {
             widget_sharing_granted: var_widgetSharingGrantedFlag,
             twonly_score: var_twonlyScore,
             joined_at: var_joinedAtSeconds,
+            notifications_muted: var_notificationsMutedFlag,
         };
     }
 }
@@ -17982,6 +17986,7 @@ impl SseDecode for crate::database::app::contacts::table::ContactPatch {
             <Option<crate::database::app::patch::NullableInt>>::sse_decode(deserializer);
         let mut var_mediaSendCounter = <Option<i64>>::sse_decode(deserializer);
         let mut var_mediaReceivedCounter = <Option<i64>>::sse_decode(deserializer);
+        let mut var_notificationsMuted = <Option<bool>>::sse_decode(deserializer);
         return crate::database::app::contacts::table::ContactPatch {
             user_id: var_userId,
             username: var_username,
@@ -18014,6 +18019,7 @@ impl SseDecode for crate::database::app::contacts::table::ContactPatch {
             joined_at: var_joinedAt,
             media_send_counter: var_mediaSendCounter,
             media_received_counter: var_mediaReceivedCounter,
+            notifications_muted: var_notificationsMuted,
         };
     }
 }
@@ -18377,6 +18383,7 @@ impl SseDecode for crate::database::app::groups::table::Group {
         let mut var_maxFlameCounter = <i64>::sse_decode(deserializer);
         let mut var_maxFlameCounterFromSeconds = <Option<i64>>::sse_decode(deserializer);
         let mut var_lastMessageExchangeSeconds = <i64>::sse_decode(deserializer);
+        let mut var_notificationsMuted = <bool>::sse_decode(deserializer);
         return crate::database::app::groups::table::Group {
             group_id: var_groupId,
             is_group_admin: var_isGroupAdmin,
@@ -18403,6 +18410,7 @@ impl SseDecode for crate::database::app::groups::table::Group {
             max_flame_counter: var_maxFlameCounter,
             max_flame_counter_from: var_maxFlameCounterFromSeconds,
             last_message_exchange: var_lastMessageExchangeSeconds,
+            notifications_muted: var_notificationsMuted,
         };
     }
 }
@@ -18604,6 +18612,7 @@ impl SseDecode for crate::database::app::groups::table::GroupPatch {
         let mut var_maxFlameCounterFrom =
             <Option<crate::database::app::patch::NullableInt>>::sse_decode(deserializer);
         let mut var_lastMessageExchange = <Option<i64>>::sse_decode(deserializer);
+        let mut var_notificationsMuted = <Option<bool>>::sse_decode(deserializer);
         return crate::database::app::groups::table::GroupPatch {
             group_id: var_groupId,
             is_group_admin: var_isGroupAdmin,
@@ -18630,6 +18639,7 @@ impl SseDecode for crate::database::app::groups::table::GroupPatch {
             max_flame_counter: var_maxFlameCounter,
             max_flame_counter_from: var_maxFlameCounterFrom,
             last_message_exchange: var_lastMessageExchange,
+            notifications_muted: var_notificationsMuted,
         };
     }
 }
@@ -21326,6 +21336,8 @@ impl SseDecode for crate::user_config::UserConfig {
         let mut var_autoStoreAllSendUnlimitedMediaFiles = <bool>::sse_decode(deserializer);
         let mut var_typingIndicators = <bool>::sse_decode(deserializer);
         let mut var_storyNotifications = <bool>::sse_decode(deserializer);
+        let mut var_notificationsDisabled = <bool>::sse_decode(deserializer);
+        let mut var_reactionNotificationsDisabled = <bool>::sse_decode(deserializer);
         let mut var_alwaysShowStories = <bool>::sse_decode(deserializer);
         let mut var_showRestoreFlame = <bool>::sse_decode(deserializer);
         let mut var_streakEmoji = <Option<String>>::sse_decode(deserializer);
@@ -21405,6 +21417,8 @@ impl SseDecode for crate::user_config::UserConfig {
             auto_store_all_send_unlimited_media_files: var_autoStoreAllSendUnlimitedMediaFiles,
             typing_indicators: var_typingIndicators,
             story_notifications: var_storyNotifications,
+            notifications_disabled: var_notificationsDisabled,
+            reaction_notifications_disabled: var_reactionNotificationsDisabled,
             always_show_stories: var_alwaysShowStories,
             show_restore_flame: var_showRestoreFlame,
             streak_emoji: var_streakEmoji,
@@ -22448,6 +22462,7 @@ impl flutter_rust_bridge::IntoDart for crate::database::app::groups::table::Chat
             self.sender_profile_counter.into_into_dart().into_dart(),
             self.prefer_photo_avatar.into_into_dart().into_dart(),
             self.account_deleted.into_into_dart().into_dart(),
+            self.notifications_muted.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -22550,6 +22565,7 @@ impl flutter_rust_bridge::IntoDart for crate::database::app::contacts::table::Co
             self.widget_sharing_granted.into_into_dart().into_dart(),
             self.twonly_score.into_into_dart().into_dart(),
             self.joined_at.into_into_dart().into_dart(),
+            self.notifications_muted.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -22822,6 +22838,7 @@ impl flutter_rust_bridge::IntoDart for crate::database::app::contacts::table::Co
             self.joined_at.into_into_dart().into_dart(),
             self.media_send_counter.into_into_dart().into_dart(),
             self.media_received_counter.into_into_dart().into_dart(),
+            self.notifications_muted.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -23349,6 +23366,7 @@ impl flutter_rust_bridge::IntoDart for crate::database::app::groups::table::Grou
             self.max_flame_counter.into_into_dart().into_dart(),
             self.max_flame_counter_from.into_into_dart().into_dart(),
             self.last_message_exchange.into_into_dart().into_dart(),
+            self.notifications_muted.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -23585,6 +23603,7 @@ impl flutter_rust_bridge::IntoDart for crate::database::app::groups::table::Grou
             self.max_flame_counter.into_into_dart().into_dart(),
             self.max_flame_counter_from.into_into_dart().into_dart(),
             self.last_message_exchange.into_into_dart().into_dart(),
+            self.notifications_muted.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -25407,6 +25426,10 @@ impl flutter_rust_bridge::IntoDart for crate::user_config::UserConfig {
                 .into_dart(),
             self.typing_indicators.into_into_dart().into_dart(),
             self.story_notifications.into_into_dart().into_dart(),
+            self.notifications_disabled.into_into_dart().into_dart(),
+            self.reaction_notifications_disabled
+                .into_into_dart()
+                .into_dart(),
             self.always_show_stories.into_into_dart().into_dart(),
             self.show_restore_flame.into_into_dart().into_dart(),
             self.streak_emoji.into_into_dart().into_dart(),
@@ -26692,6 +26715,7 @@ impl SseEncode for crate::database::app::groups::table::ChatListContact {
         <i64>::sse_encode(self.sender_profile_counter, serializer);
         <Option<bool>>::sse_encode(self.prefer_photo_avatar, serializer);
         <bool>::sse_encode(self.account_deleted, serializer);
+        <bool>::sse_encode(self.notifications_muted, serializer);
     }
 }
 
@@ -26751,6 +26775,7 @@ impl SseEncode for crate::database::app::contacts::table::Contact {
         <i64>::sse_encode(self.widget_sharing_granted, serializer);
         <Option<i64>>::sse_encode(self.twonly_score, serializer);
         <Option<i64>>::sse_encode(self.joined_at, serializer);
+        <i64>::sse_encode(self.notifications_muted, serializer);
     }
 }
 
@@ -26942,6 +26967,7 @@ impl SseEncode for crate::database::app::contacts::table::ContactPatch {
         <Option<crate::database::app::patch::NullableInt>>::sse_encode(self.joined_at, serializer);
         <Option<i64>>::sse_encode(self.media_send_counter, serializer);
         <Option<i64>>::sse_encode(self.media_received_counter, serializer);
+        <Option<bool>>::sse_encode(self.notifications_muted, serializer);
     }
 }
 
@@ -27204,6 +27230,7 @@ impl SseEncode for crate::database::app::groups::table::Group {
         <i64>::sse_encode(self.max_flame_counter, serializer);
         <Option<i64>>::sse_encode(self.max_flame_counter_from, serializer);
         <i64>::sse_encode(self.last_message_exchange, serializer);
+        <bool>::sse_encode(self.notifications_muted, serializer);
     }
 }
 
@@ -27392,6 +27419,7 @@ impl SseEncode for crate::database::app::groups::table::GroupPatch {
             serializer,
         );
         <Option<i64>>::sse_encode(self.last_message_exchange, serializer);
+        <Option<bool>>::sse_encode(self.notifications_muted, serializer);
     }
 }
 
@@ -29528,6 +29556,8 @@ impl SseEncode for crate::user_config::UserConfig {
         <bool>::sse_encode(self.auto_store_all_send_unlimited_media_files, serializer);
         <bool>::sse_encode(self.typing_indicators, serializer);
         <bool>::sse_encode(self.story_notifications, serializer);
+        <bool>::sse_encode(self.notifications_disabled, serializer);
+        <bool>::sse_encode(self.reaction_notifications_disabled, serializer);
         <bool>::sse_encode(self.always_show_stories, serializer);
         <bool>::sse_encode(self.show_restore_flame, serializer);
         <Option<String>>::sse_encode(self.streak_emoji, serializer);

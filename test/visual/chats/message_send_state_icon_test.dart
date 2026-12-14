@@ -28,6 +28,7 @@ Group _group() => Group(
   flameCounter: 0,
   maxFlameCounter: 0,
   lastMessageExchangeSeconds: databaseSeconds(DateTime(2026)),
+  notificationsMuted: false,
 );
 
 StoredMessage _mediaMessage({bool received = true, bool opened = true}) =>

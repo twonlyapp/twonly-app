@@ -205,6 +205,13 @@ class NativeNotificationService {
     }
   }
 
+  /// Opens the Android system page for the message channel, where the user
+  /// picks its sound and vibration. Throws when the page cannot be opened.
+  static Future<void> openChannelSettings() async {
+    if (!Platform.isAndroid) return;
+    await _channel.invokeMethod<void>('openChannelSettings');
+  }
+
   /// Withdraws notifications for messages that have just been opened. Native
   /// notification identifiers are strings on iOS and stable hashes on Android,
   /// so the conversion stays in the platform implementation.

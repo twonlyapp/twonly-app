@@ -27,6 +27,7 @@ import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/confirm_sheet.comp.dart';
 import 'package:twonly/src/visual/components/contact_groups.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
+import 'package:twonly/src/visual/components/muted_icon.comp.dart';
 import 'package:twonly/src/visual/components/select_chat_deletion_time.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/text_input_sheet.comp.dart';
@@ -142,6 +143,14 @@ class _ContactViewState extends State<ContactView> {
         Navigator.popUntil(context, (route) => route.isFirst);
       }
     }
+  }
+
+  Future<void> setNotificationsMuted(Contact contact, bool muted) async {
+    await rust_contacts.updateContact(
+      id: contact.userId,
+      patch: ContactPatch(notificationsMuted: muted),
+      transaction: currentDatabaseSession(),
+    );
   }
 
   Future<void> handleUserBlockRequest(Contact contact) async {
@@ -269,6 +278,11 @@ class _ContactViewState extends State<ContactView> {
                   contact: contact,
                 ),
               ),
+              if (contact.notificationsMuted)
+                const Padding(
+                  padding: EdgeInsets.only(right: 8),
+                  child: MutedIcon(),
+                ),
               FlameCounterWidget(
                 contactId: contact.userId,
               ),
@@ -363,6 +377,18 @@ class _ContactViewState extends State<ContactView> {
             },
           ),
           AvatarPreferenceTile(contact: contact),
+          BetterListTile(
+            icon: contact.notificationsMuted
+                ? FontAwesomeIcons.bellSlash
+                : FontAwesomeIcons.bell,
+            text: context.lang.contactMuteNotifications,
+            trailing: Switch.adaptive(
+              value: contact.notificationsMuted,
+              onChanged: (muted) => setNotificationsMuted(contact, muted),
+            ),
+            onTap: () =>
+                setNotificationsMuted(contact, !contact.notificationsMuted),
+          ),
           SelectChatDeletionTimeListTitle(
             groupId: rust_groups.directChatId(
               userId: widget.userId,

@@ -156,6 +156,14 @@ class UserConfig {
   /// device, where the notification is created; senders always wake.
   bool storyNotifications;
 
+  /// Turns off every notification twonly would raise on this device.
+  /// Messages still arrive; only the alerts are dropped. Named so that the
+  /// derived `Default` keeps notifications on.
+  bool notificationsDisabled;
+
+  /// Turns off alerts for reactions to the user's messages and stories.
+  bool reactionNotificationsDisabled;
+
   /// Keeps a contact's story above the chats after all of it was seen.
   /// Enabled by default.
   bool alwaysShowStories;
@@ -262,6 +270,8 @@ class UserConfig {
     required this.autoStoreAllSendUnlimitedMediaFiles,
     required this.typingIndicators,
     required this.storyNotifications,
+    required this.notificationsDisabled,
+    required this.reactionNotificationsDisabled,
     required this.alwaysShowStories,
     required this.showRestoreFlame,
     this.streakEmoji,
@@ -338,6 +348,8 @@ class UserConfig {
       autoStoreAllSendUnlimitedMediaFiles.hashCode ^
       typingIndicators.hashCode ^
       storyNotifications.hashCode ^
+      notificationsDisabled.hashCode ^
+      reactionNotificationsDisabled.hashCode ^
       alwaysShowStories.hashCode ^
       showRestoreFlame.hashCode ^
       streakEmoji.hashCode ^
@@ -419,6 +431,9 @@ class UserConfig {
               other.autoStoreAllSendUnlimitedMediaFiles &&
           typingIndicators == other.typingIndicators &&
           storyNotifications == other.storyNotifications &&
+          notificationsDisabled == other.notificationsDisabled &&
+          reactionNotificationsDisabled ==
+              other.reactionNotificationsDisabled &&
           alwaysShowStories == other.alwaysShowStories &&
           showRestoreFlame == other.showRestoreFlame &&
           streakEmoji == other.streakEmoji &&

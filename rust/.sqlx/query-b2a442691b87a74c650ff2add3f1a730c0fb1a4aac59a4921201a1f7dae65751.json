@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT gm.group_id, c.user_id, c.username, c.display_name, c.nick_name,\n                  (c.avatar_svg_compressed IS NOT NULL AND length(c.avatar_svg_compressed) > 0)\n                    AS \"has_svg_avatar!: bool\",\n                  c.sender_profile_counter, c.prefer_photo_avatar AS \"prefer_photo_avatar?: bool\",\n                  c.account_deleted AS \"account_deleted!: bool\"\n           FROM group_members gm JOIN contacts c ON c.user_id = gm.contact_id\n           ORDER BY gm.group_id, gm.last_message DESC, gm.contact_id",
+  "query": "SELECT gm.group_id, c.user_id, c.username, c.display_name, c.nick_name,\n                  (c.avatar_svg_compressed IS NOT NULL AND length(c.avatar_svg_compressed) > 0)\n                    AS \"has_svg_avatar!: bool\",\n                  c.sender_profile_counter, c.prefer_photo_avatar AS \"prefer_photo_avatar?: bool\",\n                  c.account_deleted AS \"account_deleted!: bool\",\n                  c.notifications_muted AS \"notifications_muted!: bool\"\n           FROM group_members gm JOIN contacts c ON c.user_id = gm.contact_id\n           ORDER BY gm.group_id, gm.last_message DESC, gm.contact_id",
   "describe": {
     "columns": [
       {
@@ -96,6 +96,17 @@
             "name": "account_deleted"
           }
         }
+      },
+      {
+        "name": "notifications_muted!: bool",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "contacts",
+            "name": "notifications_muted"
+          }
+        }
       }
     ],
     "parameters": {
@@ -110,8 +121,9 @@
       false,
       false,
       true,
+      false,
       false
     ]
   },
-  "hash": "c509dede03d69924bd2ff685d333e9ba01056f5b0e70a9b3acb2c4386b3b3f3b"
+  "hash": "b2a442691b87a74c650ff2add3f1a730c0fb1a4aac59a4921201a1f7dae65751"
 }

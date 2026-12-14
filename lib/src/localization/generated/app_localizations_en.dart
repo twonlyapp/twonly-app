@@ -167,6 +167,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contextMenuUnpin => 'Unpin';
 
   @override
+  String get contextMenuUnmute => 'Unmute';
+
+  @override
   String get contextMenuViewAgain => 'View again';
 
   @override
@@ -825,6 +828,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get contactBlock => 'Block';
+
+  @override
+  String get contactMuteNotifications => 'Mute';
 
   @override
   String get contactTroubleshoot => 'Troubleshoot connection';
@@ -3576,6 +3582,29 @@ class AppLocalizationsEn extends AppLocalizations {
       'Be notified of the first story of the day from contacts you\'ve written with in the last two weeks.';
 
   @override
+  String get settingsNotifyEnabled => 'Show notifications';
+
+  @override
+  String get settingsNotifyReactions => 'Reaction notifications';
+
+  @override
+  String get settingsNotifyReactionsSubtitle =>
+      'Be notified when someone reacts to your messages or stories.';
+
+  @override
+  String get settingsNotifySounds => 'Sounds';
+
+  @override
+  String get settingsNotifySoundsChange => 'Change sound and vibration';
+
+  @override
+  String get settingsNotifySoundsChangeSubtitle =>
+      'Opens your phone’s notification settings.';
+
+  @override
+  String get settingsNotifyTroubleshooting => 'Troubleshooting';
+
+  @override
   String get contactGroupShareStories => 'Share stories';
 
   @override
@@ -3930,7 +3959,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsNotificationsSubtitle =>
-      'Story alerts & notification problems';
+      'Reactions, stories, sounds & problems';
 
   @override
   String get settingsAppearanceSubtitle =>

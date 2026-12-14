@@ -65,6 +65,7 @@ class ShareImageEditorView extends StatefulWidget {
     this.sendToGroup,
     this.mainCameraController,
     this.flashbackLabel,
+    this.bottomBarHeight,
   });
   final ScreenshotImageHelper? screenshotImage;
   final Group? sendToGroup;
@@ -76,6 +77,12 @@ class ShareImageEditorView extends StatefulWidget {
   /// "One year ago", ... when a flashback memory is shared; offered as the
   /// first filter and selected right away.
   final String? flashbackLabel;
+
+  /// The space kept free below the media for the save and send buttons. The
+  /// camera it was taken with passes what lies below its own preview, so the
+  /// picture keeps its size when the editor opens over it.
+  final double? bottomBarHeight;
+
   @override
   State<ShareImageEditorView> createState() => _ShareImageEditorView();
 }
@@ -835,6 +842,7 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
               },
               onTap: _selectingSticker ? null : _onCanvasTap,
               child: MediaViewSizingHelper.cameraEditor(
+                bottomNavigationHeight: widget.bottomBarHeight ?? 59,
                 bottomNavigation: IgnorePointer(
                   ignoring: _selectingSticker,
                   child: EditorBottomBar(

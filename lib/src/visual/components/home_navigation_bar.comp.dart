@@ -50,6 +50,17 @@ class HomeNavigationBar extends StatefulWidget {
   static const double _sidePadding = 20;
   static const double _bottomPadding = 10;
 
+  /// Empty space above the pill, part of the bar's height. The camera
+  /// preview reaches into it, to the pill's top edge, which leaves the
+  /// picture room to fill the full width on more screens.
+  static const double topPadding = 6;
+
+  /// How much of the bottom of the screen, above the safe area, the camera
+  /// preview leaves to the bar: the pill and the space below it. The editor
+  /// opened from the camera keeps this much free below the media, so the
+  /// picture keeps its size.
+  static const double occupiedHeight = height + _bottomPadding;
+
   /// Where the center of the [trailing] button is when it is fully shown,
   /// measured from the end edge of a screen [screenWidth] wide whose safe
   /// area has [padding], so other buttons can line up above it.
@@ -350,7 +361,7 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           HomeNavigationBar._sidePadding,
-          6,
+          HomeNavigationBar.topPadding,
           HomeNavigationBar._sidePadding,
           HomeNavigationBar._bottomPadding,
         ),

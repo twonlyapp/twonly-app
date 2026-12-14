@@ -22,6 +22,9 @@ class ChatListContact {
   final bool? preferPhotoAvatar;
   final bool accountDeleted;
 
+  /// The contact is muted, shown next to a direct chat's name.
+  final bool notificationsMuted;
+
   const ChatListContact({
     this.hasSvgAvatar = false,
     required this.groupId,
@@ -32,6 +35,7 @@ class ChatListContact {
     required this.senderProfileCounter,
     this.preferPhotoAvatar,
     required this.accountDeleted,
+    this.notificationsMuted = false,
   });
 
   @override
@@ -44,7 +48,8 @@ class ChatListContact {
       nickName.hashCode ^
       senderProfileCounter.hashCode ^
       preferPhotoAvatar.hashCode ^
-      accountDeleted.hashCode;
+      accountDeleted.hashCode ^
+      notificationsMuted.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -59,7 +64,8 @@ class ChatListContact {
           nickName == other.nickName &&
           senderProfileCounter == other.senderProfileCounter &&
           preferPhotoAvatar == other.preferPhotoAvatar &&
-          accountDeleted == other.accountDeleted;
+          accountDeleted == other.accountDeleted &&
+          notificationsMuted == other.notificationsMuted;
 }
 
 class Group {
@@ -89,6 +95,9 @@ class Group {
   final PlatformInt64? maxFlameCounterFromSeconds;
   final PlatformInt64 lastMessageExchangeSeconds;
 
+  /// Nothing posted in this group raises a notification on this device.
+  final bool notificationsMuted;
+
   const Group({
     required this.groupId,
     required this.isGroupAdmin,
@@ -115,6 +124,7 @@ class Group {
     required this.maxFlameCounter,
     this.maxFlameCounterFromSeconds,
     required this.lastMessageExchangeSeconds,
+    required this.notificationsMuted,
   });
 
   @override
@@ -143,7 +153,8 @@ class Group {
       flameCounter.hashCode ^
       maxFlameCounter.hashCode ^
       maxFlameCounterFromSeconds.hashCode ^
-      lastMessageExchangeSeconds.hashCode;
+      lastMessageExchangeSeconds.hashCode ^
+      notificationsMuted.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -176,7 +187,8 @@ class Group {
           flameCounter == other.flameCounter &&
           maxFlameCounter == other.maxFlameCounter &&
           maxFlameCounterFromSeconds == other.maxFlameCounterFromSeconds &&
-          lastMessageExchangeSeconds == other.lastMessageExchangeSeconds;
+          lastMessageExchangeSeconds == other.lastMessageExchangeSeconds &&
+          notificationsMuted == other.notificationsMuted;
 }
 
 enum GroupFilter {
@@ -471,6 +483,7 @@ class GroupPatch {
   final PlatformInt64? maxFlameCounter;
   final NullableInt? maxFlameCounterFrom;
   final PlatformInt64? lastMessageExchange;
+  final bool? notificationsMuted;
 
   const GroupPatch({
     this.groupId,
@@ -498,6 +511,7 @@ class GroupPatch {
     this.maxFlameCounter,
     this.maxFlameCounterFrom,
     this.lastMessageExchange,
+    this.notificationsMuted,
   });
 
   @override
@@ -526,7 +540,8 @@ class GroupPatch {
       flameCounter.hashCode ^
       maxFlameCounter.hashCode ^
       maxFlameCounterFrom.hashCode ^
-      lastMessageExchange.hashCode;
+      lastMessageExchange.hashCode ^
+      notificationsMuted.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -558,7 +573,8 @@ class GroupPatch {
           flameCounter == other.flameCounter &&
           maxFlameCounter == other.maxFlameCounter &&
           maxFlameCounterFrom == other.maxFlameCounterFrom &&
-          lastMessageExchange == other.lastMessageExchange;
+          lastMessageExchange == other.lastMessageExchange &&
+          notificationsMuted == other.notificationsMuted;
 }
 
 class GroupQuery {

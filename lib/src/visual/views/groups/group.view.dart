@@ -14,12 +14,14 @@ import 'package:twonly/src/model/group_enums.dart';
 import 'package:twonly/src/services/webxdc/webxdc.service.dart';
 import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
+import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/contact_groups.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
+import 'package:twonly/src/visual/components/muted_icon.comp.dart';
 import 'package:twonly/src/visual/components/select_chat_deletion_time.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/text_input_sheet.comp.dart';
@@ -120,6 +122,14 @@ class _GroupViewState extends State<GroupView> {
         );
       });
     });
+  }
+
+  Future<void> _setNotificationsMuted(bool muted) async {
+    await rust_groups.updateGroup(
+      id: widget.groupId,
+      patch: GroupPatch(notificationsMuted: muted),
+      transaction: currentDatabaseSession(),
+    );
   }
 
   Future<void> _updateGroupName() async {
@@ -233,6 +243,11 @@ class _GroupViewState extends State<GroupView> {
                   group: _group,
                 ),
               ),
+              if (_group!.notificationsMuted)
+                const Padding(
+                  padding: EdgeInsets.only(right: 8),
+                  child: MutedIcon(),
+                ),
               FlameCounterWidget(
                 groupId: _group?.groupId,
               ),
@@ -245,6 +260,17 @@ class _GroupViewState extends State<GroupView> {
               text: context.lang.groupNameInput,
               onTap: _updateGroupName,
             ),
+          BetterListTile(
+            icon: _group!.notificationsMuted
+                ? FontAwesomeIcons.bellSlash
+                : FontAwesomeIcons.bell,
+            text: context.lang.contactMuteNotifications,
+            trailing: Switch.adaptive(
+              value: _group!.notificationsMuted,
+              onChanged: _setNotificationsMuted,
+            ),
+            onTap: () => _setNotificationsMuted(!_group!.notificationsMuted),
+          ),
           SelectChatDeletionTimeListTitle(
             groupId: widget.groupId,
             disabled: !_group!.isGroupAdmin,

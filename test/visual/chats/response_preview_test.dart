@@ -55,6 +55,7 @@ void main() {
       flameCounter: 0,
       maxFlameCounter: 0,
       lastMessageExchangeSeconds: databaseSeconds(DateTime(2026)),
+      notificationsMuted: false,
     );
 
     Widget app({required bool showBorder}) => MaterialApp(

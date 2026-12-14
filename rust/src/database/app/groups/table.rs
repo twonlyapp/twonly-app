@@ -37,6 +37,8 @@ pub struct Group {
     pub max_flame_counter_from: Option<i64>,
     #[frb(name = "lastMessageExchangeSeconds")]
     pub last_message_exchange: i64,
+    /// Nothing posted in this group raises a notification on this device.
+    pub notifications_muted: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -67,6 +69,7 @@ pub struct GroupPatch {
     pub max_flame_counter: Option<i64>,
     pub max_flame_counter_from: Option<NullableInt>,
     pub last_message_exchange: Option<i64>,
+    pub notifications_muted: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
@@ -191,4 +194,7 @@ pub struct ChatListContact {
     pub sender_profile_counter: i64,
     pub prefer_photo_avatar: Option<bool>,
     pub account_deleted: bool,
+    /// The contact is muted, shown next to a direct chat's name.
+    #[frb(default = false)]
+    pub notifications_muted: bool,
 }

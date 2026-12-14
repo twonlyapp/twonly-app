@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT notifications_muted AS \"muted!: bool\" FROM groups WHERE group_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "muted!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "notifications_muted"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e4fe7cdfe15c55838bc43f12a4f72c4de395acd30a1366b103b2d4af89906448"
+}

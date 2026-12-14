@@ -406,6 +406,12 @@ abstract class AppLocalizations {
   /// **'Unpin'**
   String get contextMenuUnpin;
 
+  /// No description provided for @contextMenuUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get contextMenuUnmute;
+
   /// No description provided for @contextMenuViewAgain.
   ///
   /// In en, this message translates to:
@@ -1497,6 +1503,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Block'**
   String get contactBlock;
+
+  /// No description provided for @contactMuteNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get contactMuteNotifications;
 
   /// No description provided for @contactTroubleshoot.
   ///
@@ -6016,6 +6028,48 @@ abstract class AppLocalizations {
   /// **'Be notified of the first story of the day from contacts you\'ve written with in the last two weeks.'**
   String get settingsNotifyStoriesSubtitle;
 
+  /// No description provided for @settingsNotifyEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Show notifications'**
+  String get settingsNotifyEnabled;
+
+  /// No description provided for @settingsNotifyReactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Reaction notifications'**
+  String get settingsNotifyReactions;
+
+  /// No description provided for @settingsNotifyReactionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Be notified when someone reacts to your messages or stories.'**
+  String get settingsNotifyReactionsSubtitle;
+
+  /// No description provided for @settingsNotifySounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Sounds'**
+  String get settingsNotifySounds;
+
+  /// No description provided for @settingsNotifySoundsChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change sound and vibration'**
+  String get settingsNotifySoundsChange;
+
+  /// No description provided for @settingsNotifySoundsChangeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens your phone’s notification settings.'**
+  String get settingsNotifySoundsChangeSubtitle;
+
+  /// No description provided for @settingsNotifyTroubleshooting.
+  ///
+  /// In en, this message translates to:
+  /// **'Troubleshooting'**
+  String get settingsNotifyTroubleshooting;
+
   /// No description provided for @contactGroupShareStories.
   ///
   /// In en, this message translates to:
@@ -6595,7 +6649,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsNotificationsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Story alerts & notification problems'**
+  /// **'Reactions, stories, sounds & problems'**
   String get settingsNotificationsSubtitle;
 
   /// No description provided for @settingsAppearanceSubtitle.

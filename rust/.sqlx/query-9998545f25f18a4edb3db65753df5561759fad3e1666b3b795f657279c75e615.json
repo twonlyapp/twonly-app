@@ -1,10 +1,10 @@
 {
   "db_name": "SQLite",
-  "query": "\n            SELECT user_id, username, display_name, nick_name, avatar_svg_compressed, prefer_photo_avatar,\n            sender_profile_counter, accepted, deleted_by_user, requested, requested_by_user, blocked,\n            verified, account_deleted, created_at, signal_version, user_discovery_version,\n            user_discovery_excluded, user_discovery_manual_approved, recovery_is_trusted_friend,\n            recovery_last_heartbeat, recovery_secret_share, recovery_contacts_secret_share,\n            recovery_contacts_last_heartbeat, recovery_contacts_threshold, ask_for_friend_promotions,\n            media_send_counter, media_received_counter, widget_sharing_allowed, widget_sharing_granted,\n            twonly_score, joined_at\n            FROM contacts\n            WHERE user_id IN (\n                SELECT sender_id\n                FROM reactions\n                WHERE message_id = ?\n            )\n            ORDER BY user_id\n        ",
+  "query": "\n            SELECT user_id AS \"user_id!\",\n                       username AS \"username!\",\n                       display_name AS \"display_name?\",\n                       nick_name AS \"nick_name?\",\n                       avatar_svg_compressed AS \"avatar_svg_compressed?\",\n                       prefer_photo_avatar AS \"prefer_photo_avatar?\",\n                       sender_profile_counter AS \"sender_profile_counter!\",\n                       accepted AS \"accepted!\",\n                       deleted_by_user AS \"deleted_by_user!\",\n                       requested AS \"requested!\",\n                       requested_by_user AS \"requested_by_user!\",\n                       blocked AS \"blocked!\",\n                       verified AS \"verified!\",\n                       account_deleted AS \"account_deleted!\",\n                       created_at AS \"created_at!\",\n                       signal_version AS \"signal_version!\",\n                       user_discovery_version AS \"user_discovery_version?\",\n                       user_discovery_excluded AS \"user_discovery_excluded!\",\n                       user_discovery_manual_approved AS \"user_discovery_manual_approved?\",\n                       recovery_is_trusted_friend AS \"recovery_is_trusted_friend!\",\n                       recovery_last_heartbeat AS \"recovery_last_heartbeat?\",\n                       recovery_secret_share AS \"recovery_secret_share?\",\n                       recovery_contacts_secret_share AS \"recovery_contacts_secret_share?\",\n                       recovery_contacts_last_heartbeat AS \"recovery_contacts_last_heartbeat?\",\n                       recovery_contacts_threshold AS \"recovery_contacts_threshold?\",\n                       ask_for_friend_promotions AS \"ask_for_friend_promotions?\",\n                       media_send_counter AS \"media_send_counter!\",\n                       media_received_counter AS \"media_received_counter!\",\n                       widget_sharing_allowed AS \"widget_sharing_allowed!\",\n                       widget_sharing_granted AS \"widget_sharing_granted!\",\n                       twonly_score AS \"twonly_score?\",\n                       joined_at AS \"joined_at?\",\n                       notifications_muted AS \"notifications_muted!\" FROM contacts WHERE\n               accepted = 1 AND blocked = 0 AND account_deleted = 0 AND deleted_by_user = 0\n               AND (\n                   EXISTS (\n                       SELECT 1\n                       FROM valid_key_verifications v\n                       WHERE v.contact_id = contacts.user_id\n                   )\n                   OR EXISTS (\n                       SELECT 1\n                       FROM valid_discovery_verifications r\n                       WHERE r.announced_user_id = contacts.user_id\n                   )\n               )\n            ORDER BY media_send_counter DESC, user_id LIMIT ?\n        ",
   "describe": {
     "columns": [
       {
-        "name": "user_id",
+        "name": "user_id!",
         "ordinal": 0,
         "type_info": "Integer",
         "origin": {
@@ -15,7 +15,7 @@
         }
       },
       {
-        "name": "username",
+        "name": "username!",
         "ordinal": 1,
         "type_info": "Text",
         "origin": {
@@ -26,7 +26,7 @@
         }
       },
       {
-        "name": "display_name",
+        "name": "display_name?",
         "ordinal": 2,
         "type_info": "Text",
         "origin": {
@@ -37,7 +37,7 @@
         }
       },
       {
-        "name": "nick_name",
+        "name": "nick_name?",
         "ordinal": 3,
         "type_info": "Text",
         "origin": {
@@ -48,7 +48,7 @@
         }
       },
       {
-        "name": "avatar_svg_compressed",
+        "name": "avatar_svg_compressed?",
         "ordinal": 4,
         "type_info": "Blob",
         "origin": {
@@ -59,7 +59,7 @@
         }
       },
       {
-        "name": "prefer_photo_avatar",
+        "name": "prefer_photo_avatar?",
         "ordinal": 5,
         "type_info": "Integer",
         "origin": {
@@ -70,7 +70,7 @@
         }
       },
       {
-        "name": "sender_profile_counter",
+        "name": "sender_profile_counter!",
         "ordinal": 6,
         "type_info": "Integer",
         "origin": {
@@ -81,7 +81,7 @@
         }
       },
       {
-        "name": "accepted",
+        "name": "accepted!",
         "ordinal": 7,
         "type_info": "Integer",
         "origin": {
@@ -92,7 +92,7 @@
         }
       },
       {
-        "name": "deleted_by_user",
+        "name": "deleted_by_user!",
         "ordinal": 8,
         "type_info": "Integer",
         "origin": {
@@ -103,7 +103,7 @@
         }
       },
       {
-        "name": "requested",
+        "name": "requested!",
         "ordinal": 9,
         "type_info": "Integer",
         "origin": {
@@ -114,7 +114,7 @@
         }
       },
       {
-        "name": "requested_by_user",
+        "name": "requested_by_user!",
         "ordinal": 10,
         "type_info": "Integer",
         "origin": {
@@ -125,7 +125,7 @@
         }
       },
       {
-        "name": "blocked",
+        "name": "blocked!",
         "ordinal": 11,
         "type_info": "Integer",
         "origin": {
@@ -136,7 +136,7 @@
         }
       },
       {
-        "name": "verified",
+        "name": "verified!",
         "ordinal": 12,
         "type_info": "Integer",
         "origin": {
@@ -147,7 +147,7 @@
         }
       },
       {
-        "name": "account_deleted",
+        "name": "account_deleted!",
         "ordinal": 13,
         "type_info": "Integer",
         "origin": {
@@ -158,7 +158,7 @@
         }
       },
       {
-        "name": "created_at",
+        "name": "created_at!",
         "ordinal": 14,
         "type_info": "Integer",
         "origin": {
@@ -169,7 +169,7 @@
         }
       },
       {
-        "name": "signal_version",
+        "name": "signal_version!",
         "ordinal": 15,
         "type_info": "Text",
         "origin": {
@@ -180,7 +180,7 @@
         }
       },
       {
-        "name": "user_discovery_version",
+        "name": "user_discovery_version?",
         "ordinal": 16,
         "type_info": "Blob",
         "origin": {
@@ -191,7 +191,7 @@
         }
       },
       {
-        "name": "user_discovery_excluded",
+        "name": "user_discovery_excluded!",
         "ordinal": 17,
         "type_info": "Integer",
         "origin": {
@@ -202,7 +202,7 @@
         }
       },
       {
-        "name": "user_discovery_manual_approved",
+        "name": "user_discovery_manual_approved?",
         "ordinal": 18,
         "type_info": "Integer",
         "origin": {
@@ -213,7 +213,7 @@
         }
       },
       {
-        "name": "recovery_is_trusted_friend",
+        "name": "recovery_is_trusted_friend!",
         "ordinal": 19,
         "type_info": "Integer",
         "origin": {
@@ -224,7 +224,7 @@
         }
       },
       {
-        "name": "recovery_last_heartbeat",
+        "name": "recovery_last_heartbeat?",
         "ordinal": 20,
         "type_info": "Integer",
         "origin": {
@@ -235,7 +235,7 @@
         }
       },
       {
-        "name": "recovery_secret_share",
+        "name": "recovery_secret_share?",
         "ordinal": 21,
         "type_info": "Blob",
         "origin": {
@@ -246,7 +246,7 @@
         }
       },
       {
-        "name": "recovery_contacts_secret_share",
+        "name": "recovery_contacts_secret_share?",
         "ordinal": 22,
         "type_info": "Blob",
         "origin": {
@@ -257,7 +257,7 @@
         }
       },
       {
-        "name": "recovery_contacts_last_heartbeat",
+        "name": "recovery_contacts_last_heartbeat?",
         "ordinal": 23,
         "type_info": "Integer",
         "origin": {
@@ -268,7 +268,7 @@
         }
       },
       {
-        "name": "recovery_contacts_threshold",
+        "name": "recovery_contacts_threshold?",
         "ordinal": 24,
         "type_info": "Integer",
         "origin": {
@@ -279,7 +279,7 @@
         }
       },
       {
-        "name": "ask_for_friend_promotions",
+        "name": "ask_for_friend_promotions?",
         "ordinal": 25,
         "type_info": "Integer",
         "origin": {
@@ -290,7 +290,7 @@
         }
       },
       {
-        "name": "media_send_counter",
+        "name": "media_send_counter!",
         "ordinal": 26,
         "type_info": "Integer",
         "origin": {
@@ -301,7 +301,7 @@
         }
       },
       {
-        "name": "media_received_counter",
+        "name": "media_received_counter!",
         "ordinal": 27,
         "type_info": "Integer",
         "origin": {
@@ -312,7 +312,7 @@
         }
       },
       {
-        "name": "widget_sharing_allowed",
+        "name": "widget_sharing_allowed!",
         "ordinal": 28,
         "type_info": "Integer",
         "origin": {
@@ -323,7 +323,7 @@
         }
       },
       {
-        "name": "widget_sharing_granted",
+        "name": "widget_sharing_granted!",
         "ordinal": 29,
         "type_info": "Integer",
         "origin": {
@@ -334,7 +334,7 @@
         }
       },
       {
-        "name": "twonly_score",
+        "name": "twonly_score?",
         "ordinal": 30,
         "type_info": "Integer",
         "origin": {
@@ -345,13 +345,24 @@
         }
       },
       {
-        "name": "joined_at",
+        "name": "joined_at?",
         "ordinal": 31,
         "type_info": "Integer",
         "origin": {
           "Table": {
             "table": "contacts",
             "name": "joined_at"
+          }
+        }
+      },
+      {
+        "name": "notifications_muted!",
+        "ordinal": 32,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "contacts",
+            "name": "notifications_muted"
           }
         }
       }
@@ -391,8 +402,9 @@
       false,
       false,
       true,
-      true
+      true,
+      false
     ]
   },
-  "hash": "bed1371cdf2d1cb4a01d32308edbdd38995604b328dc2bc6dce7a47333ac2839"
+  "hash": "9998545f25f18a4edb3db65753df5561759fad3e1666b3b795f657279c75e615"
 }

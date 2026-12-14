@@ -167,6 +167,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get contextMenuUnpin => 'Lösen';
 
   @override
+  String get contextMenuUnmute => 'Stummschaltung aufheben';
+
+  @override
   String get contextMenuViewAgain => 'Nochmal anschauen';
 
   @override
@@ -831,6 +834,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get contactBlock => 'Blockieren';
+
+  @override
+  String get contactMuteNotifications => 'Stummschalten';
 
   @override
   String get contactTroubleshoot => 'Verbindungsprobleme beheben';
@@ -3611,6 +3617,29 @@ class AppLocalizationsDe extends AppLocalizations {
       'Werde über die erste Story des Tages von Kontakten benachrichtigt, mit denen du in den letzten zwei Wochen geschrieben hast.';
 
   @override
+  String get settingsNotifyEnabled => 'Benachrichtigungen anzeigen';
+
+  @override
+  String get settingsNotifyReactions => 'Benachrichtigungen zu Reaktionen';
+
+  @override
+  String get settingsNotifyReactionsSubtitle =>
+      'Werde benachrichtigt, wenn jemand auf deine Nachrichten oder Stories reagiert.';
+
+  @override
+  String get settingsNotifySounds => 'Töne';
+
+  @override
+  String get settingsNotifySoundsChange => 'Ton und Vibration ändern';
+
+  @override
+  String get settingsNotifySoundsChangeSubtitle =>
+      'Öffnet die Benachrichtigungseinstellungen deines Handys.';
+
+  @override
+  String get settingsNotifyTroubleshooting => 'Fehlerbehebung';
+
+  @override
   String get contactGroupShareStories => 'Stories teilen';
 
   @override
@@ -3967,7 +3996,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsNotificationsSubtitle =>
-      'Story-Hinweise & Benachrichtigungsprobleme';
+      'Reaktionen, Stories, Töne & Probleme';
 
   @override
   String get settingsAppearanceSubtitle => 'Hell/Dunkel, Farben & App-Sprache';

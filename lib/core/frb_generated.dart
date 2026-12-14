@@ -16502,8 +16502,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ChatListContact dco_decode_chat_list_contact(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return ChatListContact(
       hasSvgAvatar: dco_decode_bool(arr[0]),
       groupId: dco_decode_String(arr[1]),
@@ -16514,6 +16514,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       senderProfileCounter: dco_decode_i_64(arr[6]),
       preferPhotoAvatar: dco_decode_opt_box_autoadd_bool(arr[7]),
       accountDeleted: dco_decode_bool(arr[8]),
+      notificationsMuted: dco_decode_bool(arr[9]),
     );
   }
 
@@ -16546,8 +16547,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Contact dco_decode_contact(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 32)
-      throw Exception('unexpected arr length: expect 32 but see ${arr.length}');
+    if (arr.length != 33)
+      throw Exception('unexpected arr length: expect 33 but see ${arr.length}');
     return Contact(
       userId: dco_decode_i_64(arr[0]),
       username: dco_decode_String(arr[1]),
@@ -16583,6 +16584,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       widgetSharingGrantedFlag: dco_decode_i_64(arr[29]),
       twonlyScore: dco_decode_opt_box_autoadd_i_64(arr[30]),
       joinedAtSeconds: dco_decode_opt_box_autoadd_i_64(arr[31]),
+      notificationsMutedFlag: dco_decode_i_64(arr[32]),
     );
   }
 
@@ -16683,8 +16685,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ContactPatch dco_decode_contact_patch(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 31)
-      throw Exception('unexpected arr length: expect 31 but see ${arr.length}');
+    if (arr.length != 32)
+      throw Exception('unexpected arr length: expect 32 but see ${arr.length}');
     return ContactPatch(
       userId: dco_decode_opt_box_autoadd_i_64(arr[0]),
       username: dco_decode_opt_String(arr[1]),
@@ -16725,6 +16727,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       joinedAt: dco_decode_opt_box_autoadd_nullable_int(arr[28]),
       mediaSendCounter: dco_decode_opt_box_autoadd_i_64(arr[29]),
       mediaReceivedCounter: dco_decode_opt_box_autoadd_i_64(arr[30]),
+      notificationsMuted: dco_decode_opt_box_autoadd_bool(arr[31]),
     );
   }
 
@@ -17008,8 +17011,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Group dco_decode_group(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 25)
-      throw Exception('unexpected arr length: expect 25 but see ${arr.length}');
+    if (arr.length != 26)
+      throw Exception('unexpected arr length: expect 26 but see ${arr.length}');
     return Group(
       groupId: dco_decode_String(arr[0]),
       isGroupAdmin: dco_decode_bool(arr[1]),
@@ -17036,6 +17039,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       maxFlameCounter: dco_decode_i_64(arr[22]),
       maxFlameCounterFromSeconds: dco_decode_opt_box_autoadd_i_64(arr[23]),
       lastMessageExchangeSeconds: dco_decode_i_64(arr[24]),
+      notificationsMuted: dco_decode_bool(arr[25]),
     );
   }
 
@@ -17153,8 +17157,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   GroupPatch dco_decode_group_patch(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 25)
-      throw Exception('unexpected arr length: expect 25 but see ${arr.length}');
+    if (arr.length != 26)
+      throw Exception('unexpected arr length: expect 26 but see ${arr.length}');
     return GroupPatch(
       groupId: dco_decode_opt_String(arr[0]),
       isGroupAdmin: dco_decode_opt_box_autoadd_bool(arr[1]),
@@ -17181,6 +17185,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       maxFlameCounter: dco_decode_opt_box_autoadd_i_64(arr[22]),
       maxFlameCounterFrom: dco_decode_opt_box_autoadd_nullable_int(arr[23]),
       lastMessageExchange: dco_decode_opt_box_autoadd_i_64(arr[24]),
+      notificationsMuted: dco_decode_opt_box_autoadd_bool(arr[25]),
     );
   }
 
@@ -18966,8 +18971,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   UserConfig dco_decode_user_config(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 72)
-      throw Exception('unexpected arr length: expect 72 but see ${arr.length}');
+    if (arr.length != 74)
+      throw Exception('unexpected arr length: expect 74 but see ${arr.length}');
     return UserConfig(
       userId: dco_decode_i_64(arr[0]),
       username: dco_decode_String(arr[1]),
@@ -19002,50 +19007,52 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       autoStoreAllSendUnlimitedMediaFiles: dco_decode_bool(arr[30]),
       typingIndicators: dco_decode_bool(arr[31]),
       storyNotifications: dco_decode_bool(arr[32]),
-      alwaysShowStories: dco_decode_bool(arr[33]),
-      showRestoreFlame: dco_decode_bool(arr[34]),
-      streakEmoji: dco_decode_opt_String(arr[35]),
-      animateStreakIcon: dco_decode_bool(arr[36]),
-      myBestFriendGroupId: dco_decode_opt_String(arr[37]),
+      notificationsDisabled: dco_decode_bool(arr[33]),
+      reactionNotificationsDisabled: dco_decode_bool(arr[34]),
+      alwaysShowStories: dco_decode_bool(arr[35]),
+      showRestoreFlame: dco_decode_bool(arr[36]),
+      streakEmoji: dco_decode_opt_String(arr[37]),
+      animateStreakIcon: dco_decode_bool(arr[38]),
+      myBestFriendGroupId: dco_decode_opt_String(arr[39]),
       signalLastSignedPreKeyUpdated: dco_decode_opt_box_autoadd_Chrono_Utc(
-        arr[38],
+        arr[40],
       ),
       signalLastPqcPreKeysUploaded: dco_decode_opt_box_autoadd_Chrono_Utc(
-        arr[39],
+        arr[41],
       ),
-      allowErrorTrackingViaSentry: dco_decode_bool(arr[40]),
-      screenLockEnabled: dco_decode_bool(arr[41]),
-      isCloudBackupEnabled: dco_decode_bool(arr[42]),
-      twonlyScoreVisibility: dco_decode_twonly_score_visibility(arr[43]),
-      isUserDiscoveryEnabled: dco_decode_bool(arr[44]),
-      requiredSendImages: dco_decode_i_64(arr[45]),
-      userDiscoveryThreshold: dco_decode_u_8(arr[46]),
-      userDiscoveryRequiresManualApproval: dco_decode_bool(arr[47]),
-      userDiscoverySharePromotion: dco_decode_bool(arr[48]),
-      userDiscoveryInitializationError: dco_decode_bool(arr[49]),
-      askForFriendPromotions: dco_decode_bool(arr[50]),
-      currentPreKeyIndexStart: dco_decode_i_64(arr[51]),
-      currentSignedPreKeyIndexStart: dco_decode_i_64(arr[52]),
-      lastChangeLogHash: dco_decode_opt_list_prim_u_8_strict(arr[53]),
-      hideChangeLog: dco_decode_bool(arr[54]),
-      lastReleaseNotesVersion: dco_decode_opt_String(arr[55]),
-      hideMemoriesBackupPromo: dco_decode_bool(arr[56]),
-      hideMemoriesBackupReminder: dco_decode_bool(arr[57]),
-      hidePasswordlessRecoveryReminder: dco_decode_bool(arr[58]),
-      hideWidgetShareExplainer: dco_decode_bool(arr[59]),
-      showStoreReviewPrompt: dco_decode_bool(arr[60]),
-      updateFcmToken: dco_decode_bool(arr[61]),
-      canUseLoginTokenForAuth: dco_decode_bool(arr[62]),
-      twonlySafeBackup: dco_decode_opt_box_autoadd_twonly_safe_backup(arr[63]),
-      isBackupEnabled: dco_decode_bool(arr[64]),
+      allowErrorTrackingViaSentry: dco_decode_bool(arr[42]),
+      screenLockEnabled: dco_decode_bool(arr[43]),
+      isCloudBackupEnabled: dco_decode_bool(arr[44]),
+      twonlyScoreVisibility: dco_decode_twonly_score_visibility(arr[45]),
+      isUserDiscoveryEnabled: dco_decode_bool(arr[46]),
+      requiredSendImages: dco_decode_i_64(arr[47]),
+      userDiscoveryThreshold: dco_decode_u_8(arr[48]),
+      userDiscoveryRequiresManualApproval: dco_decode_bool(arr[49]),
+      userDiscoverySharePromotion: dco_decode_bool(arr[50]),
+      userDiscoveryInitializationError: dco_decode_bool(arr[51]),
+      askForFriendPromotions: dco_decode_bool(arr[52]),
+      currentPreKeyIndexStart: dco_decode_i_64(arr[53]),
+      currentSignedPreKeyIndexStart: dco_decode_i_64(arr[54]),
+      lastChangeLogHash: dco_decode_opt_list_prim_u_8_strict(arr[55]),
+      hideChangeLog: dco_decode_bool(arr[56]),
+      lastReleaseNotesVersion: dco_decode_opt_String(arr[57]),
+      hideMemoriesBackupPromo: dco_decode_bool(arr[58]),
+      hideMemoriesBackupReminder: dco_decode_bool(arr[59]),
+      hidePasswordlessRecoveryReminder: dco_decode_bool(arr[60]),
+      hideWidgetShareExplainer: dco_decode_bool(arr[61]),
+      showStoreReviewPrompt: dco_decode_bool(arr[62]),
+      updateFcmToken: dco_decode_bool(arr[63]),
+      canUseLoginTokenForAuth: dco_decode_bool(arr[64]),
+      twonlySafeBackup: dco_decode_opt_box_autoadd_twonly_safe_backup(arr[65]),
+      isBackupEnabled: dco_decode_bool(arr[66]),
       passwordLessRecovery:
-          dco_decode_opt_box_autoadd_passwordless_recovery_config(arr[65]),
-      fcmToken: dco_decode_opt_String(arr[66]),
-      lastFcmWakeupAt: dco_decode_opt_box_autoadd_i_64(arr[67]),
-      lastServerMessageAt: dco_decode_opt_box_autoadd_i_64(arr[68]),
-      currentSetupPage: dco_decode_opt_String(arr[69]),
-      skipSetupPages: dco_decode_bool(arr[70]),
-      hasZoomed: dco_decode_bool(arr[71]),
+          dco_decode_opt_box_autoadd_passwordless_recovery_config(arr[67]),
+      fcmToken: dco_decode_opt_String(arr[68]),
+      lastFcmWakeupAt: dco_decode_opt_box_autoadd_i_64(arr[69]),
+      lastServerMessageAt: dco_decode_opt_box_autoadd_i_64(arr[70]),
+      currentSetupPage: dco_decode_opt_String(arr[71]),
+      skipSetupPages: dco_decode_bool(arr[72]),
+      hasZoomed: dco_decode_bool(arr[73]),
     );
   }
 
@@ -20316,6 +20323,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_senderProfileCounter = sse_decode_i_64(deserializer);
     var var_preferPhotoAvatar = sse_decode_opt_box_autoadd_bool(deserializer);
     var var_accountDeleted = sse_decode_bool(deserializer);
+    var var_notificationsMuted = sse_decode_bool(deserializer);
     return ChatListContact(
       hasSvgAvatar: var_hasSvgAvatar,
       groupId: var_groupId,
@@ -20326,6 +20334,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       senderProfileCounter: var_senderProfileCounter,
       preferPhotoAvatar: var_preferPhotoAvatar,
       accountDeleted: var_accountDeleted,
+      notificationsMuted: var_notificationsMuted,
     );
   }
 
@@ -20406,6 +20415,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_widgetSharingGrantedFlag = sse_decode_i_64(deserializer);
     var var_twonlyScore = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_joinedAtSeconds = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_notificationsMutedFlag = sse_decode_i_64(deserializer);
     return Contact(
       userId: var_userId,
       username: var_username,
@@ -20440,6 +20450,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       widgetSharingGrantedFlag: var_widgetSharingGrantedFlag,
       twonlyScore: var_twonlyScore,
       joinedAtSeconds: var_joinedAtSeconds,
+      notificationsMutedFlag: var_notificationsMutedFlag,
     );
   }
 
@@ -20621,6 +20632,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_mediaReceivedCounter = sse_decode_opt_box_autoadd_i_64(
       deserializer,
     );
+    var var_notificationsMuted = sse_decode_opt_box_autoadd_bool(deserializer);
     return ContactPatch(
       userId: var_userId,
       username: var_username,
@@ -20653,6 +20665,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       joinedAt: var_joinedAt,
       mediaSendCounter: var_mediaSendCounter,
       mediaReceivedCounter: var_mediaReceivedCounter,
+      notificationsMuted: var_notificationsMuted,
     );
   }
 
@@ -21016,6 +21029,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       deserializer,
     );
     var var_lastMessageExchangeSeconds = sse_decode_i_64(deserializer);
+    var var_notificationsMuted = sse_decode_bool(deserializer);
     return Group(
       groupId: var_groupId,
       isGroupAdmin: var_isGroupAdmin,
@@ -21042,6 +21056,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       maxFlameCounter: var_maxFlameCounter,
       maxFlameCounterFromSeconds: var_maxFlameCounterFromSeconds,
       lastMessageExchangeSeconds: var_lastMessageExchangeSeconds,
+      notificationsMuted: var_notificationsMuted,
     );
   }
 
@@ -21250,6 +21265,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       deserializer,
     );
     var var_lastMessageExchange = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_notificationsMuted = sse_decode_opt_box_autoadd_bool(deserializer);
     return GroupPatch(
       groupId: var_groupId,
       isGroupAdmin: var_isGroupAdmin,
@@ -21276,6 +21292,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       maxFlameCounter: var_maxFlameCounter,
       maxFlameCounterFrom: var_maxFlameCounterFrom,
       lastMessageExchange: var_lastMessageExchange,
+      notificationsMuted: var_notificationsMuted,
     );
   }
 
@@ -23830,6 +23847,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_autoStoreAllSendUnlimitedMediaFiles = sse_decode_bool(deserializer);
     var var_typingIndicators = sse_decode_bool(deserializer);
     var var_storyNotifications = sse_decode_bool(deserializer);
+    var var_notificationsDisabled = sse_decode_bool(deserializer);
+    var var_reactionNotificationsDisabled = sse_decode_bool(deserializer);
     var var_alwaysShowStories = sse_decode_bool(deserializer);
     var var_showRestoreFlame = sse_decode_bool(deserializer);
     var var_streakEmoji = sse_decode_opt_String(deserializer);
@@ -23914,6 +23933,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           var_autoStoreAllSendUnlimitedMediaFiles,
       typingIndicators: var_typingIndicators,
       storyNotifications: var_storyNotifications,
+      notificationsDisabled: var_notificationsDisabled,
+      reactionNotificationsDisabled: var_reactionNotificationsDisabled,
       alwaysShowStories: var_alwaysShowStories,
       showRestoreFlame: var_showRestoreFlame,
       streakEmoji: var_streakEmoji,
@@ -25758,6 +25779,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.senderProfileCounter, serializer);
     sse_encode_opt_box_autoadd_bool(self.preferPhotoAvatar, serializer);
     sse_encode_bool(self.accountDeleted, serializer);
+    sse_encode_bool(self.notificationsMuted, serializer);
   }
 
   @protected
@@ -25831,6 +25853,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.widgetSharingGrantedFlag, serializer);
     sse_encode_opt_box_autoadd_i_64(self.twonlyScore, serializer);
     sse_encode_opt_box_autoadd_i_64(self.joinedAtSeconds, serializer);
+    sse_encode_i_64(self.notificationsMutedFlag, serializer);
   }
 
   @protected
@@ -25977,6 +26000,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_nullable_int(self.joinedAt, serializer);
     sse_encode_opt_box_autoadd_i_64(self.mediaSendCounter, serializer);
     sse_encode_opt_box_autoadd_i_64(self.mediaReceivedCounter, serializer);
+    sse_encode_opt_box_autoadd_bool(self.notificationsMuted, serializer);
   }
 
   @protected
@@ -26251,6 +26275,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       serializer,
     );
     sse_encode_i_64(self.lastMessageExchangeSeconds, serializer);
+    sse_encode_bool(self.notificationsMuted, serializer);
   }
 
   @protected
@@ -26394,6 +26419,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       serializer,
     );
     sse_encode_opt_box_autoadd_i_64(self.lastMessageExchange, serializer);
+    sse_encode_opt_box_autoadd_bool(self.notificationsMuted, serializer);
   }
 
   @protected
@@ -28505,6 +28531,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.autoStoreAllSendUnlimitedMediaFiles, serializer);
     sse_encode_bool(self.typingIndicators, serializer);
     sse_encode_bool(self.storyNotifications, serializer);
+    sse_encode_bool(self.notificationsDisabled, serializer);
+    sse_encode_bool(self.reactionNotificationsDisabled, serializer);
     sse_encode_bool(self.alwaysShowStories, serializer);
     sse_encode_bool(self.showRestoreFlame, serializer);
     sse_encode_opt_String(self.streakEmoji, serializer);

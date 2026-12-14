@@ -312,6 +312,16 @@ pub struct UserConfig {
     #[serde(default = "defaults::true_value")]
     #[frb(non_final)]
     pub story_notifications: bool,
+    /// Turns off every notification twonly would raise on this device.
+    /// Messages still arrive; only the alerts are dropped. Named so that the
+    /// derived `Default` keeps notifications on.
+    #[serde(default)]
+    #[frb(non_final)]
+    pub notifications_disabled: bool,
+    /// Turns off alerts for reactions to the user's messages and stories.
+    #[serde(default)]
+    #[frb(non_final)]
+    pub reaction_notifications_disabled: bool,
     /// Keeps a contact's story above the chats after all of it was seen.
     /// Enabled by default.
     #[serde(default = "defaults::true_value")]
@@ -452,6 +462,13 @@ pub struct UserConfig {
 }
 
 impl UserConfig {
+    /// Whether the user wants to be alerted about an outbox event of `kind`.
+    pub(crate) fn allows_notification(&self, kind: &str) -> bool {
+        !self.notifications_disabled
+            && !(self.reaction_notifications_disabled
+                && matches!(kind, "reaction" | "story_reaction"))
+    }
+
     fn normalize(&mut self) {
         if self.subscription_plan.trim().eq_ignore_ascii_case("tester") {
             self.allow_error_tracking_via_sentry = true;

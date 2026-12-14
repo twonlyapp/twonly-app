@@ -31,6 +31,8 @@ UserConfig testUserConfig({
   autoStoreAllSendUnlimitedMediaFiles: false,
   typingIndicators: true,
   storyNotifications: true,
+  notificationsDisabled: false,
+  reactionNotificationsDisabled: false,
   alwaysShowStories: true,
   showRestoreFlame: true,
   animateStreakIcon: true,
