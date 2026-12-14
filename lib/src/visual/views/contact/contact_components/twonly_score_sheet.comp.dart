@@ -113,9 +113,7 @@ class _TwonlyScoreSheetState extends State<_TwonlyScoreSheet> {
                         return _Stat(
                           value: rank == null ? '–' : '#$rank',
                           // A blank label keeps the row's height while loading.
-                          label: rank == null
-                              ? ' '
-                              : lang.twonlyScoreRankLabel,
+                          label: rank == null ? ' ' : lang.twonlyScoreRankLabel,
                         );
                       },
                     ),

@@ -42,6 +42,7 @@ class Routes {
   static const String settingsChatsImportFlames =
       '/settings/chats/import_flames';
   static const String settingsChatsOnVacation = '/settings/chats/on_vacation';
+  static const String settingsChatsStreakIcon = '/settings/chats/streak_icon';
   static const String settingsPrivacy = '/settings/privacy';
   static const String settingsPrivacyBlockUsers =
       '/settings/privacy/block_users';

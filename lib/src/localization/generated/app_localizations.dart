@@ -493,7 +493,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsChats.
   ///
   /// In en, this message translates to:
-  /// **'Chats & camera'**
+  /// **'Chats, flames & camera'**
   String get settingsChats;
 
   /// No description provided for @settingsPreSelectedReactions.
@@ -5511,6 +5511,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Offer restore'**
   String get settingsShowRestoreFlameTitle;
+
+  /// No description provided for @settingsStreakIconTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Streak icon'**
+  String get settingsStreakIconTitle;
+
+  /// No description provided for @settingsAnimateStreakIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Animate streak icon'**
+  String get settingsAnimateStreakIcon;
+
+  /// No description provided for @streakIconExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown next to your streaks. Only you see it. Best friends, milestones and vacations keep their own icons.'**
+  String get streakIconExplanation;
+
+  /// No description provided for @streakIconMoreEmoji.
+  ///
+  /// In en, this message translates to:
+  /// **'More emoji'**
+  String get streakIconMoreEmoji;
+
+  /// No description provided for @streakIconNoAnimation.
+  ///
+  /// In en, this message translates to:
+  /// **'This emoji has no animation.'**
+  String get streakIconNoAnimation;
 
   /// No description provided for @contactGroupsTitle.
   ///

@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart' show listEquals, mapEquals, setEquals;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, listEquals, mapEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
@@ -60,12 +61,26 @@ import 'package:twonly/src/visual/views/chats/media_viewer_components/story_expi
 import 'package:twonly/src/visual/views/chats/stories_map.view.dart';
 import 'package:twonly/src/visual/views/onboarding/setup/components/finish_setup.comp.dart';
 
-class ChatListView extends StatefulWidget {
-  const ChatListView({this.active = true, this.settled = true, super.key});
-  final bool active;
+/// Where the home view's pages are, as far as the chat list cares.
+enum ChatListPresence {
+  /// Another page fills the screen.
+  hidden,
 
-  /// Whether the home view rests on this page rather than sliding to it.
-  final bool settled;
+  /// The pages slide and part of the list shows.
+  sliding,
+
+  /// The home view rests on the list.
+  settled,
+}
+
+class ChatListView extends StatefulWidget {
+  const ChatListView({this.presence, super.key});
+
+  /// Null when the list is always shown. A listenable instead of a field: a
+  /// new widget for every change rebuilt the list, and every row in it, on
+  /// the first frame of each swipe to it and again when it settled.
+  final ValueListenable<ChatListPresence>? presence;
+
   @override
   State<ChatListView> createState() => _ChatListViewState();
 }
@@ -80,6 +95,9 @@ class _ChatListViewState extends State<ChatListView>
   /// While the watches (re)start, results only collect until the main ones
   /// are in, so one rebuild shows them all instead of one rebuild each.
   bool _collecting = false;
+
+  /// Whether a result changed anything while they collected.
+  bool _collectedChange = false;
   Timer? _collectTimeout;
   bool _appVisible = true;
   final _flameRefresh = StreamController<void>.broadcast();
@@ -152,17 +170,22 @@ class _ChatListViewState extends State<ChatListView>
         lifecycle != AppLifecycleState.paused &&
         lifecycle != AppLifecycleState.hidden &&
         lifecycle != AppLifecycleState.detached;
+    widget.presence?.addListener(_syncWatchActivity);
     _syncWatchActivity();
   }
 
   @override
   void didUpdateWidget(ChatListView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active != oldWidget.active ||
-        widget.settled != oldWidget.settled) {
+    if (widget.presence != oldWidget.presence) {
+      oldWidget.presence?.removeListener(_syncWatchActivity);
+      widget.presence?.addListener(_syncWatchActivity);
       _syncWatchActivity();
     }
   }
+
+  ChatListPresence get _presence =>
+      widget.presence?.value ?? ChatListPresence.settled;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -185,13 +208,18 @@ class _ChatListViewState extends State<ChatListView>
   }
 
   void _syncWatchActivity() {
-    if (!widget.active) {
+    final presence = _presence;
+    if (presence == ChatListPresence.hidden && !_loading) {
       _stopWatches();
-    } else if (!_watching && _appVisible && (widget.settled || _loading)) {
+    } else if (!_watching &&
+        _appVisible &&
+        (presence == ChatListPresence.settled || _loading)) {
       // Restarting while the list slides in would rerun every summary query
       // and rebuild the list during the swipe, so the last state stays on
-      // screen until it settles. A list that never loaded starts right away
-      // so it does not slide in empty.
+      // screen until it settles. A list that never loaded starts right away,
+      // even hidden: the home view builds it offscreen shortly after start,
+      // so its rows are ready before the first swipe instead of loading and
+      // building during it. It stops again once loaded, see _initialSnapshot.
       _startWatches();
     }
   }
@@ -219,29 +247,38 @@ class _ChatListViewState extends State<ChatListView>
     if (_initialSnapshots.length != 5) return;
     _finishCollecting();
     final trace = _loadTrace;
-    if (trace == null) return;
-    _loadTrace = null;
-    _loadTimeout?.cancel();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(trace.finish());
-    });
+    if (trace != null) {
+      _loadTrace = null;
+      _loadTimeout?.cancel();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(trace.finish());
+      });
+    }
+    if (_presence == ChatListPresence.hidden) {
+      // Loaded while hidden: the caller still applies its result, the rest
+      // waits until the list is shown.
+      scheduleMicrotask(_syncWatchActivity);
+    }
   }
 
   void _finishCollecting() {
     _collectTimeout?.cancel();
     _collectTimeout = null;
     if (!_collecting) return;
-    if (mounted) {
-      setState(() => _collecting = false);
-    } else {
-      _collecting = false;
-    }
+    _collecting = false;
+    // Coming back to the list restarts every watch. When they bring what is
+    // already shown, nothing rebuilds: a rebuild of every row cost a dropped
+    // frame right after the swipe settled.
+    if (mounted && (_collectedChange || _loading)) setState(() {});
+    _collectedChange = false;
   }
 
-  /// Applies a watch result, rebuilding unless results still collect.
+  /// Applies a watch result that changed something, rebuilding unless
+  /// results still collect.
   void _apply(VoidCallback change) {
     if (_collecting) {
       change();
+      _collectedChange = true;
     } else {
       setState(change);
     }
@@ -290,12 +327,19 @@ class _ChatListViewState extends State<ChatListView>
     _contactsSub = stream.listen((groups) {
       if (!mounted || !_watching) return;
       _initialSnapshot('groups');
+      final notPinned = groups.where((x) => !x.pinned && !x.archived).toList();
+      final pinned = groups.where((x) => x.pinned && !x.archived).toList();
+      final archived = groups.where((x) => x.archived).toList();
+      if (!_loading &&
+          listEquals(notPinned, _groupsNotPinned) &&
+          listEquals(pinned, _groupsPinned) &&
+          listEquals(archived, _groupsArchived)) {
+        return;
+      }
       _apply(() {
-        _groupsNotPinned = groups
-            .where((x) => !x.pinned && !x.archived)
-            .toList();
-        _groupsPinned = groups.where((x) => x.pinned && !x.archived).toList();
-        _groupsArchived = groups.where((x) => x.archived).toList();
+        _groupsNotPinned = notPinned;
+        _groupsPinned = pinned;
+        _groupsArchived = archived;
         _loading = false;
       });
     });
@@ -413,7 +457,9 @@ class _ChatListViewState extends State<ChatListView>
             byGroup.putIfAbsent(message.groupId, () => []).add(message);
           }
           _initialSnapshot('unopened');
-          _apply(() => _unopenedMessagesByGroup = byGroup);
+          final next = _reuseUnchanged(_unopenedMessagesByGroup, byGroup);
+          if (next == null) return;
+          _apply(() => _unopenedMessagesByGroup = next);
         });
     _reactionsSub =
         watchRustDatabase(
@@ -449,11 +495,11 @@ class _ChatListViewState extends State<ChatListView>
         ) {
           if (!mounted || !_watching) return;
           _initialSnapshot('latest');
-          _apply(
-            () => _lastMessageByGroup = {
-              for (final message in messages) message.groupId: message,
-            },
-          );
+          final latest = {
+            for (final message in messages) message.groupId: message,
+          };
+          if (mapEquals(_lastMessageByGroup, latest)) return;
+          _apply(() => _lastMessageByGroup = latest);
         });
     _chatListMediaSub =
         watchRustDatabase(
@@ -469,12 +515,11 @@ class _ChatListViewState extends State<ChatListView>
           (mediaFiles) {
             if (!mounted || !_watching) return;
             _initialSnapshot('media');
-            _apply(
-              () => _chatListMediaById = {
-                for (final mediaFile in mediaFiles)
-                  mediaFile.mediaId: mediaFile,
-              },
-            );
+            final media = {
+              for (final mediaFile in mediaFiles) mediaFile.mediaId: mediaFile,
+            };
+            if (mapEquals(_chatListMediaById, media)) return;
+            _apply(() => _chatListMediaById = media);
           },
         );
     _verificationSub =
@@ -555,7 +600,8 @@ class _ChatListViewState extends State<ChatListView>
           for (final item in items) {
             byGroup.putIfAbsent(item.message.groupId, () => []).add(item);
           }
-          _apply(() => _storiesByGroup = byGroup);
+          final next = _reuseUnchanged(_storiesByGroup, byGroup);
+          if (next != null) _apply(() => _storiesByGroup = next);
           _scheduleReceivedStoryExpiry();
         });
     _alwaysShowStories = userService.currentUser.alwaysShowStories;
@@ -576,7 +622,9 @@ class _ChatListViewState extends State<ChatListView>
           );
         }, _clockRefresh.stream).listen((items) {
           if (!mounted || !_watching) return;
-          _apply(() => _ownStories = items);
+          if (!listEquals(_ownStories, items)) {
+            _apply(() => _ownStories = items);
+          }
           _scheduleOwnStoryExpiry();
         });
   }
@@ -732,6 +780,7 @@ class _ChatListViewState extends State<ChatListView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.presence?.removeListener(_syncWatchActivity);
     _stopWatches();
     unawaited(_flameRefresh.close());
     unawaited(_clockRefresh.close());

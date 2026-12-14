@@ -8,7 +8,7 @@ enum SubscriptionPlan {
   Plus,
 }
 
-enum PremiumFeatures { RestoreFlames, ProApps, OnVacation }
+enum PremiumFeatures { RestoreFlames, ProApps, OnVacation, StreakIcon }
 
 const Map<PremiumFeatures, List<SubscriptionPlan>> planPermissions = {
   PremiumFeatures.RestoreFlames: [
@@ -25,6 +25,13 @@ const Map<PremiumFeatures, List<SubscriptionPlan>> planPermissions = {
   ],
   // Mirrors `vacation_allowed` in Rust, which enforces it.
   PremiumFeatures.OnVacation: [
+    SubscriptionPlan.Family,
+    SubscriptionPlan.Plus,
+    SubscriptionPlan.Tester,
+    SubscriptionPlan.Pro,
+  ],
+  // Only shown on this device, so the app alone enforces it.
+  PremiumFeatures.StreakIcon: [
     SubscriptionPlan.Family,
     SubscriptionPlan.Plus,
     SubscriptionPlan.Tester,

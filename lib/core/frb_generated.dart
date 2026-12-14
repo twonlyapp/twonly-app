@@ -18966,8 +18966,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   UserConfig dco_decode_user_config(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 70)
-      throw Exception('unexpected arr length: expect 70 but see ${arr.length}');
+    if (arr.length != 72)
+      throw Exception('unexpected arr length: expect 72 but see ${arr.length}');
     return UserConfig(
       userId: dco_decode_i_64(arr[0]),
       username: dco_decode_String(arr[1]),
@@ -19004,46 +19004,48 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       storyNotifications: dco_decode_bool(arr[32]),
       alwaysShowStories: dco_decode_bool(arr[33]),
       showRestoreFlame: dco_decode_bool(arr[34]),
-      myBestFriendGroupId: dco_decode_opt_String(arr[35]),
+      streakEmoji: dco_decode_opt_String(arr[35]),
+      animateStreakIcon: dco_decode_bool(arr[36]),
+      myBestFriendGroupId: dco_decode_opt_String(arr[37]),
       signalLastSignedPreKeyUpdated: dco_decode_opt_box_autoadd_Chrono_Utc(
-        arr[36],
+        arr[38],
       ),
       signalLastPqcPreKeysUploaded: dco_decode_opt_box_autoadd_Chrono_Utc(
-        arr[37],
+        arr[39],
       ),
-      allowErrorTrackingViaSentry: dco_decode_bool(arr[38]),
-      screenLockEnabled: dco_decode_bool(arr[39]),
-      isCloudBackupEnabled: dco_decode_bool(arr[40]),
-      twonlyScoreVisibility: dco_decode_twonly_score_visibility(arr[41]),
-      isUserDiscoveryEnabled: dco_decode_bool(arr[42]),
-      requiredSendImages: dco_decode_i_64(arr[43]),
-      userDiscoveryThreshold: dco_decode_u_8(arr[44]),
-      userDiscoveryRequiresManualApproval: dco_decode_bool(arr[45]),
-      userDiscoverySharePromotion: dco_decode_bool(arr[46]),
-      userDiscoveryInitializationError: dco_decode_bool(arr[47]),
-      askForFriendPromotions: dco_decode_bool(arr[48]),
-      currentPreKeyIndexStart: dco_decode_i_64(arr[49]),
-      currentSignedPreKeyIndexStart: dco_decode_i_64(arr[50]),
-      lastChangeLogHash: dco_decode_opt_list_prim_u_8_strict(arr[51]),
-      hideChangeLog: dco_decode_bool(arr[52]),
-      lastReleaseNotesVersion: dco_decode_opt_String(arr[53]),
-      hideMemoriesBackupPromo: dco_decode_bool(arr[54]),
-      hideMemoriesBackupReminder: dco_decode_bool(arr[55]),
-      hidePasswordlessRecoveryReminder: dco_decode_bool(arr[56]),
-      hideWidgetShareExplainer: dco_decode_bool(arr[57]),
-      showStoreReviewPrompt: dco_decode_bool(arr[58]),
-      updateFcmToken: dco_decode_bool(arr[59]),
-      canUseLoginTokenForAuth: dco_decode_bool(arr[60]),
-      twonlySafeBackup: dco_decode_opt_box_autoadd_twonly_safe_backup(arr[61]),
-      isBackupEnabled: dco_decode_bool(arr[62]),
+      allowErrorTrackingViaSentry: dco_decode_bool(arr[40]),
+      screenLockEnabled: dco_decode_bool(arr[41]),
+      isCloudBackupEnabled: dco_decode_bool(arr[42]),
+      twonlyScoreVisibility: dco_decode_twonly_score_visibility(arr[43]),
+      isUserDiscoveryEnabled: dco_decode_bool(arr[44]),
+      requiredSendImages: dco_decode_i_64(arr[45]),
+      userDiscoveryThreshold: dco_decode_u_8(arr[46]),
+      userDiscoveryRequiresManualApproval: dco_decode_bool(arr[47]),
+      userDiscoverySharePromotion: dco_decode_bool(arr[48]),
+      userDiscoveryInitializationError: dco_decode_bool(arr[49]),
+      askForFriendPromotions: dco_decode_bool(arr[50]),
+      currentPreKeyIndexStart: dco_decode_i_64(arr[51]),
+      currentSignedPreKeyIndexStart: dco_decode_i_64(arr[52]),
+      lastChangeLogHash: dco_decode_opt_list_prim_u_8_strict(arr[53]),
+      hideChangeLog: dco_decode_bool(arr[54]),
+      lastReleaseNotesVersion: dco_decode_opt_String(arr[55]),
+      hideMemoriesBackupPromo: dco_decode_bool(arr[56]),
+      hideMemoriesBackupReminder: dco_decode_bool(arr[57]),
+      hidePasswordlessRecoveryReminder: dco_decode_bool(arr[58]),
+      hideWidgetShareExplainer: dco_decode_bool(arr[59]),
+      showStoreReviewPrompt: dco_decode_bool(arr[60]),
+      updateFcmToken: dco_decode_bool(arr[61]),
+      canUseLoginTokenForAuth: dco_decode_bool(arr[62]),
+      twonlySafeBackup: dco_decode_opt_box_autoadd_twonly_safe_backup(arr[63]),
+      isBackupEnabled: dco_decode_bool(arr[64]),
       passwordLessRecovery:
-          dco_decode_opt_box_autoadd_passwordless_recovery_config(arr[63]),
-      fcmToken: dco_decode_opt_String(arr[64]),
-      lastFcmWakeupAt: dco_decode_opt_box_autoadd_i_64(arr[65]),
-      lastServerMessageAt: dco_decode_opt_box_autoadd_i_64(arr[66]),
-      currentSetupPage: dco_decode_opt_String(arr[67]),
-      skipSetupPages: dco_decode_bool(arr[68]),
-      hasZoomed: dco_decode_bool(arr[69]),
+          dco_decode_opt_box_autoadd_passwordless_recovery_config(arr[65]),
+      fcmToken: dco_decode_opt_String(arr[66]),
+      lastFcmWakeupAt: dco_decode_opt_box_autoadd_i_64(arr[67]),
+      lastServerMessageAt: dco_decode_opt_box_autoadd_i_64(arr[68]),
+      currentSetupPage: dco_decode_opt_String(arr[69]),
+      skipSetupPages: dco_decode_bool(arr[70]),
+      hasZoomed: dco_decode_bool(arr[71]),
     );
   }
 
@@ -23830,6 +23832,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_storyNotifications = sse_decode_bool(deserializer);
     var var_alwaysShowStories = sse_decode_bool(deserializer);
     var var_showRestoreFlame = sse_decode_bool(deserializer);
+    var var_streakEmoji = sse_decode_opt_String(deserializer);
+    var var_animateStreakIcon = sse_decode_bool(deserializer);
     var var_myBestFriendGroupId = sse_decode_opt_String(deserializer);
     var var_signalLastSignedPreKeyUpdated =
         sse_decode_opt_box_autoadd_Chrono_Utc(deserializer);
@@ -23912,6 +23916,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       storyNotifications: var_storyNotifications,
       alwaysShowStories: var_alwaysShowStories,
       showRestoreFlame: var_showRestoreFlame,
+      streakEmoji: var_streakEmoji,
+      animateStreakIcon: var_animateStreakIcon,
       myBestFriendGroupId: var_myBestFriendGroupId,
       signalLastSignedPreKeyUpdated: var_signalLastSignedPreKeyUpdated,
       signalLastPqcPreKeysUploaded: var_signalLastPqcPreKeysUploaded,
@@ -28501,6 +28507,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.storyNotifications, serializer);
     sse_encode_bool(self.alwaysShowStories, serializer);
     sse_encode_bool(self.showRestoreFlame, serializer);
+    sse_encode_opt_String(self.streakEmoji, serializer);
+    sse_encode_bool(self.animateStreakIcon, serializer);
     sse_encode_opt_String(self.myBestFriendGroupId, serializer);
     sse_encode_opt_box_autoadd_Chrono_Utc(
       self.signalLastSignedPreKeyUpdated,

@@ -320,6 +320,15 @@ pub struct UserConfig {
     #[serde(default = "defaults::true_value")]
     #[frb(non_final)]
     pub show_restore_flame: bool,
+    /// Emoji shown with every streak counter in place of the default flame.
+    /// `None` shows 🔥. Only this device sees it.
+    #[serde(default)]
+    #[frb(non_final)]
+    pub streak_emoji: Option<String>,
+    /// Plays the streak icons' animations; off shows them still.
+    #[serde(default = "defaults::true_value")]
+    #[frb(non_final)]
+    pub animate_streak_icon: bool,
     /// Unused: the best friend is derived from `total_media_counter` whenever
     /// it is needed (`Group::best_friend_group_id`). Kept so configurations
     /// written by older versions still deserialize.
@@ -654,6 +663,11 @@ mod tests {
         assert_eq!(config.last_server_message_at, None);
 
         assert_eq!(config.last_release_notes_version, None);
+
+        // Streaks keep the animated flame until the user picks otherwise.
+        assert_eq!(config.streak_emoji, None);
+
+        assert!(config.animate_streak_icon);
 
         assert!(serde_json::to_value(&config)
             .unwrap()

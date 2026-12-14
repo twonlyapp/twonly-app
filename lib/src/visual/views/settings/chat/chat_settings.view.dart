@@ -4,6 +4,7 @@ import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/components/flame_counter.comp.dart';
 import 'package:twonly/src/visual/elements/pro_badge.element.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
 
@@ -37,30 +38,6 @@ class ChatSettingsView extends StatelessWidget {
                 title: Text(lang.contactGroupsTitle),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => context.push(Routes.settingsChatsContactGroups),
-              ),
-              ListTile(
-                title: Text(lang.settingsImportFlamesTitle),
-                subtitle: Text(
-                  lang.settingsImportFlamesSubtitle,
-                  style: subtitleStyle,
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push(Routes.settingsChatsImportFlames),
-              ),
-              ListTile(
-                title: Row(
-                  children: [
-                    Flexible(child: Text(lang.settingsOnVacationTitle)),
-                    const SizedBox(width: 8),
-                    const ProBadge(),
-                  ],
-                ),
-                subtitle: Text(
-                  lang.settingsOnVacationSubtitle,
-                  style: subtitleStyle,
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push(Routes.settingsChatsOnVacation),
               ),
               SwitchListTile.adaptive(
                 title: Text(lang.alwaysShowStories),
@@ -101,6 +78,60 @@ class ChatSettingsView extends StatelessWidget {
               ),
               const SettingsDivider(),
               SettingsSectionTitle(lang.settingsChatsSectionFlames),
+              ListTile(
+                title: Row(
+                  children: [
+                    Flexible(child: Text(lang.settingsStreakIconTitle)),
+                    const SizedBox(width: 8),
+                    const ProBadge(),
+                  ],
+                ),
+                trailing: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Still: the picker shows it moving.
+                    SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: StreakIcon(animate: false),
+                    ),
+                    SizedBox(width: 8),
+                    Icon(Icons.chevron_right),
+                  ],
+                ),
+                onTap: () => context.push(Routes.settingsChatsStreakIcon),
+              ),
+              SwitchListTile.adaptive(
+                title: Text(lang.settingsAnimateStreakIcon),
+                value: user.animateStreakIcon,
+                onChanged: (value) => UserService.update(
+                  (user) => user.animateStreakIcon = value,
+                ),
+              ),
+              ListTile(
+                title: Text(lang.settingsImportFlamesTitle),
+                subtitle: Text(
+                  lang.settingsImportFlamesSubtitle,
+                  style: subtitleStyle,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(Routes.settingsChatsImportFlames),
+              ),
+              ListTile(
+                title: Row(
+                  children: [
+                    Flexible(child: Text(lang.settingsOnVacationTitle)),
+                    const SizedBox(width: 8),
+                    const ProBadge(),
+                  ],
+                ),
+                subtitle: Text(
+                  lang.settingsOnVacationSubtitle,
+                  style: subtitleStyle,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(Routes.settingsChatsOnVacation),
+              ),
               SwitchListTile.adaptive(
                 title: Text(lang.settingsShowRestoreFlameTitle),
                 value: user.showRestoreFlame,

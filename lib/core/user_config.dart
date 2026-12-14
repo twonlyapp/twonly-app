@@ -161,6 +161,13 @@ class UserConfig {
   bool alwaysShowStories;
   bool showRestoreFlame;
 
+  /// Emoji shown with every streak counter in place of the default flame.
+  /// `None` shows 🔥. Only this device sees it.
+  String? streakEmoji;
+
+  /// Plays the streak icons' animations; off shows them still.
+  bool animateStreakIcon;
+
   /// Unused: the best friend is derived from `total_media_counter` whenever
   /// it is needed (`Group::best_friend_group_id`). Kept so configurations
   /// written by older versions still deserialize.
@@ -257,6 +264,8 @@ class UserConfig {
     required this.storyNotifications,
     required this.alwaysShowStories,
     required this.showRestoreFlame,
+    this.streakEmoji,
+    required this.animateStreakIcon,
     this.myBestFriendGroupId,
     this.signalLastSignedPreKeyUpdated,
     this.signalLastPqcPreKeysUploaded,
@@ -331,6 +340,8 @@ class UserConfig {
       storyNotifications.hashCode ^
       alwaysShowStories.hashCode ^
       showRestoreFlame.hashCode ^
+      streakEmoji.hashCode ^
+      animateStreakIcon.hashCode ^
       myBestFriendGroupId.hashCode ^
       signalLastSignedPreKeyUpdated.hashCode ^
       signalLastPqcPreKeysUploaded.hashCode ^
@@ -410,6 +421,8 @@ class UserConfig {
           storyNotifications == other.storyNotifications &&
           alwaysShowStories == other.alwaysShowStories &&
           showRestoreFlame == other.showRestoreFlame &&
+          streakEmoji == other.streakEmoji &&
+          animateStreakIcon == other.animateStreakIcon &&
           myBestFriendGroupId == other.myBestFriendGroupId &&
           signalLastSignedPreKeyUpdated ==
               other.signalLastSignedPreKeyUpdated &&

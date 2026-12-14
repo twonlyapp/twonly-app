@@ -209,7 +209,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTitle => 'Settings';
 
   @override
-  String get settingsChats => 'Chats & camera';
+  String get settingsChats => 'Chats, flames & camera';
 
   @override
   String get settingsPreSelectedReactions => 'Quick reactions';
@@ -3268,6 +3268,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsShowRestoreFlameTitle => 'Offer restore';
+
+  @override
+  String get settingsStreakIconTitle => 'Streak icon';
+
+  @override
+  String get settingsAnimateStreakIcon => 'Animate streak icon';
+
+  @override
+  String get streakIconExplanation =>
+      'Shown next to your streaks. Only you see it. Best friends, milestones and vacations keep their own icons.';
+
+  @override
+  String get streakIconMoreEmoji => 'More emoji';
+
+  @override
+  String get streakIconNoAnimation => 'This emoji has no animation.';
 
   @override
   String get contactGroupsTitle => 'Contact Groups';

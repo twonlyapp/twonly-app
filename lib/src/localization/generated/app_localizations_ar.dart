@@ -216,7 +216,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsTitle => 'الإِعْدَادَاتُ';
 
   @override
-  String get settingsChats => 'الدردشات والكاميرا';
+  String get settingsChats => 'الدردشات والشعلات والكاميرا';
 
   @override
   String get settingsPreSelectedReactions => 'التفاعلات السريعة';
@@ -3333,6 +3333,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsShowRestoreFlameTitle => 'عرض الاستعادة';
+
+  @override
+  String get settingsStreakIconTitle => 'رمز السلسلة';
+
+  @override
+  String get settingsAnimateStreakIcon => 'تحريك رمز السلسلة';
+
+  @override
+  String get streakIconExplanation =>
+      'يظهر بجانب سلاسلك. أنت فقط من يراه. يحتفظ أفضل الأصدقاء والإنجازات والإجازات برموزها الخاصة.';
+
+  @override
+  String get streakIconMoreEmoji => 'المزيد من الرموز التعبيرية';
+
+  @override
+  String get streakIconNoAnimation => 'لا توجد حركة لهذا الرمز التعبيري.';
 
   @override
   String get contactGroupsTitle => 'مجموعات جهات الاتصال';

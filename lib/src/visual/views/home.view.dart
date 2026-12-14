@@ -88,7 +88,13 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
 
   /// Reused across rebuilds of this view, which the camera and the bottom
   /// bar trigger too; a new instance would rebuild every chat row with it.
-  ChatListView? _chatListView;
+  /// Tells the chat list where the pages are without rebuilding it.
+  final ValueNotifier<ChatListPresence> _chatListPresence = ValueNotifier(
+    ChatListPresence.hidden,
+  );
+  late final ChatListView _chatListView = ChatListView(
+    presence: _chatListPresence,
+  );
 
   final MainCameraController _mainCameraController = MainCameraController();
   late final PageController _homeViewPageController;
@@ -121,6 +127,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     _offsetRatio = _offsetFromOne.abs();
     _offsetRatioNotifier.value = _offsetRatio;
     _chatsShownNotifier.value = _offsetFromOne.clamp(0.0, 1.0);
+    _chatListPresence.value = _presenceFor(_offsetFromOne);
     _mainCameraController.qrScanningPaused = _offsetRatio != 0;
     _homeViewPageController = PageController(initialPage: initialPage);
 
@@ -440,6 +447,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     _offsetRatioNotifier.dispose();
     _contactsCountSub?.cancel();
     _chatsShownNotifier.dispose();
+    _chatListPresence.dispose();
     _hasContacts.dispose();
     _mainCameraController.pinchZoomActive.removeListener(
       _onCameraPinchChanged,
@@ -644,7 +652,6 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   /// this view during a swipe.
   Object get _layoutState => (
     _activePageIdx,
-    _offsetFromOne > 0,
     _offsetFromOne == 1,
     _offsetRatio == 0,
     _offsetRatio > 0.25,
@@ -657,22 +664,18 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     _offsetRatio = _offsetFromOne.abs();
     _chatsShownNotifier.value = _offsetFromOne.clamp(0.0, 1.0);
     _offsetRatioNotifier.value = _offsetRatio;
+    _chatListPresence.value = _presenceFor(_offsetFromOne);
     _mainCameraController.qrScanningPaused = _offsetRatio != 0;
     _activePageIdx = page.round();
     if (_layoutState != before) setState(() {});
   }
 
-  ChatListView _chatList() {
-    final active = _offsetFromOne > 0;
-    final settled = _offsetFromOne == 1;
-    final current = _chatListView;
-    if (current != null &&
-        current.active == active &&
-        current.settled == settled) {
-      return current;
-    }
-    return _chatListView = ChatListView(active: active, settled: settled);
-  }
+  static ChatListPresence _presenceFor(double offsetFromOne) =>
+      offsetFromOne == 1
+      ? ChatListPresence.settled
+      : offsetFromOne > 0
+      ? ChatListPresence.sliding
+      : ChatListPresence.hidden;
 
   /// The camera keeps out of the space of the bottom bar, as it did before
   /// the bar floated over the pages: its preview, its tap area and its
@@ -693,7 +696,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildBody(BuildContext context, ChatListView chatList) {
+  Widget _buildBody(BuildContext context) {
     return Stack(
       children: <Widget>[
         _cameraLayer(
@@ -735,8 +738,8 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                   delegate: SliverChildListDelegate([
                     // The emoji animations pause while the list slides.
                     TickerMode(
-                      enabled: chatList.settled,
-                      child: chatList,
+                      enabled: _offsetFromOne == 1,
+                      child: _chatListView,
                     ),
                     Container(),
                     const MemoriesView(),
@@ -840,38 +843,41 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final chatList = _chatList();
-    return Scaffold(
-      // The pages run on under the floating bar, so the chats and memories
-      // show through around it. Their scroll views keep their last rows
-      // clear of it through the bottom padding the scaffold adds.
-      extendBody: true,
-      body: Builder(
-        builder: (context) => _buildBody(context, chatList),
-      ),
-      bottomNavigationBar: AnimatedSize(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOut,
-        child: (_activePageIdx != 2 || _isBottomNavVisible)
-            ? ValueListenableBuilder<bool>(
-                valueListenable: _hasContacts,
-                builder: (context, hasContacts, _) => HomeNavigationBar(
-                  pageController: _homeViewPageController,
-                  currentIndex: _activePageIdx,
-                  onSelect: _selectPage,
-                  dragEnabled: !_mainCameraController.pinchZoomActive.value,
-                  trailing: hasContacts
-                      ? HomeBarButton(
-                          icon: FontAwesomeIcons.penToSquare,
-                          label: context.lang.homeNewChat,
-                          primary: true,
-                          onPressed: () =>
-                              context.push(Routes.chatsStartNewChat),
-                        )
-                      : null,
-                ),
-              )
-            : const SizedBox.shrink(),
+    // The frosted navigation bar and QR code button blur the same backdrop:
+    // grouped, the GPU reads it once a frame instead of once per filter.
+    return BackdropGroup(
+      child: Scaffold(
+        // The pages run on under the floating bar, so the chats and memories
+        // show through around it. Their scroll views keep their last rows
+        // clear of it through the bottom padding the scaffold adds.
+        extendBody: true,
+        body: Builder(
+          builder: _buildBody,
+        ),
+        bottomNavigationBar: AnimatedSize(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeInOut,
+          child: (_activePageIdx != 2 || _isBottomNavVisible)
+              ? ValueListenableBuilder<bool>(
+                  valueListenable: _hasContacts,
+                  builder: (context, hasContacts, _) => HomeNavigationBar(
+                    pageController: _homeViewPageController,
+                    currentIndex: _activePageIdx,
+                    onSelect: _selectPage,
+                    dragEnabled: !_mainCameraController.pinchZoomActive.value,
+                    trailing: hasContacts
+                        ? HomeBarButton(
+                            icon: FontAwesomeIcons.penToSquare,
+                            label: context.lang.homeNewChat,
+                            primary: true,
+                            onPressed: () =>
+                                context.push(Routes.chatsStartNewChat),
+                          )
+                        : null,
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
       ),
     );
   }

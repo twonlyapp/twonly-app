@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/key_verifications/table.dart';
@@ -11,6 +12,7 @@ import 'package:twonly/src/utils/database_values.dart';
 
 export 'package:twonly/src/model/story_metadata.dart';
 
+@immutable
 class StoryItem {
   const StoryItem({required this.message, required this.mediaFile});
   final StoredMessage message;
@@ -20,8 +22,19 @@ class StoryItem {
   DateTime get expiresAt => messageStoryDeadline(message);
   bool get seen => message.openedAt != null;
   bool isActiveAt(DateTime now) => expiresAt.isAfter(now);
+
+  // By value, so a watch that brings the same stories again changes nothing.
+  @override
+  bool operator ==(Object other) =>
+      other is StoryItem &&
+      other.message == message &&
+      other.mediaFile == mediaFile;
+
+  @override
+  int get hashCode => Object.hash(message, mediaFile);
 }
 
+@immutable
 class OwnStoryItem {
   const OwnStoryItem({
     required this.mediaFile,
@@ -37,6 +50,24 @@ class OwnStoryItem {
   final List<int>? additionalMessageData;
   DateTime get expiresAt => storyDeadline(postedAt, additionalMessageData);
   bool isActiveAt(DateTime now) => expiresAt.isAfter(now);
+
+  @override
+  bool operator ==(Object other) =>
+      other is OwnStoryItem &&
+      other.mediaFile == mediaFile &&
+      other.postedAt == postedAt &&
+      other.recipientCount == recipientCount &&
+      other.viewerCount == viewerCount &&
+      listEquals(other.additionalMessageData, additionalMessageData);
+
+  @override
+  int get hashCode => Object.hash(
+    mediaFile,
+    postedAt,
+    recipientCount,
+    viewerCount,
+    Object.hashAll(additionalMessageData ?? const []),
+  );
 }
 
 class StoryViewer {

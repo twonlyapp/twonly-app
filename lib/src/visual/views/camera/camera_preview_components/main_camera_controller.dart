@@ -111,7 +111,42 @@ class MainCameraController {
 
   /// Set by the home view while its pages slide, so no frame is decoded for
   /// QR codes during a swipe. Codes are only shown on the settled camera page.
-  bool qrScanningPaused = false;
+  ///
+  /// The image stream stops meanwhile: the plugin copies every analysis frame
+  /// to Dart before the scanner can skip it, which cost the UI isolate
+  /// several messages per camera frame during the swipe to the chats and
+  /// until the camera closed.
+  bool get qrScanningPaused => _qrScanningPaused;
+  bool _qrScanningPaused = false;
+  set qrScanningPaused(bool paused) {
+    if (_qrScanningPaused == paused) return;
+    _qrScanningPaused = paused;
+    final sessionId = _cameraSessionId;
+    unawaited(
+      _runCameraOperation(() async {
+        final controller = cameraController;
+        if (sessionId != _cameraSessionId ||
+            controller == null ||
+            !controller.value.isInitialized ||
+            isVideoRecording ||
+            controller.description.lensDirection == CameraLensDirection.front) {
+          return;
+        }
+        final stream = !_qrScanningPaused;
+        if (controller.value.isStreamingImages == stream) return;
+        try {
+          if (stream) {
+            await controller.startImageStream(_processCameraImage);
+          } else {
+            await controller.stopImageStream();
+          }
+        } on CameraException catch (e) {
+          Log.warn('Could not ${stream ? 'resume' : 'pause'} QR scanning: $e');
+        }
+      }),
+    );
+  }
+
   DateTime? timeSharedLinkWasSetWithQr;
 
   PreviewLink? sharedLinkForPreview;
@@ -326,7 +361,8 @@ class MainCameraController {
           );
         }
 
-        if (controller.description.lensDirection != CameraLensDirection.front) {
+        if (controller.description.lensDirection != CameraLensDirection.front &&
+            !_qrScanningPaused) {
           stage = 'start_image_stream';
           await controller.startImageStream(_processCameraImage);
         }
@@ -428,6 +464,7 @@ class MainCameraController {
         if (sessionId != _cameraSessionId) return;
 
         if (!isVideoRecording &&
+            !_qrScanningPaused &&
             currentController.description.lensDirection !=
                 CameraLensDirection.front) {
           await currentController.startImageStream(_processCameraImage);

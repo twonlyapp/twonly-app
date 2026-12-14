@@ -33,6 +33,7 @@ UserConfig testUserConfig({
   storyNotifications: true,
   alwaysShowStories: true,
   showRestoreFlame: true,
+  animateStreakIcon: true,
   allowErrorTrackingViaSentry: false,
   screenLockEnabled: false,
   isCloudBackupEnabled: false,

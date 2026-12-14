@@ -26,6 +26,7 @@ import 'package:twonly/src/visual/views/settings/chat/chat_settings.view.dart';
 import 'package:twonly/src/visual/views/settings/chat/contact_groups.view.dart';
 import 'package:twonly/src/visual/views/settings/chat/import_flames.view.dart';
 import 'package:twonly/src/visual/views/settings/chat/on_vacation.view.dart';
+import 'package:twonly/src/visual/views/settings/chat/streak_icon.view.dart';
 import 'package:twonly/src/visual/views/settings/data_and_storage.view.dart';
 import 'package:twonly/src/visual/views/settings/data_and_storage/import_from_gallery.view.dart';
 import 'package:twonly/src/visual/views/settings/data_and_storage/manage_storage.view.dart';
@@ -251,6 +252,10 @@ final routerProvider = GoRouter(
             GoRoute(
               path: 'on_vacation',
               builder: (context, state) => const OnVacationView(),
+            ),
+            GoRoute(
+              path: 'streak_icon',
+              builder: (context, state) => const StreakIconView(),
             ),
           ],
         ),

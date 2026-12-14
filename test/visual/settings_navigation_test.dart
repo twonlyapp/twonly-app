@@ -255,26 +255,45 @@ void main() {
     expect(chats, lessThan(camera));
     expect(camera, lessThan(flames));
 
-    final chatEntries = [
-      'Schnellreaktionen',
-      'Kontaktgruppen',
-      'Im Urlaub',
-      'Stories immer anzeigen',
-      'Duplikate als geöffnet markieren',
-    ];
-    for (final (index, entry) in chatEntries.indexed) {
-      expect(top(entry), inExclusiveRange(chats, camera), reason: entry);
-      if (index > 0) {
-        expect(top(entry), greaterThan(top(chatEntries[index - 1])));
+    void expectInOrder(List<String> entries, double from, double to) {
+      for (final (index, entry) in entries.indexed) {
+        expect(top(entry), inExclusiveRange(from, to), reason: entry);
+        if (index > 0) {
+          expect(top(entry), greaterThan(top(entries[index - 1])));
+        }
       }
     }
-    for (final entry in [
-      'Mit geöffneter Kamera starten',
-      'Bildvorschau bei der Auswahl von Empfängern anzeigen',
-    ]) {
-      expect(top(entry), inExclusiveRange(camera, flames), reason: entry);
-    }
-    expect(top('Wiederherstellung anbieten'), greaterThan(flames));
+
+    expectInOrder(
+      [
+        'Schnellreaktionen',
+        'Kontaktgruppen',
+        'Stories immer anzeigen',
+        'Duplikate als geöffnet markieren',
+      ],
+      chats,
+      camera,
+    );
+    expectInOrder(
+      [
+        'Mit geöffneter Kamera starten',
+        'Bildvorschau bei der Auswahl von Empfängern anzeigen',
+      ],
+      camera,
+      flames,
+    );
+    // Everything about flames is in their own section.
+    expectInOrder(
+      [
+        'Streak-Symbol',
+        'Streak-Symbol animieren',
+        'Flammen importieren',
+        'Im Urlaub',
+        'Wiederherstellung anbieten',
+      ],
+      flames,
+      double.infinity,
+    );
 
     // On Vacation is a Pro feature and says so.
     expect(

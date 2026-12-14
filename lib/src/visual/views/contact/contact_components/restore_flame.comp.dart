@@ -13,7 +13,7 @@ import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
-import 'package:twonly/src/visual/components/animate_icon.comp.dart';
+import 'package:twonly/src/visual/components/flame_counter.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 
 class RestoreFlameComp extends StatefulWidget {
@@ -116,22 +116,12 @@ class _RestoreFlameCompState extends State<RestoreFlameComp> {
           context.lang.restoreLostFlames(_group!.maxFlameCounter),
           style: const TextStyle(fontWeight: FontWeight.w500),
         ),
-        trailing: const SizedBox(
-          width: 24,
-          child: EmojiAnimationComp(
-            emoji: '🔥',
-          ),
-        ),
+        trailing: const SizedBox(width: 24, height: 24, child: StreakIcon()),
       );
     }
     return BetterListTile(
       onTap: _restoreFlames,
-      leading: const SizedBox(
-        width: 24,
-        child: EmojiAnimationComp(
-          emoji: '🔥',
-        ),
-      ),
+      leading: const SizedBox(width: 24, height: 24, child: StreakIcon()),
       text: context.lang.restoreLostFlames(_group!.maxFlameCounter),
     );
   }

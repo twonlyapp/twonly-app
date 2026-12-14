@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lottie/lottie.dart' show RenderCache;
 import 'package:twonly/core/bridge/database/messages.dart' as rust_messages;
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
@@ -402,7 +403,13 @@ class _MessageSendStateIconState extends State<MessageSendStateIcon> {
             icons = [
               SizedBox(
                 height: 18,
-                child: EmojiAnimationComp(emoji: widget.lastReaction!.emoji),
+                // Always this small, and it repeats in every chat row that
+                // ends with a reaction: cached frames spare the GPU redrawing
+                // the vector shapes on every frame.
+                child: EmojiAnimationComp(
+                  emoji: widget.lastReaction!.emoji,
+                  renderCache: RenderCache.raster,
+                ),
               ),
             ];
           } else {

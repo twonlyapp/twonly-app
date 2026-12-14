@@ -7,7 +7,6 @@ import 'package:twonly/core/bridge.dart'
 import 'package:twonly/core/bridge/groups.dart' as rust_groups;
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
-import 'package:twonly/src/visual/components/animate_icon.comp.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
@@ -333,7 +332,7 @@ class _ImportFlamesSheetState extends State<_ImportFlamesSheet> {
                   child: SizedBox(
                     width: 28,
                     height: 28,
-                    child: EmojiAnimationComp(emoji: '🔥'),
+                    child: StreakIcon(),
                   ),
                 ),
                 errorText: _showError ? lang.importFlamesInvalid(_max) : null,

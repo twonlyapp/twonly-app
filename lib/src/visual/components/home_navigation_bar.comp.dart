@@ -364,7 +364,9 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
               // indicator keeps its place relative to the entries.
               final scale = segmentWidth / _segmentWidth;
               if (_left != null) _left = _inset + (_left! - _inset) * scale;
-              if (_right != null) _right = _inset + (_right! - _inset) * scale;
+              if (_right != null) {
+                _right = _inset + (_right! - _inset) * scale;
+              }
               _segmentWidth = segmentWidth;
             }
             final bar = Listener(
@@ -576,7 +578,9 @@ class _FrostedBackground extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: BackdropFilter(
+        // Grouped by the home view, see HomeViewState.build: the pill and
+        // the QR code button then blur one shared backdrop.
+        child: BackdropFilter.grouped(
           filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: DecoratedBox(
             decoration: BoxDecoration(

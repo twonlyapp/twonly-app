@@ -21328,6 +21328,8 @@ impl SseDecode for crate::user_config::UserConfig {
         let mut var_storyNotifications = <bool>::sse_decode(deserializer);
         let mut var_alwaysShowStories = <bool>::sse_decode(deserializer);
         let mut var_showRestoreFlame = <bool>::sse_decode(deserializer);
+        let mut var_streakEmoji = <Option<String>>::sse_decode(deserializer);
+        let mut var_animateStreakIcon = <bool>::sse_decode(deserializer);
         let mut var_myBestFriendGroupId = <Option<String>>::sse_decode(deserializer);
         let mut var_signalLastSignedPreKeyUpdated =
             <Option<chrono::DateTime<chrono::Utc>>>::sse_decode(deserializer);
@@ -21405,6 +21407,8 @@ impl SseDecode for crate::user_config::UserConfig {
             story_notifications: var_storyNotifications,
             always_show_stories: var_alwaysShowStories,
             show_restore_flame: var_showRestoreFlame,
+            streak_emoji: var_streakEmoji,
+            animate_streak_icon: var_animateStreakIcon,
             my_best_friend_group_id: var_myBestFriendGroupId,
             signal_last_signed_pre_key_updated: var_signalLastSignedPreKeyUpdated,
             signal_last_pqc_pre_keys_uploaded: var_signalLastPqcPreKeysUploaded,
@@ -25405,6 +25409,8 @@ impl flutter_rust_bridge::IntoDart for crate::user_config::UserConfig {
             self.story_notifications.into_into_dart().into_dart(),
             self.always_show_stories.into_into_dart().into_dart(),
             self.show_restore_flame.into_into_dart().into_dart(),
+            self.streak_emoji.into_into_dart().into_dart(),
+            self.animate_streak_icon.into_into_dart().into_dart(),
             self.my_best_friend_group_id.into_into_dart().into_dart(),
             self.signal_last_signed_pre_key_updated
                 .into_into_dart()
@@ -29524,6 +29530,8 @@ impl SseEncode for crate::user_config::UserConfig {
         <bool>::sse_encode(self.story_notifications, serializer);
         <bool>::sse_encode(self.always_show_stories, serializer);
         <bool>::sse_encode(self.show_restore_flame, serializer);
+        <Option<String>>::sse_encode(self.streak_emoji, serializer);
+        <bool>::sse_encode(self.animate_streak_icon, serializer);
         <Option<String>>::sse_encode(self.my_best_friend_group_id, serializer);
         <Option<chrono::DateTime<chrono::Utc>>>::sse_encode(
             self.signal_last_signed_pre_key_updated,

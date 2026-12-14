@@ -3,6 +3,7 @@
 ## 0.8.5
 
 - New: Chats can be kept without a deletion timer
+- New: Choose your own streak icon
 - Improve: Redesigned bottom navigation bar
 
 ## 0.8.4

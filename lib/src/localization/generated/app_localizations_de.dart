@@ -210,7 +210,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsTitle => 'Einstellungen';
 
   @override
-  String get settingsChats => 'Chats & Kamera';
+  String get settingsChats => 'Chats, Flammen & Kamera';
 
   @override
   String get settingsPreSelectedReactions => 'Schnellreaktionen';
@@ -3296,6 +3296,22 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsShowRestoreFlameTitle => 'Wiederherstellung anbieten';
+
+  @override
+  String get settingsStreakIconTitle => 'Streak-Symbol';
+
+  @override
+  String get settingsAnimateStreakIcon => 'Streak-Symbol animieren';
+
+  @override
+  String get streakIconExplanation =>
+      'Wird neben deinen Streaks angezeigt. Nur du siehst es. Beste Freunde, Meilensteine und Urlaube behalten ihre eigenen Symbole.';
+
+  @override
+  String get streakIconMoreEmoji => 'Weitere Emojis';
+
+  @override
+  String get streakIconNoAnimation => 'Dieses Emoji hat keine Animation.';
 
   @override
   String get contactGroupsTitle => 'Kontaktgruppen';
