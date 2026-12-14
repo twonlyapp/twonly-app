@@ -985,6 +985,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get toggleHqImages => 'HQ-Fotos umschalten';
 
   @override
+  String get toggleDualCamera => 'Dualkamera umschalten';
+
+  @override
+  String get dualCameraFailed =>
+      'Die Dualkamera konnte nicht starten, daher wird eine Kamera verwendet.';
+
+  @override
   String userFoundBody(String username) {
     return 'Möchtest du dich mit $username vernetzen?';
   }

@@ -123,6 +123,10 @@ class MainActivity : FlutterFragmentActivity() {
             flutterEngine.plugins.add(eu.twonly.media.VoiceRecorderChannel())
         }
 
+        if (!flutterEngine.plugins.has(eu.twonly.camera.DualCameraChannel::class.java)) {
+            flutterEngine.plugins.add(eu.twonly.camera.DualCameraChannel())
+        }
+
         if (!flutterEngine.plugins.has(eu.twonly.notifications.PlayServicesChannel::class.java)) {
             flutterEngine.plugins.add(eu.twonly.notifications.PlayServicesChannel())
         }

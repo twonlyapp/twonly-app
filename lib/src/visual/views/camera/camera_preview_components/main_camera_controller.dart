@@ -29,6 +29,7 @@ import 'package:twonly/src/visual/components/verification_failure_dialog.comp.da
 import 'package:twonly/src/visual/components/verification_success_dialog.comp.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_view.dart';
+import 'package:twonly/src/visual/views/camera/camera_preview_components/dual_camera.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/painters/barcode_detector_painter.dart';
 
 // Ordinary photos retain the rear camera's 1080p preview. Selfie previews
@@ -106,6 +107,171 @@ class MainCameraController {
   }
 
   bool isVideoRecording = false;
+
+  /// Whether the user switched the dual camera on. It is for one photo only:
+  /// closing the camera, as the editor and leaving the camera page do, turns
+  /// it off again.
+  bool dualCameraEnabled = false;
+
+  /// Whether this device can run both cameras at once, once known. Without
+  /// it the dual camera shows one camera at a time and takes the two photos
+  /// one after the other.
+  bool liveDualCameraSupported = false;
+
+  /// Whether the dual camera can be offered: the device has a back and a
+  /// front camera.
+  bool get dualCameraAvailable =>
+      AppEnvironment.cameras.any(
+        (camera) => camera.lensDirection == CameraLensDirection.back,
+      ) &&
+      AppEnvironment.cameras.any(
+        (camera) => camera.lensDirection == CameraLensDirection.front,
+      );
+
+  /// Both cameras' previews while the live dual camera runs. The single
+  /// camera's [cameraController] is null meanwhile.
+  DualCameraPreview? dualCameraPreview;
+  bool get isDualCamera => dualCameraPreview != null;
+
+  /// The dual camera's first photo, from the shutter's first press, while
+  /// the other camera is shown for the second press.
+  ScreenshotImageHelper? dualFirstShot;
+
+  /// The camera the first photo was taken with, to return to.
+  int? dualFirstCameraId;
+
+  /// Whether a camera is open, single or dual.
+  bool get hasCamera => cameraController != null || dualCameraPreview != null;
+
+  /// Whether the selfie fills the screen and the back camera is the inset.
+  bool dualFrontIsMain = false;
+
+  /// The inset camera's box, to tell a tap on it.
+  GlobalKey dualInsetKey = GlobalKey();
+
+  /// When a tap on the inset last swapped the cameras. The taps of a double
+  /// tap on the inset swap only once.
+  DateTime? _lastInsetSwap;
+
+  /// Called when the dual camera could not start, or stopped on its own, and
+  /// the single camera took over.
+  void Function()? onDualCameraFailed;
+
+  Future<void> loadDualCameraSupport() async {
+    final supported = await DualCamera.isSupported();
+    if (supported == liveDualCameraSupported) return;
+    liveDualCameraSupported = supported;
+    setState?.call();
+  }
+
+  /// Switches between the dual and the single camera. Ignored while a camera
+  /// is being opened or a video records.
+  Future<void> setDualCameraEnabled(bool enabled) async {
+    if (dualCameraEnabled == enabled || initCameraStarted || isVideoRecording) {
+      return;
+    }
+    dualCameraEnabled = enabled;
+    dualFrontIsMain = false;
+    // The dual camera takes its photos from the preview, without the flash.
+    if (enabled && selectedCameraDetails.isFlashOn) {
+      selectedCameraDetails.isFlashOn = false;
+      await setFlashMode(FlashMode.off);
+    }
+    setState?.call();
+    // One camera at a time needs no other camera setup.
+    if (!liveDualCameraSupported) return;
+    await selectCamera(selectedCameraDetails.cameraId, false);
+  }
+
+  /// The camera facing the other way from the one shown, for the second
+  /// photo of the dual camera taken one camera at a time.
+  int? get otherLensCameraId {
+    final shown = cameraController?.description.lensDirection;
+    if (shown == null) return null;
+    final wanted = shown == CameraLensDirection.front
+        ? CameraLensDirection.back
+        : CameraLensDirection.front;
+    final index = AppEnvironment.cameras.indexWhere(
+      (camera) => camera.lensDirection == wanted,
+    );
+    return index < 0 ? null : index;
+  }
+
+  /// Whether the user may swap or switch the cameras: not between the dual
+  /// camera's two photos, as the second is taken with the other camera.
+  bool get _canSwitchCameras => dualFirstShot == null;
+
+  /// Swaps which camera fills the screen while the dual camera runs.
+  void swapDualCameras() {
+    if (!isDualCamera) return;
+    dualFrontIsMain = !dualFrontIsMain;
+    setState?.call();
+  }
+
+  Future<void> _startDualCamera(int sessionId) async {
+    if (dualCameraPreview != null) return;
+    final controllerToDispose = cameraController;
+    if (controllerToDispose != null) {
+      cameraController = null;
+      setState?.call();
+      await _settlePendingStill();
+      try {
+        if (controllerToDispose.value.isStreamingImages) {
+          await controllerToDispose.stopImageStream();
+        }
+      } catch (e) {
+        Log.warn('Could not stop image stream before the dual camera: $e');
+      } finally {
+        await disposeCameraController(controllerToDispose);
+      }
+      if (sessionId != _cameraSessionId) return;
+    }
+    qrCodePain = null;
+    focusPointOffset = null;
+    Log.breadcrumb('dual_camera_start', category: 'camera.lifecycle');
+    DualCamera.onError = _onDualCameraError;
+    try {
+      final preview = await DualCamera.start();
+      if (sessionId != _cameraSessionId) {
+        await DualCamera.stop();
+        return;
+      }
+      dualCameraPreview = preview;
+      selectedCameraDetails
+        ..isZoomAble = false
+        ..cameraLoaded = true;
+      setState?.call();
+    } catch (error, stackTrace) {
+      // Any failure falls back to the single camera rather than leaving the
+      // camera page empty.
+      Log.warn(
+        'Could not start the dual camera, using one camera',
+        error,
+        stackTrace,
+      );
+      dualCameraEnabled = false;
+      onDualCameraFailed?.call();
+      if (sessionId != _cameraSessionId) return;
+      await _selectCamera(selectedCameraDetails.cameraId, false, sessionId);
+    }
+  }
+
+  Future<void> _stopDualCamera() async {
+    if (dualCameraPreview == null) return;
+    dualCameraPreview = null;
+    setState?.call();
+    // Let the textures leave the widget tree before they are released.
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await DualCamera.stop();
+  }
+
+  void _onDualCameraError(String message) {
+    if (dualCameraPreview == null) return;
+    Log.warn('The dual camera stopped: $message');
+    dualCameraEnabled = false;
+    onDualCameraFailed?.call();
+    unawaited(selectCamera(selectedCameraDetails.cameraId, false));
+  }
 
   /// True while two or more fingers rest on the camera for a pinch zoom. The
   /// home view stops its page swipe for that time, so a pinch never slides
@@ -260,9 +426,17 @@ class MainCameraController {
     scannedUrl = null;
     final cameraControllerTemp = cameraController;
     cameraController = null;
+    final dualCameraWasRunning = dualCameraPreview != null;
+    dualCameraPreview = null;
+    // The dual camera is for one photo, or until the camera page is left.
+    dualCameraEnabled = false;
+    dualFrontIsMain = false;
+    dualFirstShot = null;
+    dualFirstCameraId = null;
     final disposal = _runCameraOperation(() async {
       // Let the preview leave the widget tree before disposing its controller.
       await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (dualCameraWasRunning) await DualCamera.stop();
       if (cameraControllerTemp == null) return;
       await _settlePendingStill();
       try {
@@ -314,6 +488,13 @@ class MainCameraController {
       setState?.call();
       return;
     }
+
+    if (dualCameraEnabled && !isVideoRecording && liveDualCameraSupported) {
+      await _startDualCamera(sessionId);
+      return;
+    }
+    await _stopDualCamera();
+    if (sessionId != _cameraSessionId) return;
 
     var cameraId = sCameraId;
     if (cameraId >= AppEnvironment.cameras.length) {
@@ -591,12 +772,36 @@ class MainCameraController {
   }
 
   Future<void> onDoubleTap() async {
+    if (!_canSwitchCameras) return;
+    if (isDualCamera) {
+      if (!_insetSwappedRecently) swapDualCameras();
+      return;
+    }
     await selectCamera((selectedCameraDetails.cameraId + 1) % 2, false);
+  }
+
+  bool get _insetSwappedRecently {
+    final last = _lastInsetSwap;
+    return last != null &&
+        clock.now().difference(last) < const Duration(milliseconds: 400);
   }
 
   Future<void> onTapDown(TapDownDetails details) async {
     // A finger of a pinch is not a tap to focus.
     if (pinchZoomActive.value) return;
+    if (isDualCamera) {
+      // The dual camera has no tap to focus. A tap on the inset makes it the
+      // large picture.
+      final inset =
+          dualInsetKey.currentContext?.findRenderObject() as RenderBox?;
+      if (inset == null || !inset.hasSize || _insetSwappedRecently) return;
+      final local = inset.globalToLocal(details.globalPosition);
+      if (!(Offset.zero & inset.size).contains(local)) return;
+      _lastInsetSwap = clock.now();
+      swapDualCameras();
+      await HapticFeedback.selectionClick();
+      return;
+    }
     final box =
         cameraPreviewKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null) return;

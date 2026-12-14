@@ -69,6 +69,7 @@ import flutter_sharing_intent
     NativeAudioSessionChannel.register(with: engineBridge.pluginRegistry)
     NativeVoiceRecorderChannel.register(with: engineBridge.pluginRegistry)
     CameraVolumeKeys.register(with: engineBridge.pluginRegistry)
+    NativeDualCamera.register(with: engineBridge.pluginRegistry)
     ScreenProtectionChannel.register(with: engineBridge.pluginRegistry)
     AppRestartChannel.register(with: engineBridge.pluginRegistry)
     AppInfoChannel.register(with: engineBridge.pluginRegistry)

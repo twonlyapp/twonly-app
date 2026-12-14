@@ -1002,6 +1002,14 @@ class AppLocalizationsAr extends AppLocalizations {
       'تَشْغِيلُ الصُّوَرِ عَالِيَةِ الجَوْدَةِ وَإِيقَافُهَا';
 
   @override
+  String get toggleDualCamera =>
+      'تَشْغِيلُ الكَامِيرَا المُزْدَوِجَةِ وَإِيقَافُهَا';
+
+  @override
+  String get dualCameraFailed =>
+      'تعذّر تشغيل الكاميرا المزدوجة، لذا تُستخدم كاميرا واحدة.';
+
+  @override
   String userFoundBody(String username) {
     return 'هَلْ تُرِيدُ الاِتِّصَالَ بِـ$username؟';
   }

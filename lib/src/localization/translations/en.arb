@@ -420,6 +420,8 @@
   "stickerCreating": "Creating sticker…",
   "toggleFlashLight": "Toggle the flash light",
   "toggleHqImages": "Toggle HQ photos",
+  "toggleDualCamera": "Toggle dual camera",
+  "dualCameraFailed": "The dual camera could not start, so one camera is used.",
   "userFoundBody": "Do you want to connect with {username}?",
   "@userFoundBody": {
     "placeholders": {

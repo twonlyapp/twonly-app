@@ -565,7 +565,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           _offsetRatio < 1 &&
           !_mainCameraController.isSharePreviewIsShown &&
           _isViewActive() &&
-          _mainCameraController.cameraController == null &&
+          !_mainCameraController.hasCamera &&
           !_mainCameraController.initCameraStarted) {
         unawaited(
           _mainCameraController.selectCamera(
@@ -626,7 +626,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     }
 
     if (AppState.hasCameraPermissions &&
-        _mainCameraController.cameraController == null &&
+        !_mainCameraController.hasCamera &&
         !_mainCameraController.initCameraStarted &&
         _offsetRatio < 1 &&
         _isViewActive()) {

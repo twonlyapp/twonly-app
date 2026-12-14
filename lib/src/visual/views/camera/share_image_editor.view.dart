@@ -27,6 +27,7 @@ import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/helpers/media_view_sizing.helper.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
+import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/main_camera_controller.dart';
 import 'package:twonly/src/visual/views/camera/share_image_contact_selection.view.dart';
 import 'package:twonly/src/visual/views/camera/share_image_contact_selection_components/story_target_selector.comp.dart';
@@ -61,6 +62,7 @@ class ShareImageEditorView extends StatefulWidget {
     required this.mediaFileService,
     this.screenshotImage,
     this.hqImage,
+    this.dualCameraInset,
     this.previewLink,
     super.key,
     this.sendToGroup,
@@ -74,6 +76,10 @@ class ShareImageEditorView extends StatefulWidget {
   /// replaces [screenshotImage] as soon as it is ready; null when there is
   /// none or it did not match the screenshot.
   final Future<ScreenshotImageHelper?>? hqImage;
+
+  /// The dual camera's second picture, decoded. Placed on the photo as an
+  /// inset the user can move, resize, delete or swap with the photo.
+  final ScreenshotImageHelper? dualCameraInset;
   final Group? sendToGroup;
   final bool sharedFromGallery;
   final MediaFileService mediaFileService;
@@ -149,6 +155,8 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
   bool _creatingSticker = false;
   FilterLocation? _sharedLocation;
   bool _loadingLocation = false;
+
+  bool _dualCameraInsetAdded = false;
 
   /// Completes once the HQ photo replaced the screenshot, or will not.
   Future<void>? _hqImageApplied;
@@ -422,6 +430,7 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
 
       setState(() {
         layerStack.insertBackgroundLayer(currentImage);
+        _addDualCameraInset();
       });
       final hqImage = widget.hqImage;
       if (hqImage != null) _hqImageApplied ??= _applyHqImage(hqImage);
@@ -448,6 +457,31 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
         });
       }
     }
+  }
+
+  /// Adds the dual camera's second picture as an inset. Runs during
+  /// [initState] for a decoded photo, so the layer places itself.
+  void _addDualCameraInset() {
+    final inset = widget.dualCameraInset;
+    if (_dualCameraInsetAdded || inset?.image == null) return;
+    _dualCameraInsetAdded = true;
+    final layer = DualCameraInsetLayerData(
+      key: GlobalKey(),
+      picture: inset!,
+      widthFactor: DualCameraPreviewView.insetWidthFactor,
+    );
+    layer.onTap = () => _swapDualCameraInset(layer);
+    layerStack.add(layer);
+  }
+
+  /// Makes the inset the photo and the photo the inset.
+  void _swapDualCameraInset(DualCameraInsetLayerData inset) {
+    final photo = currentImage.image;
+    if (photo?.image == null || _showsHqImage) return;
+    currentImage.load(inset.picture);
+    mediaWriter.storeAsDraft(inset.picture);
+    inset.picture = photo!;
+    setState(() {});
   }
 
   /// Puts the HQ photo in place of the screenshot. Both show the same

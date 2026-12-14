@@ -30,7 +30,16 @@ class _StickerLayerState extends State<StickerLayer> {
   @override
   void initState() {
     super.initState();
-    if (widget.layerData.offset.dy == 0) {
+    final data = widget.layerData;
+    if (data is DualCameraInsetLayerData && !data.placed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          data.place(MediaQuery.sizeOf(context).width);
+          display = true;
+        });
+      });
+    } else if (widget.layerData.offset.dy == 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         setState(() {
@@ -68,6 +77,10 @@ class _StickerLayerState extends State<StickerLayer> {
               });
             },
             child: GestureDetector(
+              onTap: switch (widget.layerData) {
+                final DualCameraInsetLayerData inset => inset.onTap,
+                _ => null,
+              },
               onScaleStart: (details) {
                 initialSize = widget.layerData.size;
                 initialRotation = widget.layerData.rotation;
@@ -144,6 +157,7 @@ class _StickerImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = layerData;
+    if (data is DualCameraInsetLayerData) return _DualCameraInset(data: data);
     if (data is! StickerLayerData) return const SizedBox.shrink();
     final aspect = data.width / data.height;
     final width = aspect >= 1 ? layerData.size : layerData.size * aspect;
@@ -157,6 +171,33 @@ class _StickerImage extends StatelessWidget {
           data.webp,
           fit: BoxFit.contain,
           gaplessPlayback: true,
+        ),
+      ),
+    );
+  }
+}
+
+class _DualCameraInset extends StatelessWidget {
+  const _DualCameraInset({required this.data});
+
+  final DualCameraInsetLayerData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = data.picture.image;
+    if (image == null) return const SizedBox.shrink();
+    final aspect = image.width / image.height;
+    final width = aspect >= 1 ? data.size : data.size * aspect;
+    final height = aspect >= 1 ? data.size / aspect : data.size;
+    final radius = BorderRadius.circular(data.size * 0.065);
+    return Opacity(
+      opacity: data.opacity,
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: ClipRRect(
+          borderRadius: radius,
+          child: RawImage(image: image, fit: BoxFit.cover),
         ),
       ),
     );

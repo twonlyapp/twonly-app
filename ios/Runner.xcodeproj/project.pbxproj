@@ -38,6 +38,7 @@
 		D3A100092F70000100D1A005 /* NativeLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A1000A2F70000100D1A005 /* NativeLocation.swift */; };
 		D3A1000B2F70000100D1A0FE /* WebxdcHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A1000C2F70000100D1A0FE /* WebxdcHost.swift */; };
 		D3A1000D2F70000100D1A0AD /* NativeAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A1000E2F70000100D1A0AD /* NativeAudio.swift */; };
+		D3A100112F70000100D1A0DC /* NativeDualCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A100122F70000100D1A0DC /* NativeDualCamera.swift */; };
 		D3A1000F2F70000100D1A0AD /* NativeAppControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A100102F70000100D1A0AD /* NativeAppControls.swift */; };
 		F3C66D726A2EB28484DF0B10 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 16FBC6F5B58E1C6646F5D447 /* GoogleService-Info.plist */; };
 /* End PBXBuildFile section */
@@ -146,6 +147,7 @@
 		D3A100082F70000100D1A004 /* NativeGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeGallery.swift; sourceTree = "<group>"; };
 		D3A1000A2F70000100D1A005 /* NativeLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeLocation.swift; sourceTree = "<group>"; };
 		D3A1000C2F70000100D1A0FE /* WebxdcHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebxdcHost.swift; sourceTree = "<group>"; };
+		D3A100122F70000100D1A0DC /* NativeDualCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeDualCamera.swift; sourceTree = "<group>"; };
 		D3A1000E2F70000100D1A0AD /* NativeAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAudio.swift; sourceTree = "<group>"; };
 		D3A100102F70000100D1A0AD /* NativeAppControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAppControls.swift; sourceTree = "<group>"; };
 		DC1EE71614E1B4F84D6FDC2D /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -323,6 +325,7 @@
 				D3A1000A2F70000100D1A005 /* NativeLocation.swift */,
 				D3A1000C2F70000100D1A0FE /* WebxdcHost.swift */,
 				D3A1000E2F70000100D1A0AD /* NativeAudio.swift */,
+				D3A100122F70000100D1A0DC /* NativeDualCamera.swift */,
 				D3A100102F70000100D1A0AD /* NativeAppControls.swift */,
 				D24E27CC2F38ABC10055D9D1 /* RunnerRelease.entitlements */,
 				D25D4D802EFF437F0029F805 /* RunnerDebug.entitlements */,
@@ -786,6 +789,7 @@
 				D3A1000B2F70000100D1A0FE /* WebxdcHost.swift in Sources */,
 				D3A1000D2F70000100D1A0AD /* NativeAudio.swift in Sources */,
 				D3A1000F2F70000100D1A0AD /* NativeAppControls.swift in Sources */,
+				D3A100112F70000100D1A0DC /* NativeDualCamera.swift in Sources */,
 				D4A100022F81000100A10002 /* TwonlyWidgetShared.swift in Sources */,
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,

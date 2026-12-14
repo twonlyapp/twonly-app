@@ -1774,6 +1774,18 @@ abstract class AppLocalizations {
   /// **'Toggle HQ photos'**
   String get toggleHqImages;
 
+  /// No description provided for @toggleDualCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle dual camera'**
+  String get toggleDualCamera;
+
+  /// No description provided for @dualCameraFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The dual camera could not start, so one camera is used.'**
+  String get dualCameraFailed;
+
   /// No description provided for @userFoundBody.
   ///
   /// In en, this message translates to:

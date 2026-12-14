@@ -19,6 +19,7 @@ import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor.view.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/editor_bottom_bar.dart';
+import 'package:twonly/src/visual/views/camera/share_image_editor_components/layers/sticker.layer.dart';
 
 import '../helpers/native_database.dart';
 import '../mocks/user_config.dart';
@@ -379,8 +380,9 @@ void main() {
     WidgetTester tester,
     MediaFileService media,
     ScreenshotImageHelper screenshot,
-    Future<ScreenshotImageHelper?> hqImage,
-  ) async {
+    Future<ScreenshotImageHelper?>? hqImage, {
+    ScreenshotImageHelper? dualCameraInset,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: lightTheme,
@@ -391,6 +393,7 @@ void main() {
           mediaFileService: media,
           screenshotImage: screenshot,
           hqImage: hqImage,
+          dualCameraInset: dualCameraInset,
         ),
       ),
     );
@@ -486,6 +489,58 @@ void main() {
     );
 
     expect(pngWidth(media.originalPath), 18);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpNative(tester, until: () => api.updateFinished.isCompleted);
+  });
+
+  testWidgets('a tap on the dual camera inset swaps it with the photo', (
+    tester,
+  ) async {
+    final media = await imageDraft(tester, 'dual-camera');
+    final photo = await runNative(
+      tester,
+      () => createTestImage(width: 18, height: 32, cache: false),
+    );
+    final selfie = await runNative(
+      tester,
+      () => createTestImage(width: 90, height: 160, cache: false),
+    );
+    await openEditor(
+      tester,
+      media,
+      ScreenshotImageHelper(image: photo),
+      null,
+      dualCameraInset: ScreenshotImageHelper(image: selfie),
+    );
+
+    RawImage inset() => tester.widget<RawImage>(
+      find.descendant(
+        of: find.byType(StickerLayer),
+        matching: find.byType(RawImage),
+      ),
+    );
+    expect(inset().image, same(selfie));
+
+    await tester.tap(find.byType(StickerLayer));
+    await tester.pump(const Duration(milliseconds: 300));
+    await pumpNative(tester);
+
+    expect(inset().image, same(photo));
+    // The draft keeps the photo that is now in the background.
+    await pumpNative(
+      tester,
+      until: () {
+        // Read once: the draft may be rewritten between two reads.
+        if (!media.originalPath.existsSync()) return false;
+        final bytes = media.originalPath.readAsBytesSync();
+        return bytes.length >= 24 &&
+            ByteData.sublistView(bytes, 16, 20).getUint32(0) == 90;
+      },
+    );
+    // The export bakes the inset into the picture.
+    final exported = await export(tester);
+    expect(exported?.image, isNotNull);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await pumpNative(tester, until: () => api.updateFinished.isCompleted);
