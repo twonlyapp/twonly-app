@@ -26,6 +26,17 @@ const SEND_QUALITY_LARGE: f32 = 60.0;
 
 const LARGE_IMAGE_BYTES: usize = 2_000_000;
 
+/// Photos with more pixels than QHD (1440x2560) are scaled down to it before
+/// sending. That is still more than a phone screen shows, while a full camera
+/// photo (an HQ image, or one shared from the gallery) would only fit the
+/// size budget at a quality that visibly blurs it.
+const SEND_MAX_PIXELS: u64 = 1440 * 2560;
+
+/// Longer than this, an image is a long screenshot or a panorama rather than a
+/// photo. Scaling it to the pixel budget would make its text unreadable, so it
+/// keeps its size and only the quality fallback applies.
+const SEND_DOWNSCALE_MAX_ASPECT: f64 = 2.5;
+
 const THUMBNAIL_MIN_EDGE: u32 = 300;
 
 const THUMBNAIL_QUALITY: f32 = 50.0;
@@ -201,10 +212,10 @@ pub(crate) fn decode(path: &Path) -> Result<DynamicImage> {
     }
 }
 
-/// Produces the file that actually gets encrypted and uploaded. Unlike the old
-/// plugin call, this currently keeps the source dimensions. A first pass at
-/// high quality is re-encoded lower only when the result is big enough that the
-/// quality loss is worth the transfer.
+/// Produces the file that actually gets encrypted and uploaded. Photos larger
+/// than [SEND_MAX_PIXELS] are scaled down to it first; everything else keeps
+/// its dimensions. A first pass at high quality is re-encoded lower only when
+/// the result is big enough that the quality loss is worth the transfer.
 pub(crate) fn compress_for_send(source: &Path, destination: &Path) -> Result<()> {
     let total_started = Instant::now();
 
@@ -212,9 +223,19 @@ pub(crate) fn compress_for_send(source: &Path, destination: &Path) -> Result<()>
 
     let decode_started = Instant::now();
 
-    let image = decode(source)?;
+    let mut image = decode(source)?;
 
     let decode_ms = elapsed_ms(decode_started);
+
+    let (source_width, source_height) = (image.width(), image.height());
+
+    let scale_started = Instant::now();
+
+    if let Some((target_width, target_height)) = send_dimensions(source_width, source_height) {
+        image = image.thumbnail_exact(target_width, target_height);
+    }
+
+    let scale_ms = elapsed_ms(scale_started);
 
     let (width, height) = (image.width(), image.height());
 
@@ -253,12 +274,15 @@ pub(crate) fn compress_for_send(source: &Path, destination: &Path) -> Result<()>
 
     tracing::info!(
         source_bytes,
+        source_width,
+        source_height,
         width,
         height,
         high_quality_bytes,
         output_bytes = encoded.len(),
         retried_at_lower_quality = low_quality_encode_ms.is_some(),
         decode_ms,
+        scale_ms,
         high_quality_encode_ms,
         low_quality_encode_ms,
         write_ms,
@@ -268,6 +292,27 @@ pub(crate) fn compress_for_send(source: &Path, destination: &Path) -> Result<()>
     );
 
     Ok(())
+}
+
+/// The size a `width` x `height` image is sent at, or `None` to keep it.
+fn send_dimensions(width: u32, height: u32) -> Option<(u32, u32)> {
+    let pixels = u64::from(width) * u64::from(height);
+
+    let (long, short) = (width.max(height), width.min(height));
+
+    if pixels <= SEND_MAX_PIXELS
+        || short == 0
+        || f64::from(long) / f64::from(short) > SEND_DOWNSCALE_MAX_ASPECT
+    {
+        return None;
+    }
+
+    let scale = (SEND_MAX_PIXELS as f64 / pixels as f64).sqrt();
+
+    Some((
+        ((f64::from(width) * scale).floor() as u32).max(1),
+        ((f64::from(height) * scale).floor() as u32).max(1),
+    ))
 }
 
 /// Memories never use the delivery encoder. Plain 8-bit PNG captures can be
@@ -838,6 +883,30 @@ mod tests {
             std::fs::read(&destination).unwrap(),
             std::fs::read(&source).unwrap()
         );
+    }
+
+    #[test]
+
+    fn large_photos_are_sent_at_qhd_and_everything_else_as_is() {
+        // An HQ camera photo and a 12 MP gallery photo shrink to the budget
+        // and keep their shape.
+        for (source_width, source_height) in [(2268, 4032), (4032, 3024)] {
+            let (width, height) = send_dimensions(source_width, source_height).unwrap();
+
+            let pixels = u64::from(width) * u64::from(height);
+
+            assert!(pixels <= SEND_MAX_PIXELS && pixels * 100 >= SEND_MAX_PIXELS * 99);
+
+            let expected_height =
+                f64::from(width) * f64::from(source_height) / f64::from(source_width);
+
+            assert!((expected_height - f64::from(height)).abs() <= 1.0);
+        }
+
+        // Preview screenshots already fit; long screenshots keep their text.
+        assert_eq!(send_dimensions(1290, 2293), None);
+
+        assert_eq!(send_dimensions(1290, 8000), None);
     }
 
     #[test]

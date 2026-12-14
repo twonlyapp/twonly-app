@@ -60,6 +60,7 @@ class ShareImageEditorView extends StatefulWidget {
     required this.sharedFromGallery,
     required this.mediaFileService,
     this.screenshotImage,
+    this.hqImage,
     this.previewLink,
     super.key,
     this.sendToGroup,
@@ -68,6 +69,11 @@ class ShareImageEditorView extends StatefulWidget {
     this.bottomBarHeight,
   });
   final ScreenshotImageHelper? screenshotImage;
+
+  /// HQ images: the camera's own photo, while it is being prepared. It
+  /// replaces [screenshotImage] as soon as it is ready; null when there is
+  /// none or it did not match the screenshot.
+  final Future<ScreenshotImageHelper?>? hqImage;
   final Group? sendToGroup;
   final bool sharedFromGallery;
   final MediaFileService mediaFileService;
@@ -86,6 +92,15 @@ class ShareImageEditorView extends StatefulWidget {
   @override
   State<ShareImageEditorView> createState() => _ShareImageEditorView();
 }
+
+/// Long edge of an edited picture exported at the HQ photo's resolution. The
+/// export is rendered as one texture, which every supported GPU allows at
+/// this size.
+const double _maxHqExportEdge = 4096;
+
+/// How long sending waits for an HQ photo that is not ready yet, before the
+/// picture goes out with the screenshot.
+const Duration _hqImageWait = Duration(seconds: 2);
 
 class _ShareImageEditorView extends State<ShareImageEditorView> {
   final layerStack = EditorLayerStack();
@@ -134,6 +149,15 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
   bool _creatingSticker = false;
   FilterLocation? _sharedLocation;
   bool _loadingLocation = false;
+
+  /// Completes once the HQ photo replaced the screenshot, or will not.
+  Future<void>? _hqImageApplied;
+  bool _showsHqImage = false;
+  bool _waitingForHqImage = false;
+
+  /// Set once something was exported. A photo arriving after that would
+  /// overwrite the export with the unedited photo, so it is dropped.
+  bool _hqImageClosed = false;
 
   bool get _showWidgetExplainer =>
       _widgetRecipientAvailable &&
@@ -399,6 +423,8 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
       setState(() {
         layerStack.insertBackgroundLayer(currentImage);
       });
+      final hqImage = widget.hqImage;
+      if (hqImage != null) _hqImageApplied ??= _applyHqImage(hqImage);
       await _waitUntilBackgroundIsPainted();
     } on Object catch (error, stackTrace) {
       Log.error(
@@ -422,6 +448,56 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
         });
       }
     }
+  }
+
+  /// Puts the HQ photo in place of the screenshot. Both show the same
+  /// picture at the same aspect ratio, so edits made meanwhile stay where they
+  /// are.
+  Future<void> _applyHqImage(Future<ScreenshotImageHelper?> pending) async {
+    final hq = await pending;
+    final image = hq?.image;
+    if (hq == null || image == null) return;
+    if (!mounted || _hqImageClosed) {
+      image.dispose();
+      return;
+    }
+    currentImage.load(hq);
+    _showsHqImage = true;
+    // A draft is restored after a restart, so it gets the photo as well.
+    mediaWriter.storeAsDraft(hq);
+    setState(() {});
+  }
+
+  /// Gives an HQ photo that is not ready yet a moment, so a quick send does
+  /// not go out with the screenshot. Called before anything is exported.
+  Future<void> _settleHqImage() async {
+    final applying = _hqImageApplied;
+    if (applying != null && !_hqImageClosed) {
+      _waitingForHqImage = true;
+      try {
+        await applying.timeout(_hqImageWait, onTimeout: () {});
+      } finally {
+        _waitingForHqImage = false;
+      }
+    }
+    _hqImageClosed = true;
+  }
+
+  /// With the HQ photo as background, an edited picture is exported at the
+  /// photo's resolution instead of the screen's.
+  double get _exportPixelRatio {
+    final photo = currentImage.image?.image;
+    final canvas = screenshotController.size;
+    if (!_showsHqImage || photo == null || canvas == null || canvas.isEmpty) {
+      return pixelRatio;
+    }
+    final photoRatio = math.max(
+      photo.width / canvas.width,
+      photo.height / canvas.height,
+    );
+    final textureLimit =
+        _maxHqExportEdge / math.max(canvas.width, canvas.height);
+    return math.max(pixelRatio, math.min(photoRatio, textureLimit));
   }
 
   /// Sending is possible once the photo is on screen. The export no longer
@@ -632,8 +708,10 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
     }
   }
 
-  Future<ScreenshotImageHelper?> storeImageAsOriginal() =>
-      mediaWriter.storeImageAsOriginal(pixelRatio);
+  Future<ScreenshotImageHelper?> storeImageAsOriginal() async {
+    await _settleHqImage();
+    return mediaWriter.storeImageAsOriginal(_exportPixelRatio);
+  }
 
   Future<void> _toggleLocation() async {
     if (_loadingLocation) return;
@@ -706,6 +784,10 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
 
   Future<void> pushShareImageView() async {
     if (sendingOrLoadingImage || _loadingLocation || _imageLoadFailed) return;
+    if (_waitingForHqImage) return;
+    // Before the share view covers the editor, which the export captures.
+    await _settleHqImage();
+    if (isDisposed || !mounted) return;
     // Measure the visible filter before the writer hides it for capture.
     final metadata = getAdditionalData();
     final mediaStoreFuture = storeImageAsOriginal();
@@ -739,6 +821,7 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
     setState(() {
       sendingOrLoadingImage = true;
     });
+    await _settleHqImage();
 
     if (!context.mounted) return;
 

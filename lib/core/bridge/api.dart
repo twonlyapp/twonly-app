@@ -6,6 +6,7 @@
 import '../api/server/prekeys.dart';
 import '../frb_generated.dart';
 import '../services/avatars.dart';
+import '../services/camera_still.dart';
 import '../services/media_upload.dart';
 import '../services/stickers.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
@@ -728,6 +729,22 @@ class RustApi {
   /// read.
   static Future<List<String>> photoCaptureDates({required String path}) =>
       RustLib.instance.api.crateBridgeApiRustApiPhotoCaptureDates(path: path);
+
+  /// HQ images: crops and orients the camera's photo at `path` like the
+  /// preview it replaces. `reference` is the preview screenshot scaled down
+  /// to `reference_width` x `reference_height`, as RGBA. `None` when the
+  /// photo does not show what the preview showed.
+  static Future<CameraStill?> prepareCameraStill({
+    required String path,
+    required List<int> reference,
+    required int referenceWidth,
+    required int referenceHeight,
+  }) => RustLib.instance.api.crateBridgeApiRustApiPrepareCameraStill(
+    path: path,
+    reference: reference,
+    referenceWidth: referenceWidth,
+    referenceHeight: referenceHeight,
+  );
 
   /// Transcodes a captured video while the user is still editing it, so the
   /// send itself only has to encrypt and hand over.

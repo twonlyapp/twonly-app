@@ -9,6 +9,8 @@ class CameraTopActions extends StatelessWidget {
     required this.hasAudioPermission,
     required this.onSwitchCamera,
     required this.onToggleFlash,
+    required this.hqImagesOn,
+    required this.onToggleHqImages,
     required this.onRequestMicrophone,
     super.key,
   });
@@ -17,6 +19,11 @@ class CameraTopActions extends StatelessWidget {
   final bool hasAudioPermission;
   final VoidCallback onSwitchCamera;
   final VoidCallback onToggleFlash;
+
+  /// Whether the shutter takes HQ photos: switched on, with a plan that
+  /// includes them.
+  final bool hqImagesOn;
+  final VoidCallback onToggleHqImages;
   final VoidCallback onRequestMicrophone;
 
   @override
@@ -45,6 +52,14 @@ class CameraTopActions extends StatelessWidget {
                     ? context.appColor(AppColor.mediaForeground)
                     : context.appColor(AppColor.mediaForegroundMuted),
                 onPressed: onToggleFlash,
+              ),
+              ActionButton(
+                hqImagesOn ? Icons.hd_rounded : Icons.hd_outlined,
+                tooltipText: context.lang.toggleHqImages,
+                color: hqImagesOn
+                    ? context.appColor(AppColor.mediaForeground)
+                    : context.appColor(AppColor.mediaForegroundMuted),
+                onPressed: onToggleHqImages,
               ),
               if (!hasAudioPermission)
                 ActionButton(

@@ -12,6 +12,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subscriptionAllApps => 'الوُصُولُ إِلَى جَمِيعِ التَّطْبِيقَات';
 
   @override
+  String get subscriptionHqImages =>
+      'صُوَرٌ بِجَوْدَةٍ عَالِيَةٍ مُبَاشَرَةً مِنَ الكَامِيرَا';
+
+  @override
   String get onboardingHeadline => 'شارِك لحظاتك';
 
   @override
@@ -992,6 +996,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get toggleFlashLight => 'تَشْغِيلُ مَصْبَاحِ الوَمْضِ وَإِيقَافُهُ';
+
+  @override
+  String get toggleHqImages =>
+      'تَشْغِيلُ الصُّوَرِ عَالِيَةِ الجَوْدَةِ وَإِيقَافُهَا';
 
   @override
   String userFoundBody(String username) {

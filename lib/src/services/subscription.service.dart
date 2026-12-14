@@ -1,5 +1,7 @@
 // ignore_for_file: constant_identifier_names
 
+import 'package:twonly/core/user_config.dart';
+
 enum SubscriptionPlan {
   Free,
   Tester,
@@ -8,7 +10,13 @@ enum SubscriptionPlan {
   Plus,
 }
 
-enum PremiumFeatures { RestoreFlames, ProApps, OnVacation, StreakIcon }
+enum PremiumFeatures {
+  RestoreFlames,
+  ProApps,
+  OnVacation,
+  StreakIcon,
+  HqImages,
+}
 
 const Map<PremiumFeatures, List<SubscriptionPlan>> planPermissions = {
   PremiumFeatures.RestoreFlames: [
@@ -37,12 +45,29 @@ const Map<PremiumFeatures, List<SubscriptionPlan>> planPermissions = {
     SubscriptionPlan.Tester,
     SubscriptionPlan.Pro,
   ],
+  // The camera's own photo instead of a screenshot of the preview. Taken on
+  // this device, so the app alone enforces it.
+  PremiumFeatures.HqImages: [
+    SubscriptionPlan.Family,
+    SubscriptionPlan.Plus,
+    SubscriptionPlan.Tester,
+    SubscriptionPlan.Pro,
+  ],
 };
 
 bool isUserAllowed(SubscriptionPlan plan, PremiumFeatures feature) {
   final allowedPlans = planPermissions[feature] ?? [];
   return allowedPlans.contains(plan);
 }
+
+/// Whether the shutter takes HQ images for a user on [subscriptionPlan].
+bool hqImagesAllowed(String subscriptionPlan) =>
+    isUserAllowed(planFromString(subscriptionPlan), PremiumFeatures.HqImages);
+
+/// Whether the shutter takes HQ images: the [user] switched them on in the
+/// camera and the plan still includes them.
+bool hqImagesEnabled(UserConfig user) =>
+    user.hqImages && hqImagesAllowed(user.subscriptionPlan);
 
 bool isPayingUser(SubscriptionPlan plan) {
   return plan == SubscriptionPlan.Family ||

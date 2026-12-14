@@ -1,5 +1,6 @@
 {
   "subscriptionAllApps": "Access to all apps",
+  "subscriptionHqImages": "HQ photos straight from the camera",
   "@@locale": "en",
   "onboardingHeadline": "Share moments",
   "onboardingHeadlineHighlight": "privately.",
@@ -418,6 +419,7 @@
   "stickerSelectionHint": "Move or resize the frame around the part you want as a sticker.",
   "stickerCreating": "Creating sticker…",
   "toggleFlashLight": "Toggle the flash light",
+  "toggleHqImages": "Toggle HQ photos",
   "userFoundBody": "Do you want to connect with {username}?",
   "@userFoundBody": {
     "placeholders": {

@@ -28,6 +28,7 @@ UserConfig testUserConfig({
   storeMediaFilesInGallery: true,
   storeLocationInMemories: false,
   locationFilter: false,
+  hqImages: false,
   autoStoreAllSendUnlimitedMediaFiles: false,
   typingIndicators: true,
   storyNotifications: true,

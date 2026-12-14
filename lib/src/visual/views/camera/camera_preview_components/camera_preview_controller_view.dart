@@ -7,10 +7,12 @@ import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
+import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/services/location_metadata.service.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
@@ -20,6 +22,7 @@ import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/helpers/hq_image.helper.dart';
 import 'package:twonly/src/visual/helpers/media_view_sizing.helper.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
@@ -453,13 +456,24 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
 
     if (!mounted) return;
 
-    await mc.cameraController?.pausePreview();
-    if (!mounted) {
-      return;
-    }
+    // HQ images: the camera also takes its own photo, which replaces the
+    // screenshot in the editor once it is ready. Started first, so it shows
+    // the moment of the tap.
+    final still = hqImagesEnabled(userService.currentUser)
+        ? mc.takeStill()
+        : null;
 
-    if (mc.cameraController?.value.flashMode != FlashMode.off) {
-      await mc.setFlashMode(FlashMode.off);
+    if (still == null) {
+      await mc.cameraController?.pausePreview();
+      if (!mounted) {
+        return;
+      }
+      await _turnOffFlash();
+    } else {
+      // Pausing unbinds the preview on Android, which can abort the photo.
+      // The editor covers the preview and closes the camera once the photo
+      // is in. The torch lights the photo, so it stays on until then.
+      unawaited(still.whenComplete(_turnOffFlash));
     }
 
     if (!mounted) {
@@ -467,6 +481,16 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     }
 
     final image = await _captureCameraPicture();
+    if (image == null || !mounted) {
+      // Nothing to compare the photo with, so it is not used.
+      unawaited(
+        still
+            ?.then((file) async {
+              if (file != null) await File(file.path).delete();
+            })
+            .catchError((Object _) {}),
+      );
+    }
     if (!mounted) return;
     if (image == null) {
       // Opening the editor would show and send an empty picture. Give the
@@ -479,13 +503,47 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     // A light tap the moment the picture is in, like a shutter.
     unawaited(HapticFeedback.lightImpact());
 
-    final shouldReturn = await pushMediaEditor(image, null);
+    final shouldReturn = await pushMediaEditor(
+      image,
+      null,
+      hqImage: still == null ? null : prepareHqImage(still, image.image!),
+    );
     if (!mounted || shouldReturn) {
       return;
     }
     setState(() {
       mc.isSharePreviewIsShown = false;
     });
+  }
+
+  /// Switches HQ photos on or off. Without a plan that includes them, the
+  /// tap opens the plans; a plan bought there switches them on.
+  Future<void> _toggleHqImages() async {
+    final wasOn = hqImagesEnabled(userService.currentUser);
+    if (!hqImagesAllowed(userService.currentUser.subscriptionPlan)) {
+      await context.push(Routes.settingsSubscription);
+      if (!mounted ||
+          !hqImagesAllowed(userService.currentUser.subscriptionPlan)) {
+        return;
+      }
+    }
+    await UserService.update((user) => user.hqImages = !wasOn);
+    if (!mounted) return;
+    setState(() {});
+    // CameraX sets the photo size when the camera is created.
+    if (Platform.isAndroid && !mc.isVideoRecording) {
+      await mc.selectCamera(mc.selectedCameraDetails.cameraId, false);
+    }
+  }
+
+  Future<void> _turnOffFlash() async {
+    if (mc.cameraController?.value.flashMode == FlashMode.off) return;
+    try {
+      await mc.setFlashMode(FlashMode.off);
+    } on CameraException catch (error) {
+      // The camera may already be closed, which turns the torch off as well.
+      Log.info('Could not turn off the flash: $error');
+    }
   }
 
   /// The camera picture is a screenshot of the preview. A preview that has
@@ -514,6 +572,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     File? videoFilePath, {
     bool sharedFromGallery = false,
     MediaType? mediaType,
+    Future<ScreenshotImageHelper?>? hqImage,
   }) async {
     final type =
         mediaType ??
@@ -559,6 +618,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
                 opaque: false,
                 pageBuilder: (context, a1, a2) => ShareImageEditorView(
                   screenshotImage: screenshotImage,
+                  hqImage: hqImage,
                   sharedFromGallery: sharedFromGallery,
                   sendToGroup: widget.sendToGroup,
                   mediaFileService: mediaFileService,
@@ -1053,6 +1113,8 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
                         // mc.selectedCameraDetails.isFlashOn
                       });
                     },
+                    hqImagesOn: hqImagesEnabled(userService.currentUser),
+                    onToggleHqImages: _toggleHqImages,
                     onRequestMicrophone: requestMicrophonePermission,
                   ),
                 if (!mc.isSharePreviewIsShown && !widget.hideControllers)

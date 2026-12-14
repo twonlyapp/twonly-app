@@ -385,6 +385,7 @@ class _PlanCardState extends State<PlanCard> {
           context.lang.proFeature3,
           context.lang.proFeature2,
           context.lang.proFeature4,
+          context.lang.subscriptionHqImages,
           context.lang.subscriptionAllApps,
         ];
       case 'Family':
@@ -392,6 +393,7 @@ class _PlanCardState extends State<PlanCard> {
           context.lang.familyFeature3,
           context.lang.familyFeature2,
           context.lang.familyFeature4,
+          context.lang.subscriptionHqImages,
           context.lang.subscriptionAllApps,
         ];
       default:

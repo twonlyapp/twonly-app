@@ -301,6 +301,11 @@ pub struct UserConfig {
     #[serde(default)]
     #[frb(non_final)]
     pub location_filter: bool,
+    /// Takes the camera's own photo in place of a screenshot of the preview.
+    /// Switched on in the camera; used only while the plan includes it.
+    #[serde(default)]
+    #[frb(non_final)]
+    pub hq_images: bool,
     #[serde(default)]
     #[frb(non_final)]
     pub auto_store_all_send_unlimited_media_files: bool,

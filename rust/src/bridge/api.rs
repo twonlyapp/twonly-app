@@ -19,6 +19,7 @@ use flutter_rust_bridge::frb;
 use std::collections::HashMap;
 use std::path::Path;
 
+pub use crate::services::camera_still::CameraStill;
 pub use crate::services::stickers::StickerOutput;
 
 #[frb(ignore)]
@@ -224,6 +225,25 @@ impl RustApi {
         })
         .await
         .map_err(|error| TwonlyError::Generic(format!("png encoding task failed: {error}")))?
+    }
+
+    /// HQ images: crops and orients the camera's photo at `path` like the
+    /// preview it replaces. `reference` is the preview screenshot scaled down
+    /// to `reference_width` x `reference_height`, as RGBA. `None` when the
+    /// photo does not show what the preview showed.
+    pub async fn prepare_camera_still(
+        path: String, reference: Vec<u8>, reference_width: u32, reference_height: u32,
+    ) -> Result<Option<CameraStill>> {
+        crate::database::lifecycle::spawn_blocking(move || {
+            crate::services::camera_still::prepare(
+                Path::new(&path),
+                &reference,
+                reference_width,
+                reference_height,
+            )
+        })
+        .await
+        .map_err(|error| TwonlyError::Generic(format!("camera still task failed: {error}")))?
     }
 
     /// The capture dates in a photo's EXIF data, as EXIF's "YYYY:MM:DD

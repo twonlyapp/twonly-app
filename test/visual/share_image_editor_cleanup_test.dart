@@ -351,4 +351,143 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  /// Width of the PNG the editor wrote, read from its header.
+  int pngWidth(File file) {
+    final bytes = file.readAsBytesSync();
+    return ByteData.sublistView(bytes, 16, 20).getUint32(0);
+  }
+
+  Future<MediaFileService> imageDraft(WidgetTester tester, String id) async {
+    await runNative(
+      tester,
+      () => testDatabase.customStatement(
+        "INSERT INTO media_files(media_id, type, is_draft_media) VALUES ('$id', 'image', 1)",
+      ),
+    );
+    final row = await runNative(
+      tester,
+      () => rust_mediafiles.getMediaFile(
+        id: id,
+        transaction: currentDatabaseSession(),
+      ),
+    );
+    return MediaFileService(row!);
+  }
+
+  Future<void> openEditor(
+    WidgetTester tester,
+    MediaFileService media,
+    ScreenshotImageHelper screenshot,
+    Future<ScreenshotImageHelper?> hqImage,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ShareImageEditorView(
+          sharedFromGallery: false,
+          mediaFileService: media,
+          screenshotImage: screenshot,
+          hqImage: hqImage,
+        ),
+      ),
+    );
+    await pumpNative(
+      tester,
+      until: () =>
+          find.byType(EditorBottomBar).evaluate().isNotEmpty &&
+          !tester
+              .widget<EditorBottomBar>(find.byType(EditorBottomBar))
+              .isSending,
+    );
+  }
+
+  /// Runs the editor's export, pumping frames and native work until it is
+  /// done: the export continues futures started in the test's fake zone.
+  Future<ScreenshotImageHelper?> export(WidgetTester tester) async {
+    final dynamic state = tester.state(find.byType(ShareImageEditorView));
+    ScreenshotImageHelper? exported;
+    var done = false;
+    unawaited(
+      // Exports through the editor's own method on its private state.
+      // ignore: avoid_dynamic_calls
+      (state.storeImageAsOriginal() as Future<ScreenshotImageHelper?>).then((
+        value,
+      ) {
+        exported = value;
+        done = true;
+      }),
+    );
+    await pumpNative(tester, until: () => done);
+    return exported;
+  }
+
+  testWidgets('an HQ photo replaces the screenshot in the draft and export', (
+    tester,
+  ) async {
+    final media = await imageDraft(tester, 'hq-ready');
+    final screenshot = await runNative(
+      tester,
+      () => createTestImage(width: 18, height: 32, cache: false),
+    );
+    final photo = await runNative(
+      tester,
+      () => createTestImage(width: 90, height: 160, cache: false),
+    );
+    final hq = Completer<ScreenshotImageHelper?>();
+    await openEditor(
+      tester,
+      media,
+      ScreenshotImageHelper(image: screenshot),
+      hq.future,
+    );
+
+    hq.complete(ScreenshotImageHelper(image: photo));
+    final exported = await export(tester);
+
+    expect(exported?.image?.width, 90);
+    expect(pngWidth(media.originalPath), 90);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpNative(tester, until: () => api.updateFinished.isCompleted);
+  });
+
+  testWidgets('an HQ photo arriving after an export does not replace it', (
+    tester,
+  ) async {
+    final media = await imageDraft(tester, 'hq-late');
+    final screenshot = await runNative(
+      tester,
+      () => createTestImage(width: 18, height: 32, cache: false),
+    );
+    final photo = await runNative(
+      tester,
+      () => createTestImage(width: 90, height: 160, cache: false),
+    );
+    final hq = Completer<ScreenshotImageHelper?>();
+    await openEditor(
+      tester,
+      media,
+      ScreenshotImageHelper(image: screenshot),
+      hq.future,
+    );
+
+    // The export waits a moment for the photo, then goes out without it.
+    final exported = await export(tester);
+    expect(exported?.image?.width, 18);
+
+    hq.complete(ScreenshotImageHelper(image: photo));
+    await pumpNative(tester);
+    await runNative(
+      tester,
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+
+    expect(pngWidth(media.originalPath), 18);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpNative(tester, until: () => api.updateFinished.isCompleted);
+  });
 }

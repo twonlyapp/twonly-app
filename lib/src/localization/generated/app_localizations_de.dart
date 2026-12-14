@@ -12,6 +12,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get subscriptionAllApps => 'Zugriff auf alle Apps';
 
   @override
+  String get subscriptionHqImages => 'HQ-Fotos direkt von der Kamera';
+
+  @override
   String get onboardingHeadline => 'Momente';
 
   @override
@@ -977,6 +980,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get toggleFlashLight => 'Taschenlampe umschalten';
+
+  @override
+  String get toggleHqImages => 'HQ-Fotos umschalten';
 
   @override
   String userFoundBody(String username) {

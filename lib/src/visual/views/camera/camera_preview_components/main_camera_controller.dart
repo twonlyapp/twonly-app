@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:camera/camera.dart';
+import 'package:camera_android_camerax/camera_android_camerax.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,10 +11,12 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/globals.dart';
+import 'package:twonly/locator.dart';
 import 'package:twonly/src/model/protobuf/client/generated/qr.pb.dart';
 import 'package:twonly/src/services/memories/memory_importer.service.dart';
 import 'package:twonly/src/services/passwordless_recovery.service.dart'
     show PasswordlessRecoveryService;
+import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
@@ -158,6 +161,52 @@ class MainCameraController {
     setState?.call();
   }
 
+  /// The camera's own photo for an HQ image, while it is being taken.
+  /// Disposing the controller would abort it, so closing the camera waits.
+  Future<XFile?>? _pendingStill;
+
+  /// Whether the Android camera was created for full-resolution photos.
+  /// CameraX fixes the photo size when the camera is created, so switching
+  /// HQ images on or off has to create it again.
+  bool _stillsAreHighResolution = false;
+
+  /// Starts taking the camera's own photo, at the full still resolution the
+  /// camera was set up with. Completes with null when the camera cannot take
+  /// one; the caller keeps its preview screenshot then.
+  Future<XFile?> takeStill() {
+    final controller = cameraController;
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        controller.value.isTakingPicture) {
+      return Future.value();
+    }
+    final started = Stopwatch()..start();
+    final still = controller.takePicture().then<XFile?>(
+      (file) {
+        Log.info('Took HQ still in ${started.elapsedMilliseconds} ms');
+        return file;
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        Log.warn('Could not take HQ still', error, stackTrace);
+        return null;
+      },
+    );
+    _pendingStill = still;
+    unawaited(
+      still.whenComplete(() {
+        if (identical(_pendingStill, still)) _pendingStill = null;
+      }),
+    );
+    return still;
+  }
+
+  /// Waits until a photo being taken is in, so the controller can go.
+  Future<void> _settlePendingStill() async {
+    final still = _pendingStill;
+    if (still == null) return;
+    await still.timeout(const Duration(seconds: 3), onTimeout: () => null);
+  }
+
   void onImageSend() {
     scannedUrl = null;
     setState?.call();
@@ -215,6 +264,7 @@ class MainCameraController {
       // Let the preview leave the widget tree before disposing its controller.
       await Future<void>.delayed(const Duration(milliseconds: 100));
       if (cameraControllerTemp == null) return;
+      await _settlePendingStill();
       try {
         if (cameraControllerTemp.value.isStreamingImages) {
           await cameraControllerTemp.stopImageStream();
@@ -296,19 +346,31 @@ class MainCameraController {
         : cameraPreviewResolution(
             AppEnvironment.cameras[cameraId].lensDirection,
           );
+    final highResolutionStills =
+        Platform.isAndroid && hqImagesEnabled(userService.currentUser);
     if (currentController == null ||
         !currentController.value.isInitialized ||
-        currentController.resolutionPreset != resolution) {
+        currentController.resolutionPreset != resolution ||
+        (!isVideoRecording &&
+            highResolutionStills != _stillsAreHighResolution)) {
       final controllerToDispose = cameraController;
       cameraController = null;
       setState?.call();
       if (controllerToDispose != null) {
+        await _settlePendingStill();
         await disposeCameraController(controllerToDispose);
         if (sessionId != _cameraSessionId) return;
       }
 
       final hasMic = await micPermissionFuture;
       if (sessionId != _cameraSessionId) return;
+
+      // The camera has to be set up for full-resolution photos before it
+      // is created. iOS always allows them.
+      if (Platform.isAndroid) {
+        AndroidCameraCameraX.highResolutionStills = highResolutionStills;
+        _stillsAreHighResolution = highResolutionStills;
+      }
 
       var controller = CameraController(
         AppEnvironment.cameras[cameraId],

@@ -1,5 +1,6 @@
 {
   "subscriptionAllApps": "Zugriff auf alle Apps",
+  "subscriptionHqImages": "HQ-Fotos direkt von der Kamera",
   "@@locale": "de",
   "imageLoadFailed": "Dieses Bild konnte nicht geladen werden.",
   "retry": "Erneut versuchen",
@@ -371,6 +372,7 @@
   "stickerSelectionHint": "Verschiebe oder vergrößere den Rahmen um den Bereich, der zum Sticker werden soll.",
   "stickerCreating": "Sticker wird erstellt…",
   "toggleFlashLight": "Taschenlampe umschalten",
+  "toggleHqImages": "HQ-Fotos umschalten",
   "errorInternalError": "Der Server ist derzeit nicht verfügbar. Bitte versuche es später erneut.",
   "errorInvalidInvitationCode": "Der von dir angegebene Einladungscode ist ungültig. Bitte überprüfe den Code und versuche es erneut.",
   "errorUsernameAlreadyTaken": "Der Benutzername ist bereits vergeben.",

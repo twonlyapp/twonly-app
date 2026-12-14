@@ -12,6 +12,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subscriptionAllApps => 'Access to all apps';
 
   @override
+  String get subscriptionHqImages => 'HQ photos straight from the camera';
+
+  @override
   String get onboardingHeadline => 'Share moments';
 
   @override
@@ -971,6 +974,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toggleFlashLight => 'Toggle the flash light';
+
+  @override
+  String get toggleHqImages => 'Toggle HQ photos';
 
   @override
   String userFoundBody(String username) {

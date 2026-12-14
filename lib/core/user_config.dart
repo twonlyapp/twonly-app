@@ -149,6 +149,10 @@ class UserConfig {
   /// Offers a camera filter that shows the current location on a map. The
   /// coordinates leave the device only with media sent with that filter.
   bool locationFilter;
+
+  /// Takes the camera's own photo in place of a screenshot of the preview.
+  /// Switched on in the camera; used only while the plan includes it.
+  bool hqImages;
   bool autoStoreAllSendUnlimitedMediaFiles;
   bool typingIndicators;
 
@@ -267,6 +271,7 @@ class UserConfig {
     required this.storeMediaFilesInGallery,
     required this.storeLocationInMemories,
     required this.locationFilter,
+    required this.hqImages,
     required this.autoStoreAllSendUnlimitedMediaFiles,
     required this.typingIndicators,
     required this.storyNotifications,
@@ -345,6 +350,7 @@ class UserConfig {
       storeMediaFilesInGallery.hashCode ^
       storeLocationInMemories.hashCode ^
       locationFilter.hashCode ^
+      hqImages.hashCode ^
       autoStoreAllSendUnlimitedMediaFiles.hashCode ^
       typingIndicators.hashCode ^
       storyNotifications.hashCode ^
@@ -427,6 +433,7 @@ class UserConfig {
           storeMediaFilesInGallery == other.storeMediaFilesInGallery &&
           storeLocationInMemories == other.storeLocationInMemories &&
           locationFilter == other.locationFilter &&
+          hqImages == other.hqImages &&
           autoStoreAllSendUnlimitedMediaFiles ==
               other.autoStoreAllSendUnlimitedMediaFiles &&
           typingIndicators == other.typingIndicators &&

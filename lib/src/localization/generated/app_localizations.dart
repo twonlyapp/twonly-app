@@ -106,6 +106,12 @@ abstract class AppLocalizations {
   /// **'Access to all apps'**
   String get subscriptionAllApps;
 
+  /// No description provided for @subscriptionHqImages.
+  ///
+  /// In en, this message translates to:
+  /// **'HQ photos straight from the camera'**
+  String get subscriptionHqImages;
+
   /// No description provided for @onboardingHeadline.
   ///
   /// In en, this message translates to:
@@ -1761,6 +1767,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Toggle the flash light'**
   String get toggleFlashLight;
+
+  /// No description provided for @toggleHqImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle HQ photos'**
+  String get toggleHqImages;
 
   /// No description provided for @userFoundBody.
   ///
