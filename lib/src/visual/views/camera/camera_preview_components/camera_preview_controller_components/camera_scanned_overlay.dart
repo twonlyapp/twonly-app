@@ -15,19 +15,16 @@ class CameraScannedOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Lies over the camera's top actions: it takes up room, and with it
+    // their taps, only while there is a scanned URL to show.
+    final url = mainController.scannedUrl;
+    if (url == null || url.isEmpty) return const SizedBox.shrink();
     return Positioned(
       right: 8,
       top: 170,
       child: SizedBox(
-        height: 200,
         width: 150,
-        child: ListView(
-          children: [
-            if (mainController.scannedUrl != null &&
-                mainController.scannedUrl!.isNotEmpty)
-              _buildScannedUrlTile(context, mainController.scannedUrl!),
-          ],
-        ),
+        child: _buildScannedUrlTile(context, url),
       ),
     );
   }
