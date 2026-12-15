@@ -1365,10 +1365,19 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
         );
       },
     );
+    final searchBar = _searching
+        ? ChatSearchBar(
+            key: const ValueKey('search'),
+            groupId: group.groupId,
+            onShowMessage: scrollToMessage,
+            onClose: _closeSearch,
+          )
+        : null;
     if (!showsComposer) {
       return Column(
         children: [
           Expanded(child: messages),
+          ?searchBar,
           if (_receiverDeletedAccount) Text(context.lang.userDeletedAccount),
         ],
       );
@@ -1387,6 +1396,7 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
       body: messages,
       floatingInset: _composerInset,
       onQuoteDismissed: () => setState(() => quotesMessage = null),
+      replacement: searchBar,
     );
   }
 
@@ -1439,35 +1449,16 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
               left: 0,
               right: 0,
               // Contacts update through the message data, mute included.
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                child: _searching
-                    ? ChatSearchBar(
-                        key: const ValueKey('search'),
-                        groupId: group.groupId,
-                        onShowMessage: scrollToMessage,
-                        onClose: _closeSearch,
-                      )
-                    : ValueListenableBuilder<int>(
-                        key: const ValueKey('header'),
-                        valueListenable: _messageDataVersion,
-                        builder: (context, _, _) => _buildHeader(group),
-                      ),
+              child: ValueListenableBuilder<int>(
+                valueListenable: _messageDataVersion,
+                builder: (context, _, _) => _buildHeader(group),
               ),
             ),
-            // Above the header, which it moves into. Gives way to the search
-            // field, which takes the header's place.
+            // Above the header, which it moves into.
             Positioned.fill(
-              child: IgnorePointer(
-                ignoring: _searching,
-                child: AnimatedOpacity(
-                  opacity: _searching ? 0 : 1,
-                  duration: const Duration(milliseconds: 220),
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: _messageDataVersion,
-                    builder: (context, _, _) => _buildIdentity(group),
-                  ),
-                ),
+              child: ValueListenableBuilder<int>(
+                valueListenable: _messageDataVersion,
+                builder: (context, _, _) => _buildIdentity(group),
               ),
             ),
           ],

@@ -3,6 +3,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/glass_circle.comp.dart';
+import 'package:twonly/src/visual/components/height_reporter.comp.dart';
 import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart'
     show FrostedBackground, selectedIconColor;
 import 'package:twonly/src/visual/components/mention_decoration.dart';
@@ -21,6 +22,7 @@ class MediaViewerMessageInput extends StatelessWidget {
     required this.onSendPressed,
     this.group,
     this.focusNode,
+    this.onHeight,
     super.key,
   });
 
@@ -31,6 +33,22 @@ class MediaViewerMessageInput extends StatelessWidget {
   final Group? group;
   final FocusNode? focusNode;
 
+  /// Told the input's height whenever it changes, for example when the text
+  /// runs onto another line, so what sits above it can follow.
+  final ValueChanged<double>? onHeight;
+
+  /// How far above the bottom of the viewer the input sits: on top of the
+  /// keyboard while it is open, else at the bottom.
+  static double bottomOffsetOf(
+    BuildContext context,
+    double safeAreaBottomPadding,
+  ) {
+    final keyboardBottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    return keyboardBottomInset > safeAreaBottomPadding
+        ? keyboardBottomInset - safeAreaBottomPadding
+        : 0.0;
+  }
+
   // The same measures as the chat composer, so the two look alike.
   static const _controlSize = 44.0;
   static const _lineHeight = 24.0;
@@ -38,40 +56,42 @@ class MediaViewerMessageInput extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final keyboardBottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    final bottomOffset = keyboardBottomInset > safeAreaBottomPadding
-        ? keyboardBottomInset - safeAreaBottomPadding
-        : 0.0;
-
     return Positioned(
-      bottom: bottomOffset,
+      bottom: bottomOffsetOf(context, safeAreaBottomPadding),
       left: 0,
       right: 0,
-      // One shared backdrop for the pill and the button, as in the composer.
-      child: BackdropGroup(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (group != null &&
-                  focusNode != null &&
-                  controller is MentionEditingController)
-                MentionSuggestions(
-                  group: group!,
-                  controller: controller as MentionEditingController,
-                  focusNode: focusNode!,
-                ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(child: _buildInputPill(context)),
-                  const SizedBox(width: 8),
-                  _buildSendButton(context),
-                ],
+      child: HeightReporter(
+        onHeight: (height) => onHeight?.call(height),
+        child: _buildContent(context),
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
+    // One shared backdrop for the pill and the button, as in the composer.
+    return BackdropGroup(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (group != null &&
+                focusNode != null &&
+                controller is MentionEditingController)
+              MentionSuggestions(
+                group: group!,
+                controller: controller as MentionEditingController,
+                focusNode: focusNode!,
               ),
-            ],
-          ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(child: _buildInputPill(context)),
+                const SizedBox(width: 8),
+                _buildSendButton(context),
+              ],
+            ),
+          ],
         ),
       ),
     );

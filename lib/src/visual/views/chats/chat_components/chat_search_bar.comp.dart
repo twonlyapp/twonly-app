@@ -7,15 +7,16 @@ import 'package:twonly/core/bridge/database/messages.dart' as rust_messages;
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
-import 'package:twonly/src/visual/components/floating_header.comp.dart';
+import 'package:twonly/src/visual/components/glass_circle.comp.dart';
 import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart'
     show FrostedBackground;
 import 'package:twonly/src/visual/components/spring_press.comp.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 
-/// Takes the chat header's place while searching the chat: a close button
-/// and a glass field with the number of matches and arrows to step through
-/// them. Each match it lands on is handed to [onShowMessage] to scroll to.
+/// Takes the composer's place at the bottom of the chat while searching it,
+/// within reach of the thumb: a close button and a glass field with the
+/// number of matches and arrows to step through them. Each match it lands on
+/// is handed to [onShowMessage] to scroll to.
 class ChatSearchBar extends StatefulWidget {
   const ChatSearchBar({
     required this.groupId,
@@ -34,9 +35,12 @@ class ChatSearchBar extends StatefulWidget {
 
 class _ChatSearchBarState extends State<ChatSearchBar> {
   static const _debounce = Duration(milliseconds: 300);
-  static const double _controlSize = FloatingHeader.controlSize;
+
+  /// The composer's height, so swapping the two does not make the row jump.
+  static const double _controlSize = 44;
 
   final TextEditingController _controller = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
   Timer? _pending;
 
   /// Counts the searches started, so an answer that arrives after a newer
@@ -53,8 +57,20 @@ class _ChatSearchBarState extends State<ChatSearchBar> {
   String? _searchedFor;
 
   @override
+  void initState() {
+    super.initState();
+    // Not autofocus: the search opens from the header menu, and once that
+    // closes the chat would hand focus back to the message input's last
+    // focus, which autofocus does not override.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
+  }
+
+  @override
   void dispose() {
     _pending?.cancel();
+    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -109,21 +125,32 @@ class _ChatSearchBarState extends State<ChatSearchBar> {
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
-    return FloatingHeader(
-      child: Row(
-        children: [
-          GlassIconButton(
-            tooltip: lang.chatSearchClose,
-            onTap: widget.onClose,
-            icon: FaIcon(
-              FontAwesomeIcons.xmark,
-              size: 18,
-              color: context.color.onSurface,
+    // The composer's padding, so the field sits where the input pill was.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
+      child: BackdropGroup(
+        child: Row(
+          children: [
+            Semantics(
+              button: true,
+              label: lang.chatSearchClose,
+              child: GestureDetector(
+                onTap: widget.onClose,
+                child: GlassPress(
+                  child: GlassCircle(
+                    icon: FaIcon(
+                      FontAwesomeIcons.xmark,
+                      size: 18,
+                      color: context.color.onSurface,
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: FloatingHeader.gap),
-          Expanded(child: _buildField(context)),
-        ],
+            const SizedBox(width: 8),
+            Expanded(child: _buildField(context)),
+          ],
+        ),
       ),
     );
   }
@@ -153,7 +180,7 @@ class _ChatSearchBarState extends State<ChatSearchBar> {
                 Expanded(
                   child: TextField(
                     controller: _controller,
-                    autofocus: true,
+                    focusNode: _focusNode,
                     textInputAction: TextInputAction.search,
                     cursorColor: colors.onSurface,
                     onChanged: _onChanged,

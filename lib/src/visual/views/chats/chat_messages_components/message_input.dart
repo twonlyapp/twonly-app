@@ -4,8 +4,6 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -29,6 +27,7 @@ import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/emoji_picker/emoji_picker.dart';
 import 'package:twonly/src/visual/components/glass_circle.comp.dart';
+import 'package:twonly/src/visual/components/height_reporter.comp.dart';
 import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart'
     show FrostedBackground, selectedIconColor;
 import 'package:twonly/src/visual/components/mention_decoration.dart';
@@ -67,6 +66,7 @@ class MessageInput extends StatefulWidget {
     required this.body,
     required this.floatingInset,
     required this.onQuoteDismissed,
+    this.replacement,
     super.key,
   });
 
@@ -92,6 +92,10 @@ class MessageInput extends StatefulWidget {
   /// Drops [quotesMessage], from the close button on its preview in the
   /// input field.
   final VoidCallback onQuoteDismissed;
+
+  /// Shown in the composer's place while set, for example the chat search.
+  /// The composer keeps its draft and comes back once this is null again.
+  final Widget? replacement;
 
   @override
   State<MessageInput> createState() => _MessageInputState();
@@ -1282,7 +1286,7 @@ class _MessageInputState extends State<MessageInput>
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: _HeightReporter(
+                child: HeightReporter(
                   onHeight: _reportFloatingHeight,
                   // One shared backdrop for every frosted control, as in the
                   // menu bar.
@@ -1307,33 +1311,41 @@ class _MessageInputState extends State<MessageInput>
       // open; the composer keeps clear of it here. With a panel open, or the
       // keyboard up, this is zero.
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          UserDiscoveryManualApprovalComp(group: widget.group),
-          AskForFriendPromotionsComp(group: widget.group),
-          if (_contactId != null)
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              decoration: BoxDecoration(
-                color: context.color.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: RestoreFlameComp(
-                contactId: _contactId!,
-                flameOnRightSide: true,
-              ),
-            ),
-          if (_recordingState != RecordingState.recording)
-            MentionSuggestions(
-              group: widget.group,
-              controller: _textFieldController,
-              focusNode: widget.textFieldFocus,
-            ),
-          _buildComposer(context),
-        ],
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        child: widget.replacement ?? _buildComposerColumn(context),
       ),
+    );
+  }
+
+  Widget _buildComposerColumn(BuildContext context) {
+    return Column(
+      key: const ValueKey('composer'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        UserDiscoveryManualApprovalComp(group: widget.group),
+        AskForFriendPromotionsComp(group: widget.group),
+        if (_contactId != null)
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            decoration: BoxDecoration(
+              color: context.color.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: RestoreFlameComp(
+              contactId: _contactId!,
+              flameOnRightSide: true,
+            ),
+          ),
+        if (_recordingState != RecordingState.recording)
+          MentionSuggestions(
+            group: widget.group,
+            controller: _textFieldController,
+            focusNode: widget.textFieldFocus,
+          ),
+        _buildComposer(context),
+      ],
     );
   }
 
@@ -1396,42 +1408,6 @@ class _MessageInputState extends State<MessageInput>
         ),
       ),
     );
-  }
-}
-
-/// Calls [onHeight] after a frame in which its child changed height.
-class _HeightReporter extends SingleChildRenderObjectWidget {
-  const _HeightReporter({required this.onHeight, super.child});
-
-  final ValueChanged<double> onHeight;
-
-  @override
-  _RenderHeightReporter createRenderObject(BuildContext context) =>
-      _RenderHeightReporter(onHeight);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderHeightReporter renderObject,
-  ) {
-    renderObject.onHeight = onHeight;
-  }
-}
-
-class _RenderHeightReporter extends RenderProxyBox {
-  _RenderHeightReporter(this.onHeight);
-
-  ValueChanged<double> onHeight;
-  double? _reported;
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    final height = size.height;
-    if (height == _reported) return;
-    _reported = height;
-    // Listeners may rebuild, which is not allowed in the middle of layout.
-    SchedulerBinding.instance.addPostFrameCallback((_) => onHeight(height));
   }
 }
 

@@ -17,6 +17,7 @@ class ReactionButtons extends StatefulWidget {
   const ReactionButtons({
     required this.show,
     required this.textInputFocused,
+    required this.textInputTop,
     required this.mediaViewerDistanceFromBottom,
     required this.messageId,
     required this.groupId,
@@ -28,6 +29,10 @@ class ReactionButtons extends StatefulWidget {
   final double mediaViewerDistanceFromBottom;
   final bool show;
   final bool textInputFocused;
+
+  /// How far above the bottom the reply input ends while [textInputFocused].
+  /// The reactions sit on top of it, so they follow it up with the keyboard.
+  final double textInputTop;
   final GlobalKey<EmojiFloatWidgetState> emojiKey;
   final String messageId;
   final String groupId;
@@ -38,6 +43,9 @@ class ReactionButtons extends StatefulWidget {
 }
 
 class _ReactionButtonsState extends State<ReactionButtons> {
+  /// Above and below the emojis, a margin that still takes taps.
+  static const double _rowPadding = 32;
+
   final GlobalKey _keyEmojiPicker = GlobalKey();
   bool _renderAnimations = false;
 
@@ -76,8 +84,9 @@ class _ReactionButtonsState extends State<ReactionButtons> {
 
     final show = widget.show;
 
+    // The row's own padding is half the gap above the input.
     final targetBottom = widget.textInputFocused
-        ? 50.0
+        ? widget.textInputTop - _rowPadding / 2
         : widget.mediaViewerDistanceFromBottom;
 
     final bottomPosition = show
@@ -87,7 +96,9 @@ class _ReactionButtonsState extends State<ReactionButtons> {
     final targetOpacity = show ? 1.0 : 0.0;
     final isIgnoring = !show;
 
-    final positionDuration = show
+    // While replying it moves with the keyboard, frame by frame, which an
+    // animation of its own would only trail behind.
+    final positionDuration = show && !widget.textInputFocused
         ? const Duration(milliseconds: 200)
         : Duration.zero;
 
@@ -108,7 +119,7 @@ class _ReactionButtonsState extends State<ReactionButtons> {
           duration: opacityDuration,
           child: Container(
             color: Colors.transparent,
-            padding: const EdgeInsets.symmetric(vertical: 32),
+            padding: const EdgeInsets.symmetric(vertical: _rowPadding),
             child: ReactionsBuilder(
               messageIds: [widget.messageId],
               builder: (context, reactions) {
@@ -132,6 +143,7 @@ class _ReactionButtonsState extends State<ReactionButtons> {
                                 emoji: emoji as String,
                                 emojiKey: widget.emojiKey,
                                 selected: selected.contains(emoji),
+                                compact: widget.textInputFocused,
                               ),
                             )
                             .toList(),
@@ -150,6 +162,7 @@ class _ReactionButtonsState extends State<ReactionButtons> {
                             emoji: emoji,
                             emojiKey: widget.emojiKey,
                             selected: selected.contains(emoji),
+                            compact: widget.textInputFocused,
                           ),
                         ),
                         GestureDetector(
@@ -187,9 +200,9 @@ class _ReactionButtonsState extends State<ReactionButtons> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             padding: const EdgeInsets.all(8),
-                            child: const FaIcon(
+                            child: FaIcon(
                               FontAwesomeIcons.ellipsisVertical,
-                              size: 24,
+                              size: widget.textInputFocused ? 20 : 24,
                             ),
                           ),
                         ),
