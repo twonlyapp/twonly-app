@@ -76,9 +76,16 @@ pub(crate) async fn handle_user_discovery_request(
     ctx: &Arc<Context>, t: &mut Transaction<'_, Sqlite>, from_user_id: i64,
     request: encrypted_content::UserDiscoveryRequest,
 ) -> Result<()> {
-    if !UserConfig::load_required_from(ctx)?.is_user_discovery_enabled
-        || !Contact::is_user_discovery_allowed(ctx, t, from_user_id).await?
-    {
+    let answer = if UserConfig::load_required_from(ctx)?.is_user_discovery_enabled {
+        Contact::is_user_discovery_allowed(ctx, t, from_user_id).await?
+    } else {
+        // Off: answered only to retract what they were given.
+        crate::user_discovery::UserDiscovery::retirement_version_for(t, from_user_id)
+            .await?
+            .is_some()
+    };
+
+    if !answer {
         return Ok(());
     }
 

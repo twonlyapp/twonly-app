@@ -46,7 +46,7 @@ async fn deliver_media_envelope(
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_media_lifecycle_actions_and_reupload() -> anyhow::Result<()> {
     init_tracing();

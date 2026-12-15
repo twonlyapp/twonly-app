@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
-    show Int64List;
+    show Int64List, PlatformInt64;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
@@ -46,6 +46,13 @@ class _AvatarApi extends NativeTestApi {
     );
     return contact?.preferPhotoAvatar == false ? illustrated : photo;
   }
+
+  // The preference sheet previews both avatars.
+  @override
+  Future<String?> crateBridgeApiRustApiContactAvatarVariantPath({
+    required PlatformInt64 contactId,
+    required bool photo,
+  }) async => photo ? this.photo : illustrated;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -347,6 +354,9 @@ void main() {
         tester.element(find.byType(AvatarPreferenceTile)),
       )!;
       await tester.tap(find.text(lang.customAvatarSvgTab));
+      await tester.pumpAndSettle();
+      // MyButton absorbs its child's hit tests and handles taps on the wrapper.
+      await tester.tapAt(tester.getCenter(find.text(lang.save)));
       await pumpNative(tester);
       expect(
         (await runNative(
@@ -380,6 +390,9 @@ void main() {
       await tester.tap(find.text('Avatar'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(lang.customAvatarPhotoTab));
+      await tester.pumpAndSettle();
+      // MyButton absorbs its child's hit tests and handles taps on the wrapper.
+      await tester.tapAt(tester.getCenter(find.text(lang.save)));
       await pumpNative(tester);
       expect(
         (await runNative(

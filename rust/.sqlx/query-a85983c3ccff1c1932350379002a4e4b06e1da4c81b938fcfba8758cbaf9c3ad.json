@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE receipts SET ack_by_server_at = NULL, last_retry = NULL, deferred_until_session = NULL WHERE contact_id = ? AND decryption_failures > 0 AND ack_by_server_at <= ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "a85983c3ccff1c1932350379002a4e4b06e1da4c81b938fcfba8758cbaf9c3ad"
+}

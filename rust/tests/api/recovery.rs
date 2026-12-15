@@ -24,7 +24,7 @@ async fn create_authenticated_tester() -> anyhow::Result<Tester> {
     Ok(tester)
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_passwordless_recovery_share_heartbeat_and_delete() -> anyhow::Result<()> {
     init_tracing();
@@ -121,7 +121,7 @@ async fn test_passwordless_recovery_share_heartbeat_and_delete() -> anyhow::Resu
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_recovered_identity_is_checked_against_the_server() -> anyhow::Result<()> {
     init_tracing();

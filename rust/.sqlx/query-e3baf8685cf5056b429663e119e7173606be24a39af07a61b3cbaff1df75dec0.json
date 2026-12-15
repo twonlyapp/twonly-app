@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT announced_user_id FROM user_discovery_announced_users WHERE public_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "announced_user_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "user_discovery_announced_users",
+            "name": "announced_user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e3baf8685cf5056b429663e119e7173606be24a39af07a61b3cbaff1df75dec0"
+}

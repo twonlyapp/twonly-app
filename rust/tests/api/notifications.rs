@@ -26,7 +26,7 @@ async fn ready_tester() -> anyhow::Result<Tester> {
     Ok(tester)
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
     init_tracing();

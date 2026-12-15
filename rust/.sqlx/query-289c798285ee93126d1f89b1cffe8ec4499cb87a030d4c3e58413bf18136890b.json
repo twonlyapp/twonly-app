@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT last_reset_at AS \"last_reset_at!\" FROM signal_session_resets\n               WHERE name = ? AND device_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "last_reset_at!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "signal_session_resets",
+            "name": "last_reset_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "289c798285ee93126d1f89b1cffe8ec4499cb87a030d4c3e58413bf18136890b"
+}

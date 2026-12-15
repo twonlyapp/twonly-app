@@ -64,12 +64,16 @@ impl FlutterUserDiscovery {
 
                 let mut transaction = database.pool.begin().await?;
 
-                sqlx::query!(
-                    "UPDATE user_discovery_own_promotions SET promotion = X'' WHERE contact_id = ?",
-                    contact_id,
-                )
-                .execute(&mut *transaction)
-                .await?;
+                // Excluding withdraws the promotion from everyone who got it;
+                // including again re-requests their announcement (the version
+                // reset below), which promotes them afresh.
+                if exclude {
+                    crate::user_discovery::UserDiscovery::revoke_promotions_of(
+                        contact_id,
+                        &mut transaction,
+                    )
+                    .await?;
+                }
 
                 sqlx::query!(
                     r#"

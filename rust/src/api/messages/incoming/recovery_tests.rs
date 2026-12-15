@@ -503,6 +503,43 @@ async fn archived_session_recovery_keeps_chat_reads_and_text_and_media_writes_av
         2,
         "a bundle fetch must not clear its own repair cooldown"
     );
+
+    // A message that was in flight on the replaced session can fail only after
+    // the rebuild. Its refused repair still lets it go out on the new session
+    // at once, while one that failed on the new session keeps its hold.
+    let last_reset_at: i64 = sqlx::query_scalar(
+        "SELECT last_reset_at FROM signal_session_resets WHERE name = '7' AND device_id = 1",
+    )
+    .fetch_one(&sender.rust_db.read().await.pool)
+    .await?;
+    for (sent_at, released) in [(last_reset_at - 1, true), (last_reset_at + 1, false)] {
+        sqlx::query(
+            "UPDATE receipts SET decryption_failures = 1, ack_by_server_at = ?, last_retry = ? \
+             WHERE message_id = ?",
+        )
+        .bind(sent_at)
+        .bind(sent_at)
+        .bind(&id)
+        .execute(&database.pool)
+        .await?;
+        rebuild_session_and_release(&sender, 7, SessionRepair::RepeatedFailures).await?;
+        let acknowledged: Option<i64> =
+            sqlx::query_scalar("SELECT ack_by_server_at FROM receipts WHERE message_id = ?")
+                .bind(&id)
+                .fetch_one(&database.pool)
+                .await?;
+        assert_eq!(
+            acknowledged,
+            (!released).then_some(sent_at),
+            "sent {} the last reset",
+            if released { "before" } else { "after" }
+        );
+    }
+    assert_eq!(
+        lookups.load(Ordering::SeqCst),
+        2,
+        "a refused repair must not fetch a bundle"
+    );
     cancellation.cancel();
     watch.await??;
     client.close().await;

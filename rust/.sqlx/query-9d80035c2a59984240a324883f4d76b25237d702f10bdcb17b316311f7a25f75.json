@@ -1,11 +1,22 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT contact_id, promotion FROM user_discovery_own_promotions WHERE version_id > ?",
+  "query": "SELECT version_id, contact_id, promotion FROM user_discovery_own_promotions WHERE version_id > ? ORDER BY version_id",
   "describe": {
     "columns": [
       {
-        "name": "contact_id",
+        "name": "version_id",
         "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "user_discovery_own_promotions",
+            "name": "version_id"
+          }
+        }
+      },
+      {
+        "name": "contact_id",
+        "ordinal": 1,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -16,7 +27,7 @@
       },
       {
         "name": "promotion",
-        "ordinal": 1,
+        "ordinal": 2,
         "type_info": "Blob",
         "origin": {
           "Table": {
@@ -31,8 +42,9 @@
     },
     "nullable": [
       false,
+      false,
       false
     ]
   },
-  "hash": "6de82ae6df86dab116d81ea40a9fc8d6a8d31e6b6efe96962e19fbbac746a926"
+  "hash": "9d80035c2a59984240a324883f4d76b25237d702f10bdcb17b316311f7a25f75"
 }

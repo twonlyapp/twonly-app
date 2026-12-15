@@ -25,15 +25,12 @@ pub(crate) async fn prepare_user_discovery(
         return Ok(());
     }
 
-    let Some(config) = UserConfig::load_from(ctx)? else {
+    if UserConfig::load_from(ctx)?.is_none() {
         return Ok(());
-    };
-
-    if config.is_user_discovery_enabled {
-        ctx.initialize_user_discovery_from_config().await?;
     }
 
-    Ok(())
+    // Also with discovery off: turning it off retracts what was shared.
+    ctx.initialize_user_discovery_from_config().await
 }
 
 /// Fills in the metadata every outgoing envelope carries beside its payload.
@@ -107,6 +104,12 @@ pub(crate) async fn decorate_content(
         if accepted <= 5 {
             content.ask_for_friend_promotions = Some(true);
         }
+    }
+
+    if !config.is_user_discovery_enabled && is_persisted_message {
+        // Off: only contacts owed the retraction are told there is news.
+        content.sender_user_discovery_version =
+            crate::user_discovery::UserDiscovery::retirement_version_for(t, contact_id).await?;
     }
 
     if config.is_user_discovery_enabled & is_persisted_message {

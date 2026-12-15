@@ -52,6 +52,56 @@ pub(crate) struct Tester {
     _temp_dir: TempDir,
 }
 
+/// How long a tester may take to close its databases when it is dropped.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(10);
+
+impl Drop for Tester {
+    /// Closes the tester's databases before the test ends.
+    ///
+    /// A pool that is only dropped leaves its connections to close on sqlx's
+    /// worker threads in the background. When that runs into the exit of the
+    /// test process, SQLCipher's exit-time cleanup frees the state those
+    /// threads are still using and the process dies with SIGSEGV, after every
+    /// test passed. Closing the pools here waits until each connection is
+    /// closed. It needs the runtime to keep running the tasks that still hold
+    /// a connection, hence the multi-thread runtime for these tests.
+    fn drop(&mut self) {
+        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+
+        if handle.runtime_flavor() != tokio::runtime::RuntimeFlavor::MultiThread {
+            eprintln!(
+                "Tester needs #[tokio::test(flavor = \"multi_thread\")] to close its databases"
+            );
+
+            return;
+        }
+
+        let context = self.context.clone();
+
+        tokio::task::block_in_place(|| {
+            handle.block_on(async move {
+                let close = async {
+                    // Stop taking in work first, so nothing reopens a
+                    // connection while the pools close.
+                    let _ = ApiRuntime::close(&context).await;
+
+                    let app_db = context.app_db.read().await.clone();
+
+                    let rust_db = context.rust_db.read().await.clone();
+
+                    tokio::join!(app_db.close(), rust_db.pool.close());
+                };
+
+                if tokio::time::timeout(CLOSE_TIMEOUT, close).await.is_err() {
+                    eprintln!("Tester could not close its databases in {CLOSE_TIMEOUT:?}");
+                }
+            });
+        });
+    }
+}
+
 #[allow(dead_code)]
 impl Tester {
     pub async fn set_contact_verified(&self, user_id: i64, verified: bool) -> anyhow::Result<()> {

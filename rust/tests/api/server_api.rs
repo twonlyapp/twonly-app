@@ -14,7 +14,7 @@ async fn create_authenticated_tester() -> anyhow::Result<Tester> {
     Ok(tester)
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_server_account_and_user_endpoints() -> anyhow::Result<()> {
     init_tracing();

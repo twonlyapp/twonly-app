@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT promotion FROM user_discovery_own_promotions\n               WHERE contact_id = ? ORDER BY version_id DESC LIMIT 1",
+  "query": "SELECT promotion FROM user_discovery_own_promotions\n               WHERE contact_id = ? AND promotion != X''\n               ORDER BY version_id DESC LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "06bde3698b9256418111975b79dc581ea72a4f68f7dfd4ceb63bfac45aa031b3"
+  "hash": "594358704e8020a7ffa0f1e5042024dac817dfb0e8020364834c04305b8c5807"
 }

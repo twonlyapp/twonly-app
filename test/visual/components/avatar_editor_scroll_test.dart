@@ -53,7 +53,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       // MyButton absorbs its child's hit tests and handles taps on the wrapper.
-      await tester.tapAt(tester.getCenter(find.text('Customize')));
+      // The test user has no avatar yet, so the button offers to create one.
+      await tester.tapAt(tester.getCenter(find.text('Create avatar')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       final customizer = tester.widget<AvatarMakerCustomizer>(

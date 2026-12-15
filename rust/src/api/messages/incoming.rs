@@ -958,6 +958,19 @@ async fn handle_message(
                     );
                 }
                 Err(error @ TwonlyError::SignalStorage(_)) => return Err(error),
+                // The content of a handled message is already ours, so a copy
+                // that no longer opens costs nothing: the session may have
+                // moved on or been restored from a backup since. Resetting over
+                // it would archive a session that may still work and spend the
+                // reset budget a message that is not handled yet may need.
+                // Acknowledge it like any other handled redelivery; if the
+                // session is really broken, the next new message resets it.
+                Err(error) if already_handled => {
+                    tracing::info!(
+                        receipt_id = message.receipt_id,
+                        "acknowledging a handled message that no longer decrypts: {error}"
+                    );
+                }
                 Err(error) => {
                     tracing::warn!(
                         receipt_id = message.receipt_id,
@@ -1096,6 +1109,29 @@ async fn rebuild_session(
     // The same budget the receiving side spends, so a pair of clients that
     // cannot agree on a session stops trading rebuilds instead of looping.
     if !SessionResetLimiter::claim(&rust_database.pool, &name, 1).await? {
+        // A refused claim mostly means a rebuild just ran. A message the
+        // server took before it was encrypted on the session it replaced, and
+        // its error can arrive after the rebuild already freed the others:
+        // two messages in flight on a broken session fail one after the
+        // other. Holding that one back as suspect would delay it for the whole
+        // resend suppression window, though the new session can carry it now.
+        // One that failed on the new session keeps its hold.
+        if let Some(last_reset_at) =
+            SessionResetLimiter::last_reset_at(&rust_database.pool, &name, 1).await?
+        {
+            let database = ctx.app_db.read().await.clone();
+
+            sqlx::query!(
+                "UPDATE receipts SET ack_by_server_at = NULL, last_retry = NULL, \
+                 deferred_until_session = NULL WHERE contact_id = ? AND decryption_failures > 0 \
+                 AND ack_by_server_at <= ?",
+                from_user_id,
+                last_reset_at,
+            )
+            .execute(&database.pool)
+            .await?;
+        }
+
         return Ok(());
     }
 

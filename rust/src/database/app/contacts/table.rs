@@ -294,6 +294,14 @@ impl Contact {
     ) -> Result<bool> {
         let config = UserConfig::load_required_from(context)?;
 
+        Self::is_user_discovery_allowed_with(&config, t, contact_id).await
+    }
+
+    /// [`Self::is_user_discovery_allowed`] with the configuration already
+    /// loaded, for callers checking many contacts.
+    pub async fn is_user_discovery_allowed_with(
+        config: &UserConfig, t: &mut Transaction<'_, Sqlite>, contact_id: i64,
+    ) -> Result<bool> {
         let contact = sqlx::query!(
             r#"
                 SELECT accepted, blocked, media_send_counter, user_discovery_excluded,

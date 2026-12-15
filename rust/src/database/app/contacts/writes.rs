@@ -394,6 +394,13 @@ pub async fn update(tx: &mut Transaction<'_, Sqlite>, id: i64, patch: ContactPat
 }
 
 pub async fn delete(tx: &mut Transaction<'_, Sqlite>, id: i64) -> Result<()> {
+    // The delete cascades the contact's promotions away, so withdraw them
+    // from their receivers first; the recall outlives the contact. Deleting
+    // must not depend on it: a broken discovery state only costs the recall.
+    if let Err(error) = crate::user_discovery::UserDiscovery::revoke_promotions_of(id, tx).await {
+        tracing::warn!("Could not recall the promotion of a deleted contact: {error}");
+    }
+
     sqlx::query!(
         r#"
             DELETE FROM contacts WHERE user_id = ?

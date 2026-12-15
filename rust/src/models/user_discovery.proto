@@ -42,8 +42,24 @@ message UserDiscoveryMessage {
 
   }
 
+  // Local only: stored with an announced user, never sent.
+  message VerifiedAnnouncementShares {
+    uint32         threshold           = 1;
+    // `threshold` shares that together rebuild the signed announcement.
+    repeated bytes shares              = 2;
+    // The shares every contact of the announced user receives. A promotion
+    // carrying one passes on nothing that was given to the promoter alone.
+    repeated bytes verification_shares = 3;
+  }
+
+  // Withdraws the sender's promotion of the announcement `public_id`: the
+  // contact it named was excluded, blocked, deleted or is otherwise no
+  // longer shared. Receivers drop the sender's share and relation for it.
   message UserDiscoveryRecall {
+    // Unused: promotion ids change with every re-issue, so a receiver that
+    // missed one would hold an id the recall cannot name.
     int64 promotion_id = 1;
+    int64 public_id    = 2;
   }
 
 }

@@ -16,7 +16,7 @@ async fn create_authenticated_tester() -> anyhow::Result<Tester> {
     Ok(tester)
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_group_membership_error_healing() -> anyhow::Result<()> {
     init_tracing();
@@ -130,7 +130,7 @@ async fn test_group_membership_error_healing() -> anyhow::Result<()> {
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_add_hidden_contact() -> anyhow::Result<()> {
     init_tracing();
@@ -163,7 +163,7 @@ async fn test_add_hidden_contact() -> anyhow::Result<()> {
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_admin_and_non_admin_leave_group() -> anyhow::Result<()> {
     init_tracing();

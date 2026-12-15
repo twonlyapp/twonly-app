@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT verified_shares FROM user_discovery_announced_users WHERE announced_user_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "verified_shares",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "user_discovery_announced_users",
+            "name": "verified_shares"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "5940ee0ecf489d81cfa42d2aeaae0aefa6cfff07c42bac900ff5af456aa2b3b4"
+}

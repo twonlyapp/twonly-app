@@ -114,7 +114,7 @@ async fn wait_for_discovery(
     ))
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn user_discovery_reconstructs_an_unknown_user_from_three_contacts() -> anyhow::Result<()> {
     init_tracing();

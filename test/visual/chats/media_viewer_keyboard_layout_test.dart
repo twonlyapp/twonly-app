@@ -75,7 +75,15 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(tester.getSize(find.byKey(mediaKey)), mediaSizeWithoutKeyboard);
-    expect(tester.widget<Positioned>(find.byType(Positioned)).bottom, 276);
+    // The input places itself; the pill and button keep their own
+    // Positioned.fill backgrounds further down.
+    final inputPosition = find
+        .descendant(
+          of: find.byType(MediaViewerMessageInput),
+          matching: find.byType(Positioned),
+        )
+        .first;
+    expect(tester.widget<Positioned>(inputPosition).bottom, 276);
   });
 }
 
