@@ -46,6 +46,7 @@ import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
+import 'package:twonly/src/visual/components/chain_refresh.comp.dart';
 import 'package:twonly/src/visual/components/connection_status.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart'
     show emptyFlameState;
@@ -875,7 +876,7 @@ class _ChatListViewState extends State<ChatListView>
       body: Stack(
         children: [
           Positioned.fill(
-            child: RefreshIndicator(
+            child: ChainRefresh(
               edgeOffset: headerExtent,
               onRefresh: () async {
                 await RustApi.close();
@@ -886,13 +887,14 @@ class _ChatListViewState extends State<ChatListView>
                   ? ListView(
                       controller: _listScroll,
                       padding: listPadding,
+                      physics: ChainRefresh.physics,
                       children: const [FinishSetupComp()],
                     )
                   : !_hasOpenGroup && !hasStoryStrip
                   ? ListView(
                       controller: _listScroll,
                       padding: listPadding,
-                      physics: const AlwaysScrollableScrollPhysics(),
+                      physics: ChainRefresh.physics,
                       children: const [
                         FinishSetupComp(),
                         EmptyChatListComp(),
@@ -901,6 +903,7 @@ class _ChatListViewState extends State<ChatListView>
                   : ListView.builder(
                       key: const PageStorageKey('chat-list'),
                       controller: _listScroll,
+                      physics: ChainRefresh.physics,
                       padding: listPadding,
                       findChildIndexCallback: (key) => key is ValueKey<String>
                           ? rowByGroupId[key.value]
