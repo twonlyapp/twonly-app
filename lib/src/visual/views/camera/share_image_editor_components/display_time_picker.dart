@@ -18,6 +18,9 @@ const _displayTimeOptionsInMs = <int?>[
   10000,
   15000,
   20000,
+  30000,
+  45000,
+  60000,
   null, // unlimited
 ];
 
