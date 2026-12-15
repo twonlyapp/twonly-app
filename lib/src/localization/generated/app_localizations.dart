@@ -1069,7 +1069,7 @@ abstract class AppLocalizations {
   /// No description provided for @twonlyScoreRankHint.
   ///
   /// In en, this message translates to:
-  /// **'The rank compares this score with your contacts and you.'**
+  /// **'The rank compares this score with your other contacts.'**
   String get twonlyScoreRankHint;
 
   /// No description provided for @contactJoinedToday.

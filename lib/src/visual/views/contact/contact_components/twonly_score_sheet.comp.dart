@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
-import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/database/app/contacts/table.dart';
-import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
@@ -12,7 +10,7 @@ import 'package:twonly/src/visual/components/animate_icon.comp.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 
 /// Explains a contact's twonly Score, with the score itself and its rank
-/// among the user's contacts and the user up front.
+/// among the user's contacts up front.
 Future<void> showTwonlyScoreSheet(BuildContext context, Contact contact) {
   return showModalBottomSheet<void>(
     context: context,
@@ -42,8 +40,7 @@ class _TwonlyScoreSheetState extends State<_TwonlyScoreSheet> {
   late final int _score = widget.contact.twonlyScore ?? 0;
   late final Future<int?> _rank = _loadRank();
 
-  /// Ranks the score among every accepted contact that shares one, plus the
-  /// user's own score, which is the same sum of media the contacts receive.
+  /// Ranks the score among every accepted contact that shares one.
   Future<int?> _loadRank() async {
     try {
       final contacts = await rust_contacts.listContacts(
@@ -53,12 +50,7 @@ class _TwonlyScoreSheetState extends State<_TwonlyScoreSheet> {
         ),
         transaction: currentDatabaseSession(),
       );
-      final ownScore = await watchRustDatabase(
-        (control) => rust_groups.watchGroupsTotalMedia(control: control),
-      ).first;
-
       final scores = [
-        ownScore,
         for (final contact in contacts)
           if (contact.userId != widget.contact.userId &&
               (contact.twonlyScore ?? 0) > 0)

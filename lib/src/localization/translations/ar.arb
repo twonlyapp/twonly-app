@@ -162,7 +162,7 @@
   "publicProfileTwonlyScore": "نقاط twonly",
   "contactTwonlyScoreDescription": "تعكس نقاط twonly نشاط الشخص على twonly. ويتم احتسابها استنادًا إلى عدة عوامل، مثل عدد الصور ومقاطع الفيديو التي يرسلها ويستلمها.",
   "twonlyScoreRankLabel": "بين جهات اتصالك",
-  "twonlyScoreRankHint": "يقارن الترتيب هذه النقاط بجهات اتصالك وبك.",
+  "twonlyScoreRankHint": "يقارن الترتيب هذه النقاط بجهات اتصالك الأخرى.",
   "contactJoinedToday": "انضم اليوم",
   "contactJoinedDaysAgo": "{days, plural, =1{انضم منذ يوم واحد} =2{انضم منذ يومين} few{انضم منذ {days} أيام} many{انضم منذ {days} يومًا} other{انضم منذ {days} يوم}}",
   "contactJoinedMonthsAgo": "{months, plural, =1{انضم منذ شهر واحد} =2{انضم منذ شهرين} few{انضم منذ {months} أشهر} many{انضم منذ {months} شهرًا} other{انضم منذ {months} شهر}}",

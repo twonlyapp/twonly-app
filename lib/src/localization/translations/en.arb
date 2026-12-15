@@ -249,7 +249,7 @@
   "publicProfileTwonlyScore": "twonly Score",
   "contactTwonlyScoreDescription": "The twonly Score reflects a person's activity on twonly. It is calculated from several factors, such as how many photos and videos they send and receive.",
   "twonlyScoreRankLabel": "among your contacts",
-  "twonlyScoreRankHint": "The rank compares this score with your contacts and you.",
+  "twonlyScoreRankHint": "The rank compares this score with your other contacts.",
   "contactJoinedToday": "Joined today",
   "contactJoinedDaysAgo": "{days, plural, =1{Joined 1 day ago} other{Joined {days} days ago}}",
   "contactJoinedMonthsAgo": "{months, plural, =1{Joined 1 month ago} other{Joined {months} months ago}}",

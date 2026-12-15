@@ -564,7 +564,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get twonlyScoreRankHint =>
-      'Der Platz vergleicht diesen Score mit deinen Kontakten und dir.';
+      'Der Platz vergleicht diesen Score mit deinen anderen Kontakten.';
 
   @override
   String get contactJoinedToday => 'Heute beigetreten';

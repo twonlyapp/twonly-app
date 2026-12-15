@@ -560,7 +560,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get twonlyScoreRankHint =>
-      'The rank compares this score with your contacts and you.';
+      'The rank compares this score with your other contacts.';
 
   @override
   String get contactJoinedToday => 'Joined today';
