@@ -5,7 +5,6 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -31,15 +30,11 @@ import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/emoji_picker/emoji_picker.dart';
 import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart'
-    show
-        FingerGlowPainter,
-        FrostedBackground,
-        HomeNavigationBar,
-        selectedIconColor,
-        selectedIndicatorColor;
+    show FrostedBackground, selectedIconColor, selectedIndicatorColor;
 import 'package:twonly/src/visual/components/mention_decoration.dart';
 import 'package:twonly/src/visual/components/mention_editing_controller.dart';
 import 'package:twonly/src/visual/components/mention_suggestions.dart';
+import 'package:twonly/src/visual/components/spring_press.comp.dart';
 import 'package:twonly/src/visual/components/sticker_picker.dart';
 import 'package:twonly/src/visual/views/camera/camera_send_to.view.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/bottom_sheets/share_additional.bottom_sheet.dart';
@@ -276,7 +271,7 @@ class _MessageInputState extends State<MessageInput>
     );
     _panelAnimation = CurvedAnimation(
       parent: _panelController,
-      curve: const _SpringCurve(),
+      curve: const SpringCurve(),
       reverseCurve: Curves.easeInCubic,
     );
   }
@@ -648,10 +643,7 @@ class _MessageInputState extends State<MessageInput>
     final open = widget.panel == ChatInputPanel.additional;
     return GestureDetector(
       onTap: _toggleAdditionalPicker,
-      child: _SpringPress(
-        radius: _controlSize / 2,
-        swell: 0.08,
-        builder: _popIcon,
+      child: GlassPress(
         child: _glassCircle(
           context,
           selected: open,
@@ -659,7 +651,7 @@ class _MessageInputState extends State<MessageInput>
           icon: AnimatedRotation(
             turns: open ? 0.375 : 0,
             duration: const Duration(milliseconds: 420),
-            curve: const _SpringCurve(),
+            curve: const SpringCurve(),
             child: TweenAnimationBuilder<Color?>(
               tween: ColorTween(
                 end: open
@@ -712,14 +704,6 @@ class _MessageInputState extends State<MessageInput>
     );
   }
 
-  /// Lifts and swells an icon toward the finger, like the menu bar's icons.
-  static Widget _popIcon(BuildContext context, double press, Widget child) {
-    return Transform.translate(
-      offset: Offset(0, -3 * press),
-      child: Transform.scale(scale: 1 + 0.22 * press, child: child),
-    );
-  }
-
   Widget _buildInlineIcon({
     required Widget icon,
     required VoidCallback onTap,
@@ -731,10 +715,10 @@ class _MessageInputState extends State<MessageInput>
         width: 40,
         height: _controlSize,
         child: Center(
-          child: _SpringPress(
+          child: SpringPress(
             swell: 0,
             glow: false,
-            builder: _popIcon,
+            builder: popIcon,
             child: icon,
           ),
         ),
@@ -748,7 +732,7 @@ class _MessageInputState extends State<MessageInput>
     required bool recording,
   }) {
     final emojiOpen = widget.panel == ChatInputPanel.emoji;
-    return _SpringPress(
+    return SpringPress(
       radius: _controlSize / 2,
       swell: 0.02,
       // Holding the microphone is a recording, not a press on the pill.
@@ -786,7 +770,7 @@ class _MessageInputState extends State<MessageInput>
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 420),
       reverseDuration: _animDuration,
-      switchInCurve: const _SpringCurve(),
+      switchInCurve: const SpringCurve(),
       switchOutCurve: Curves.easeInCubic,
       transitionBuilder: (child, animation) => SizeTransition(
         sizeFactor: animation,
@@ -1170,50 +1154,48 @@ class _MessageInputState extends State<MessageInput>
               if (!_audioRecordingLock) _stopAudioRecording();
             }
           : null,
-      child: SizedBox(
-        width: _controlSize,
-        height: _controlSize,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            const Positioned.fill(
-              child: FrostedBackground(radius: _controlSize / 2),
-            ),
-            Positioned(
-              bottom: _controlSize + 22,
-              child: IgnorePointer(
-                child: AnimatedSlide(
-                  offset: holding ? Offset.zero : const Offset(0, 0.4),
-                  duration: _animDuration,
-                  curve: Curves.easeOutBack,
-                  child: AnimatedOpacity(
-                    opacity: holding ? 1 : 0,
+      // Once recording, the growing red circle is the feedback.
+      child: GlassPress(
+        enabled: !recording,
+        child: SizedBox(
+          width: _controlSize,
+          height: _controlSize,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              const Positioned.fill(
+                child: FrostedBackground(radius: _controlSize / 2),
+              ),
+              Positioned(
+                bottom: _controlSize + 22,
+                child: IgnorePointer(
+                  child: AnimatedSlide(
+                    offset: holding ? Offset.zero : const Offset(0, 0.4),
                     duration: _animDuration,
-                    child: _buildLockPill(context),
+                    curve: Curves.easeOutBack,
+                    child: AnimatedOpacity(
+                      opacity: holding ? 1 : 0,
+                      duration: _animDuration,
+                      child: _buildLockPill(context),
+                    ),
                   ),
                 ),
               ),
-            ),
-            AnimatedScale(
-              scale: holding ? 1.6 : 1,
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOutBack,
-              child: AnimatedContainer(
-                duration: _animDuration,
-                curve: Curves.easeOutCubic,
-                width: _recordCircleSize,
-                height: _recordCircleSize,
-                decoration: BoxDecoration(
-                  color: fill,
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: _SpringPress(
-                    swell: 0,
-                    glow: false,
-                    enabled: !recording,
-                    builder: _popIcon,
+              AnimatedScale(
+                scale: holding ? 1.6 : 1,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutBack,
+                child: AnimatedContainer(
+                  duration: _animDuration,
+                  curve: Curves.easeOutCubic,
+                  width: _recordCircleSize,
+                  height: _recordCircleSize,
+                  decoration: BoxDecoration(
+                    color: fill,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
                     child: TweenAnimationBuilder<Color?>(
                       tween: ColorTween(
                         end: holding ? Colors.white : context.color.onSurface,
@@ -1228,8 +1210,8 @@ class _MessageInputState extends State<MessageInput>
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1246,10 +1228,7 @@ class _MessageInputState extends State<MessageInput>
           _sendMessage();
         }
       },
-      child: _SpringPress(
-        radius: _controlSize / 2,
-        swell: 0.08,
-        builder: _popIcon,
+      child: GlassPress(
         child: _glassCircle(
           context,
           selected: true,
@@ -1257,7 +1236,7 @@ class _MessageInputState extends State<MessageInput>
           icon: AnimatedRotation(
             turns: shown ? 0 : -0.2,
             duration: const Duration(milliseconds: 420),
-            curve: const _SpringCurve(),
+            curve: const SpringCurve(),
             child: FaIcon(
               FontAwesomeIcons.solidPaperPlane,
               size: 18,
@@ -1483,161 +1462,6 @@ class _MessageInputState extends State<MessageInput>
   }
 }
 
-/// Reacts to a finger like the menu bar: swells a little on the same
-/// spring, lights up under the finger and hands the press to [builder], so
-/// icons can pop. Uses raw pointer events, so it never competes with the
-/// gesture detectors around it.
-class _SpringPress extends StatefulWidget {
-  const _SpringPress({
-    required this.child,
-    this.builder,
-    this.radius = 0,
-    this.swell = 0.06,
-    this.glow = true,
-    this.enabled = true,
-  });
-
-  final Widget child;
-
-  /// Wraps [child] with the current press, from 0 at rest to about 1.
-  final Widget Function(BuildContext context, double press, Widget child)?
-  builder;
-
-  /// Corner radius of the glow's clip.
-  final double radius;
-
-  /// How much bigger it gets while pressed.
-  final double swell;
-  final bool glow;
-  final bool enabled;
-
-  @override
-  State<_SpringPress> createState() => _SpringPressState();
-}
-
-class _SpringPressState extends State<_SpringPress>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _press = AnimationController.unbounded(
-    vsync: this,
-  );
-  int _pointers = 0;
-  double? _fingerX;
-
-  @override
-  void didUpdateWidget(_SpringPress oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.enabled && !widget.enabled) {
-      _pointers = 0;
-      _springTo(0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _press.dispose();
-    super.dispose();
-  }
-
-  void _springTo(double target) {
-    _press.animateWith(
-      SpringSimulation(
-        HomeNavigationBar.pressSpring,
-        _press.value,
-        target,
-        _press.velocity,
-      ),
-    );
-  }
-
-  void _onDown(PointerDownEvent event) {
-    if (!widget.enabled) return;
-    _pointers++;
-    setState(() => _fingerX = event.localPosition.dx);
-    _springTo(1);
-  }
-
-  void _onMove(PointerMoveEvent event) {
-    if (_pointers == 0) return;
-    setState(() => _fingerX = event.localPosition.dx);
-  }
-
-  void _onUp(PointerEvent event) {
-    if (_pointers == 0) return;
-    _pointers--;
-    if (_pointers == 0) _springTo(0);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final glowColor = context.color.primary;
-    return Listener(
-      onPointerDown: _onDown,
-      onPointerMove: _onMove,
-      onPointerUp: _onUp,
-      onPointerCancel: _onUp,
-      child: AnimatedBuilder(
-        animation: _press,
-        child: widget.child,
-        builder: (context, child) {
-          final press = _press.value;
-          final pressed = press.clamp(0.0, 1.0);
-          final content =
-              widget.builder?.call(context, press, child!) ?? child!;
-          final fingerX = _fingerX;
-          final glowing = widget.glow && fingerX != null && pressed >= 0.01;
-          // Always the same tree: switching shape as the finger lands would
-          // rebuild the child mid-tap, and a text field inside would lose
-          // the tap that should focus it.
-          return Transform.scale(
-            scale: 1 + widget.swell * press,
-            child: Stack(
-              children: [
-                content,
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: glowing
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(widget.radius),
-                            child: CustomPaint(
-                              painter: FingerGlowPainter(
-                                x: fingerX,
-                                color: glowColor.withAlpha(
-                                  (pressed * 46).round(),
-                                ),
-                              ),
-                            ),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// Eases like a softly damped spring, the motion of the menu bar: quick to
-/// start, a touch past the end, then settling.
-class _SpringCurve extends Curve {
-  const _SpringCurve();
-
-  static final _simulation = SpringSimulation(
-    const SpringDescription(mass: 1, stiffness: 300, damping: 26),
-    0,
-    1,
-    0,
-  );
-
-  /// Long enough for the spring to have come to rest.
-  static const _seconds = 0.42;
-
-  @override
-  double transformInternal(double t) => _simulation.x(t * _seconds);
-}
-
 /// Calls [onHeight] after a frame in which its child changed height.
 class _HeightReporter extends SingleChildRenderObjectWidget {
   const _HeightReporter({required this.onHeight, super.child});
@@ -1687,7 +1511,7 @@ class _Swap extends StatelessWidget {
     return TweenAnimationBuilder<double>(
       tween: Tween(end: visible ? 1 : 0),
       duration: const Duration(milliseconds: 420),
-      curve: const _SpringCurve(),
+      curve: const SpringCurve(),
       child: child,
       builder: (context, t, child) => IgnorePointer(
         ignoring: !visible,
@@ -1719,7 +1543,7 @@ class _Fold extends StatelessWidget {
     return TweenAnimationBuilder<double>(
       tween: Tween(end: visible ? 1 : 0),
       duration: const Duration(milliseconds: 420),
-      curve: const _SpringCurve(),
+      curve: const SpringCurve(),
       child: child,
       builder: (context, t, child) => IgnorePointer(
         ignoring: !visible,

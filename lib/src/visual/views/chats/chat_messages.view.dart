@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:clock/clock.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart' show listEquals, mapEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
@@ -36,19 +37,16 @@ import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/notifications/native.notifications.dart';
 import 'package:twonly/src/services/stickers/sticker.service.dart';
 import 'package:twonly/src/services/webxdc/webxdc_host.dart';
-import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/mentions.dart';
 import 'package:twonly/src/utils/misc.dart';
-import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
-import 'package:twonly/src/visual/components/contact_groups.comp.dart';
-import 'package:twonly/src/visual/components/flame_counter.comp.dart';
-import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/helpers/scroll_to_item.dart';
 import 'package:twonly/src/visual/views/chats/chat_components/chat_body_safe_area.dart';
+import 'package:twonly/src/visual/views/chats/chat_components/chat_header.comp.dart';
+import 'package:twonly/src/visual/views/chats/chat_components/chat_identity.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/animated_new_message.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/blink.component.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/chat_group_action.dart';
@@ -182,6 +180,22 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
   /// How much of the message list's bottom the floating composer covers.
   final ValueNotifier<double> _composerInset = ValueNotifier(0);
 
+  /// How far the contact overview at the top of the list has scrolled up
+  /// under the header: 0 while it shows in full, 1 once it is gone. The
+  /// header's name pill grows in as the overview shrinks away.
+  final ValueNotifier<double> _headerCollapse = ValueNotifier(1);
+
+  /// The header's height, status bar included, as last laid out.
+  double _headerExtent = 0;
+
+  /// The overview's spots for the chat's avatar and name, which travel from
+  /// there into the header as it scrolls away.
+  final ChatIdentityAnchors _identityAnchors = ChatIdentityAnchors();
+
+  /// Ticks whenever the overview may have moved, so the avatar and name
+  /// follow it in the same frame.
+  final ValueNotifier<int> _identityRepaint = ValueNotifier(0);
+
   /// Height of the message list's viewport, to turn the composer's inset
   /// into a scroll alignment.
   double _listViewportHeight = 0;
@@ -195,6 +209,7 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
     _group = widget.initialGroup;
     textFieldFocus = FocusNode();
     itemPositionsListener.itemPositions.addListener(_loadOlderWhenNeeded);
+    itemPositionsListener.itemPositions.addListener(_updateHeaderCollapse);
     // Registered after the app-level observer, which clears
     // AppState.isAppInBackground on resume before this runs.
     _lifecycleListener = AppLifecycleListener(
@@ -221,10 +236,15 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
     unawaited(_subscriptions.cancelAll());
     _messageDataVersion.dispose();
     itemPositionsListener.itemPositions.removeListener(_loadOlderWhenNeeded);
+    itemPositionsListener.itemPositions.removeListener(
+      _updateHeaderCollapse,
+    );
     _nextTypingIndicator?.cancel();
     _gameWarmUp?.cancel();
     _composing.dispose();
     _composerInset.dispose();
+    _headerCollapse.dispose();
+    _identityRepaint.dispose();
     if (userService.currentUser.typingIndicators) {
       unawaitedRustCall(
         RustApi.sendChatClosed(groupId: widget.groupId),
@@ -643,6 +663,36 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
           await setMessages(_data.allMessages, actions);
         });
   }
+
+  void _updateHeaderCollapse() {
+    final viewport = _listViewportHeight;
+    // The overview is the list's last item, once the messages are loaded.
+    final overviewIndex = _data.chatItems.length + 1;
+    final overview = _loadingMessages || viewport <= 0
+        ? null
+        : itemPositionsListener.itemPositions.value.firstWhereOrNull(
+            (position) => position.index == overviewIndex,
+          );
+    // Also catches moves without a scroll, such as a new message pushing
+    // the overview up.
+    _identityRepaint.value++;
+    if (overview == null) {
+      _headerCollapse.value = 1;
+      return;
+    }
+    // The list is reversed: the trailing edge is the overview's top.
+    final top = viewport * (1 - overview.itemTrailingEdge);
+    // Where the name sits in the overview, below its avatar.
+    final nameBottom = top + InChatGroupOverview.nameBottom;
+    _headerCollapse.value =
+        ((_headerExtent + _collapseRange - nameBottom) / _collapseRange).clamp(
+          0.0,
+          1.0,
+        );
+  }
+
+  /// How far the overview's name travels while the header takes over.
+  static const _collapseRange = 110.0;
 
   void _loadOlderWhenNeeded() {
     if (_olderMessagesLoad != null || !_hasMoreMessages) return;
@@ -1190,6 +1240,7 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
         return LayoutBuilder(
           builder: (context, constraints) {
             _listViewportHeight = constraints.maxHeight;
+            _headerExtent = ChatHeader.extentOf(context);
             return ValueListenableBuilder<int>(
               valueListenable: _messageDataVersion,
               builder: (context, _, _) =>
@@ -1201,95 +1252,107 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
                         ackedMessageIds: _data.ackedMessageIds,
                         failedMessageIds: _data.failedMessageIds,
                         deferredMessageIds: _data.deferredMessageIds,
-                        child: ScrollablePositionedList.builder(
-                          // Lets the newest message rest above the
-                          // floating composer, and older ones scroll
-                          // on beneath it.
-                          padding: EdgeInsets.only(bottom: bottomInset),
-                          reverse: true,
-                          itemCount:
-                              _data.chatItems.length +
-                              1 +
-                              (_loadingMessages ? 0 : 1),
-                          itemScrollController: itemScrollController,
-                          itemPositionsListener: itemPositionsListener,
-                          itemBuilder: (context, i) {
-                            if (i == 0) {
-                              return userService.currentUser.typingIndicators
-                                  ? TypingIndicator(group: group)
-                                  : Container();
-                            }
-                            i -= 1;
-                            if (i == _data.chatItems.length) {
-                              return Padding(
-                                key: Key('overview_${group.groupId}'),
-                                padding: const EdgeInsets.only(top: 10),
-                                child: InChatGroupOverview(
-                                  group: group,
-                                ),
-                              );
-                            }
-                            if (_data.chatItems[i].isDate) {
-                              return ChatDateChip(
-                                item: _data.chatItems[i],
-                              );
-                            } else if (_data.chatItems[i].isGroupAction) {
-                              return ChatGroupAction(
-                                key: Key(
-                                  _data
-                                      .chatItems[i]
-                                      .groupAction!
-                                      .groupHistoryId,
-                                ),
-                                action: _data.chatItems[i].groupAction!,
-                                contactsById: _data.contactsById,
-                              );
-                            } else {
-                              final chatMessage = _data.chatItems[i].message!;
-                              return BlinkWidget(
-                                key: Key('blink_${chatMessage.messageId}'),
-                                enabled: focusedScrollItem == i,
-                                child: AnimatedNewMessage(
-                                  key: Key('anim_${chatMessage.messageId}'),
-                                  messageId: chatMessage.messageId,
-                                  animateIds: _animationState.animateMessageIds,
-                                  isOwnMessage: chatMessage.senderId == null,
-                                  child: ChatListEntry(
-                                    key: Key(chatMessage.messageId),
-                                    message: _data.chatItems[i].message!,
-                                    nextMessage: (i > 0)
-                                        ? _data.chatItems[i - 1].message
-                                        : null,
-                                    prevMessage:
-                                        ((i + 1) < _data.chatItems.length)
-                                        ? _data.chatItems[i + 1].message
-                                        : null,
-                                    group: group,
-                                    galleryItems: _data.galleryItems,
-                                    userIdToContact: _data.contactsById,
-                                    mediaFile: chatMessage.mediaId == null
-                                        ? null
-                                        : _data.mediaFilesById[chatMessage
-                                              .mediaId],
-                                    reactions:
-                                        _data.reactionsByMessageId[chatMessage
-                                            .messageId] ??
-                                        const [],
-                                    messagesById: _data.messagesById,
-                                    mediaFilesById: _data.mediaFilesById,
-                                    useSharedData: true,
-                                    scrollToMessage: scrollToMessage,
-                                    onResponseTriggered: () {
-                                      setState(() {
-                                        quotesMessage = chatMessage;
-                                      });
-                                      textFieldFocus?.requestFocus();
-                                    },
-                                  ),
-                                ),
-                              );
-                            }
+                        child: NotificationListener<ScrollNotification>(
+                          onNotification: (_) {
+                            _identityRepaint.value++;
+                            return false;
                           },
+                          child: ScrollablePositionedList.builder(
+                            // Lets the newest message rest above the
+                            // floating composer, and older ones scroll
+                            // on beneath it.
+                            padding: EdgeInsets.only(
+                              top: _headerExtent,
+                              bottom: bottomInset,
+                            ),
+                            reverse: true,
+                            itemCount:
+                                _data.chatItems.length +
+                                1 +
+                                (_loadingMessages ? 0 : 1),
+                            itemScrollController: itemScrollController,
+                            itemPositionsListener: itemPositionsListener,
+                            itemBuilder: (context, i) {
+                              if (i == 0) {
+                                return userService.currentUser.typingIndicators
+                                    ? TypingIndicator(group: group)
+                                    : Container();
+                              }
+                              i -= 1;
+                              if (i == _data.chatItems.length) {
+                                return Padding(
+                                  key: Key('overview_${group.groupId}'),
+                                  padding: const EdgeInsets.only(top: 10),
+                                  child: InChatGroupOverview(
+                                    group: group,
+                                    collapse: _headerCollapse,
+                                    identityAnchors: _identityAnchors,
+                                  ),
+                                );
+                              }
+                              if (_data.chatItems[i].isDate) {
+                                return ChatDateChip(
+                                  item: _data.chatItems[i],
+                                );
+                              } else if (_data.chatItems[i].isGroupAction) {
+                                return ChatGroupAction(
+                                  key: Key(
+                                    _data
+                                        .chatItems[i]
+                                        .groupAction!
+                                        .groupHistoryId,
+                                  ),
+                                  action: _data.chatItems[i].groupAction!,
+                                  contactsById: _data.contactsById,
+                                );
+                              } else {
+                                final chatMessage = _data.chatItems[i].message!;
+                                return BlinkWidget(
+                                  key: Key('blink_${chatMessage.messageId}'),
+                                  enabled: focusedScrollItem == i,
+                                  child: AnimatedNewMessage(
+                                    key: Key('anim_${chatMessage.messageId}'),
+                                    messageId: chatMessage.messageId,
+                                    animateIds:
+                                        _animationState.animateMessageIds,
+                                    isOwnMessage: chatMessage.senderId == null,
+                                    child: ChatListEntry(
+                                      key: Key(chatMessage.messageId),
+                                      message: _data.chatItems[i].message!,
+                                      nextMessage: (i > 0)
+                                          ? _data.chatItems[i - 1].message
+                                          : null,
+                                      prevMessage:
+                                          ((i + 1) < _data.chatItems.length)
+                                          ? _data.chatItems[i + 1].message
+                                          : null,
+                                      group: group,
+                                      galleryItems: _data.galleryItems,
+                                      userIdToContact: _data.contactsById,
+                                      mediaFile: chatMessage.mediaId == null
+                                          ? null
+                                          : _data.mediaFilesById[chatMessage
+                                                .mediaId],
+                                      reactions:
+                                          _data.reactionsByMessageId[chatMessage
+                                              .messageId] ??
+                                          const [],
+                                      messagesById: _data.messagesById,
+                                      mediaFilesById: _data.mediaFilesById,
+                                      useSharedData: true,
+                                      scrollToMessage: scrollToMessage,
+                                      onResponseTriggered: () {
+                                        setState(() {
+                                          quotesMessage = chatMessage;
+                                        });
+                                        textFieldFocus?.requestFocus();
+                                      },
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
                         ),
                       ),
                     ),
@@ -1333,76 +1396,85 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
       },
       child: Scaffold(
         resizeToAvoidBottomInset: _inputPanel == ChatInputPanel.none,
-        appBar: AppBar(
-          title: GestureDetector(
-            onTap: () async {
-              if (group.isDirectChat) {
-                final member = await rust_groups.listGroupMembers(
-                  input: db_groups.GroupMembersQuery(
-                    groupId: group.groupId,
-                    activeOnly: false,
-                  ),
-                  transaction: currentDatabaseSession(),
-                );
-                if (!context.mounted) return;
-                if (member.isEmpty) return;
-                await context.push(
-                  Routes.profileContact(member.first.contactId),
-                );
-              } else {
-                await context.push(Routes.profileGroup(group.groupId));
-              }
-            },
-            child: Row(
-              children: [
-                AvatarIcon(
-                  group: group,
-                  contacts: _groupContacts,
-                  fontSize: 19,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ColoredBox(
-                    color: Colors.transparent,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              substringBy(group.groupName, 20),
-                            ),
-                            const SizedBox(width: 5),
-                            VerificationBadgeComp(
-                              key: verifyShieldKey,
-                              group: group,
-                            ),
-                            const SizedBox(width: 10),
-                            FlameCounterWidget(group: group),
-                          ],
-                        ),
-                        if (!group.isDirectChat)
-                          ContactGroupBadges(groupId: group.groupId)
-                        else if (_groupContacts.isNotEmpty)
-                          ContactGroupBadges(
-                            userId: _groupContacts.first.userId,
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: ChatBodySafeArea(
+                showingPicker: _inputPanel != ChatInputPanel.none,
+                floatingTop: true,
+                floatingBottom: !group.leftGroup && !_receiverDeletedAccount,
+                child: _buildChatBody(context, group),
+              ),
             ),
-          ),
-        ),
-        body: ChatBodySafeArea(
-          showingPicker: _inputPanel != ChatInputPanel.none,
-          floatingBottom: !group.leftGroup && !_receiverDeletedAccount,
-          child: _buildChatBody(context, group),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              // Contacts update through the message data, mute included.
+              child: ValueListenableBuilder<int>(
+                valueListenable: _messageDataVersion,
+                builder: (context, _, _) => _buildHeader(group),
+              ),
+            ),
+            // Above the header, which it moves into.
+            Positioned.fill(
+              child: ValueListenableBuilder<int>(
+                valueListenable: _messageDataVersion,
+                builder: (context, _, _) => _buildIdentity(group),
+              ),
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  Widget _buildHeader(Group group) {
+    return ChatHeader(
+      group: group,
+      muted: _isMuted(group),
+      directContactId: _directContact(group)?.userId,
+      onOpenProfile: () => _openProfile(group),
+    );
+  }
+
+  Widget _buildIdentity(Group group) {
+    return ChatIdentity(
+      group: group,
+      contacts: _groupContacts,
+      muted: _isMuted(group),
+      anchors: _identityAnchors,
+      repaint: _identityRepaint,
+      verifyShieldKey: verifyShieldKey,
+      onOpenProfile: () => _openProfile(group),
+    );
+  }
+
+  /// The other person in a direct chat, as last updated.
+  Contact? _directContact(Group group) {
+    if (!group.isDirectChat || _groupContacts.isEmpty) return null;
+    final contact = _groupContacts.first;
+    return _data.contactsById[contact.userId] ?? contact;
+  }
+
+  /// A direct chat is muted through its contact.
+  bool _isMuted(Group group) =>
+      _directContact(group)?.notificationsMuted ?? group.notificationsMuted;
+
+  Future<void> _openProfile(Group group) async {
+    if (group.isDirectChat) {
+      final member = await rust_groups.listGroupMembers(
+        input: db_groups.GroupMembersQuery(
+          groupId: group.groupId,
+          activeOnly: false,
+        ),
+        transaction: currentDatabaseSession(),
+      );
+      if (!mounted || member.isEmpty) return;
+      await context.push(Routes.profileContact(member.first.contactId));
+    } else {
+      await context.push(Routes.profileGroup(group.groupId));
+    }
   }
 }
 

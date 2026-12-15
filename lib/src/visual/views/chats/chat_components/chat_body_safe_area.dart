@@ -6,6 +6,7 @@ class ChatBodySafeArea extends StatelessWidget {
   const ChatBodySafeArea({
     required this.showingPicker,
     required this.child,
+    this.floatingTop = false,
     this.floatingBottom = false,
     super.key,
   });
@@ -18,6 +19,10 @@ class ChatBodySafeArea extends StatelessWidget {
   /// edge instead of stopping at a solid strip.
   final bool floatingBottom;
 
+  /// Whether the body reaches under the status bar, for a header that
+  /// floats there, such as the chat's.
+  final bool floatingTop;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -26,6 +31,7 @@ class ChatBodySafeArea extends StatelessWidget {
           ? theme.colorScheme.surfaceContainer
           : theme.scaffoldBackgroundColor,
       child: SafeArea(
+        top: !floatingTop,
         bottom: showingPicker || !floatingBottom,
         maintainBottomViewPadding: showingPicker,
         child: ColoredBox(color: theme.scaffoldBackgroundColor, child: child),

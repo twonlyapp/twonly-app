@@ -2310,6 +2310,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get askForFriendPromotionsButton => 'Freunde teilen';
 
   @override
+  String get chatMenuViewProfile => 'Profil ansehen';
+
+  @override
+  String get chatMenuGroupInfo => 'Gruppeninfo';
+
+  @override
+  String get chatMenuClearChat => 'Chat leeren';
+
+  @override
   String mutualGroupsTitle(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

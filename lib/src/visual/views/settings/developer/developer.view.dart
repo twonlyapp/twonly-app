@@ -274,6 +274,52 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
     }
   }
 
+  /// Adds a made-up incoming contact request, to see the request badge and
+  /// the add-friends screen without a second account. Only in the local
+  /// database: nothing is sent, and accepting it reaches no one.
+  Future<void> _addMockContactRequest() async {
+    if (kReleaseMode) return;
+    try {
+      final contacts = await rust_contacts.listContacts(
+        input: db_contacts.ContactQuery(
+          filter: db_contacts.ContactFilter.all,
+          ids: Int64List(0),
+        ),
+        transaction: currentDatabaseSession(),
+      );
+      final usedIds = {
+        userService.currentUser.userId,
+        ...contacts.map((contact) => contact.userId),
+      };
+      var id = 2000000000;
+      while (usedIds.contains(id)) {
+        id++;
+      }
+      final number = (id - 2000000000 + 1).toString().padLeft(2, '0');
+      await rust_contacts.upsertContact(
+        patch: db_contacts.ContactPatch(
+          userId: id,
+          username: 'debug_request_$number',
+          displayName: NullableText(value: 'Debug Request $number'),
+          requested: true,
+          accepted: false,
+          signalVersion: 'v2',
+          userDiscoveryExcluded: true,
+        ),
+        transaction: currentDatabaseSession(),
+      );
+      if (mounted) {
+        showSnackbar(
+          context,
+          'Added mock request from debug_request_$number.',
+          level: SnackbarLevel.success,
+        );
+      }
+    } catch (error) {
+      if (mounted) showSnackbar(context, 'Could not add the request: $error');
+    }
+  }
+
   Future<void> _generate40MockContacts() async {
     if (kReleaseMode || _isGeneratingMockContacts) return;
 
@@ -789,6 +835,10 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
                   title: const Text('Automated Testing'),
                   onTap: () =>
                       context.push(Routes.settingsDeveloperAutomatedTesting),
+                ),
+                ListTile(
+                  title: const Text('Add Mock Contact Request'),
+                  onTap: _addMockContactRequest,
                 ),
                 ListTile(
                   title: const Text('Generate 40 Mock Contacts'),

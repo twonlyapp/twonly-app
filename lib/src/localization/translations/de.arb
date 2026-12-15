@@ -780,6 +780,9 @@
   },
   "askForFriendPromotionsSubtitle": "Teile Freunde, die ihr beide kennt.",
   "askForFriendPromotionsButton": "Freunde teilen",
+  "chatMenuViewProfile": "Profil ansehen",
+  "chatMenuGroupInfo": "Gruppeninfo",
+  "chatMenuClearChat": "Chat leeren",
   "mutualGroupsTitle": "{count, plural, =1{1 gemeinsame Gruppe} other{{count} gemeinsame Gruppen}}",
   "@mutualGroupsTitle": {
     "placeholders": {

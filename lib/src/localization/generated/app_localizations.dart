@@ -3916,6 +3916,24 @@ abstract class AppLocalizations {
   /// **'Share friends'**
   String get askForFriendPromotionsButton;
 
+  /// No description provided for @chatMenuViewProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'View profile'**
+  String get chatMenuViewProfile;
+
+  /// No description provided for @chatMenuGroupInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Group info'**
+  String get chatMenuGroupInfo;
+
+  /// No description provided for @chatMenuClearChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear chat'**
+  String get chatMenuClearChat;
+
   /// No description provided for @mutualGroupsTitle.
   ///
   /// In en, this message translates to:

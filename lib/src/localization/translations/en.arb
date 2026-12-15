@@ -884,6 +884,9 @@
   },
   "askForFriendPromotionsSubtitle": "Share friends you both know.",
   "askForFriendPromotionsButton": "Share friends",
+  "chatMenuViewProfile": "View profile",
+  "chatMenuGroupInfo": "Group info",
+  "chatMenuClearChat": "Clear chat",
   "mutualGroupsTitle": "{count, plural, =1{1 mutual group} other{{count} mutual groups}}",
   "@mutualGroupsTitle": {
     "placeholders": {
