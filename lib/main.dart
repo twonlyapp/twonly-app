@@ -109,6 +109,12 @@ void main() {
   PaintingBinding.instance.imageCache.maximumSizeBytes = viewerImageCacheBytes;
   // TextureView lets Flutter clip map previews and animate map routes.
   MapLibreMap.useHybridComposition = true;
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+      ['Figtree'],
+      await rootBundle.loadString('assets/licenses/figtree.txt'),
+    );
+  });
   if (Platform.isAndroid) {
     LicenseRegistry.addLicense(() async* {
       yield LicenseEntryWithLineBreaks(

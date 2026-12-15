@@ -50,8 +50,6 @@ import 'package:twonly/src/visual/components/connection_status.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart'
     show emptyFlameState;
 import 'package:twonly/src/visual/components/floating_header.comp.dart';
-import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart'
-    show FrostedBackground;
 import 'package:twonly/src/visual/components/notification_badge.comp.dart';
 import 'package:twonly/src/visual/components/spring_press.comp.dart';
 import 'package:twonly/src/visual/components/story_preview.comp.dart';
@@ -1048,7 +1046,7 @@ class _ChatListViewState extends State<ChatListView>
           onTap: () => context.push(Routes.settingsProfile),
           ownStory: ownStory,
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(child: _buildTitle(plan)),
         const NewsIconButtonComp(),
         const SizedBox(width: FloatingHeader.gap),
@@ -1122,9 +1120,8 @@ class _ChatListViewState extends State<ChatListView>
   }
 }
 
-/// The user's avatar, filling a header button's circle. Drawn inside
-/// [GlassIconButton]'s icon slot, its own rounded square got clipped by the
-/// circle on every side.
+/// The user's avatar as a header button of its own, without the glass
+/// circle the other buttons have.
 class _ProfileButton extends StatelessWidget {
   const _ProfileButton({
     required this.tooltip,
@@ -1138,45 +1135,45 @@ class _ProfileButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const size = FloatingHeader.controlSize;
-    // Inside the glass, like the other buttons' icons.
-    const inner = 38.0;
+    const avatar = 26.0;
     return Semantics(
       button: true,
       label: tooltip,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: GlassPress(
-          child: SizedBox.square(
-            dimension: size,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                const Positioned.fill(
-                  child: FrostedBackground(radius: size / 2),
-                ),
-                ConnectionStatusComp(
+        // As tall as the other header buttons, so it is as easy to hit,
+        // and only as wide as the avatar, so the title follows right after.
+        child: SizedBox(
+          width: avatar + 3,
+          height: FloatingHeader.controlSize,
+          child: Center(
+            child: GlassPress(
+              // The connection ring hugs the avatar.
+              child: SizedBox.square(
+                dimension: avatar + 3,
+                child: ConnectionStatusComp(
                   child: ClipOval(
                     child: SizedBox.square(
-                      dimension: inner,
+                      dimension: avatar,
                       child: switch (ownStory) {
                         // While the user has a story, it replaces their avatar.
                         final OwnStoryItem story => StoryPreview(
                           mediaFile: story.mediaFile,
-                          width: inner,
-                          height: inner,
+                          width: avatar,
+                          height: avatar,
                           circle: true,
                         ),
                         null => AvatarIcon(
                           myAvatar: true,
-                          fontSize: inner / 2,
+                          fontSize: avatar / 2,
                           color: context.color.onSurface.withAlpha(20),
                         ),
                       },
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),

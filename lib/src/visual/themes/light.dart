@@ -5,6 +5,9 @@ import 'package:twonly/src/visual/themes/colors.dart';
 
 const defaultPrimaryColor = Color(0xFF32BE80);
 
+/// The app's typeface, bundled in assets/fonts.
+const appFontFamily = 'Figtree';
+
 Color _onPrimary(Color primary) {
   return ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
       ? const Color(0xFFFFFFFF)
@@ -47,6 +50,8 @@ ThemeData getLightTheme([Color primary = defaultPrimaryColor]) {
   final base = ThemeData(
     colorScheme: colorScheme,
     scaffoldBackgroundColor: colorScheme.surface,
+    // Bundled rather than fetched, so no font request ever leaves the app.
+    fontFamily: appFontFamily,
     inputDecorationTheme: const InputDecorationTheme(
       border: OutlineInputBorder(),
     ),
@@ -54,7 +59,6 @@ ThemeData getLightTheme([Color primary = defaultPrimaryColor]) {
   );
   return base.copyWith(
     textTheme: base.textTheme.apply(
-      fontFamily: Platform.isAndroid ? 'sans-serif' : null,
       fontFamilyFallback: Platform.isAndroid ? const ['NotoColorEmoji'] : null,
     ),
   );

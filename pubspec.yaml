@@ -176,6 +176,7 @@ flutter:
       platforms: [android]
     - path: assets/licenses/noto_emoji.txt
       platforms: [android]
+    - assets/licenses/figtree.txt
     - assets/icons/
     - assets/icons/verification_badge_numeric/
     - assets/animated_icons/
@@ -184,6 +185,26 @@ flutter:
     - CHANGELOG.md
 
   fonts:
+    # The app's typeface on every platform, see assets/fonts/README.md.
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/Figtree-Light.ttf
+          weight: 300
+        - asset: assets/fonts/Figtree-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Figtree-Italic.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/Figtree-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Figtree-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Figtree-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Figtree-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/Figtree-Black.ttf
+          weight: 900
     # Scalable color emoji shared by Android text, pickers, and the editor.
     - family: NotoColorEmoji
       fonts:

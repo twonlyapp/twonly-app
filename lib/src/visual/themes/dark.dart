@@ -46,6 +46,8 @@ ThemeData getDarkTheme([Color primary = defaultPrimaryColor]) {
     brightness: Brightness.dark,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: colorScheme.surface,
+    // Bundled rather than fetched, so no font request ever leaves the app.
+    fontFamily: appFontFamily,
     inputDecorationTheme: const InputDecorationTheme(
       border: OutlineInputBorder(),
     ),
@@ -53,7 +55,6 @@ ThemeData getDarkTheme([Color primary = defaultPrimaryColor]) {
   );
   return base.copyWith(
     textTheme: base.textTheme.apply(
-      fontFamily: Platform.isAndroid ? 'sans-serif' : null,
       fontFamilyFallback: Platform.isAndroid ? const ['NotoColorEmoji'] : null,
     ),
   );
