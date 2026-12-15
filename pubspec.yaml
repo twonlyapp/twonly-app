@@ -3,7 +3,7 @@ description: "Open-source, end-to-end encrypted Snapchat alternative."
 
 publish_to: 'none'
 
-version: 0.9.0+244
+version: 0.9.0+245
 
 environment:
   sdk: ^3.11.0
