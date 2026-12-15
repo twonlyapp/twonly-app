@@ -3934,6 +3934,48 @@ abstract class AppLocalizations {
   /// **'Clear chat'**
   String get chatMenuClearChat;
 
+  /// No description provided for @chatMenuSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get chatMenuSearch;
+
+  /// No description provided for @chatSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search messages'**
+  String get chatSearchHint;
+
+  /// No description provided for @chatSearchNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results'**
+  String get chatSearchNoResults;
+
+  /// No description provided for @chatSearchResultCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} of {total}'**
+  String chatSearchResultCount(int current, int total);
+
+  /// No description provided for @chatSearchPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous result'**
+  String get chatSearchPrevious;
+
+  /// No description provided for @chatSearchNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next result'**
+  String get chatSearchNext;
+
+  /// No description provided for @chatSearchClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close search'**
+  String get chatSearchClose;
+
   /// No description provided for @mutualGroupsTitle.
   ///
   /// In en, this message translates to:

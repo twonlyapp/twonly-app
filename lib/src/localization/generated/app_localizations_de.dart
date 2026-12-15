@@ -2319,6 +2319,29 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chatMenuClearChat => 'Chat leeren';
 
   @override
+  String get chatMenuSearch => 'Suchen';
+
+  @override
+  String get chatSearchHint => 'Nachrichten durchsuchen';
+
+  @override
+  String get chatSearchNoResults => 'Keine Treffer';
+
+  @override
+  String chatSearchResultCount(int current, int total) {
+    return '$current von $total';
+  }
+
+  @override
+  String get chatSearchPrevious => 'Vorheriger Treffer';
+
+  @override
+  String get chatSearchNext => 'Nächster Treffer';
+
+  @override
+  String get chatSearchClose => 'Suche schließen';
+
+  @override
   String mutualGroupsTitle(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

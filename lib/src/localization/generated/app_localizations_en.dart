@@ -2298,6 +2298,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatMenuClearChat => 'Clear chat';
 
   @override
+  String get chatMenuSearch => 'Search';
+
+  @override
+  String get chatSearchHint => 'Search messages';
+
+  @override
+  String get chatSearchNoResults => 'No results';
+
+  @override
+  String chatSearchResultCount(int current, int total) {
+    return '$current of $total';
+  }
+
+  @override
+  String get chatSearchPrevious => 'Previous result';
+
+  @override
+  String get chatSearchNext => 'Next result';
+
+  @override
+  String get chatSearchClose => 'Close search';
+
+  @override
   String mutualGroupsTitle(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:clock/clock.dart';
@@ -29,8 +28,9 @@ import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/emoji_picker/emoji_picker.dart';
+import 'package:twonly/src/visual/components/glass_circle.comp.dart';
 import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart'
-    show FrostedBackground, selectedIconColor, selectedIndicatorColor;
+    show FrostedBackground, selectedIconColor;
 import 'package:twonly/src/visual/components/mention_decoration.dart';
 import 'package:twonly/src/visual/components/mention_editing_controller.dart';
 import 'package:twonly/src/visual/components/mention_suggestions.dart';
@@ -567,76 +567,36 @@ class _MessageInputState extends State<MessageInput>
     final recording = _recordingState == RecordingState.recording;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
-      child: LayoutBuilder(
-        builder: (context, constraints) => Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            // Folds away while recording, so the timer gets the full width, and
-            // once the text runs onto more lines, so it has more room. It stays
-            // while the share panel is open, as it is what closes the panel.
-            _Fold(
-              visible:
-                  !recording &&
-                  (widget.panel == ChatInputPanel.additional ||
-                      !_wrapsBesidePlus(context, constraints.maxWidth)),
-              alignment: AlignmentDirectional.centerStart,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(end: 8),
-                child: _buildPlusButton(context),
-              ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          // Folds away while recording, so the timer gets the full width.
+          // While typing it stays, so the pill keeps its width even once the
+          // text runs onto more lines.
+          _Fold(
+            visible: !recording,
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: _buildPlusButton(context),
             ),
-            Expanded(
-              child: _buildInputPill(
-                context,
-                hasText: hasText,
-                recording: recording,
-              ),
+          ),
+          Expanded(
+            child: _buildInputPill(
+              context,
+              hasText: hasText,
+              recording: recording,
             ),
-            // Always there, so the pill keeps its width while typing: the
-            // microphone turns into the send button in place.
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 8),
-              child: _buildActionButton(context, hasText: hasText),
-            ),
-          ],
-        ),
+          ),
+          // Always there, so the pill keeps its width while typing: the
+          // microphone turns into the send button in place.
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 8),
+            child: _buildActionButton(context, hasText: hasText),
+          ),
+        ],
       ),
     );
-  }
-
-  /// Width the composer row gives to everything but the text while there is
-  /// text: the plus button, the pill's padding and emoji toggle, and the send
-  /// button. The camera is folded away by then.
-  static const double _rowChromeWidth =
-      (_controlSize + 8) + 16 + 40 + 4 + (8 + _controlSize);
-
-  /// Whether the text takes more than one line in the field while the plus
-  /// button is beside it.
-  ///
-  /// Measured at that narrower width even once the button has folded away:
-  /// the wider field could fit the line again, which would bring the button
-  /// back and squeeze the text onto two lines, over and over.
-  bool _wrapsBesidePlus(BuildContext context, double rowWidth) {
-    final text = _textFieldController.text;
-    if (text.isEmpty) return false;
-    if (text.contains('\n')) return true;
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: Theme.of(context).textTheme.bodyLarge?.merge(
-          const TextStyle(fontSize: _fontSize),
-        ),
-      ),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    );
-    try {
-      // The field keeps a few pixels free for the cursor at the line end.
-      painter.layout(maxWidth: math.max(0, rowWidth - _rowChromeWidth - 4));
-      return painter.computeLineMetrics().length > 1;
-    } finally {
-      painter.dispose();
-    }
   }
 
   Widget _buildPlusButton(BuildContext context) {
@@ -678,30 +638,7 @@ class _MessageInputState extends State<MessageInput>
     required Widget icon,
     bool selected = false,
   }) {
-    return SizedBox(
-      width: _controlSize,
-      height: _controlSize,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          const Positioned.fill(
-            child: FrostedBackground(radius: _controlSize / 2),
-          ),
-          Positioned.fill(
-            child: AnimatedContainer(
-              duration: _animDuration,
-              decoration: BoxDecoration(
-                color: selected
-                    ? selectedIndicatorColor(context)
-                    : selectedIndicatorColor(context).withAlpha(0),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          icon,
-        ],
-      ),
-    );
+    return GlassCircle(icon: icon, selected: selected);
   }
 
   Widget _buildInlineIcon({

@@ -1371,3 +1371,50 @@ async fn an_undelivered_send_that_was_auto_stored_keeps_its_memory() {
 
     assert_eq!(removals, 0);
 }
+
+#[tokio::test]
+
+async fn search_finds_shown_text_messages_ignoring_case_newest_first() {
+    let directory = tempfile::tempdir().unwrap();
+
+    let path = directory.path().join("app.sqlite");
+
+    let database = open(path.to_str().unwrap()).await;
+
+    let mut tx = database.pool.begin().await.unwrap();
+
+    seed(&mut tx).await;
+
+    sqlx::query("INSERT INTO groups(group_id,group_name) VALUES ('other','O')")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+    sqlx::query(
+        r#"
+            INSERT INTO messages(message_id,group_id,sender_id,type,content,created_at,is_deleted_from_sender)
+            VALUES ('older','g',7,'text','Über den Fluss',20,0),
+                ('newer','g',7,'text','über alles',21,0),
+                ('deleted','g',7,'text','über',22,1),
+                ('elsewhere','other',7,'text','über',23,0)
+        "#,
+    )
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    assert_eq!(
+        queries::search(&mut tx, "g", "ÜBER", 100000).await.unwrap(),
+        vec!["newer", "older"]
+    );
+
+    assert_eq!(
+        queries::search(&mut tx, "g", "  fluss ", 100000).await.unwrap(),
+        vec!["older"]
+    );
+
+    assert!(queries::search(&mut tx, "g", "   ", 100000)
+        .await
+        .unwrap()
+        .is_empty());
+}

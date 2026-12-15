@@ -783,6 +783,13 @@
   "chatMenuViewProfile": "Profil ansehen",
   "chatMenuGroupInfo": "Gruppeninfo",
   "chatMenuClearChat": "Chat leeren",
+  "chatMenuSearch": "Suchen",
+  "chatSearchHint": "Nachrichten durchsuchen",
+  "chatSearchNoResults": "Keine Treffer",
+  "chatSearchResultCount": "{current} von {total}",
+  "chatSearchPrevious": "Vorheriger Treffer",
+  "chatSearchNext": "Nächster Treffer",
+  "chatSearchClose": "Suche schließen",
   "mutualGroupsTitle": "{count, plural, =1{1 gemeinsame Gruppe} other{{count} gemeinsame Gruppen}}",
   "@mutualGroupsTitle": {
     "placeholders": {

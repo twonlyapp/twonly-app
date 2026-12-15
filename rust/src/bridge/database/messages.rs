@@ -20,6 +20,18 @@ pub async fn list_messages(
     tx.finish(result).await
 }
 
+/// The IDs of the chat's text messages that contain `query`, ignoring case,
+/// newest first.
+pub async fn search_messages(
+    group_id: String, query: String, now_ms: i64, transaction: &DatabaseSession,
+) -> Result<Vec<String>> {
+    let mut tx = CommandTransaction::read(transaction).await?;
+
+    let result = queries::search(tx.transaction(), &group_id, &query, now_ms).await;
+
+    tx.finish(result).await
+}
+
 pub async fn update_messages(
     id: String, by_media: bool, patch: MessagePatch, transaction: &DatabaseSession,
 ) -> Result<()> {

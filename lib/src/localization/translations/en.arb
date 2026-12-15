@@ -887,6 +887,23 @@
   "chatMenuViewProfile": "View profile",
   "chatMenuGroupInfo": "Group info",
   "chatMenuClearChat": "Clear chat",
+  "chatMenuSearch": "Search",
+  "chatSearchHint": "Search messages",
+  "chatSearchNoResults": "No results",
+  "chatSearchResultCount": "{current} of {total}",
+  "@chatSearchResultCount": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSearchPrevious": "Previous result",
+  "chatSearchNext": "Next result",
+  "chatSearchClose": "Close search",
   "mutualGroupsTitle": "{count, plural, =1{1 mutual group} other{{count} mutual groups}}",
   "@mutualGroupsTitle": {
     "placeholders": {

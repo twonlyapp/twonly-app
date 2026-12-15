@@ -47,6 +47,7 @@ import 'package:twonly/src/visual/helpers/scroll_to_item.dart';
 import 'package:twonly/src/visual/views/chats/chat_components/chat_body_safe_area.dart';
 import 'package:twonly/src/visual/views/chats/chat_components/chat_header.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_components/chat_identity.comp.dart';
+import 'package:twonly/src/visual/views/chats/chat_components/chat_search_bar.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/animated_new_message.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/blink.component.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/chat_group_action.dart';
@@ -165,6 +166,9 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
   int? focusedScrollItem;
   bool _receiverDeletedAccount = false;
   ChatInputPanel _inputPanel = ChatInputPanel.none;
+
+  /// Whether the header is the search field, see [ChatSearchBar].
+  bool _searching = false;
   Future<void>? _olderMessagesLoad;
   bool _hasMoreMessages = true;
   int _loadedMessagesRevision = 0;
@@ -1386,7 +1390,31 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
     );
   }
 
+  void _startSearch() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _searching = true;
+      _inputPanel = ChatInputPanel.none;
+    });
+  }
+
+  void _closeSearch() {
+    FocusScope.of(context).unfocus();
+    setState(() => _searching = false);
+  }
+
   Widget _buildScaffold(BuildContext context, Group group) {
+    // Back closes the search before it leaves the chat.
+    return PopScope(
+      canPop: !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _searching) _closeSearch();
+      },
+      child: _buildScaffoldBody(context, group),
+    );
+  }
+
+  Widget _buildScaffoldBody(BuildContext context, Group group) {
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -1411,16 +1439,35 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
               left: 0,
               right: 0,
               // Contacts update through the message data, mute included.
-              child: ValueListenableBuilder<int>(
-                valueListenable: _messageDataVersion,
-                builder: (context, _, _) => _buildHeader(group),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: _searching
+                    ? ChatSearchBar(
+                        key: const ValueKey('search'),
+                        groupId: group.groupId,
+                        onShowMessage: scrollToMessage,
+                        onClose: _closeSearch,
+                      )
+                    : ValueListenableBuilder<int>(
+                        key: const ValueKey('header'),
+                        valueListenable: _messageDataVersion,
+                        builder: (context, _, _) => _buildHeader(group),
+                      ),
               ),
             ),
-            // Above the header, which it moves into.
+            // Above the header, which it moves into. Gives way to the search
+            // field, which takes the header's place.
             Positioned.fill(
-              child: ValueListenableBuilder<int>(
-                valueListenable: _messageDataVersion,
-                builder: (context, _, _) => _buildIdentity(group),
+              child: IgnorePointer(
+                ignoring: _searching,
+                child: AnimatedOpacity(
+                  opacity: _searching ? 0 : 1,
+                  duration: const Duration(milliseconds: 220),
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: _messageDataVersion,
+                    builder: (context, _, _) => _buildIdentity(group),
+                  ),
+                ),
               ),
             ),
           ],
@@ -1435,6 +1482,7 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
       muted: _isMuted(group),
       directContactId: _directContact(group)?.userId,
       onOpenProfile: () => _openProfile(group),
+      onSearch: _startSearch,
     );
   }
 

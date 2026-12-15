@@ -71,37 +71,7 @@ class _MyInputState extends State<MyInput> {
         readOnly: widget.readOnly,
         onChanged: widget.onChanged,
         onSubmitted: widget.onSubmitted,
-        onTapOutside: (event) {
-          final pointer = event.pointer;
-          final startPosition = event.position;
-          var moved = false;
-
-          void handlePointerEvent(PointerEvent routeEvent) {
-            if (routeEvent is PointerMoveEvent) {
-              if ((routeEvent.position - startPosition).distance > 10) {
-                moved = true;
-              }
-            } else if (routeEvent is PointerUpEvent) {
-              GestureBinding.instance.pointerRouter.removeRoute(
-                pointer,
-                handlePointerEvent,
-              );
-              if (!moved) {
-                FocusManager.instance.primaryFocus?.unfocus();
-              }
-            } else if (routeEvent is PointerCancelEvent) {
-              GestureBinding.instance.pointerRouter.removeRoute(
-                pointer,
-                handlePointerEvent,
-              );
-            }
-          }
-
-          GestureBinding.instance.pointerRouter.addRoute(
-            pointer,
-            handlePointerEvent,
-          );
-        },
+        onTapOutside: unfocusOnTapOutside,
         inputFormatters: widget.inputFormatters,
         keyboardType: widget.keyboardType,
         autofocus: widget.autofocus,
@@ -185,4 +155,38 @@ class _MyInputState extends State<MyInput> {
       ),
     );
   }
+}
+
+/// Unfocuses the field when a tap outside it lifts without having moved, so
+/// a scroll or drag that starts outside keeps the keyboard up.
+void unfocusOnTapOutside(PointerDownEvent event) {
+  final pointer = event.pointer;
+  final startPosition = event.position;
+  var moved = false;
+
+  void handlePointerEvent(PointerEvent routeEvent) {
+    if (routeEvent is PointerMoveEvent) {
+      if ((routeEvent.position - startPosition).distance > 10) {
+        moved = true;
+      }
+    } else if (routeEvent is PointerUpEvent) {
+      GestureBinding.instance.pointerRouter.removeRoute(
+        pointer,
+        handlePointerEvent,
+      );
+      if (!moved) {
+        FocusManager.instance.primaryFocus?.unfocus();
+      }
+    } else if (routeEvent is PointerCancelEvent) {
+      GestureBinding.instance.pointerRouter.removeRoute(
+        pointer,
+        handlePointerEvent,
+      );
+    }
+  }
+
+  GestureBinding.instance.pointerRouter.addRoute(
+    pointer,
+    handlePointerEvent,
+  );
 }

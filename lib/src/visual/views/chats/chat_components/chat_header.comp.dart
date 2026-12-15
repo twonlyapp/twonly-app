@@ -20,6 +20,7 @@ class ChatHeader extends StatefulWidget {
     required this.group,
     required this.muted,
     required this.onOpenProfile,
+    required this.onSearch,
     this.directContactId,
     super.key,
   });
@@ -33,6 +34,9 @@ class ChatHeader extends StatefulWidget {
   /// The other person in a direct chat, which is muted through them.
   final int? directContactId;
   final Future<void> Function() onOpenProfile;
+
+  /// Turns the header into the chat's search field.
+  final VoidCallback onSearch;
 
   static const double controlSize = FloatingHeader.controlSize;
 
@@ -73,6 +77,11 @@ class _ChatHeaderState extends State<ChatHeader> {
     final lang = context.lang;
     final canMute = !group.isDirectChat || widget.directContactId != null;
     return [
+      _MenuEntry(
+        icon: FontAwesomeIcons.magnifyingGlass,
+        label: lang.chatMenuSearch,
+        action: () async => widget.onSearch(),
+      ),
       if (canMute)
         _MenuEntry(
           icon: widget.muted
@@ -87,14 +96,6 @@ class _ChatHeaderState extends State<ChatHeader> {
             directContactId: widget.directContactId,
           ),
         ),
-      if (!group.archived)
-        _MenuEntry(
-          icon: group.pinned
-              ? FontAwesomeIcons.thumbtackSlash
-              : FontAwesomeIcons.thumbtack,
-          label: group.pinned ? lang.contextMenuUnpin : lang.contextMenuPin,
-          action: () => setChatPinned(group, pinned: !group.pinned),
-        ),
       _MenuEntry(
         icon: group.isDirectChat
             ? FontAwesomeIcons.circleUser
@@ -103,15 +104,6 @@ class _ChatHeaderState extends State<ChatHeader> {
             ? lang.chatMenuViewProfile
             : lang.chatMenuGroupInfo,
         action: widget.onOpenProfile,
-      ),
-      _MenuEntry(
-        icon: group.archived
-            ? FontAwesomeIcons.boxOpen
-            : FontAwesomeIcons.boxArchive,
-        label: group.archived
-            ? lang.contextMenuUndoArchiveUser
-            : lang.contextMenuArchiveUser,
-        action: () => setChatArchived(group, archived: !group.archived),
       ),
       _MenuEntry(
         icon: FontAwesomeIcons.trashCan,

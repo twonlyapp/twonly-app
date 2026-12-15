@@ -19,6 +19,20 @@ Future<List<StoredMessage>> listMessages({
   transaction: transaction,
 );
 
+/// The IDs of the chat's text messages that contain `query`, ignoring case,
+/// newest first.
+Future<List<String>> searchMessages({
+  required String groupId,
+  required String query,
+  required PlatformInt64 nowMs,
+  required DatabaseSession transaction,
+}) => RustLib.instance.api.crateBridgeDatabaseMessagesSearchMessages(
+  groupId: groupId,
+  query: query,
+  nowMs: nowMs,
+  transaction: transaction,
+);
+
 Future<void> updateMessages({
   required String id,
   required bool byMedia,

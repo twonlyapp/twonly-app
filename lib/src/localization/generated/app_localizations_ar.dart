@@ -2346,6 +2346,29 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chatMenuClearChat => 'مسح الدردشة';
 
   @override
+  String get chatMenuSearch => 'بحث';
+
+  @override
+  String get chatSearchHint => 'البحث في الرسائل';
+
+  @override
+  String get chatSearchNoResults => 'لا توجد نتائج';
+
+  @override
+  String chatSearchResultCount(int current, int total) {
+    return '$current من $total';
+  }
+
+  @override
+  String get chatSearchPrevious => 'النتيجة السابقة';
+
+  @override
+  String get chatSearchNext => 'النتيجة التالية';
+
+  @override
+  String get chatSearchClose => 'إغلاق البحث';
+
+  @override
   String mutualGroupsTitle(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
