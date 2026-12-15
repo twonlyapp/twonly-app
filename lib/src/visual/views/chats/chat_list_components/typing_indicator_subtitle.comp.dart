@@ -14,11 +14,15 @@ class TypingIndicatorSubtitleComp extends StatefulWidget {
   const TypingIndicatorSubtitleComp({
     required this.groupId,
     this.isTyping,
+    this.isRecordingAudio,
     super.key,
   });
 
   final String groupId;
   final bool? isTyping;
+
+  /// Given together with [isTyping]; null makes this watch the members itself.
+  final bool? isRecordingAudio;
 
   @override
   State<TypingIndicatorSubtitleComp> createState() =>
@@ -93,8 +97,11 @@ class _TypingIndicatorSubtitleCompState
           ),
           child: Transform.scale(
             scale: 0.6,
-            child: const AnimatedTypingDots(
+            child: AnimatedTypingDots(
               isTyping: true,
+              isRecordingAudio:
+                  widget.isRecordingAudio ??
+                  _groupMembers.any(isRecordingAudio),
             ),
           ),
         ),

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n                    SELECT group_id AS \"group_id!\",\n                    contact_id AS \"contact_id!\",\n                    member_state AS \"member_state?\",\n                    group_public_key AS \"group_public_key?\",\n                    last_chat_opened AS \"last_chat_opened?\",\n                    last_type_indicator AS \"last_type_indicator?\",\n                    last_message AS \"last_message?\",\n                    created_at AS \"created_at!\" FROM group_members WHERE\n                group_id = ? AND contact_id = ?\n                    AND (? = 0 OR member_state IS NULL OR member_state != 'leftGroup') AND (? = 0\n                    OR last_type_indicator IS NOT NULL) ORDER BY rowid\n                ",
+  "query": "\n                    SELECT group_id AS \"group_id!\",\n                    contact_id AS \"contact_id!\",\n                    member_state AS \"member_state?\",\n                    group_public_key AS \"group_public_key?\",\n                    last_chat_opened AS \"last_chat_opened?\",\n                    last_type_indicator AS \"last_type_indicator?\",\n                    recording_audio AS \"recording_audio!: bool\",\n                    last_message AS \"last_message?\",\n                    created_at AS \"created_at!\" FROM group_members WHERE\n                1\n                    AND (? = 0 OR member_state IS NULL OR member_state != 'leftGroup') AND (? = 0\n                    OR last_type_indicator IS NOT NULL) ORDER BY group_id, last_message DESC, contact_id\n                ",
   "describe": {
     "columns": [
       {
@@ -70,8 +70,19 @@
         }
       },
       {
-        "name": "last_message?",
+        "name": "recording_audio!: bool",
         "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "group_members",
+            "name": "recording_audio"
+          }
+        }
+      },
+      {
+        "name": "last_message?",
+        "ordinal": 7,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -82,7 +93,7 @@
       },
       {
         "name": "created_at!",
-        "ordinal": 7,
+        "ordinal": 8,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -93,7 +104,7 @@
       }
     ],
     "parameters": {
-      "Right": 4
+      "Right": 2
     },
     "nullable": [
       false,
@@ -102,9 +113,10 @@
       true,
       true,
       true,
+      false,
       true,
       false
     ]
   },
-  "hash": "1070fd7e9f3f2ff080f02aad99266fe430db6c0ca566dbb483e461088e3dba16"
+  "hash": "e4fe08c5ea69dc1c94a6a47b819f04dee3d7c367252693fb2b195457d3f79d0b"
 }

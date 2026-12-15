@@ -314,6 +314,9 @@ class GroupMember {
   final Uint8List? groupPublicKey;
   final PlatformInt64? lastChatOpenedSeconds;
   final PlatformInt64? lastTypeIndicatorSeconds;
+
+  /// The live `last_type_indicator` is a voice message being recorded.
+  final bool recordingAudio;
   final PlatformInt64? lastMessageSeconds;
   final PlatformInt64 createdAtSeconds;
 
@@ -324,6 +327,7 @@ class GroupMember {
     this.groupPublicKey,
     this.lastChatOpenedSeconds,
     this.lastTypeIndicatorSeconds,
+    required this.recordingAudio,
     this.lastMessageSeconds,
     required this.createdAtSeconds,
   });
@@ -336,6 +340,7 @@ class GroupMember {
       groupPublicKey.hashCode ^
       lastChatOpenedSeconds.hashCode ^
       lastTypeIndicatorSeconds.hashCode ^
+      recordingAudio.hashCode ^
       lastMessageSeconds.hashCode ^
       createdAtSeconds.hashCode;
 
@@ -350,6 +355,7 @@ class GroupMember {
           groupPublicKey == other.groupPublicKey &&
           lastChatOpenedSeconds == other.lastChatOpenedSeconds &&
           lastTypeIndicatorSeconds == other.lastTypeIndicatorSeconds &&
+          recordingAudio == other.recordingAudio &&
           lastMessageSeconds == other.lastMessageSeconds &&
           createdAtSeconds == other.createdAtSeconds;
 }

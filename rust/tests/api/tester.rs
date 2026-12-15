@@ -903,6 +903,36 @@ impl Tester {
         ))
     }
 
+    pub async fn wait_for_recording_audio(
+        &self, group_id: &str, contact_id: i64, recording: bool,
+    ) -> anyhow::Result<()> {
+        for _ in 0..100 {
+            let database = self.context.app_db.read().await.clone();
+
+            let state = sqlx::query!(
+                r#"SELECT last_type_indicator, recording_audio AS "recording_audio: bool"
+                 FROM group_members WHERE group_id = ? AND contact_id = ?"#,
+                group_id,
+                contact_id,
+            )
+            .fetch_optional(&database.pool)
+            .await?;
+
+            if state.is_some_and(|row| {
+                row.last_type_indicator.is_some() && row.recording_audio == recording
+            }) {
+                return Ok(());
+            }
+
+            sleep(Duration::from_millis(100)).await;
+        }
+
+        Err(anyhow::anyhow!(
+            "voice recording indicator for contact {contact_id} in {group_id} did not reach \
+             recording={recording}"
+        ))
+    }
+
     pub async fn wait_for_chat_closed(
         &self, group_id: &str, contact_id: i64,
     ) -> anyhow::Result<()> {

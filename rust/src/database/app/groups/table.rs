@@ -85,6 +85,8 @@ pub struct GroupMember {
     pub last_chat_opened: Option<i64>,
     #[frb(name = "lastTypeIndicatorSeconds")]
     pub last_type_indicator: Option<i64>,
+    /// The live `last_type_indicator` is a voice message being recorded.
+    pub recording_audio: bool,
     #[frb(name = "lastMessageSeconds")]
     pub last_message: Option<i64>,
     #[frb(name = "createdAtSeconds")]

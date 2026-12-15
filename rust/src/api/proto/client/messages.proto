@@ -218,6 +218,9 @@ message EncryptedContent {
     // The sender left the chat. Older clients read this as a plain chat-open
     // ping, which expires on its own.
     bool  chat_closed = 3;
+    // The sender is recording a voice message rather than typing. Only
+    // meaningful together with is_typing; older clients show plain typing.
+    bool  is_recording_audio = 4;
   }
 
   message UserDiscoveryRequest  {

@@ -19,7 +19,7 @@ pub(crate) async fn handle_typing_indicator(
         sqlx::query!(
             r#"
             UPDATE group_members
-            SET last_chat_opened = NULL, last_type_indicator = NULL
+            SET last_chat_opened = NULL, last_type_indicator = NULL, recording_audio = 0
             WHERE group_id = ? AND contact_id = ?
                 AND (last_chat_opened IS NULL OR last_chat_opened <= ?)
             "#,
@@ -34,15 +34,17 @@ pub(crate) async fn handle_typing_indicator(
     }
 
     let typing = indicator.is_typing.then_some(created_at);
+    let recording_audio = indicator.is_typing && indicator.is_recording_audio;
 
     sqlx::query!(
         r#"
         UPDATE group_members
-        SET last_chat_opened = ?, last_type_indicator = ?
+        SET last_chat_opened = ?, last_type_indicator = ?, recording_audio = ?
         WHERE group_id = ? AND contact_id = ?
         "#,
         created_at,
         typing,
+        recording_audio,
         group_id,
         from_user_id,
     )

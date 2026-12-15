@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n        UPDATE group_members\n        SET last_chat_opened = ?, last_type_indicator = ?, recording_audio = ?\n        WHERE group_id = ? AND contact_id = ?\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "3711977ec07d5956bbaa506eaf4a1590288aca0347d51244238e2831eef943a0"
+}

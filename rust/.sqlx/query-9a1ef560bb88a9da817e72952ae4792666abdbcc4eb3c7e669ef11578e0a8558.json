@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT last_type_indicator, recording_audio AS \"recording_audio: bool\"\n                 FROM group_members WHERE group_id = ? AND contact_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "last_type_indicator",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "group_members",
+            "name": "last_type_indicator"
+          }
+        }
+      },
+      {
+        "name": "recording_audio: bool",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "group_members",
+            "name": "recording_audio"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "9a1ef560bb88a9da817e72952ae4792666abdbcc4eb3c7e669ef11578e0a8558"
+}

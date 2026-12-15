@@ -958,6 +958,11 @@ class RustApi {
       .api
       .crateBridgeApiRustApiSendQueuedMessage(receiptId: receiptId);
 
+  static Future<void> sendRecordingAudio({required String groupId}) => RustLib
+      .instance
+      .api
+      .crateBridgeApiRustApiSendRecordingAudio(groupId: groupId);
+
   static Future<void> sendTextMessage({
     required PlatformInt64 userId,
     required List<int> body,

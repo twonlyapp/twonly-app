@@ -1356,6 +1356,14 @@ impl RustApi {
             .await
     }
 
+    pub async fn send_recording_audio(group_id: String) -> Result<()> {
+        let ctx = Context::get_static()?;
+
+        crate::services::messages::MessageService::new(ctx)
+            .send_recording_audio(group_id)
+            .await
+    }
+
     pub async fn send_chat_closed(group_id: String) -> Result<()> {
         let ctx = Context::get_static()?;
 

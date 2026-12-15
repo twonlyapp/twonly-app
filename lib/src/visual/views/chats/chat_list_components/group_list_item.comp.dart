@@ -46,6 +46,7 @@ class GroupListItemComp extends StatefulWidget {
   const GroupListItemComp({
     required this.group,
     this.isTyping,
+    this.isRecordingAudio,
     this.contacts,
     this.chatContacts,
     this.flameState,
@@ -61,6 +62,7 @@ class GroupListItemComp extends StatefulWidget {
   });
   final Group group;
   final bool? isTyping;
+  final bool? isRecordingAudio;
   final List<Contact>? contacts;
   final List<ChatListContact>? chatContacts;
   final FlameState? flameState;
@@ -623,6 +625,7 @@ class _UserListItem extends State<GroupListItemComp> {
                   TypingIndicatorSubtitleComp(
                     groupId: widget.group.groupId,
                     isTyping: widget.isTyping,
+                    isRecordingAudio: widget.isRecordingAudio,
                   ),
                   MessageSendStateIcon(
                     _previewMessages,

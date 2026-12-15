@@ -134,6 +134,9 @@ class _ChatListViewState extends State<ChatListView>
   List<Group> _groupsPinned = [];
   List<Group> _groupsArchived = [];
   Set<String> _typingGroupIds = {};
+
+  /// The subset of [_typingGroupIds] where a voice message is being recorded.
+  Set<String> _recordingGroupIds = {};
   List<GroupMember> _typingMembers = [];
   Map<String, List<ChatListContact>> _contactsByGroup = {};
   Map<String, List<StoredMessage>> _unopenedMessagesByGroup = {};
@@ -801,8 +804,18 @@ class _ChatListViewState extends State<ChatListView>
         .where(isTyping)
         .map((member) => member.groupId)
         .toSet();
-    if (setEquals(_typingGroupIds, typingGroupIds)) return;
-    setState(() => _typingGroupIds = typingGroupIds);
+    final recordingGroupIds = _typingMembers
+        .where(isRecordingAudio)
+        .map((member) => member.groupId)
+        .toSet();
+    if (setEquals(_typingGroupIds, typingGroupIds) &&
+        setEquals(_recordingGroupIds, recordingGroupIds)) {
+      return;
+    }
+    setState(() {
+      _typingGroupIds = typingGroupIds;
+      _recordingGroupIds = recordingGroupIds;
+    });
   }
 
   Map<String, MediaFile> _mediaForGroup(String groupId) {
@@ -967,6 +980,9 @@ class _ChatListViewState extends State<ChatListView>
                             key: ValueKey(group.groupId),
                             group: group,
                             isTyping: _typingGroupIds.contains(group.groupId),
+                            isRecordingAudio: _recordingGroupIds.contains(
+                              group.groupId,
+                            ),
                             chatContacts:
                                 _contactsByGroup[group.groupId] ?? const [],
                             flameState:
@@ -1004,6 +1020,9 @@ class _ChatListViewState extends State<ChatListView>
                           key: ValueKey(group.groupId),
                           group: group,
                           isTyping: _typingGroupIds.contains(group.groupId),
+                          isRecordingAudio: _recordingGroupIds.contains(
+                            group.groupId,
+                          ),
                           chatContacts:
                               _contactsByGroup[group.groupId] ?? const [],
                           flameState:

@@ -249,6 +249,23 @@ async fn test_connect_to_dev_server() -> anyhow::Result<()> {
             .wait_for_typing_indicator(&group_id, tester_a.user_id, true)
             .await?;
 
+        // TesterA -> TesterB: Recording a voice message, then back to typing
+        MessageService::new(&tester_a.context)
+            .send_recording_audio(group_id.clone())
+            .await?;
+
+        tester_b
+            .wait_for_recording_audio(&group_id, tester_a.user_id, true)
+            .await?;
+
+        MessageService::new(&tester_a.context)
+            .send_typing(group_id.clone(), true)
+            .await?;
+
+        tester_b
+            .wait_for_recording_audio(&group_id, tester_a.user_id, false)
+            .await?;
+
         MessageService::new(&tester_a.context)
             .send_chat_closed(group_id.clone())
             .await?;

@@ -153,6 +153,7 @@ pub async fn members(
                     group_public_key AS "group_public_key?",
                     last_chat_opened AS "last_chat_opened?",
                     last_type_indicator AS "last_type_indicator?",
+                    recording_audio AS "recording_audio!: bool",
                     last_message AS "last_message?",
                     created_at AS "created_at!" FROM group_members WHERE
                 "# + $predicate + r#"
@@ -167,6 +168,7 @@ pub async fn members(
                     group_public_key AS "group_public_key?",
                     last_chat_opened AS "last_chat_opened?",
                     last_type_indicator AS "last_type_indicator?",
+                    recording_audio AS "recording_audio!: bool",
                     last_message AS "last_message?",
                     created_at AS "created_at!" FROM group_members WHERE
                 "# + $predicate + r#"

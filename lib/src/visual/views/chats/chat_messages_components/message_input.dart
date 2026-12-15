@@ -188,6 +188,10 @@ class _MessageInputState extends State<MessageInput>
     widget.textFieldFocus.addListener(_handleTextFocusChange);
     if (userService.currentUser.typingIndicators) {
       _nextTypingIndicator = Timer.periodic(typingIndicatorInterval, (_) {
+        if (_isRecording) {
+          _announceRecording();
+          return;
+        }
         final composing = _isComposing;
         widget.composing.value = composing;
         if (composing) {
@@ -289,6 +293,34 @@ class _MessageInputState extends State<MessageInput>
       _lastTextChangeTime != null &&
       clock.now().difference(_lastTextChangeTime!) <= _composingIdleTimeout;
 
+  bool get _isRecording => _recordingState == RecordingState.recording;
+
+  /// Tells the chat that a voice message is being recorded. The periodic
+  /// typing tick repeats this for as long as the recording runs.
+  void _announceRecording() {
+    if (!userService.currentUser.typingIndicators) return;
+    // Keeps the chat-open heartbeat from clearing the indicator meanwhile.
+    widget.composing.value = true;
+    unawaitedRustCall(
+      RustApi.sendRecordingAudio(groupId: widget.group.groupId),
+      'sendRecordingAudio',
+    );
+  }
+
+  /// Ends the recording announcement, falling back to plain typing if the
+  /// text field is still being written in.
+  void _withdrawRecording() {
+    if (!userService.currentUser.typingIndicators) return;
+    final composing = _isComposing;
+    widget.composing.value = composing;
+    // While the chat is being closed its close message covers this.
+    if (!mounted || !(ModalRoute.of(context)?.isActive ?? false)) return;
+    unawaitedRustCall(
+      RustApi.sendTyping(groupId: widget.group.groupId, isTyping: composing),
+      'sendTyping',
+    );
+  }
+
   void _handleTextChange() {
     final now = clock.now();
     // The periodic announcement is what keeps the indicator alive, but at its
@@ -312,6 +344,8 @@ class _MessageInputState extends State<MessageInput>
   /// Withdraws the typing announcement as soon as the composer is put away,
   /// so the other side does not keep showing it until it expires.
   void _stopTyping() {
+    // The keyboard may go away while recording; that announcement stays.
+    if (_isRecording) return;
     if (!widget.composing.value) return;
     widget.composing.value = false;
     // Without this the next periodic tick would announce typing again.
@@ -438,6 +472,7 @@ class _MessageInputState extends State<MessageInput>
       _lockProgress = 0;
       _cancelSlideOffset = 0;
     });
+    _announceRecording();
     _recordingBlink.repeat(reverse: true);
     _recordingStartTime = clock.now();
     _recordingTimer?.cancel();
@@ -476,6 +511,7 @@ class _MessageInputState extends State<MessageInput>
       _lockProgress = 0;
       _recordingState = RecordingState.none;
     });
+    _withdrawRecording();
 
     final audioTmpPath = await _voiceRecorder.stop();
 
@@ -511,6 +547,7 @@ class _MessageInputState extends State<MessageInput>
       _lockProgress = 0;
       _recordingState = RecordingState.none;
     });
+    _withdrawRecording();
     await _discardRecording();
   }
 
