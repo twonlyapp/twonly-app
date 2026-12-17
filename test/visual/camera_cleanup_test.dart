@@ -41,13 +41,11 @@ void main() {
   });
 
   test(
-    'a missing surface on an initialized camera remains reportable',
+    'closing an initialized camera tolerates an already released surface',
     () async {
       final camera = _Camera(error: missingPreview(), initialized: true);
-      await expectLater(
-        disposeCameraController(camera),
-        throwsA(same(camera.error)),
-      );
+      await disposeCameraController(camera);
+      expect(camera.disposals, 1);
     },
   );
 

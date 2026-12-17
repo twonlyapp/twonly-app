@@ -42,11 +42,14 @@ class _SubscriptionViewState extends State<SubscriptionView> {
     unawaited(initAsync());
     // The products are loaded once at startup. Ask the store again if that
     // came back empty, so a temporary failure does not hide the plans forever.
-    final purchases = context.read<PurchasesProvider>();
-    if (purchases.products.isEmpty &&
-        purchases.storeState != StoreState.loading) {
-      unawaited(purchases.reloadProducts());
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final purchases = context.read<PurchasesProvider>();
+      if (purchases.products.isEmpty &&
+          purchases.storeState != StoreState.loading) {
+        unawaited(purchases.reloadProducts());
+      }
+    });
   }
 
   Future<void> initAsync() async {

@@ -39,23 +39,30 @@ ResolutionPreset cameraPreviewResolution(CameraLensDirection direction) =>
     ? ResolutionPreset.high
     : ResolutionPreset.veryHigh;
 
-/// Failed initialization can leave CameraX with no preview surface to release.
-/// Allow the caller's fallback initialization to run instead of replacing the
-/// original setup error with this expected cleanup failure.
+/// CameraX can already have released its surface when the route closes,
+/// even if Dart still considers the controller initialized. The bundled
+/// plugin still unbinds the camera before reporting that, so the error only
+/// says the surface was gone, not that the camera is left running.
 Future<void> disposeCameraController(CameraController controller) async {
   final initialized = controller.value.isInitialized;
   try {
     await controller.dispose();
   } on PlatformException catch (error, stackTrace) {
-    if (initialized ||
-        error.code != 'IllegalStateException' ||
+    if (error.code != 'IllegalStateException' ||
         !(error.message ?? '').contains(
           'releaseFlutterSurfaceTexture() cannot be called if the flutterSurfaceProducer',
         )) {
       rethrow;
     }
+    // Kept in later reports: the camera owner handoff should make this rare
+    // for an initialized camera.
+    Log.breadcrumb(
+      'camera_surface_missing',
+      category: 'camera.lifecycle',
+      data: {'initialized': initialized},
+    );
     Log.warn(
-      'Camera setup ended before its preview surface existed',
+      'Camera preview surface was already absent during cleanup',
       error,
       stackTrace,
     );
@@ -386,6 +393,7 @@ class MainCameraController {
 
   // CameraX shares one native camera across controllers. Keep initialization,
   // lens changes and disposal ordered, including across camera views.
+  static MainCameraController? _cameraOwner;
   static Future<void> _cameraOperations = Future<void>.value();
 
   static Future<void> _runCameraOperation(Future<void> Function() operation) {
@@ -398,20 +406,27 @@ class MainCameraController {
   int _cameraSessionId = 0;
   DateTime? _lastBarcodeFrame;
 
-  Future<void> setFlashMode(FlashMode mode) async {
+  Future<bool> setFlashMode(FlashMode mode) async {
+    final controller = cameraController;
+    if (controller == null) return false;
     try {
-      await cameraController?.setFlashMode(mode);
+      await controller.setFlashMode(mode);
+      return controller == cameraController;
     } on CameraException catch (error) {
-      if (mode != FlashMode.off || error.code != 'setFlashModeFailed') {
-        rethrow;
+      // AVFoundation checks flash and torch support separately. A camera
+      // that accepted flash for stills may lack a torch for video.
+      if (error.code != 'setFlashModeFailed') rethrow;
+      if (controller == cameraController && mode != FlashMode.off) {
+        selectedCameraDetails.isFlashOn = false;
+        setState?.call();
       }
-      // AVFoundation rejects even "off" on cameras without flash hardware.
-      // An unsupported flash setting must not prevent using the camera.
-      Log.info('Camera does not support disabling flash: $error');
+      Log.info('Camera flash mode $mode unavailable: $error');
+      return false;
     }
   }
 
   Future<void> closeCamera() async {
+    if (_cameraOwner == this) _cameraOwner = null;
     Log.breadcrumb(
       'camera_close',
       category: 'camera.lifecycle',
@@ -424,6 +439,7 @@ class MainCameraController {
     contactsVerified = {};
     scannedNewProfiles = {};
     scannedUrl = null;
+    isVideoRecording = false;
     final cameraControllerTemp = cameraController;
     cameraController = null;
     final dualCameraWasRunning = dualCameraPreview != null;
@@ -460,18 +476,25 @@ class MainCameraController {
     initCameraStarted = true;
     final sessionId = ++_cameraSessionId;
 
-    await _runCameraOperation(() async {
-      if (sessionId != _cameraSessionId) return;
-      try {
-        await _selectCamera(sCameraId, init, sessionId);
-      } finally {
-        // An old selection must not reset a newer selection's loading state.
-        if (sessionId == _cameraSessionId) {
-          initCameraStarted = false;
-          setState?.call();
-        }
+    // CameraX.dispose releases the current preview regardless of camera ID.
+    // Close the previous route before a new controller can replace its preview.
+    final previous = _cameraOwner;
+    _cameraOwner = this;
+    try {
+      if (previous != null && previous != this) {
+        await previous.closeCamera();
       }
-    });
+      if (sessionId != _cameraSessionId) return;
+      await _runCameraOperation(() async {
+        if (sessionId != _cameraSessionId) return;
+        await _selectCamera(sCameraId, init, sessionId);
+      });
+    } finally {
+      if (sessionId == _cameraSessionId) {
+        initCameraStarted = false;
+        setState?.call();
+      }
+    }
   }
 
   Future<void> _selectCamera(int sCameraId, bool init, int sessionId) async {

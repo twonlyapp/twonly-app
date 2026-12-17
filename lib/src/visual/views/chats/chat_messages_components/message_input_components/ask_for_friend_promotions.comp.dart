@@ -37,6 +37,7 @@ class AskForFriendPromotionsComp extends StatefulWidget {
 class _AskForFriendPromotionsCompState
     extends State<AskForFriendPromotionsComp> {
   Contact? _contact;
+  int _watchGeneration = 0;
   StreamSubscription<Contact?>? _subscription;
 
   @override
@@ -60,7 +61,9 @@ class _AskForFriendPromotionsCompState
   }
 
   Future<void> _initContactWatcher() async {
+    final generation = ++_watchGeneration;
     await _subscription?.cancel();
+    if (!mounted || generation != _watchGeneration) return;
     if (!widget.group.isDirectChat) {
       setState(() {
         _contact = null;
@@ -79,7 +82,7 @@ class _AskForFriendPromotionsCompState
         ),
       ).first,
     ).map((row) => row.$1).toList(growable: false);
-    if (!mounted) return;
+    if (!mounted || generation != _watchGeneration) return;
     if (members.isEmpty) {
       setState(() {
         _contact = null;
@@ -100,7 +103,7 @@ class _AskForFriendPromotionsCompState
         ).map((rows) => rows.isEmpty ? null : rows.single).listen((
           contact,
         ) {
-          if (mounted) {
+          if (mounted && generation == _watchGeneration) {
             setState(() {
               _contact = contact;
             });

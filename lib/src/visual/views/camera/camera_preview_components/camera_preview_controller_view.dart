@@ -911,9 +911,11 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
 
   Future<void> startVideoRecording() async {
     // The dual camera takes photos only.
-    if (mc.dualCameraEnabled) return;
-    if (mc.cameraController != null &&
-        mc.cameraController!.value.isRecordingVideo) {
+    if (!mounted || mc.dualCameraEnabled) return;
+    final controller = mc.cameraController;
+    if (controller == null ||
+        controller.value.isRecordingVideo ||
+        mc.isVideoRecording) {
       return;
     }
     Log.breadcrumb('camera_recording_start', category: 'camera.lifecycle');
@@ -921,12 +923,24 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       mc.isVideoRecording = true;
     });
 
-    if (mc.selectedCameraDetails.isFlashOn) {
-      await mc.setFlashMode(FlashMode.torch);
-    }
-
     try {
-      await mc.cameraController?.startVideoRecording();
+      if (mc.selectedCameraDetails.isFlashOn) {
+        await mc.setFlashMode(FlashMode.torch);
+      }
+      if (!mounted ||
+          controller != mc.cameraController ||
+          !mc.isVideoRecording) {
+        return;
+      }
+      await controller.startVideoRecording();
+      if (!mounted || controller != mc.cameraController) return;
+      if (!mc.isVideoRecording) {
+        // Released while the recorder was starting: that stop found nothing
+        // recording yet and returned. Finish this short video the same way
+        // instead of recording on until the time budget runs out.
+        await stopVideoRecording(force: true);
+        return;
+      }
       final maxRecordingTime = _maxVideoRecordingTime;
       setState(() {
         _currentTime = clock.now();
@@ -953,12 +967,13 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
         }
       });
     } on CameraException catch (e) {
+      if (!mounted || controller != mc.cameraController) return;
       setState(() {
         mc.isVideoRecording = false;
+        _videoRecordingLocked = false;
       });
       _showCameraException(e);
-      await mc.setFlashMode(FlashMode.off);
-      return;
+      await _turnOffFlash();
     }
   }
 
@@ -989,7 +1004,8 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       },
     );
 
-    await mc.setFlashMode(FlashMode.off);
+    await _turnOffFlash();
+    if (!mounted) return;
 
     setState(() {
       _videoRecordingStarted = null;
@@ -1221,18 +1237,15 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
                       );
                     },
                     onToggleFlash: () async {
-                      if (mc.selectedCameraDetails.isFlashOn) {
-                        await mc.setFlashMode(FlashMode.off);
-                        mc.selectedCameraDetails.isFlashOn = false;
-                      } else {
-                        await mc.setFlashMode(
-                          FlashMode.always,
-                        );
-                        mc.selectedCameraDetails.isFlashOn = true;
+                      final details = mc.selectedCameraDetails;
+                      final enable = !details.isFlashOn;
+                      final applied = await mc.setFlashMode(
+                        enable ? FlashMode.always : FlashMode.off,
+                      );
+                      if (!mounted || details != mc.selectedCameraDetails) {
+                        return;
                       }
-                      setState(() {
-                        // mc.selectedCameraDetails.isFlashOn
-                      });
+                      setState(() => details.isFlashOn = enable && applied);
                     },
                     hqImagesOn: hqImagesEnabled(userService.currentUser),
                     onToggleHqImages: _toggleHqImages,

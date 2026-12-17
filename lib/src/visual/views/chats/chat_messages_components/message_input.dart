@@ -1363,16 +1363,16 @@ class _MessageInputState extends State<MessageInput>
         UserDiscoveryManualApprovalComp(group: widget.group),
         AskForFriendPromotionsComp(group: widget.group),
         if (_contactId != null)
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            decoration: BoxDecoration(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Material(
               color: context.color.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(16),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: RestoreFlameComp(
-              contactId: _contactId!,
-              flameOnRightSide: true,
+              clipBehavior: Clip.antiAlias,
+              child: RestoreFlameComp(
+                contactId: _contactId!,
+                flameOnRightSide: true,
+              ),
             ),
           ),
         if (_recordingState != RecordingState.recording)

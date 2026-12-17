@@ -58,6 +58,7 @@ class SpringPressState extends State<SpringPress>
 
   @override
   void dispose() {
+    _pointers = 0;
     _press.dispose();
     super.dispose();
   }
@@ -74,7 +75,7 @@ class SpringPressState extends State<SpringPress>
   }
 
   void _onDown(PointerDownEvent event) {
-    if (!widget.enabled) return;
+    if (!mounted || !widget.enabled) return;
     _pointers++;
     setState(() => _fingerX = event.localPosition.dx);
     _springTo(1);

@@ -341,7 +341,14 @@ class PurchasesProvider with ChangeNotifier, DiagnosticableTreeMixin {
     if (purchaseDetails.status == PurchaseStatus.error ||
         purchaseDetails.status == PurchaseStatus.canceled) {
       // An error is not a reason to replay the entire store purchase history.
-      if (purchaseDetails.error != null) Log.error(purchaseDetails.error);
+      final error = purchaseDetails.error;
+      // Google Play also attaches an IAPError when the user backs out.
+      if (error != null &&
+          purchaseDetails.status != PurchaseStatus.canceled &&
+          !(error.source == 'google_play' &&
+              error.message == 'BillingResponse.userCanceled')) {
+        Log.error(error);
+      }
       try {
         if (purchaseDetails.pendingCompletePurchase) {
           await iapConnection.completePurchase(purchaseDetails);

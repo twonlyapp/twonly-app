@@ -27,6 +27,30 @@ class _PendingScreenshotController extends ScreenshotController {
   }
 }
 
+class _NoTorchCamera extends _FailedRecording {
+  _NoTorchCamera() {
+    value = value.copyWith(isRecordingVideo: false);
+  }
+
+  @override
+  Future<void> setFlashMode(FlashMode mode) async {
+    if (mode == FlashMode.torch) {
+      throw CameraException(
+        'setFlashModeFailed',
+        'Device does not support torch mode',
+      );
+    }
+  }
+
+  @override
+  Future<void> startVideoRecording({
+    void Function(CameraImage)? onAvailable,
+    bool enablePersistentRecording = true,
+  }) async {
+    value = value.copyWith(isRecordingVideo: true);
+  }
+}
+
 class _FailedRecording extends CameraController {
   _FailedRecording()
     : super(
@@ -66,6 +90,24 @@ class _RecordedVideo extends _FailedRecording {
 
   @override
   Future<void> resumePreview() async => calls.add('resume');
+}
+
+/// A recorder that starts only when the test says so.
+class _SlowStart extends _RecordedVideo {
+  _SlowStart() {
+    value = value.copyWith(isRecordingVideo: false);
+  }
+
+  final started = Completer<void>();
+
+  @override
+  Future<void> startVideoRecording({
+    void Function(CameraImage)? onAvailable,
+    bool enablePersistentRecording = true,
+  }) async {
+    await started.future;
+    value = value.copyWith(isRecordingVideo: true);
+  }
 }
 
 void main() {
@@ -125,6 +167,44 @@ void main() {
 
     expect(controller.isSharePreviewIsShown, isFalse);
     expect(screenshot.captures, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('video starts without a torch when the lens has none', (
+    tester,
+  ) async {
+    await mountCamera(tester);
+    final camera = _NoTorchCamera();
+    controller.cameraController = camera;
+    controller.selectedCameraDetails.isFlashOn = true;
+    final dynamic state = tester.state(find.byType(CameraPreviewView));
+    // ignore: avoid_dynamic_calls
+    await state.startVideoRecording();
+    expect(camera.value.isRecordingVideo, isTrue);
+    expect(controller.selectedCameraDetails.isFlashOn, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a release while the recorder starts still stops it', (
+    tester,
+  ) async {
+    await mountCamera(tester);
+    final camera = _SlowStart();
+    controller.cameraController = camera;
+    final dynamic state = tester.state(find.byType(CameraPreviewView));
+    // ignore: avoid_dynamic_calls
+    final starting = state.startVideoRecording() as Future<void>;
+    await tester.pump();
+    // ignore: avoid_dynamic_calls
+    await state.stopVideoRecording();
+    camera.started.complete();
+    // The short video goes to the editor, whose handoff fails in tests.
+    await expectLater(starting, throwsA(anything));
+    expect(camera.value.isRecordingVideo, isFalse);
+    expect(camera.calls, ['pause', 'resume']);
+    expect(controller.isVideoRecording, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);
   });
 

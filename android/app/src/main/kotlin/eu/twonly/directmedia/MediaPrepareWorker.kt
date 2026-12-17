@@ -64,14 +64,20 @@ class MediaPrepareWorker(
                 } else {
                     Result.success()
                 }
-            } else if (runAttemptCount < MAX_RETRIES) {
+            } else if (shouldRetryPreparation(runAttemptCount, response.optString("error"))) {
                 Result.retry()
             } else {
                 NativeErrorReporting.rustFailure(
                     applicationContext, "media_preparation", response.optString("error"),
+                    mapOf(
+                        "job" to if (mediaId == null) "flush" else "send",
+                        "attempt" to runAttemptCount + 1,
+                        "foreground_service" to foregroundService,
+                    ),
                 )
-                // Giving up here loses nothing: the media row still says the
-                // send is unfinished, so the next flush picks it up again.
+                // A failed send is still pending in the database. Give it a
+                // network-constrained recovery pass without chaining flushes.
+                if (mediaId != null) DirectMediaPrepare.flushNow()
                 Result.failure()
             }
         } catch (error: Throwable) {
@@ -111,5 +117,10 @@ class MediaPrepareWorker(
         private const val CHANNEL_ID = "twonly_direct_media_upload"
         private const val NOTIFICATION_ID = 0x7A01
         private const val MAX_RETRIES = 5
+
+        // WorkManager counts pending mailbox passes as attempts too. A
+        // foreground handoff can defer work even after that budget is spent.
+        internal fun shouldRetryPreparation(attempt: Int, error: String): Boolean =
+            attempt < MAX_RETRIES || NativeErrorReporting.failureReason(error) == "cancelled"
     }
 }

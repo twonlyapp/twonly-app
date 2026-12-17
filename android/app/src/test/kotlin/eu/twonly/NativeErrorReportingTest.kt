@@ -2,6 +2,7 @@ package eu.twonly
 
 import android.app.Application
 import android.content.Context
+import eu.twonly.directmedia.MediaPrepareWorker
 import io.sentry.Sentry
 import io.sentry.SentryEvent
 import io.sentry.SentryOptions
@@ -100,6 +101,22 @@ class NativeErrorReportingTest {
             NativeErrorReporting.rustFailure(context, "notification_processing", reason)
         }
         assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun mediaPreparationRetriesDatabaseHandoffsAfterPendingPasses() {
+        NativeErrorReporting.setEnabled(context, true)
+        for (error in listOf(
+            "Foreground database admission is closed; defer native work",
+            "Native notification work owns the databases; defer maintenance",
+            "Database operation cancelled; retry when active",
+        )) {
+            assertTrue(MediaPrepareWorker.shouldRetryPreparation(6, error))
+            NativeErrorReporting.rustFailure(context, "media_preparation", error)
+        }
+        assertTrue(events.isEmpty())
+        assertTrue(MediaPrepareWorker.shouldRetryPreparation(4, "unexpected"))
+        assertFalse(MediaPrepareWorker.shouldRetryPreparation(5, "unexpected"))
     }
 
     @Test

@@ -230,6 +230,25 @@ void main() {
     await closeChat(tester);
   });
 
+  testWidgets('narrow composer survives reassembly and interrupted folds', (
+    tester,
+  ) async {
+    await openChat(tester);
+    tester.view.physicalSize = const Size(320, 700);
+    tester.binding.buildOwner!.reassemble(tester.binding.rootElement!);
+    await tester.pump();
+    for (final text in ['a', '', 'ab', '']) {
+      await tester.enterText(find.byType(TextField), text);
+      for (var frame = 0; frame < 12; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.takeException(), isNull);
+      }
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.takeException(), isNull);
+    await closeChat(tester);
+  });
+
   testWidgets('additional panel swaps with emojis and returns to typing', (
     tester,
   ) async {
