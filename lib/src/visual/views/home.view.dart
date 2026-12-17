@@ -71,6 +71,13 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   final ValueNotifier<bool> _hasContacts = ValueNotifier(false);
   StreamSubscription<int>? _contactsCountSub;
   bool _isBottomNavVisible = true;
+
+  /// How far the memories have scrolled down without a scroll back up. The
+  /// navigation bar only gives way once this passes
+  /// [_bottomNavHideScrollDistance], so a small nudge or a jump of the list
+  /// as it loads does not take it away.
+  double _bottomNavScrolledDown = 0;
+  static const double _bottomNavHideScrollDistance = 200;
   Timer? _disableCameraTimer;
 
   /// How many editors [_openEditor] has open over this view. A count, not a
@@ -617,36 +624,29 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   bool _onPageView(ScrollNotification notification) {
     _disableCameraTimer?.cancel();
 
-    if (notification.depth > 0 && notification.metrics.axis == Axis.vertical) {
+    // Only the memories hide the bar: scrolling the chat list must not leave
+    // it hidden for when the memories open.
+    if (notification.depth > 0 &&
+        notification.metrics.axis == Axis.vertical &&
+        _activePageIdx == 2) {
       final canScroll =
           notification.metrics.maxScrollExtent >
           notification.metrics.minScrollExtent;
-      if (!canScroll) {
-        if (!_isBottomNavVisible) {
-          setState(() {
-            _isBottomNavVisible = true;
-          });
-        }
-      } else {
-        if (_activePageIdx == 2 &&
-            notification.metrics.pixels < 100 &&
-            !_isBottomNavVisible) {
-          setState(() {
-            _isBottomNavVisible = true;
-          });
-        } else if (notification is ScrollUpdateNotification) {
-          final delta = notification.scrollDelta ?? 0;
-          if (delta > 5 &&
-              _isBottomNavVisible &&
-              (_activePageIdx != 2 || notification.metrics.pixels >= 100)) {
+      if (!canScroll || notification.metrics.pixels < 100) {
+        _showBottomNav();
+      } else if (notification is ScrollUpdateNotification) {
+        final delta = notification.scrollDelta ?? 0;
+        if (delta > 0) {
+          _bottomNavScrolledDown += delta;
+          if (_bottomNavScrolledDown >= _bottomNavHideScrollDistance &&
+              _isBottomNavVisible) {
             setState(() {
               _isBottomNavVisible = false;
             });
-          } else if (delta < -5 && !_isBottomNavVisible) {
-            setState(() {
-              _isBottomNavVisible = true;
-            });
           }
+        } else if (delta < 0) {
+          _bottomNavScrolledDown = 0;
+          if (delta < -5) _showBottomNav();
         }
       }
     }
@@ -682,6 +682,16 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     return false;
   }
 
+  /// Brings the navigation bar back and starts the distance it takes to
+  /// hide it again over.
+  void _showBottomNav() {
+    _bottomNavScrolledDown = 0;
+    if (_isBottomNavVisible) return;
+    setState(() {
+      _isBottomNavVisible = true;
+    });
+  }
+
   /// What the pages show apart from the fades. Only a change here rebuilds
   /// this view during a swipe.
   Object get _layoutState => (
@@ -700,7 +710,13 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     _offsetRatioNotifier.value = _offsetRatio;
     _chatListPresence.value = _presenceFor(_offsetFromOne);
     _mainCameraController.qrScanningPaused = _offsetRatio != 0;
-    _activePageIdx = page.round();
+    final pageIdx = page.round();
+    // The memories always open with the bar shown, however they were left.
+    if (pageIdx != _activePageIdx) {
+      _isBottomNavVisible = true;
+      _bottomNavScrolledDown = 0;
+    }
+    _activePageIdx = pageIdx;
     if (_layoutState != before) setState(() {});
   }
 

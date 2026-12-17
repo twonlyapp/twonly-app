@@ -312,22 +312,28 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
         if (!mounted || !itemScrollController.isAttached) return;
         final touchedBefore = _lastPointerAt;
         // Glides down when the bottom is near. From further up it jumps:
-        // the list's long scroll can stop short of its target.
-        final viewport = _listViewportHeight;
-        final bottomLaidOut = itemPositionsListener.itemPositions.value.any(
-          (position) => position.index == 0,
-        );
-        if (bottomLaidOut && viewport > 0) {
-          // This short scroll ignores the list's padding, so the composer's
-          // inset is given as alignment instead.
-          await scrollToItemIfAttached(
-            itemScrollController,
-            index: 0,
-            duration: const Duration(milliseconds: 350),
-            alignment: (_composerInset.value / viewport).clamp(0.0, 1.0),
-          );
-          // The user took hold of the list meanwhile.
-          if (_lastPointerAt != touchedBefore) return;
+        // the list's long scroll can stop short of its target. The glide
+        // aims at the scroll extent's end, padding included, rather than at
+        // an item: a message or the typing indicator that grows in at the
+        // bottom meanwhile moves that end, so it glides on, briefly, until
+        // it rests there.
+        final position = _listPosition;
+        if (position != null &&
+            position.hasContentDimensions &&
+            position.pixels - position.minScrollExtent <=
+                position.viewportDimension * 1.5) {
+          for (var i = 0; i < 3; i++) {
+            if ((position.pixels - position.minScrollExtent).abs() < 0.5) {
+              break;
+            }
+            await position.animateTo(
+              position.minScrollExtent,
+              duration: Duration(milliseconds: i == 0 ? 350 : 150),
+              curve: Curves.easeOutCubic,
+            );
+            // The user took hold of the list meanwhile.
+            if (!mounted || _lastPointerAt != touchedBefore) return;
+          }
         }
         if (!mounted || !itemScrollController.isAttached) return;
         // Settles on the bottom itself, padding included. Anchored there,
@@ -342,6 +348,138 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
 
   bool _scrollingToNewest = false;
   bool _scrollToNewestAgain = false;
+
+  /// The key of an item's widget in the message list. The list finds the
+  /// item by it after messages were added below it, so its widget is kept,
+  /// with its state, instead of built anew at its new index.
+  static Key _chatItemKey(ChatItem item) {
+    if (item.isMessage) return Key('blink_${item.message!.messageId}');
+    if (item.isGroupAction) return Key(item.groupAction!.groupHistoryId);
+    final date = item.date!;
+    return Key('date_${date.year}-${date.month}-${date.day}');
+  }
+
+  static Key _overviewKey(Group group) => Key('overview_${group.groupId}');
+
+  List<ChatItem>? _indexedChatItems;
+  Map<Key, int> _listIndexByKey = const {};
+
+  /// The list index of the item whose widget has [key], see [_chatItemKey].
+  /// Index 0 is the typing indicator, the chat's items follow from 1 and
+  /// the group overview ends the list.
+  int? _listIndexOf(Key key, Group group) {
+    final items = _data.chatItems;
+    if (key == _overviewKey(group)) return items.length + 1;
+    if (!identical(items, _indexedChatItems)) {
+      _indexedChatItems = items;
+      _listIndexByKey = {
+        for (var i = 0; i < items.length; i++) _chatItemKey(items[i]): i + 1,
+      };
+    }
+    return _listIndexByKey[key];
+  }
+
+  /// A context inside the message list's scrollable, taken from its
+  /// notifications: the list does not hand out its scroll position, and
+  /// swaps it for another after a long scroll.
+  BuildContext? _listScrollContext;
+
+  ScrollPosition? get _listPosition {
+    final context = _listScrollContext;
+    if (context == null || !context.mounted) return null;
+    return Scrollable.maybeOf(context)?.position;
+  }
+
+  void _trackListScrollable(int depth, ScrollMetrics metrics, BuildContext? c) {
+    if (depth == 0 && metrics.axis == Axis.vertical && c != null) {
+      _listScrollContext = c;
+    }
+  }
+
+  /// Whether something new at the bottom, a received message or the typing
+  /// indicator, should pull the list down to it: only while the user is at
+  /// the newest messages and not holding or moving the list themselves.
+  bool get _mayFollowNewest =>
+      _isAtNewestMessages &&
+      clock.now().difference(_lastPointerAt) > const Duration(seconds: 1);
+
+  void _followNewest() {
+    if (_mayFollowNewest) {
+      unawaited(_scrollToNewest());
+    } else {
+      _holdReadingPosition(_readingPosition());
+    }
+  }
+
+  /// The message the user reads, while they read further up and leave the
+  /// list at rest: its id, its index in the list and where its leading edge
+  /// is in the viewport.
+  /// Null at the bottom, where what is added may push the messages up, and
+  /// while the list moves, as anchoring it would stop a fling.
+  (String, int, double)? _readingPosition() {
+    final position = _listPosition;
+    if (_scrollingToNewest ||
+        !itemScrollController.isAttached ||
+        position == null ||
+        !position.hasContentDimensions ||
+        position.pixels - position.minScrollExtent <= 1 ||
+        position.isScrollingNotifier.value) {
+      return null;
+    }
+    ItemPosition? best;
+    var bestFullyVisible = false;
+    for (final item in itemPositionsListener.itemPositions.value) {
+      final i = item.index - 1;
+      if (i < 0 || i >= _data.chatItems.length) continue;
+      if (!_data.chatItems[i].isMessage) continue;
+      if (item.itemTrailingEdge <= 0 || item.itemLeadingEdge >= 1) continue;
+      final fullyVisible =
+          item.itemLeadingEdge >= 0 && item.itemTrailingEdge <= 1;
+      if (best == null ||
+          (fullyVisible && !bestFullyVisible) ||
+          (fullyVisible == bestFullyVisible && item.index < best.index)) {
+        best = item;
+        bestFullyVisible = fullyVisible;
+      }
+    }
+    if (best == null) return null;
+    return (
+      _data.chatItems[best.index - 1].message!.messageId,
+      best.index,
+      best.itemLeadingEdge,
+    );
+  }
+
+  /// Keeps the message of [reading] where it is on screen. With [ifMoved],
+  /// only when items were added below it and changed its index.
+  ///
+  /// The list lays out from an anchor item, the newest one at first, so
+  /// whatever is added or grows below the messages in view pushes them up.
+  /// Anchored on the message being read instead, the list puts additions
+  /// below it, out of sight. Done in the same frame as the change, so
+  /// nothing moves in between.
+  void _holdReadingPosition(
+    (String, int, double)? reading, {
+    bool ifMoved = false,
+  }) {
+    if (reading == null || !itemScrollController.isAttached) return;
+    final (messageId, index, leadingEdge) = reading;
+    final i = _data.chatItems.indexWhere(
+      (item) => item.isMessage && item.message!.messageId == messageId,
+    );
+    if (i == -1 || (ifMoved && i + 1 == index)) return;
+    itemScrollController.jumpTo(index: i + 1, alignment: leadingEdge);
+  }
+
+  /// Whether one of the newest few items is on screen, as the list is laid
+  /// out before new messages are added. Index 0 is the typing indicator,
+  /// the chat's items follow from 1.
+  bool get _isAtNewestMessages => itemPositionsListener.itemPositions.value.any(
+    (position) =>
+        position.index <= 3 &&
+        position.itemTrailingEdge > 0 &&
+        position.itemLeadingEdge < 1,
+  );
 
   void _showPendingMessages() {
     final messages = _pendingMessages.merge([
@@ -928,19 +1066,21 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
   }) async {
     final newestKnownAt = _animationState.newestKnownAt;
 
-    // Only a message the user just sent pulls the list back down. Deciding
-    // this from the newest known message alone would scroll on every unrelated
-    // update as well: reactions, media state, group actions and every page of
-    // older messages run through here too, and each of them would yank the
-    // reader back to the bottom whenever their own message ends the chat.
+    // Only a new message at the end of the chat pulls the list back down:
+    // always one the user sent, a received one only while the user is at the
+    // newest messages, so reading further up is not interrupted. Deciding
+    // this from the newest known message alone would scroll on every
+    // unrelated update as well: reactions, media state, group actions and
+    // every page of older messages run through here too, and each of them
+    // would yank the reader back to the bottom.
     final lastMessage = newMessages.lastOrNull;
-    final wasSentByMe =
+    final scrollToNewMessage =
         _animationState.hasReceivedFirstBatch &&
         lastMessage != null &&
-        lastMessage.senderId == null &&
         !_animationState.knownMessageIds.contains(
           messageActivityId(lastMessage),
-        );
+        ) &&
+        (lastMessage.senderId == null || _mayFollowNewest);
 
     for (final msg in newMessages) {
       // Only messages appended after the newest one already loaded are new to
@@ -1014,12 +1154,16 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
     if (reportOpened) _reportVisibleMessagesOpened(newMessages);
 
     if (!mounted) return;
+    final reading = scrollToNewMessage ? null : _readingPosition();
     _data.chatItems = chatItems.reversed.toList();
     _updateGalleryItems(messages: storedMediaFiles);
     _notifyMessageDataChanged();
+    // Older messages loaded at the top, reactions and the like leave the
+    // message in its place anyway.
+    _holdReadingPosition(reading, ifMoved: true);
     _warmUpGamesWhenIdle(newMessages);
 
-    if (wasSentByMe) {
+    if (scrollToNewMessage) {
       // The same scroll as on sending, which keeps the newest message
       // above the floating composer instead of at the screen's edge.
       WidgetsBinding.instance.addPostFrameCallback(
@@ -1194,7 +1338,9 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
     _notifyMessageDataChanged();
     await scrollToItemIfAttached(
       itemScrollController,
-      index: index,
+      // The list's first item is the typing indicator, the chat's items
+      // follow from 1.
+      index: index + 1,
       duration: const Duration(milliseconds: 300),
       alignment: 0.5,
     );
@@ -1256,106 +1402,123 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
                         ackedMessageIds: _data.ackedMessageIds,
                         failedMessageIds: _data.failedMessageIds,
                         deferredMessageIds: _data.deferredMessageIds,
-                        child: NotificationListener<ScrollNotification>(
-                          onNotification: (_) {
-                            _identityRepaint.value++;
+                        child: NotificationListener<ScrollMetricsNotification>(
+                          onNotification: (n) {
+                            _trackListScrollable(n.depth, n.metrics, n.context);
                             return false;
                           },
-                          child: ScrollablePositionedList.builder(
-                            // Lets the newest message rest above the
-                            // floating composer, and older ones scroll
-                            // on beneath it.
-                            padding: EdgeInsets.only(
-                              top: _headerExtent,
-                              bottom: bottomInset,
-                            ),
-                            reverse: true,
-                            itemCount:
-                                _data.chatItems.length +
-                                1 +
-                                (_loadingMessages ? 0 : 1),
-                            itemScrollController: itemScrollController,
-                            itemPositionsListener: itemPositionsListener,
-                            itemBuilder: (context, i) {
-                              if (i == 0) {
-                                return userService.currentUser.typingIndicators
-                                    ? TypingIndicator(group: group)
-                                    : Container();
-                              }
-                              i -= 1;
-                              if (i == _data.chatItems.length) {
-                                return Padding(
-                                  key: Key('overview_${group.groupId}'),
-                                  padding: const EdgeInsets.only(top: 10),
-                                  child: InChatGroupOverview(
-                                    group: group,
-                                    collapse: _headerCollapse,
-                                    identityAnchors: _identityAnchors,
-                                  ),
-                                );
-                              }
-                              if (_data.chatItems[i].isDate) {
-                                return ChatDateChip(
-                                  item: _data.chatItems[i],
-                                );
-                              } else if (_data.chatItems[i].isGroupAction) {
-                                return ChatGroupAction(
-                                  key: Key(
-                                    _data
-                                        .chatItems[i]
-                                        .groupAction!
-                                        .groupHistoryId,
-                                  ),
-                                  action: _data.chatItems[i].groupAction!,
-                                  contactsById: _data.contactsById,
-                                );
-                              } else {
-                                final chatMessage = _data.chatItems[i].message!;
-                                return BlinkWidget(
-                                  key: Key('blink_${chatMessage.messageId}'),
-                                  enabled: focusedScrollItem == i,
-                                  child: AnimatedNewMessage(
-                                    key: Key('anim_${chatMessage.messageId}'),
-                                    messageId: chatMessage.messageId,
-                                    animateIds:
-                                        _animationState.animateMessageIds,
-                                    isOwnMessage: chatMessage.senderId == null,
-                                    child: ChatListEntry(
-                                      key: Key(chatMessage.messageId),
-                                      message: _data.chatItems[i].message!,
-                                      nextMessage: (i > 0)
-                                          ? _data.chatItems[i - 1].message
-                                          : null,
-                                      prevMessage:
-                                          ((i + 1) < _data.chatItems.length)
-                                          ? _data.chatItems[i + 1].message
-                                          : null,
-                                      group: group,
-                                      galleryItems: _data.galleryItems,
-                                      userIdToContact: _data.contactsById,
-                                      mediaFile: chatMessage.mediaId == null
-                                          ? null
-                                          : _data.mediaFilesById[chatMessage
-                                                .mediaId],
-                                      reactions:
-                                          _data.reactionsByMessageId[chatMessage
-                                              .messageId] ??
-                                          const [],
-                                      messagesById: _data.messagesById,
-                                      mediaFilesById: _data.mediaFilesById,
-                                      useSharedData: true,
-                                      scrollToMessage: scrollToMessage,
-                                      onResponseTriggered: () {
-                                        setState(() {
-                                          quotesMessage = chatMessage;
-                                        });
-                                        textFieldFocus?.requestFocus();
-                                      },
-                                    ),
-                                  ),
-                                );
-                              }
+                          child: NotificationListener<ScrollNotification>(
+                            onNotification: (n) {
+                              _trackListScrollable(
+                                n.depth,
+                                n.metrics,
+                                n.context,
+                              );
+                              _identityRepaint.value++;
+                              return false;
                             },
+                            child: ScrollablePositionedList.builder(
+                              // Lets the newest message rest above the
+                              // floating composer, and older ones scroll
+                              // on beneath it.
+                              padding: EdgeInsets.only(
+                                top: _headerExtent,
+                                bottom: bottomInset,
+                              ),
+                              reverse: true,
+                              itemCount:
+                                  _data.chatItems.length +
+                                  1 +
+                                  (_loadingMessages ? 0 : 1),
+                              itemScrollController: itemScrollController,
+                              itemPositionsListener: itemPositionsListener,
+                              findChildIndexCallback: (key) =>
+                                  _listIndexOf(key, group),
+                              itemBuilder: (context, i) {
+                                if (i == 0) {
+                                  return userService
+                                          .currentUser
+                                          .typingIndicators
+                                      ? TypingIndicator(
+                                          group: group,
+                                          onGrown: _followNewest,
+                                        )
+                                      : Container();
+                                }
+                                i -= 1;
+                                if (i == _data.chatItems.length) {
+                                  return Padding(
+                                    key: _overviewKey(group),
+                                    padding: const EdgeInsets.only(top: 10),
+                                    child: InChatGroupOverview(
+                                      group: group,
+                                      collapse: _headerCollapse,
+                                      identityAnchors: _identityAnchors,
+                                    ),
+                                  );
+                                }
+                                if (_data.chatItems[i].isDate) {
+                                  return ChatDateChip(
+                                    key: _chatItemKey(_data.chatItems[i]),
+                                    item: _data.chatItems[i],
+                                  );
+                                } else if (_data.chatItems[i].isGroupAction) {
+                                  return ChatGroupAction(
+                                    key: _chatItemKey(_data.chatItems[i]),
+                                    action: _data.chatItems[i].groupAction!,
+                                    contactsById: _data.contactsById,
+                                  );
+                                } else {
+                                  final chatMessage =
+                                      _data.chatItems[i].message!;
+                                  return BlinkWidget(
+                                    key: _chatItemKey(_data.chatItems[i]),
+                                    enabled: focusedScrollItem == i,
+                                    child: AnimatedNewMessage(
+                                      key: Key('anim_${chatMessage.messageId}'),
+                                      messageId: chatMessage.messageId,
+                                      animateIds:
+                                          _animationState.animateMessageIds,
+                                      isOwnMessage:
+                                          chatMessage.senderId == null,
+                                      child: ChatListEntry(
+                                        key: Key(chatMessage.messageId),
+                                        message: _data.chatItems[i].message!,
+                                        nextMessage: (i > 0)
+                                            ? _data.chatItems[i - 1].message
+                                            : null,
+                                        prevMessage:
+                                            ((i + 1) < _data.chatItems.length)
+                                            ? _data.chatItems[i + 1].message
+                                            : null,
+                                        group: group,
+                                        galleryItems: _data.galleryItems,
+                                        userIdToContact: _data.contactsById,
+                                        mediaFile: chatMessage.mediaId == null
+                                            ? null
+                                            : _data.mediaFilesById[chatMessage
+                                                  .mediaId],
+                                        reactions:
+                                            _data
+                                                .reactionsByMessageId[chatMessage
+                                                .messageId] ??
+                                            const [],
+                                        messagesById: _data.messagesById,
+                                        mediaFilesById: _data.mediaFilesById,
+                                        useSharedData: true,
+                                        scrollToMessage: scrollToMessage,
+                                        onResponseTriggered: () {
+                                          setState(() {
+                                            quotesMessage = chatMessage;
+                                          });
+                                          textFieldFocus?.requestFocus();
+                                        },
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                            ),
                           ),
                         ),
                       ),

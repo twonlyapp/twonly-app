@@ -84,8 +84,19 @@ class ChatListView extends StatefulWidget {
   /// the first frame of each swipe to it and again when it settled.
   final ValueListenable<ChatListPresence>? presence;
 
+  /// Scrolls the list back to its top, where the chats just sent to move,
+  /// such as after sending media. The list is behind the editor then, so
+  /// it already rests at the top when it shows again.
+  static void scrollToTop() => _scrollToTopRequests.fire();
+  static final _ScrollToTopRequests _scrollToTopRequests =
+      _ScrollToTopRequests();
+
   @override
   State<ChatListView> createState() => _ChatListViewState();
+}
+
+class _ScrollToTopRequests extends ChangeNotifier {
+  void fire() => notifyListeners();
 }
 
 class _ChatListViewState extends State<ChatListView>
@@ -180,7 +191,13 @@ class _ChatListViewState extends State<ChatListView>
         lifecycle != AppLifecycleState.hidden &&
         lifecycle != AppLifecycleState.detached;
     widget.presence?.addListener(_syncWatchActivity);
+    ChatListView._scrollToTopRequests.addListener(_scrollToTop);
     _syncWatchActivity();
+  }
+
+  void _scrollToTop() {
+    if (!_listScroll.hasClients) return;
+    _listScroll.jumpTo(_listScroll.position.minScrollExtent);
   }
 
   @override
@@ -790,6 +807,7 @@ class _ChatListViewState extends State<ChatListView>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.presence?.removeListener(_syncWatchActivity);
+    ChatListView._scrollToTopRequests.removeListener(_scrollToTop);
     _stopWatches();
     unawaited(_flameRefresh.close());
     unawaited(_clockRefresh.close());

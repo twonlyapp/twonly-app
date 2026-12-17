@@ -15,8 +15,8 @@ import 'package:twonly/core/bridge/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/stories.dart' as stories;
 import 'package:twonly/core/database/app/contact_groups/table.dart';
 import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
-import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
+import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/model/protobuf/client/generated/data.pb.dart';
@@ -41,6 +41,7 @@ import 'package:twonly/src/visual/views/camera/share_image_contact_selection_com
 import 'package:twonly/src/visual/views/camera/share_image_contact_selection_components/story_availability_picker.dart';
 import 'package:twonly/src/visual/views/camera/share_image_contact_selection_components/story_target_selector.comp.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layers/background.layer.dart';
+import 'package:twonly/src/visual/views/chats/chat_list.view.dart';
 import 'package:twonly/src/visual/views/chats/chat_list_components/empty_chat_list.comp.dart';
 
 bool canSendSharedMedia({
@@ -452,6 +453,7 @@ class _ShareImageView extends State<ShareImageView> {
       );
       return;
     }
+    ChatListView.scrollToTop();
     if (mounted) Navigator.pop(context, true);
   }
 

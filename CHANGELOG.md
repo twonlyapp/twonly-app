@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1
+
+- Fix: Multile smaller scroll issues
+
 ## 0.9.0
 
 - New: Chats can be kept without a deletion timer

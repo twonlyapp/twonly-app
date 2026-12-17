@@ -52,9 +52,13 @@ bool hasChatOpen(GroupMember member) {
 }
 
 class TypingIndicator extends StatefulWidget {
-  const TypingIndicator({required this.group, super.key});
+  const TypingIndicator({required this.group, this.onGrown, super.key});
 
   final Group group;
+
+  /// Called once the indicator has grown, for example when someone opens
+  /// the chat, so the chat can bring it into view.
+  final VoidCallback? onGrown;
 
   @override
   State<TypingIndicator> createState() => _TypingIndicatorState();
@@ -107,64 +111,79 @@ class _TypingIndicatorState extends State<TypingIndicator> {
 
   @override
   Widget build(BuildContext context) {
-    if (_groupMembers.isEmpty) {
-      return SizedBox(height: _wasShownOnce);
+    // Once shown, the indicator keeps its space when it goes, so the
+    // messages above it do not jump down. It grows and shrinks smoothly,
+    // instead of pushing the messages up in one jump.
+    final height = _groupMembers.isEmpty
+        ? _wasShownOnce
+        : (widget.group.isDirectChat ? 20 : 24) *
+              _groupMembers.length.toDouble();
+    if (height > _wasShownOnce) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onGrown?.call();
+      });
     }
-
-    final height =
-        (widget.group.isDirectChat ? 20 : 24) * _groupMembers.length.toDouble();
     _wasShownOnce = height;
 
-    return SizedBox(
-      height: height,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Padding(
-          padding: const EdgeInsets.only(left: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: _groupMembers
-                .map(
-                  (member) => Padding(
-                    key: Key('typing_indicator_${member.contactId}'),
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (!widget.group.isDirectChat)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: GestureDetector(
-                              onTap: () => context.push(
-                                Routes.profileContact(member.contactId),
-                              ),
-                              child: AvatarIcon(
-                                contactId: member.contactId,
-                                fontSize: 12,
-                              ),
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      alignment: Alignment.bottomCenter,
+      child: SizedBox(
+        height: height,
+        child: _groupMembers.isEmpty ? null : _members(context),
+      ),
+    );
+  }
+
+  Widget _members(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: _groupMembers
+              .map(
+                (member) => Padding(
+                  key: Key('typing_indicator_${member.contactId}'),
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!widget.group.isDirectChat)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: GestureDetector(
+                            onTap: () => context.push(
+                              Routes.profileContact(member.contactId),
+                            ),
+                            child: AvatarIcon(
+                              contactId: member.contactId,
+                              fontSize: 12,
                             ),
                           ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: getMessageColor(context, true),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: AnimatedTypingDots(
-                            isTyping: isTyping(member),
-                            isRecordingAudio: isRecordingAudio(member),
-                          ),
                         ),
-                      ],
-                    ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: getMessageColor(context, true),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: AnimatedTypingDots(
+                          isTyping: isTyping(member),
+                          isRecordingAudio: isRecordingAudio(member),
+                        ),
+                      ),
+                    ],
                   ),
-                )
-                .toList(),
-          ),
+                ),
+              )
+              .toList(),
         ),
       ),
     );
