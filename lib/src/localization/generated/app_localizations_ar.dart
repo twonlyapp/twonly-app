@@ -2696,6 +2696,28 @@ class AppLocalizationsAr extends AppLocalizations {
   String get registeringNewAccount => 'جارٍ تسجيل حساب جديد';
 
   @override
+  String get reregistrationRequiredTitle => 'يرجى التسجيل من جديد';
+
+  @override
+  String get reregistrationRequiredBody =>
+      'لم يعد خادم twonly يقبل هذا الحساب، لذلك لم يعد بإمكانك إرسال الرسائل أو استلامها. لا تزال محادثاتك وصورك ومقاطع الفيديو على هذا الجهاز. احفظ ما تريد الاحتفاظ به، ثم سجّل حسابًا جديدًا. التسجيل من جديد يحذف كل شيء على هذا الجهاز.';
+
+  @override
+  String get reregistrationRequiredBar =>
+      'هذا الحساب لم يعد يعمل. احفظ الوسائط ثم سجّل من جديد.';
+
+  @override
+  String get reregistrationRequiredButton => 'التسجيل من جديد';
+
+  @override
+  String get reregistrationRequiredConfirmTitle =>
+      'حذف هذا الحساب من هذا الجهاز؟';
+
+  @override
+  String get reregistrationRequiredConfirmBody =>
+      'سيتم حذف جميع المحادثات والصور ومقاطع الفيديو على هذا الجهاز. احفظ كل ما تريد الاحتفاظ به قبل المتابعة.';
+
+  @override
   String get selectEmoji => 'اختر رمزًا تعبيريًا';
 
   @override

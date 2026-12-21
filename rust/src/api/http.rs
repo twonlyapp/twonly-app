@@ -52,6 +52,7 @@ pub(crate) fn request_error(error: reqwest::Error) -> crate::error::TwonlyError 
 pub(crate) async fn authentication_headers(
     ctx: &crate::context::Context,
 ) -> crate::error::Result<std::collections::HashMap<String, String>> {
+    crate::api::runtime::reregistration::ensure_login_accepted()?;
     let user = crate::user_config::UserConfig::load_required_from(ctx)?;
     let mut headers = std::collections::HashMap::new();
     // The login token is the only credential left, as on the websocket.

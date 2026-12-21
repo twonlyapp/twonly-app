@@ -22,15 +22,11 @@ message Handshake {
   message RequestPOW {}
 
   message Register {
+    // 3 to 7 were the Signal keys before initial_pqc_keys, last sent by apps
+    // below 0.8.1. A registration now needs initial_pqc_keys and login_token.
+    reserved 3 to 7;
     string username = 1;
     optional string invite_code = 2;
-    // Deprecated legacy Signal fields. The server ignores these fields; they
-    // remain allocated only to avoid reusing their wire tags.
-    optional bytes public_identity_key = 3;
-    optional bytes signed_prekey = 4;
-    optional bytes signed_prekey_signature = 5;
-    optional int64 signed_prekey_id = 6;
-    optional int64 registration_id = 7;
     bool is_ios = 8;
     string lang_code = 9;
     int64 proof_of_work = 10;
@@ -58,26 +54,8 @@ message Handshake {
     repeated PqcPreKey prekeys = 9;
   }
 
-  message GetAuthChallenge {}
-
   message GetUserIdByUsername {
     string username = 1;
-  }
-
-  message GetAuthToken {
-    int64 user_id = 1;
-    bytes response = 2;
-  }
-
-  message Authenticate {
-    int64 user_id = 1;
-    bytes auth_token = 2;
-    optional string app_version = 3;
-    optional int64 device_id = 4;
-    optional bool in_background = 5;
-    // Set by clients that understand PendingMessagesV2 / RequestPendingMessages.
-    // Absent or false means the legacy NewMessage(s) mailbox protocol is used.
-    optional bool supports_mailbox_v2 = 6;
   }
 
   message AuthenticateWithLoginToken {
@@ -86,7 +64,8 @@ message Handshake {
     string app_version = 3;
     int64 device_id = 4;
     bool in_background = 5;
-    // See Authenticate.supports_mailbox_v2.
+    // Sent as true by every client since app 0.6.1. The server no longer reads
+    // it: every session receives its mailbox through PendingMessagesV2.
     optional bool supports_mailbox_v2 = 6;
   }
 
@@ -118,11 +97,11 @@ message Handshake {
     bytes secret_login_token = 2;
   }
 
+  // 2 to 4 were the challenge login (GetAuthChallenge, GetAuthToken,
+  // Authenticate), last sent by app 0.6.4.
+  reserved 2 to 4;
   oneof Handshake {
     Register register = 1;
-    GetAuthChallenge getAuthChallenge = 2;
-    GetAuthToken getAuthToken = 3;
-    Authenticate authenticate = 4;
     RequestPOW requestPOW = 5;
     AuthenticateWithLoginToken authenticate_with_login_token = 6;
     GetUserIdByUsername get_userid_by_username = 7;
@@ -162,25 +141,10 @@ message ApplicationData {
     bool metadata_only = 2;
   }
 
-  message GetAvailablePlans {}
   message GetCurrentPlanInfos {}
 
   message RemoveAdditionalUser {
     int64 user_id = 1;
-  }
-
-  message GetPrekeysByUserId {
-    int64 user_id = 1;
-  }
-
-  message GetSignedPreKeyByUserId {
-    int64 user_id = 1;
-  }
-
-  message UpdateSignedPreKey {
-    int64 signed_prekey_id = 1;
-    bytes signed_prekey = 2;
-    bytes signed_prekey_signature = 3;
   }
 
   message PqcPreKey {
@@ -220,16 +184,10 @@ message ApplicationData {
     string verification_data = 3;
   }
 
-  message IPAForceCheck {}
-
   message DeleteAccount {}
 
   message AddAdditionalUser {
     int64 user_id = 1;
-  }
-
-  message SetLoginToken {
-    bytes login_token = 1;
   }
 
   message RegisterPasswordLessRecovery {
@@ -295,26 +253,23 @@ message ApplicationData {
   // The server responds immediately; messages arrive as PendingMessagesV2.
   message RequestPendingMessages {}
 
-  reserved 41, 42;
+  // Removed operations no app since 0.8.1 sends: 3 GetPrekeysByUserId,
+  // 12 GetAvailablePlans, 22 GetSignedPreKeyByUserId, 23 UpdateSignedPreKey,
+  // 28 IPAForceCheck, 30 SetLoginToken.
+  reserved 3, 12, 22, 23, 28, 30, 41, 42;
   oneof ApplicationData {
     TextMessage textMessage = 1;
     GetUserByUsername getUserByUsername = 2;
-    GetPrekeysByUserId getPrekeysByUserId = 3;
     GetUserById getUserById = 6;
     UpdateGoogleFcmToken updateGoogleFcmToken = 8;
     GetCurrentPlanInfos getCurrentPlanInfos = 10;
-    GetAvailablePlans getAvailablePlans = 12;
     DownloadDone downloadDone = 20;
-    GetSignedPreKeyByUserId getSignedPrekeyByUserid = 22;
-    UpdateSignedPreKey updateSignedPrekey = 23;
     DeleteAccount deleteAccount = 24;
     ReportUser reportUser = 25;
     ChangeUsername changeUsername = 26;
     IPAPurchase ipaPurchase = 27;
-    IPAForceCheck ipaForceCheck = 28;
     RemoveAdditionalUser removeAdditionalUser = 18;
     AddAdditionalUser addAdditionalUser = 29;
-    SetLoginToken set_login_token = 30;
     RegisterPasswordLessRecovery register_passwordless_recovery = 31;
     PasswordlessNotification passwordless_notification = 32;
     RequestMemoriesUpload request_memories_upload = 33;

@@ -464,6 +464,8 @@ impl DirectMediaUploadService {
     async fn authenticated_request(
         &self, request: reqwest::RequestBuilder,
     ) -> Result<reqwest::RequestBuilder> {
+        crate::api::runtime::reregistration::ensure_login_accepted()?;
+
         let user_id = self.ctx.user_id().await?;
 
         let login_token = self.ctx.key_manager.lock().await.main_key.get_login_token();

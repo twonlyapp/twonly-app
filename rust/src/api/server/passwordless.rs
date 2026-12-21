@@ -153,6 +153,7 @@ impl Server {
             ServerResult::Ok(()) => Ok(true),
             ServerResult::ErrorCode(code)
                 if code == ErrorCode::AuthTokenNotValid as i32
+                    || code == ErrorCode::LoginTokenNotRegistered as i32
                     || code == ErrorCode::UserIdNotFound as i32 =>
             {
                 Ok(false)

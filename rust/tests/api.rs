@@ -18,8 +18,6 @@ mod server_api;
 mod session_recovery;
 #[path = "api/stories.rs"]
 mod stories;
-#[path = "api/tester.rs"]
-mod tester;
 #[path = "api/user_discovery.rs"]
 mod user_discovery;
 
@@ -29,7 +27,7 @@ use rust_lib_twonly::database::app::groups::native::Group;
 use rust_lib_twonly::services::contacts::ContactService;
 use rust_lib_twonly::services::groups::GroupService;
 use rust_lib_twonly::services::messages::MessageService;
-pub(crate) use tester::{init_tracing, Tester};
+pub(crate) use rust_lib_twonly::testing::{init_tracing, Tester};
 
 #[tokio::test]
 

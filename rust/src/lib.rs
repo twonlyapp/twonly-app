@@ -20,6 +20,8 @@ mod performance;
 mod secure_storage;
 pub mod services;
 pub mod signal;
+#[cfg(feature = "monitor")]
+pub mod testing;
 pub mod user_config;
 mod user_discovery;
 mod utils;

@@ -155,22 +155,6 @@ impl Server {
         Ok(response)
     }
 
-    pub async fn update_signed_pre_key(
-        ctx: &Arc<Context>, id: i64, key: Vec<u8>, signature: Vec<u8>,
-    ) -> Result<Vec<u8>> {
-        Self::application(
-            ctx,
-            client_to_server::application_data::ApplicationData::UpdateSignedPrekey(
-                client_to_server::application_data::UpdateSignedPreKey {
-                    signed_prekey_id: id,
-                    signed_prekey: key,
-                    signed_prekey_signature: signature,
-                },
-            ),
-        )
-        .await
-    }
-
     #[allow(clippy::too_many_arguments)]
     pub async fn upload_pqc_pre_keys(
         ctx: &Arc<Context>, public_identity_key: Vec<u8>, registration_id: i64,

@@ -2647,6 +2647,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get registeringNewAccount => 'Registering new account';
 
   @override
+  String get reregistrationRequiredTitle => 'Please register again';
+
+  @override
+  String get reregistrationRequiredBody =>
+      'The twonly server no longer accepts this account, so you can\'t send or receive messages anymore. Your chats, photos and videos are still on this device. Save the ones you want to keep, then register a new account. Registering again deletes everything on this device.';
+
+  @override
+  String get reregistrationRequiredBar =>
+      'This account no longer works. Save your media, then register again.';
+
+  @override
+  String get reregistrationRequiredButton => 'Register again';
+
+  @override
+  String get reregistrationRequiredConfirmTitle =>
+      'Delete this account on this device?';
+
+  @override
+  String get reregistrationRequiredConfirmBody =>
+      'All chats, photos and videos on this device will be deleted. Save everything you want to keep before you continue.';
+
+  @override
   String get selectEmoji => 'Select Emoji';
 
   @override

@@ -14,7 +14,7 @@ import 'stories.dart';
 
 // These functions are ignored because they are not marked as `pub`: `api_result`, `empty_api_response`, `from_rust_state`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ApiConfig`, `ServerResult`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 enum ApiConnectionState {
   stopped,
@@ -59,6 +59,11 @@ enum ApiEventKind {
   appOutdated,
   newDeviceRegistered,
   loginTokenMigrated,
+
+  /// The server no longer accepts this account's login, see
+  /// `api::runtime::reregistration`. Lasts until the app is restarted, like
+  /// `AppOutdated`.
+  reregistrationRequired,
 
   /// An image shared into a home-screen widget finished downloading. The
   /// manifest is already rewritten; only the native widgets still have to be
@@ -542,9 +547,6 @@ class RustApi {
   static Future<void> finishStartedMediaUploads() =>
       RustLib.instance.api.crateBridgeApiRustApiFinishStartedMediaUploads();
 
-  static Future<void> forceIpaCheck() =>
-      RustLib.instance.api.crateBridgeApiRustApiForceIpaCheck();
-
   static Future<CustomAvatarInfo> getCustomAvatar() =>
       RustLib.instance.api.crateBridgeApiRustApiGetCustomAvatar();
 
@@ -1000,9 +1002,6 @@ class RustApi {
     contactGroupIds: contactGroupIds,
   );
 
-  static Future<void> setLoginToken({required List<int> token}) =>
-      RustLib.instance.api.crateBridgeApiRustApiSetLoginToken(token: token);
-
   static Future<void> setMediaDisplayLimit({
     required String mediaId,
     PlatformInt64? displayLimitInMilliseconds,
@@ -1076,16 +1075,6 @@ class RustApi {
 
   static Future<void> updateFcmToken({required String token}) =>
       RustLib.instance.api.crateBridgeApiRustApiUpdateFcmToken(token: token);
-
-  static Future<void> updateSignedPreKey({
-    required PlatformInt64 id,
-    required List<int> key,
-    required List<int> signature,
-  }) => RustLib.instance.api.crateBridgeApiRustApiUpdateSignedPreKey(
-    id: id,
-    key: key,
-    signature: signature,
-  );
 
   static Future<void> uploadPqcPreKeys({
     required List<int> publicIdentityKey,

@@ -263,7 +263,15 @@ pub(crate) fn recover(_descriptor_json: &str, _created_at: i64) -> Result<()> {
 }
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
-pub(crate) fn schedule(_descriptor_json: &str) -> Result<()> {
+pub(crate) fn schedule(descriptor_json: &str) -> Result<()> {
+    // The monitor sends the requests itself, standing in for the phone.
+    #[cfg(feature = "monitor")]
+    if crate::testing::capture_native_transfer(descriptor_json) {
+        return Ok(());
+    }
+
+    let _ = descriptor_json;
+
     Err(TwonlyError::Generic(
         "native background transfer is only available on Android and iOS".into(),
     ))

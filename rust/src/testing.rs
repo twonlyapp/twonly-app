@@ -1,13 +1,22 @@
+use crate::api::{ApiRuntime, Server};
+use crate::bridge::api::{ApiConnectionState, ServerResult};
+use crate::context::Context;
+use crate::services::notifications::{self, NotificationAddition, NotificationBatch};
 use libsignal_protocol::IdentityKeyPair;
 use rand::SeedableRng;
-use rust_lib_twonly::api::{ApiRuntime, Server};
-use rust_lib_twonly::bridge::api::{ApiConnectionState, ServerResult};
-use rust_lib_twonly::context::Context;
-use rust_lib_twonly::services::notifications::{self, NotificationAddition, NotificationBatch};
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use tempfile::TempDir;
 use tokio::time::{sleep, Duration};
+
+mod monitor;
+
+pub(crate) use monitor::capture_native_transfer;
+pub use monitor::{
+    capture_native_transfers, encrypt_feedback_log, importer_bearer, importer_media_id,
+    random_bytes, seal_imported_memory, seal_recovery_server_key, upload_presigned_post,
+    webp_image, GroupKey, ImporterPage, Login, NativeTransfer,
+};
 
 /// Installs the tracing subscriber shared by every integration test.
 ///
@@ -17,7 +26,7 @@ use tokio::time::{sleep, Duration};
 /// switches the formatter from ansi to plain for CI logs.
 ///
 /// Calling it more than once is a no-op, so every test can call it.
-pub(crate) fn init_tracing() {
+pub fn init_tracing() {
     let Ok(filter) = tracing_subscriber::EnvFilter::try_from_default_env() else {
         return;
     };
@@ -33,16 +42,16 @@ pub(crate) fn init_tracing() {
 
     let _ = if ansi {
         subscriber
-            .event_format(rust_lib_twonly::log::ShortEventFormatter::ansi())
+            .event_format(crate::log::ShortEventFormatter::ansi())
             .try_init()
     } else {
         subscriber
-            .event_format(rust_lib_twonly::log::ShortEventFormatter::plain())
+            .event_format(crate::log::ShortEventFormatter::plain())
             .try_init()
     };
 }
 
-pub(crate) struct Tester {
+pub struct Tester {
     pub context: Arc<Context>,
     pub username: String,
     pub lang_code: String,
@@ -187,7 +196,7 @@ impl Tester {
         let database = self.context.app_db.read().await.clone();
 
         Ok(
-            rust_lib_twonly::database::app::key_verifications::queries::is_verified(
+            crate::database::app::key_verifications::queries::is_verified(
                 &mut *database.pool.acquire().await?,
                 contact_id,
             )
@@ -595,7 +604,7 @@ impl Tester {
 
         let content = std::fs::read_to_string(&path)?;
 
-        let mut config: rust_lib_twonly::user_config::UserConfig = serde_json::from_str(&content)?;
+        let mut config: crate::user_config::UserConfig = serde_json::from_str(&content)?;
 
         config.username = new_username;
 
@@ -618,7 +627,7 @@ impl Tester {
 
         let content = std::fs::read_to_string(&path)?;
 
-        let mut config: rust_lib_twonly::user_config::UserConfig = serde_json::from_str(&content)?;
+        let mut config: crate::user_config::UserConfig = serde_json::from_str(&content)?;
 
         config.story_notifications = enabled;
 
@@ -640,7 +649,7 @@ impl Tester {
 
         let content = std::fs::read_to_string(&path)?;
 
-        let mut config: rust_lib_twonly::user_config::UserConfig = serde_json::from_str(&content)?;
+        let mut config: crate::user_config::UserConfig = serde_json::from_str(&content)?;
 
         if let Some(u) = new_username {
             self.username = u.clone();
@@ -782,7 +791,7 @@ impl Tester {
         drop(database);
 
         if !message_ids.is_empty() {
-            rust_lib_twonly::services::messages::MessageService::new(&self.context)
+            crate::services::messages::MessageService::new(&self.context)
                 .notify_opened(sender_id, message_ids)
                 .await?;
         }
@@ -1374,7 +1383,7 @@ impl Tester {
     }
 
     fn write_initial_user_config(&self) -> anyhow::Result<()> {
-        let config = rust_lib_twonly::user_config::UserConfig {
+        let config = crate::user_config::UserConfig {
             app_version: 119,
             device_id: 1,
             can_use_login_token_for_auth: true,
@@ -1435,7 +1444,7 @@ impl Tester {
     /// same development server at once, and a connect that queues behind them
     /// is slow rather than broken. Reaching the state ends the loop, so the
     /// budget costs nothing when the server is idle.
-    pub(crate) async fn wait_until(&self, required: ApiConnectionState) -> anyhow::Result<()> {
+    pub async fn wait_until(&self, required: ApiConnectionState) -> anyhow::Result<()> {
         let mut state = ApiRuntime::connection_state(&self.context).await?;
 
         for _ in 0..1_200 {
@@ -1448,11 +1457,137 @@ impl Tester {
             sleep(Duration::from_millis(25)).await;
         }
 
-        assert_eq!(
-            state, required,
-            "API should be in {required:?} and not in {state:?}"
-        );
+        // An error rather than a panic: the monitor has to get to deleting
+        // its accounts after a step failed.
+        if state != required {
+            anyhow::bail!("API should be in {required:?} and not in {state:?}");
+        }
 
         Ok(())
+    }
+}
+
+/// An HTTP client set up like the app's own (TLS roots, crypto provider), for
+/// requests the monitor sends itself: routes the app's Rust core does not
+/// call, such as the importer page's or the server's metrics.
+pub fn http_client() -> anyhow::Result<reqwest::Client> {
+    Ok(crate::api::http::client_builder().build()?)
+}
+
+/// The user configuration version a fresh install starts with,
+/// `AppState.latestAppVersionId` in `lib/globals.dart`. Keep the two in step.
+const APP_VERSION_ID: i64 = 120;
+
+/// What the monitor needs beyond the integration tests: a client that starts
+/// and registers the way a fresh install of the app does, so a server change
+/// that breaks the app also breaks the monitor.
+impl Tester {
+    /// A fresh install. Unlike [`Tester::new`] no identity is injected:
+    /// registration creates it, as it does in the app.
+    pub async fn new_like_app(username: String) -> anyhow::Result<Self> {
+        let temp_dir = tempfile::tempdir()?;
+
+        let data_dir = temp_dir.path().join("data");
+
+        std::fs::create_dir_all(data_dir.join("keyvalue"))?;
+
+        let context = Context::init_for_testing(temp_dir.path().join("db"), data_dir).await?;
+
+        Ok(Self {
+            context,
+            username,
+            lang_code: "en".to_string(),
+            is_ios: false,
+            user_id: 0,
+            _temp_dir: temp_dir,
+        })
+    }
+
+    /// Registers the way the onboarding screen does (`register.view.dart`):
+    /// proof of work, registration, then the new account's configuration is
+    /// saved and the connection reloaded, which logs in with the login token.
+    pub async fn register_like_app(&mut self, invite_code: Option<String>) -> anyhow::Result<()> {
+        let pow = match Server::get_proof_of_work(&self.context).await? {
+            ServerResult::Ok(pow) => pow,
+            ServerResult::ErrorCode(code) => {
+                anyhow::bail!("the server refused a proof of work, error code {code}")
+            }
+        };
+
+        let proof_of_work = Tester::calculate_pow(&pow.prefix, pow.difficulty as usize);
+
+        let user_id = match Server::register_with_invite_code(
+            &self.context,
+            self.username.clone(),
+            proof_of_work,
+            self.lang_code.clone(),
+            self.is_ios,
+            invite_code,
+        )
+        .await?
+        {
+            ServerResult::Ok(user_id) => user_id,
+            ServerResult::ErrorCode(code) => {
+                anyhow::bail!("the server refused the registration, error code {code}")
+            }
+        };
+
+        self.user_id = user_id;
+
+        // `UserConfigApi.create` followed by `UserService.save`.
+        let config = crate::bridge::user_config::UserConfigApi::create(
+            user_id,
+            self.username.clone(),
+            self.username.clone(),
+            Some("profile".to_string()),
+            APP_VERSION_ID,
+        )
+        .await?;
+
+        crate::user_config::UserConfig::save_json(&self.context, &serde_json::to_string(&config)?)?;
+
+        ApiRuntime::reload_configuration(&self.context).await?;
+
+        self.wait_until(ApiConnectionState::Authenticated).await?;
+
+        Ok(())
+    }
+
+    /// Takes the network away or gives it back, as the app does when the
+    /// phone loses or regains its connection.
+    pub async fn set_online(&self, online: bool) -> anyhow::Result<()> {
+        ApiRuntime::set_network_available(&self.context, online).await?;
+
+        Ok(())
+    }
+
+    /// Deletes the account on the server, as the account settings do, then
+    /// closes the connection: the app stops using the account at that point,
+    /// and a client that kept going would only log failed logins.
+    pub async fn delete_account(&self) -> anyhow::Result<()> {
+        match Server::delete_account(&self.context).await? {
+            ServerResult::Ok(()) => {
+                ApiRuntime::close(&self.context).await?;
+
+                Ok(())
+            }
+            ServerResult::ErrorCode(code) => {
+                anyhow::bail!("the server refused to delete the account, error code {code}")
+            }
+        }
+    }
+
+    /// The newest group that is not a direct chat, which is the one
+    /// [`crate::services::groups::GroupService::create_group`] just created.
+    pub async fn newest_group_id(&self) -> anyhow::Result<String> {
+        let database = self.context.app_db.read().await.clone();
+
+        let group_id: String = sqlx::query_scalar(
+            "SELECT group_id FROM groups WHERE is_direct_chat = 0 ORDER BY rowid DESC LIMIT 1",
+        )
+        .fetch_one(&database.pool)
+        .await?;
+
+        Ok(group_id)
     }
 }

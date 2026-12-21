@@ -24,7 +24,6 @@ use crate::api::messages::incoming::messages::{
     SessionRepair,
 };
 use crate::api::messages::{content_type_kind, mailbox_sync};
-use crate::api::proto::server_to_client::NewMessage;
 use crate::api::proto::{client as proto, client_to_server, server_to_client};
 use crate::context::Context;
 use crate::database::app::contacts::table::Contact;
@@ -115,23 +114,6 @@ pub(crate) async fn handle_server_message(
                 ok::Ok::None(true)
             }
         },
-        Kind::NewMessage(message) => {
-            if let Err(error) = handle_new_server_message(ctx, message).await {
-                tracing::warn!("failed to process client message: {error}");
-            }
-
-            ok::Ok::None(true)
-        }
-        Kind::NewMessages(messages) => {
-            for message in messages.new_messages {
-                if let Err(error) = handle_new_server_message(ctx, message).await {
-                    // One bad item must not block the rest of a server batch.
-                    tracing::warn!("failed to process client message in batch: {error}");
-                }
-            }
-
-            ok::Ok::None(true)
-        }
         Kind::PendingMessagesV2(batch) => {
             return Ok(acknowledge_pending_messages(ctx, batch).await);
         }
@@ -200,14 +182,7 @@ async fn acknowledge_pending_messages(
 
         let from_user_id = message.from_user_id;
 
-        let result = handle_new_server_message(
-            ctx,
-            NewMessage {
-                from_user_id: message.from_user_id,
-                body: message.body,
-            },
-        )
-        .await;
+        let result = handle_new_server_message(ctx, from_user_id, &message.body).await;
 
         match result {
             // Committed, or recognised as a duplicate. Either way it is durable.
@@ -263,11 +238,11 @@ async fn acknowledge_pending_messages(
 }
 
 pub(crate) async fn handle_new_server_message(
-    ctx: &Arc<Context>, server_message: NewMessage,
+    ctx: &Arc<Context>, from_user_id: i64, body: &[u8],
 ) -> Result<()> {
-    let message = proto::Message::decode(server_message.body.as_slice())?;
+    let message = proto::Message::decode(body)?;
 
-    handle_decoded_server_message(ctx, server_message.from_user_id, message).await
+    handle_decoded_server_message(ctx, from_user_id, message).await
 }
 
 pub(crate) async fn handle_request_new_pqc_prekeys(

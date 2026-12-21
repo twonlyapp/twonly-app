@@ -4510,6 +4510,42 @@ abstract class AppLocalizations {
   /// **'Registering new account'**
   String get registeringNewAccount;
 
+  /// No description provided for @reregistrationRequiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Please register again'**
+  String get reregistrationRequiredTitle;
+
+  /// No description provided for @reregistrationRequiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The twonly server no longer accepts this account, so you can\'t send or receive messages anymore. Your chats, photos and videos are still on this device. Save the ones you want to keep, then register a new account. Registering again deletes everything on this device.'**
+  String get reregistrationRequiredBody;
+
+  /// No description provided for @reregistrationRequiredBar.
+  ///
+  /// In en, this message translates to:
+  /// **'This account no longer works. Save your media, then register again.'**
+  String get reregistrationRequiredBar;
+
+  /// No description provided for @reregistrationRequiredButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Register again'**
+  String get reregistrationRequiredButton;
+
+  /// No description provided for @reregistrationRequiredConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this account on this device?'**
+  String get reregistrationRequiredConfirmTitle;
+
+  /// No description provided for @reregistrationRequiredConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All chats, photos and videos on this device will be deleted. Save everything you want to keep before you continue.'**
+  String get reregistrationRequiredConfirmBody;
+
   /// No description provided for @selectEmoji.
   ///
   /// In en, this message translates to:

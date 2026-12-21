@@ -91,6 +91,11 @@ impl OutboxDispatchService {
     pub async fn hand_pending_to_os(&self) -> Result<usize> {
         self.purge_expired().await?;
 
+        // The server no longer accepts this account; nothing is sent anymore.
+        if crate::api::runtime::reregistration::is_required() {
+            return Ok(0);
+        }
+
         let database = self.ctx.app_db.read().await.clone();
 
         // A contact the server is refusing envelopes for would only refuse
@@ -143,6 +148,10 @@ impl OutboxDispatchService {
     /// Returns whether anything was scheduled: a receipt that has meanwhile
     /// been sent, or one whose contact deleted their account, is not an error.
     pub async fn hand_to_os(&self, receipt_id: &str) -> Result<bool> {
+        if crate::api::runtime::reregistration::is_required() {
+            return Ok(false);
+        }
+
         let Some(prepared) =
             messages::prepare_queued_receipt_details(&self.ctx, receipt_id).await?
         else {

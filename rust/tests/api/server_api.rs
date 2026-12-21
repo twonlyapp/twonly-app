@@ -72,17 +72,12 @@ async fn test_server_account_and_user_endpoints() -> anyhow::Result<()> {
 
     assert!(matches!(res, ServerResult::Ok(())));
 
-    // 5. set_login_token
-    let res = Server::set_login_token(&tester_a.context, vec![1, 2, 3, 4, 5]).await?;
-
-    assert!(matches!(res, ServerResult::Ok(())));
-
-    // 6. get_plan_balance / load_plan_balance
+    // 5. get_plan_balance / load_plan_balance
     let balance_bytes = Server::get_plan_balance(&tester_a.context).await?;
 
     assert!(!balance_bytes.is_empty());
 
-    // 7. report_user
+    // 6. report_user
     let res = Server::report_user(
         &tester_a.context,
         tester_b.user_id,

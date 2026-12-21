@@ -32,6 +32,7 @@ import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/app_outdated.comp.dart';
 import 'package:twonly/src/visual/components/mailbox_sync.comp.dart';
 import 'package:twonly/src/visual/components/memory_import_progress.comp.dart';
+import 'package:twonly/src/visual/components/reregistration_required.comp.dart';
 import 'package:twonly/src/visual/themes/dark.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/critical_error.view.dart';
@@ -167,11 +168,14 @@ class _AppState extends State<App> with WidgetsBindingObserver {
           theme: getLightTheme(settings.primaryColor),
           darkTheme: getDarkTheme(settings.primaryColor),
           themeMode: settings.themeMode,
-          // Above the navigator, so a catch-up covers whichever screen is open
-          // and the import bar sits above every screen.
+          // Above the navigator, so a catch-up covers whichever screen is open,
+          // the import bar sits above every screen and the re-registration
+          // bar below every screen.
           builder: (context, child) => Stack(
             children: [
-              MemoryImportProgressBar(child: child),
+              ReregistrationRequiredBar(
+                child: MemoryImportProgressBar(child: child),
+              ),
               const MailboxSyncOverlay(),
             ],
           ),

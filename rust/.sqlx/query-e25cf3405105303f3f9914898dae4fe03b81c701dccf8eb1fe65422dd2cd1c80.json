@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM direct_media_upload_slots WHERE state = 'cached'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "e25cf3405105303f3f9914898dae4fe03b81c701dccf8eb1fe65422dd2cd1c80"
+}

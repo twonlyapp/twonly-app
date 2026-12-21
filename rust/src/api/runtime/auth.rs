@@ -103,7 +103,9 @@ impl ApiAuthHandshaker {
                 // that no reconnect can fix has to be published here — otherwise
                 // the app just keeps failing to connect without telling the user
                 // that it is outdated or was logged out.
-                if let Some(kind) = permanent_rejection_kind(code) {
+                let kind = super::reregistration::login_rejection_kind(code)
+                    .or_else(|| permanent_rejection_kind(code));
+                if let Some(kind) = kind {
                     if let Some(client) = self.api_client.upgrade() {
                         // Closing the socket has to wait for this handshake to
                         // return, so it cannot be awaited from inside it.

@@ -312,6 +312,10 @@ impl ApiClient {
     /// installation stays as it is: the socket is closed for good and the UI is
     /// told why, instead of the client reconnecting into the same error.
     pub(crate) async fn reject_permanently(&self, kind: ApiEventKind) {
+        if kind == ApiEventKind::ReregistrationRequired {
+            super::reregistration::mark_required();
+        }
+
         self.set_state(ApiConnectionState::PermanentlyRejected)
             .await;
 

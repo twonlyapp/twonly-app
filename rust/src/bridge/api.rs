@@ -123,6 +123,10 @@ pub enum ApiEventKind {
     AppOutdated,
     NewDeviceRegistered,
     LoginTokenMigrated,
+    /// The server no longer accepts this account's login, see
+    /// `api::runtime::reregistration`. Lasts until the app is restarted, like
+    /// `AppOutdated`.
+    ReregistrationRequired,
     /// An image shared into a home-screen widget finished downloading. The
     /// manifest is already rewritten; only the native widgets still have to be
     /// told to redraw, which is something Flutter has to ask for.
@@ -667,11 +671,14 @@ impl RustApi {
     pub fn api_base_url(protocol: String) -> String {
         // Integration tests may target the local Docker API. This override is
         // excluded from release builds and never changes store-build routing.
-        #[cfg(debug_assertions)]
+        // The `monitor` feature, never part of an app build, also lets it name
+        // any server, so the monitor can watch the production API.
+        #[cfg(any(debug_assertions, feature = "monitor"))]
         if let Ok(origin) = std::env::var("TWONLY_TEST_API_ORIGIN") {
             let mut url = reqwest::Url::parse(&origin).expect("invalid TWONLY_TEST_API_ORIGIN");
             assert!(
-                matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]")),
+                cfg!(feature = "monitor")
+                    || matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]")),
                 "test API origin must be loopback"
             );
             let scheme = if protocol == "wss" || protocol == "ws" {
@@ -960,14 +967,6 @@ impl RustApi {
             .await
     }
 
-    pub async fn set_login_token(token: Vec<u8>) -> Result<()> {
-        let ctx = Context::get_static()?;
-
-        Server::set_login_token(ctx, token)
-            .await
-            .and_then(api_result)
-    }
-
     pub async fn request_memories_upload(
         size: i64, original_date: i64, media_id: String,
     ) -> Result<FrbMemoriesUploadUrls> {
@@ -1217,18 +1216,6 @@ impl RustApi {
         Server::change_username(ctx, username)
             .await
             .and_then(api_result)
-    }
-
-    pub async fn force_ipa_check() -> Result<()> {
-        let ctx = Context::get_static()?;
-
-        Server::force_ipa_check(ctx).await.and_then(api_result)
-    }
-
-    pub async fn update_signed_pre_key(id: i64, key: Vec<u8>, signature: Vec<u8>) -> Result<()> {
-        let ctx = Context::get_static()?;
-
-        empty_api_response(Server::update_signed_pre_key(ctx, id, key, signature).await?)
     }
 
     #[allow(clippy::too_many_arguments)]

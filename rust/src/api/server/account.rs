@@ -33,6 +33,16 @@ impl Server {
     pub async fn register(
         ctx: &Arc<Context>, username: String, proof_of_work: i64, lang_code: String, is_ios: bool,
     ) -> Result<ServerResult<i64>> {
+        Self::register_with_invite_code(ctx, username, proof_of_work, lang_code, is_ios, None).await
+    }
+
+    /// [`Server::register`] with an invite code. The app never sends one; the
+    /// monitor sends its secret here, which lets the server give it a
+    /// username from the prefix it reserves for monitor accounts.
+    pub async fn register_with_invite_code(
+        ctx: &Arc<Context>, username: String, proof_of_work: i64, lang_code: String, is_ios: bool,
+        invite_code: Option<String>,
+    ) -> Result<ServerResult<i64>> {
         let _registration = ctx.registration.lock().await;
 
         registration::ensure_clean(ctx).await?;
@@ -100,12 +110,7 @@ impl Server {
 
         let register = client_to_server::handshake::Register {
             username,
-            invite_code: None,
-            public_identity_key: None,
-            signed_prekey: None,
-            signed_prekey_signature: None,
-            signed_prekey_id: None,
-            registration_id: None,
+            invite_code,
             is_ios,
             lang_code,
             proof_of_work,
@@ -191,20 +196,6 @@ impl Server {
                     client_to_server::application_data::DownloadDone { download_token },
                 ),
                 "download_done",
-            )
-            .await?
-        )
-    }
-
-    pub async fn set_login_token(
-        ctx: &Arc<Context>, login_token: Vec<u8>,
-    ) -> Result<ServerResult<()>> {
-        server_ok!(
-            Self::application(
-                ctx,
-                client_to_server::application_data::ApplicationData::SetLoginToken(
-                    client_to_server::application_data::SetLoginToken { login_token },
-                ),
             )
             .await?
         )
