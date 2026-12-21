@@ -144,6 +144,8 @@ void main() {
   Future<Future<void> Function()> mountCamera(WidgetTester tester) async {
     screenshot = _PendingScreenshotController();
     controller = MainCameraController()..screenshotController = screenshot;
+    // The tests stand for a camera that shows its preview.
+    controller.livePreview.value = true;
     await tester.pumpWidget(
       MaterialApp(
         home: CameraPreviewView(
@@ -167,6 +169,27 @@ void main() {
 
     expect(controller.isSharePreviewIsShown, isFalse);
     expect(screenshot.captures, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a shutter press waits until the preview is live', (
+    tester,
+  ) async {
+    final takePicture = await mountCamera(tester);
+    controller.livePreview.value = false;
+    final takingPicture = takePicture();
+    await tester.pump(const Duration(milliseconds: 100));
+    // An old or empty preview is not taken as the photo.
+    expect(screenshot.captures, 0);
+
+    controller.livePreview.value = true;
+    await tester.pump();
+    expect(screenshot.captures, 1);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    screenshot.result.complete(ScreenshotImageHelper());
+    await tester.pump();
+    await takingPicture;
     expect(tester.takeException(), isNull);
   });
 

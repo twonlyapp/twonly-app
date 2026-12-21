@@ -261,7 +261,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
   }
 
   void _checkAndInitCamera() {
-    if (widget.isVisible && !mc.hasCamera && !mc.initCameraStarted) {
+    if (widget.isVisible && !mc.cameraRunning && !mc.initCameraStarted) {
       unawaited(
         mc.selectCamera(
           mc.selectedCameraDetails.cameraId,
@@ -443,6 +443,10 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
 
   Future<void> takePicture() async {
     if (!mounted) return;
+    if (mc.isSharePreviewIsShown || mc.isVideoRecording) return;
+    // A press while the camera starts takes the photo once it shows the
+    // scene; before, the preview holds an old frame or none.
+    if (!await mc.waitForLivePreview() || !mounted) return;
     if (mc.isSharePreviewIsShown || mc.isVideoRecording) return;
     if (mc.dualCameraEnabled) return _takeDualPicture();
 
@@ -716,7 +720,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     await _deInitVolumeControl();
     if (!mounted) return true;
 
-    // Cache active camera ID since ShareImageEditorView closes the camera and resets state parameters.
+    // Cached: a camera the editor closes, rather than suspends, forgets its lens.
     final initialCameraId =
         returnToCameraId ?? mc.selectedCameraDetails.cameraId;
 
@@ -914,6 +918,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     if (!mounted || mc.dualCameraEnabled) return;
     final controller = mc.cameraController;
     if (controller == null ||
+        !mc.livePreview.value ||
         controller.value.isRecordingVideo ||
         mc.isVideoRecording) {
       return;
@@ -1123,15 +1128,19 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
   }
 
   Widget _buildCamera(BuildContext context) {
+    final startCamera =
+        widget.isVisible &&
+        !mc.cameraRunning &&
+        !mc.initCameraStarted &&
+        !mc.isSharePreviewIsShown;
+    if (startCamera) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _checkAndInitCamera();
+      });
+    }
+    // A suspended camera keeps its controls while it starts again.
     if (mc.selectedCameraDetails.cameraId >= AppEnvironment.cameras.length ||
         !mc.hasCamera) {
-      if (widget.isVisible &&
-          !mc.initCameraStarted &&
-          !mc.isSharePreviewIsShown) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _checkAndInitCamera();
-        });
-      }
       return Container();
     }
     return StreamBuilder(

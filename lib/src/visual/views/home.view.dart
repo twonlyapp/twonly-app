@@ -146,6 +146,8 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         !userService.currentUser.startWithCameraOpen) {
       initialPage = 0;
     }
+    // A camera opened during startup is only for an app opening on it.
+    if (initialPage != 1) unawaited(MainCameraController.dropPrewarmedCamera());
     _activePageIdx = initialPage;
     _offsetFromOne = 1.0 - initialPage;
     _offsetRatio = _offsetFromOne.abs();
@@ -177,7 +179,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       }
       _applyPageOffset(index.toDouble());
       if (index != 1) {
-        unawaited(_mainCameraController.closeCamera());
+        unawaited(_mainCameraController.suspendCamera());
       }
       _scheduleReleaseNotesIfNeeded();
       _syncStoreReviewTimer();
@@ -443,7 +445,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     if (!mounted) return;
     _disableCameraTimer?.cancel();
     setState(() => _openEditors++);
-    await _mainCameraController.closeCamera();
+    await _mainCameraController.suspendCamera();
     if (!mounted) return;
     try {
       await context.navPush(
@@ -606,7 +608,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           _offsetRatio < 1 &&
           !_mainCameraController.isSharePreviewIsShown &&
           _isViewActive() &&
-          !_mainCameraController.hasCamera &&
+          !_mainCameraController.cameraRunning &&
           !_mainCameraController.initCameraStarted) {
         unawaited(
           _mainCameraController.selectCamera(
@@ -615,9 +617,12 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           ),
         );
       }
+    } else if (state == AppLifecycleState.inactive) {
+      // Still on screen: the next start of the camera begins with this.
+      if (_offsetRatio == 0) _mainCameraController.rememberLastFrame();
     } else if (state == AppLifecycleState.paused) {
       _syncStoreReviewTimer();
-      unawaited(_mainCameraController.closeCamera());
+      unawaited(_mainCameraController.suspendCamera());
     }
   }
 
@@ -651,6 +656,13 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       }
     }
 
+    // The camera page is still fully shown when a swipe away starts.
+    if (notification.depth == 0 &&
+        notification is ScrollStartNotification &&
+        _offsetRatio == 0) {
+      _mainCameraController.rememberLastFrame();
+    }
+
     if (notification.depth == 0) {
       _applyPageOffset(_homeViewPageController.page ?? 0);
       if (notification is ScrollEndNotification) {
@@ -660,7 +672,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     }
 
     if (AppState.hasCameraPermissions &&
-        !_mainCameraController.hasCamera &&
+        !_mainCameraController.cameraRunning &&
         !_mainCameraController.initCameraStarted &&
         _offsetRatio < 1 &&
         _isViewActive()) {
@@ -674,7 +686,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
 
     if (_offsetRatio == 1) {
       _disableCameraTimer = Timer(const Duration(milliseconds: 500), () async {
-        await _mainCameraController.closeCamera();
+        await _mainCameraController.suspendCamera();
         _mainCameraController.sharedLinkForPreview = null;
         _disableCameraTimer = null;
       });

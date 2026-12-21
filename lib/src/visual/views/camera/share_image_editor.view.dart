@@ -422,9 +422,10 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
       mediaWriter.storeAsDraft(screenshotImage);
       currentImage.load(screenshotImage);
 
+      // Stopped, not closed: going back to the camera only has to start it.
       _closeCameraTimer = Timer(const Duration(milliseconds: 500), () async {
         if (mounted) {
-          await widget.mainCameraController?.closeCamera();
+          await widget.mainCameraController?.suspendCamera();
         }
       });
 

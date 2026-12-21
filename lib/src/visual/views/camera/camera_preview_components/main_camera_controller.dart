@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:camera/camera.dart';
 import 'package:camera_android_camerax/camera_android_camerax.dart';
+import 'package:camera_avfoundation/camera_avfoundation.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -28,6 +29,7 @@ import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/verification_failure_dialog.comp.dart';
 import 'package:twonly/src/visual/components/verification_success_dialog.comp.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
+import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_last_frame.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_view.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/dual_camera.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/painters/barcode_detector_painter.dart';
@@ -38,6 +40,73 @@ ResolutionPreset cameraPreviewResolution(CameraLensDirection direction) =>
     direction == CameraLensDirection.front
     ? ResolutionPreset.high
     : ResolutionPreset.veryHigh;
+
+/// What the camera plugins set on every camera before its first frame, so
+/// no setting changes the picture after the preview shows.
+///
+/// Stabilization buys its steadiness with a margin of sensor pixels to warp
+/// against, so it always narrows the field of view. On Android level2 maps
+/// to Camera2's PREVIEW_STABILIZATION, which narrows the preview by the same
+/// amount as the recording, so the viewfinder shows what gets sent; level1
+/// is plain VIDEO_STABILIZATION_MODE_ON, which crops the recording alone and
+/// leaves the preview wider than the result. On iOS level2 is AVFoundation's
+/// `.cinematic`, which crops harder than the `.standard` level1 maps to
+/// without matching the preview any better, so iOS stays where it was. Both
+/// fall back down the levels, and finally to off, on a camera without the
+/// mode.
+void _configureCameraPlugins() {
+  if (Platform.isIOS) {
+    AVFoundationCamera.startupVideoStabilizationMode =
+        VideoStabilizationMode.level1;
+    AVFoundationCamera.startupCaptureOrientation = DeviceOrientation.portraitUp;
+  } else if (Platform.isAndroid) {
+    AndroidCameraCameraX.startupVideoStabilizationMode =
+        VideoStabilizationMode.level2;
+  }
+}
+
+CameraController _newCameraController(
+  CameraDescription description,
+  ResolutionPreset resolution, {
+  required bool enableAudio,
+}) => CameraController(
+  description,
+  resolution,
+  enableAudio: enableAudio,
+  imageFormatGroup: Platform.isAndroid
+      ? ImageFormatGroup.nv21
+      : ImageFormatGroup.bgra8888,
+);
+
+/// Stops or starts [controller]'s camera without disposing it. The camera
+/// package has no such call; the bundled plugins do.
+Future<void> _setPlatformCameraSuspended(
+  CameraController controller, {
+  required bool suspended,
+}) async {
+  final id = controller.cameraId;
+  if (Platform.isIOS) {
+    final plugin = AVFoundationCamera.registered;
+    if (plugin == null) throw StateError('The iOS camera plugin is missing.');
+    suspended ? await plugin.suspendCamera(id) : await plugin.resumeCamera(id);
+  } else if (Platform.isAndroid) {
+    final plugin = AndroidCameraCameraX.registered;
+    if (plugin == null) {
+      throw StateError('The Android camera plugin is missing.');
+    }
+    suspended ? await plugin.suspendCamera(id) : await plugin.resumeCamera(id);
+  } else {
+    throw UnsupportedError('No camera to suspend on this platform.');
+  }
+}
+
+/// The back camera opened during app startup, before any camera view
+/// exists, and what it was opened with.
+typedef _PrewarmedCamera = ({
+  CameraController controller,
+  bool enableAudio,
+  bool highResolutionStills,
+});
 
 /// CameraX can already have released its surface when the route closes,
 /// even if Dart still considers the controller initialized. The bundled
@@ -147,8 +216,159 @@ class MainCameraController {
   /// The camera the first photo was taken with, to return to.
   int? dualFirstCameraId;
 
-  /// Whether a camera is open, single or dual.
+  /// Whether a camera is open, single or dual. A suspended camera counts:
+  /// its controls stay up while it starts again.
   bool get hasCamera => cameraController != null || dualCameraPreview != null;
+
+  /// Whether the camera runs, rather than being closed or suspended.
+  bool get cameraRunning => hasCamera && !_suspended;
+
+  /// Whether the preview shows live frames. False while the camera starts,
+  /// switches lenses or is suspended, when [CameraLastFrame] stands in.
+  final ValueNotifier<bool> livePreview = ValueNotifier(false);
+
+  /// Whether [cameraController] was stopped by [suspendCamera]. The next
+  /// [selectCamera] starts it again.
+  bool _suspended = false;
+
+  /// Waits until the preview is live, for at most [timeout]. A photo taken
+  /// before is a screenshot of a stale or empty preview.
+  Future<bool> waitForLivePreview({
+    Duration timeout = const Duration(seconds: 2),
+  }) async {
+    if (livePreview.value) return true;
+    final live = Completer<bool>();
+    void listener() {
+      if (livePreview.value && !live.isCompleted) live.complete(true);
+    }
+
+    livePreview.addListener(listener);
+    try {
+      return await live.future.timeout(timeout, onTimeout: () => false);
+    } finally {
+      livePreview.removeListener(listener);
+    }
+  }
+
+  /// Keeps what the preview shows now as [CameraLastFrame]. Call it before
+  /// the preview goes away, while it is still on screen.
+  void rememberLastFrame() {
+    if (!livePreview.value || cameraController == null) return;
+    unawaited(CameraLastFrame.remember(screenshotController));
+  }
+
+  /// The back camera opened during startup and not yet taken over.
+  static Future<_PrewarmedCamera?>? _prewarmed;
+
+  /// How long a camera opened during startup waits to be taken over, as
+  /// when the app opened on another page, before it is closed again.
+  static const _prewarmTimeout = Duration(seconds: 5);
+
+  /// Opens the back camera while the app is still starting, ahead of the
+  /// camera view, which then takes it over. Only for an app opening on the
+  /// camera, in the foreground, with the camera permission.
+  static void prewarmCamera({required bool highResolutionStills}) {
+    if (_prewarmed != null || !(Platform.isIOS || Platform.isAndroid)) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != AppLifecycleState.resumed) {
+      // iOS also launches the app ahead of time in the background, where
+      // the camera cannot run.
+      Log.info('Camera not prewarmed while the app is $lifecycle');
+      return;
+    }
+    final prewarmed = _runCameraOperation(
+      () => _openPrewarmedCamera(highResolutionStills),
+    );
+    _prewarmed = prewarmed;
+    Timer(_prewarmTimeout, () {
+      if (identical(_prewarmed, prewarmed)) unawaited(dropPrewarmedCamera());
+    });
+  }
+
+  static Future<_PrewarmedCamera?> _openPrewarmedCamera(
+    bool highResolutionStills,
+  ) async {
+    final started = Stopwatch()..start();
+    try {
+      if (!await Permission.camera.isGranted) return null;
+      final enableAudio = await Permission.microphone.isGranted;
+      if (AppEnvironment.cameras.isEmpty) {
+        AppEnvironment.cameras = await availableCameras();
+      }
+      final description = AppEnvironment.cameras
+          .where((camera) => camera.lensDirection == CameraLensDirection.back)
+          .firstOrNull;
+      if (description == null) return null;
+      if (Platform.isAndroid) {
+        AndroidCameraCameraX.highResolutionStills = highResolutionStills;
+      }
+      _configureCameraPlugins();
+      final controller = _newCameraController(
+        description,
+        cameraPreviewResolution(description.lensDirection),
+        enableAudio: enableAudio,
+      );
+      try {
+        await controller.initialize();
+      } on Object {
+        await disposeCameraController(controller);
+        rethrow;
+      }
+      Log.breadcrumb(
+        'camera_prewarmed',
+        category: 'camera.lifecycle',
+        data: {'elapsed_ms': started.elapsedMilliseconds},
+      );
+      return (
+        controller: controller,
+        enableAudio: enableAudio,
+        highResolutionStills: highResolutionStills,
+      );
+    } on Object catch (error, stackTrace) {
+      // The camera view opens the camera itself then.
+      Log.warn('Could not prewarm the camera', error, stackTrace);
+      return null;
+    }
+  }
+
+  /// Closes the camera opened during startup if nothing took it over, as
+  /// when the app opened on another page.
+  static Future<void> dropPrewarmedCamera() =>
+      _runCameraOperation(_disposePrewarmedCamera);
+
+  /// Must run as a camera operation.
+  static Future<void> _disposePrewarmedCamera() async {
+    final prewarmed = _prewarmed;
+    _prewarmed = null;
+    final camera = await prewarmed;
+    if (camera != null) await disposeCameraController(camera.controller);
+  }
+
+  /// The camera opened during startup, if it was opened like the one asked
+  /// for. Otherwise it is closed and null is returned. Must run as a camera
+  /// operation.
+  static Future<CameraController?> _takePrewarmedCamera({
+    required CameraDescription description,
+    required ResolutionPreset resolution,
+    required bool enableAudio,
+    required bool highResolutionStills,
+  }) async {
+    final prewarmed = _prewarmed;
+    if (prewarmed == null) return null;
+    _prewarmed = null;
+    final camera = await prewarmed;
+    if (camera == null) return null;
+    final controller = camera.controller;
+    if (controller.value.isInitialized &&
+        controller.description == description &&
+        controller.resolutionPreset == resolution &&
+        camera.enableAudio == enableAudio &&
+        camera.highResolutionStills == highResolutionStills) {
+      return controller;
+    }
+    await disposeCameraController(controller);
+    return null;
+  }
 
   /// Whether the selfie fills the screen and the back camera is the inset.
   bool dualFrontIsMain = false;
@@ -217,9 +437,12 @@ class MainCameraController {
 
   Future<void> _startDualCamera(int sessionId) async {
     if (dualCameraPreview != null) return;
+    // iOS runs one capture session with cameras at a time.
+    await _disposePrewarmedCamera();
     final controllerToDispose = cameraController;
     if (controllerToDispose != null) {
       cameraController = null;
+      livePreview.value = false;
       setState?.call();
       await _settlePendingStill();
       try {
@@ -244,6 +467,7 @@ class MainCameraController {
         return;
       }
       dualCameraPreview = preview;
+      livePreview.value = true;
       selectedCameraDetails
         ..isZoomAble = false
         ..cameraLoaded = true;
@@ -266,6 +490,7 @@ class MainCameraController {
   Future<void> _stopDualCamera() async {
     if (dualCameraPreview == null) return;
     dualCameraPreview = null;
+    livePreview.value = false;
     setState?.call();
     // Let the textures leave the widget tree before they are released.
     await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -303,6 +528,7 @@ class MainCameraController {
         final controller = cameraController;
         if (sessionId != _cameraSessionId ||
             controller == null ||
+            _suspended ||
             !controller.value.isInitialized ||
             isVideoRecording ||
             controller.description.lensDirection == CameraLensDirection.front) {
@@ -396,7 +622,7 @@ class MainCameraController {
   static MainCameraController? _cameraOwner;
   static Future<void> _cameraOperations = Future<void>.value();
 
-  static Future<void> _runCameraOperation(Future<void> Function() operation) {
+  static Future<T> _runCameraOperation<T>(Future<T> Function() operation) {
     final result = _cameraOperations.then((_) => operation());
     // A failed operation must not prevent subsequent cleanup or reopening.
     _cameraOperations = result.then<void>((_) {}, onError: (Object error) {});
@@ -436,19 +662,14 @@ class MainCameraController {
       },
     );
     _cameraSessionId++;
-    contactsVerified = {};
-    scannedNewProfiles = {};
-    scannedUrl = null;
+    _resetPerVisitState();
     isVideoRecording = false;
     final cameraControllerTemp = cameraController;
     cameraController = null;
+    _suspended = false;
+    livePreview.value = false;
     final dualCameraWasRunning = dualCameraPreview != null;
     dualCameraPreview = null;
-    // The dual camera is for one photo, or until the camera page is left.
-    dualCameraEnabled = false;
-    dualFrontIsMain = false;
-    dualFirstShot = null;
-    dualFirstCameraId = null;
     final disposal = _runCameraOperation(() async {
       // Let the preview leave the widget tree before disposing its controller.
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -469,6 +690,76 @@ class MainCameraController {
     selectedCameraDetails = SelectedCameraDetails();
     setState?.call();
     await disposal;
+  }
+
+  /// What a visit of the camera page leaves behind, cleared when it is left.
+  void _resetPerVisitState() {
+    contactsVerified = {};
+    scannedNewProfiles = {};
+    scannedUrl = null;
+    qrCodePain = null;
+    focusPointOffset = null;
+    // The dual camera is for one photo, or until the camera page is left.
+    dualCameraEnabled = false;
+    dualFrontIsMain = false;
+    dualFirstShot = null;
+    dualFirstCameraId = null;
+  }
+
+  /// Stops the camera but keeps it set up, so [selectCamera] only has to
+  /// start it again, in a fraction of the time it takes to create it. For
+  /// leaving the camera page or the app. The lens and zoom stay as they were.
+  ///
+  /// The dual camera, a recording, and a camera still being opened are
+  /// closed instead.
+  Future<void> suspendCamera() async {
+    if (_suspended) return;
+    final controller = cameraController;
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        dualCameraPreview != null ||
+        isVideoRecording ||
+        controller.value.isRecordingVideo ||
+        initCameraStarted && !livePreview.value) {
+      return closeCamera();
+    }
+    Log.breadcrumb('camera_suspend', category: 'camera.lifecycle');
+    final sessionId = ++_cameraSessionId;
+    _suspended = true;
+    livePreview.value = false;
+    initCameraStarted = false;
+    _resetPerVisitState();
+    setState?.call();
+    await _runCameraOperation(() async {
+      // A newer start or close took over; it handles the camera.
+      if (sessionId != _cameraSessionId) return;
+      // An interrupted lens switch may have replaced the controller.
+      final current = cameraController;
+      if (current == null || !current.value.isInitialized) {
+        _suspended = false;
+        return;
+      }
+      final started = Stopwatch()..start();
+      try {
+        await _settlePendingStill();
+        if (current.value.isStreamingImages) await current.stopImageStream();
+        await _setPlatformCameraSuspended(current, suspended: true);
+        Log.breadcrumb(
+          'camera_suspended',
+          category: 'camera.lifecycle',
+          data: {'elapsed_ms': started.elapsedMilliseconds},
+        );
+      } on Object catch (error, stackTrace) {
+        Log.warn('Could not suspend the camera, closing it', error, stackTrace);
+        if (cameraController == current) {
+          cameraController = null;
+          _suspended = false;
+          selectedCameraDetails = SelectedCameraDetails();
+        }
+        await disposeCameraController(current);
+        setState?.call();
+      }
+    });
   }
 
   Future<void> selectCamera(int sCameraId, bool init) async {
@@ -513,6 +804,8 @@ class MainCameraController {
     }
 
     if (dualCameraEnabled && !isVideoRecording && liveDualCameraSupported) {
+      // Closes a suspended single camera like a running one.
+      _suspended = false;
       await _startDualCamera(sessionId);
       return;
     }
@@ -540,25 +833,47 @@ class MainCameraController {
       }
     }
 
+    final description = AppEnvironment.cameras[cameraId];
     selectedCameraDetails.isZoomAble = false;
     _lastBarcodeFrame = null;
-    final currentController = cameraController;
     // Preserve an active recording's preset when switching lenses. Recreating
     // its controller just to lower the selfie preview would end the video.
-    final resolution = isVideoRecording && currentController != null
-        ? currentController.resolutionPreset
-        : cameraPreviewResolution(
-            AppEnvironment.cameras[cameraId].lensDirection,
-          );
+    final resolution = isVideoRecording && cameraController != null
+        ? cameraController!.resolutionPreset
+        : cameraPreviewResolution(description.lensDirection);
     final highResolutionStills =
         Platform.isAndroid && hqImagesEnabled(userService.currentUser);
+
+    if (_suspended) {
+      _suspended = false;
+      final suspended = cameraController;
+      // Only the very camera asked for is started again. Any other one is
+      // replaced by a new camera: a stopped one cannot switch lenses.
+      if (suspended != null &&
+          suspended.value.isInitialized &&
+          suspended.description == description &&
+          suspended.resolutionPreset == resolution &&
+          highResolutionStills == _stillsAreHighResolution) {
+        await _resumeSuspendedCamera(suspended);
+        if (sessionId != _cameraSessionId) return;
+      } else if (suspended != null) {
+        cameraController = null;
+        setState?.call();
+        await disposeCameraController(suspended);
+        if (sessionId != _cameraSessionId) return;
+      }
+    }
+
+    final currentController = cameraController;
     if (currentController == null ||
         !currentController.value.isInitialized ||
         currentController.resolutionPreset != resolution ||
         (!isVideoRecording &&
             highResolutionStills != _stillsAreHighResolution)) {
       final controllerToDispose = cameraController;
+      if (controllerToDispose != null) rememberLastFrame();
       cameraController = null;
+      livePreview.value = false;
       setState?.call();
       if (controllerToDispose != null) {
         await _settlePendingStill();
@@ -575,15 +890,17 @@ class MainCameraController {
         AndroidCameraCameraX.highResolutionStills = highResolutionStills;
         _stillsAreHighResolution = highResolutionStills;
       }
+      _configureCameraPlugins();
 
-      var controller = CameraController(
-        AppEnvironment.cameras[cameraId],
-        resolution,
+      final prewarmed = await _takePrewarmedCamera(
+        description: description,
+        resolution: resolution,
         enableAudio: hasMic,
-        imageFormatGroup: Platform.isAndroid
-            ? ImageFormatGroup.nv21
-            : ImageFormatGroup.bgra8888,
+        highResolutionStills: highResolutionStills,
       );
+      var controller =
+          prewarmed ??
+          _newCameraController(description, resolution, enableAudio: hasMic);
 
       var assignedToGlobal = false;
       var stage = 'initialize';
@@ -595,24 +912,27 @@ class MainCameraController {
           'lens': controller.description.lensDirection.name,
           'resolution': resolution.name,
           'audio_enabled': hasMic,
+          'prewarmed': prewarmed != null,
         },
       );
       try {
-        try {
-          await controller.initialize();
-        } on CameraException catch (e) {
-          // If specific image format is unsupported on this hardware, fallback to default format
-          Log.warn(
-            'Initial camera format initialization failed ($e), trying fallback format...',
-          );
-          await disposeCameraController(controller);
-          stage = 'initialize_fallback';
-          controller = CameraController(
-            AppEnvironment.cameras[cameraId],
-            resolution,
-            enableAudio: hasMic,
-          );
-          await controller.initialize();
+        if (!controller.value.isInitialized) {
+          try {
+            await controller.initialize();
+          } on CameraException catch (e) {
+            // If specific image format is unsupported on this hardware, fallback to default format
+            Log.warn(
+              'Initial camera format initialization failed ($e), trying fallback format...',
+            );
+            await disposeCameraController(controller);
+            stage = 'initialize_fallback';
+            controller = CameraController(
+              description,
+              resolution,
+              enableAudio: hasMic,
+            );
+            await controller.initialize();
+          }
         }
 
         if (sessionId != _cameraSessionId) {
@@ -627,53 +947,37 @@ class MainCameraController {
           );
         }
 
-        if (controller.description.lensDirection != CameraLensDirection.front &&
-            !_qrScanningPaused) {
-          stage = 'start_image_stream';
-          await controller.startImageStream(_processCameraImage);
-        }
-        if (sessionId != _cameraSessionId) {
-          await disposeCameraController(controller);
-          return;
-        }
-
-        stage = 'set_zoom';
-        await controller.setZoomLevel(selectedCameraDetails.scaleFactor);
-        if (sessionId != _cameraSessionId) {
-          await disposeCameraController(controller);
-          return;
-        }
-
-        // Stabilization buys its steadiness with a margin of sensor pixels to
-        // warp against, so it always narrows the field of view. On Android
-        // level2 maps to Camera2's PREVIEW_STABILIZATION, which narrows the
-        // preview by the same amount as the recording, so the viewfinder
-        // shows what gets sent; level1 is plain VIDEO_STABILIZATION_MODE_ON,
-        // which crops the recording alone and leaves the preview wider than
-        // the result. On iOS level2 is AVFoundation's `.cinematic`, which
-        // crops harder than the `.standard` level1 maps to without matching
-        // the preview any better, so iOS stays where it was. Both fall back
-        // down the levels, and finally to off, on a camera without the mode.
-        stage = 'set_stabilization';
-        await controller.setVideoStabilizationMode(
-          Platform.isAndroid
-              ? VideoStabilizationMode.level2
-              : VideoStabilizationMode.level1,
-        );
-        if (sessionId != _cameraSessionId) {
-          await disposeCameraController(controller);
-          return;
-        }
-
+        // The plugins set the stabilization and the orientation before the
+        // first frame, and initialize completes with that frame, so the
+        // preview shows right away. The rest is set up while it shows.
+        // Superseded from here on, the camera is left to whoever closed or
+        // suspended it.
         cameraController = controller;
         assignedToGlobal = true;
+        livePreview.value = true;
+        setState?.call();
         Log.breadcrumb(
           'camera_setup_finished',
           category: 'camera.lifecycle',
           data: {
             'elapsed_ms': started.elapsedMilliseconds,
+            'prewarmed': prewarmed != null,
           },
         );
+
+        if (controller.description.lensDirection != CameraLensDirection.front &&
+            !_qrScanningPaused) {
+          stage = 'start_image_stream';
+          await controller.startImageStream(_processCameraImage);
+        }
+        if (sessionId != _cameraSessionId) return;
+
+        // A new camera starts at 1x.
+        if (selectedCameraDetails.scaleFactor != 1) {
+          stage = 'set_zoom';
+          await controller.setZoomLevel(selectedCameraDetails.scaleFactor);
+          if (sessionId != _cameraSessionId) return;
+        }
       } catch (e, stackTrace) {
         if (e is CameraException) {
           Log.warn(
@@ -697,18 +1001,19 @@ class MainCameraController {
             },
           );
         }
-        if (!assignedToGlobal) {
-          await disposeCameraController(controller);
-        } else {
-          if (cameraController == controller) {
-            cameraController = null;
-          }
-          await disposeCameraController(controller);
+        if (assignedToGlobal && cameraController == controller) {
+          cameraController = null;
+          livePreview.value = false;
         }
+        await disposeCameraController(controller);
         setState?.call();
         return;
       }
-    } else {
+    } else if (currentController.description != description) {
+      // Another lens of the same preset. Not while recording: the preview
+      // stays up then, as the plugin keeps showing the old lens until the
+      // new one has a frame.
+      final hidePreview = !isVideoRecording;
       try {
         if (!isVideoRecording && currentController.value.isStreamingImages) {
           try {
@@ -719,15 +1024,26 @@ class MainCameraController {
         }
         if (sessionId != _cameraSessionId) return;
 
+        if (hidePreview) {
+          rememberLastFrame();
+          livePreview.value = false;
+          setState?.call();
+        }
+
         selectedCameraDetails.scaleFactor = 1;
 
         await currentController.setZoomLevel(1);
         if (sessionId != _cameraSessionId) return;
 
-        await currentController.setDescription(
-          AppEnvironment.cameras[cameraId],
-        );
+        await currentController.setDescription(description);
         if (sessionId != _cameraSessionId) return;
+        // The new camera's preview runs, also when the old one's was paused
+        // for a photo; the Dart side still counts it as paused.
+        if (currentController.value.isPreviewPaused) {
+          await currentController.resumePreview();
+          if (sessionId != _cameraSessionId) return;
+        }
+        if (hidePreview) livePreview.value = true;
 
         if (!isVideoRecording &&
             !_qrScanningPaused &&
@@ -741,7 +1057,34 @@ class MainCameraController {
         } else {
           Log.error('Error switching camera description: $e');
         }
+        if (hidePreview && cameraController == currentController) {
+          livePreview.value = currentController.value.isInitialized;
+        }
         return;
+      }
+    } else {
+      // The camera already shows this lens: it was resumed, or the preview
+      // was paused for a photo the user went back from.
+      try {
+        if (currentController.value.isPreviewPaused) {
+          await currentController.resumePreview();
+          if (sessionId != _cameraSessionId) return;
+        }
+        livePreview.value = true;
+        if (!isVideoRecording &&
+            !_qrScanningPaused &&
+            !currentController.value.isStreamingImages &&
+            currentController.description.lensDirection !=
+                CameraLensDirection.front) {
+          await currentController.startImageStream(_processCameraImage);
+          if (sessionId != _cameraSessionId) return;
+        }
+        // A resumed camera starts at 1x again on Android.
+        await currentController.setZoomLevel(
+          selectedCameraDetails.scaleFactor,
+        );
+      } on CameraException catch (e) {
+        Log.warn('Could not continue the camera: $e');
       }
     }
 
@@ -788,9 +1131,39 @@ class MainCameraController {
       }
       if (cameraController == controller) {
         cameraController = null;
+        livePreview.value = false;
       }
       await disposeCameraController(controller);
       return;
+    }
+  }
+
+  /// Starts the camera [suspendCamera] stopped. On failure it is closed, and
+  /// [cameraController] is null for a new one to be created.
+  Future<void> _resumeSuspendedCamera(CameraController controller) async {
+    final started = Stopwatch()..start();
+    try {
+      await _setPlatformCameraSuspended(controller, suspended: false);
+      // Only the Dart side still counts a preview paused for a photo as
+      // paused: resuming the camera resumed its preview too.
+      if (controller.value.isPreviewPaused) await controller.resumePreview();
+      Log.breadcrumb(
+        'camera_resumed',
+        category: 'camera.lifecycle',
+        data: {'elapsed_ms': started.elapsedMilliseconds},
+      );
+    } on Object catch (error, stackTrace) {
+      Log.warn(
+        'Could not resume the camera, opening it anew',
+        error,
+        stackTrace,
+      );
+      if (cameraController == controller) {
+        cameraController = null;
+        livePreview.value = false;
+      }
+      await disposeCameraController(controller);
+      setState?.call();
     }
   }
 

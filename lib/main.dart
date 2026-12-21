@@ -29,6 +29,7 @@ import 'package:twonly/src/services/migrations.service.dart';
 import 'package:twonly/src/services/notifications/fcm.notifications.dart';
 import 'package:twonly/src/services/notifications/native.notifications.dart';
 import 'package:twonly/src/services/notifications/setup.notifications.dart';
+import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/services/webxdc/webxdc.service.dart';
 import 'package:twonly/src/services/webxdc/webxdc_host.dart';
 import 'package:twonly/src/utils/log.dart';
@@ -36,6 +37,7 @@ import 'package:twonly/src/utils/mutex.dart';
 import 'package:twonly/src/utils/startup_guard.dart';
 import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/themes/light.dart';
+import 'package:twonly/src/visual/views/camera/camera_preview_components/main_camera_controller.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/webxdc_app_icon.comp.dart';
 
 final _initMutex = Mutex();
@@ -211,6 +213,17 @@ Future<StartupResult> _startup(SettingsChangeProvider settings) async {
       try {
         _startupStep = 'userService.tryInit';
         userExists = await userService.tryInit();
+        if (userExists &&
+            userService.currentUser.startWithCameraOpen &&
+            // Behind the screen lock the camera page is not built.
+            !userService.currentUser.screenLockEnabled) {
+          // Opens the camera alongside the rest of the startup, so it is
+          // ready when the camera page is built.
+          MainCameraController.prewarmCamera(
+            highResolutionStills:
+                Platform.isAndroid && hqImagesEnabled(userService.currentUser),
+          );
+        }
         if (userExists) LocationMetadataService.initialize();
         if (userExists) unawaited(LiveLocationService.restore());
       } catch (e) {
