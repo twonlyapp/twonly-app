@@ -238,17 +238,19 @@ final class NativeDualCamera: NSObject {
 
     // The app runs in portrait, so the frames are rotated to portrait here
     // and Dart shows them as they come. The selfie is mirrored like the
-    // single front camera's preview.
+    // single front camera's preview. Mirroring comes first: changing it after
+    // the rotation left the selfie lying on its side, and the camera plugin
+    // sets them in this order too.
+    if position == .front, connection.isVideoMirroringSupported {
+      connection.automaticallyAdjustsVideoMirroring = false
+      connection.isVideoMirrored = true
+    }
     if #available(iOS 17.0, *) {
       if connection.isVideoRotationAngleSupported(90) {
         connection.videoRotationAngle = 90
       }
     } else if connection.isVideoOrientationSupported {
       connection.videoOrientation = .portrait
-    }
-    if position == .front, connection.isVideoMirroringSupported {
-      connection.automaticallyAdjustsVideoMirroring = false
-      connection.isVideoMirrored = true
     }
     stream.width = Int(dimensions.height)
     stream.height = Int(dimensions.width)
