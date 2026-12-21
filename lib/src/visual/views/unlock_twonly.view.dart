@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/views/onboarding/components/onboarding_brand.comp.dart';
 
 class UnlockTwonlyView extends StatefulWidget {
   const UnlockTwonlyView({required this.callbackOnSuccess, super.key});
@@ -12,10 +13,18 @@ class UnlockTwonlyView extends StatefulWidget {
 }
 
 class _UnlockTwonlyViewState extends State<UnlockTwonlyView> {
+  bool _isAuthenticating = false;
+
   Future<void> _unlockTwonly() async {
-    final isAuth = await authenticateUser(context.lang.unlockTwonly);
-    if (isAuth) {
-      widget.callbackOnSuccess();
+    if (_isAuthenticating) return;
+    setState(() => _isAuthenticating = true);
+    try {
+      final isAuth = await authenticateUser(context.lang.unlockTwonly);
+      if (isAuth) {
+        widget.callbackOnSuccess();
+      }
+    } finally {
+      if (mounted) setState(() => _isAuthenticating = false);
     }
   }
 
@@ -30,50 +39,100 @@ class _UnlockTwonlyViewState extends State<UnlockTwonlyView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Spacer(),
-
-              const FaIcon(
-                FontAwesomeIcons.lock,
-                size: 40,
-              ),
-              const SizedBox(height: 24),
-
-              Text(
-                context.lang.unlockTwonly,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 24),
-              ),
-
-              const Spacer(),
-
-              Padding(
-                padding: const EdgeInsets.all(30),
-                child: Text(
-                  context.lang.unlockTwonlyDesc,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: context.color.onSurfaceVariant,
+      body: Stack(
+        children: [
+          const OnboardingBackgroundGlow(),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Center(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const _LockBadge(),
+                            const SizedBox(height: 36),
+                            Text(
+                              context.lang.unlockTwonly,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 30,
+                                height: 1.15,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.9,
+                                color: context.color.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 300),
+                              child: Text(
+                                context.lang.unlockTwonlyDesc,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  height: 1.4,
+                                  color: context.color.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  MyButton(
+                    onPressed: _unlockTwonly,
+                    isLoading: _isAuthenticating,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.lock_open_rounded, size: 22),
+                        const SizedBox(width: 10),
+                        Text(context.lang.unlockTwonlyTryAgain),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-
-              Center(
-                child: FilledButton(
-                  onPressed: _unlockTwonly,
-                  child: Text(context.lang.unlockTwonlyTryAgain),
-                ),
-              ),
-              const SizedBox(height: 24),
-            ],
+            ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A lock in a brand-tinted circle, ringed by a fainter halo.
+class _LockBadge extends StatelessWidget {
+  const _LockBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = context.color.primary;
+    return Container(
+      width: 132,
+      height: 132,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: primary.withValues(alpha: 0.08),
+      ),
+      child: Container(
+        width: 96,
+        height: 96,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: primary.withValues(alpha: 0.18),
+        ),
+        child: Icon(
+          Icons.lock_rounded,
+          size: 44,
+          color: primary,
         ),
       ),
     );
