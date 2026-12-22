@@ -2,7 +2,7 @@
 
 ## 0.9.1
 
-- Fix: Multile bug fixes
+- Fix: Multiple bug fixes
 
 ## 0.9.0
 
