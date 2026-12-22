@@ -1342,6 +1342,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The upload limit has\nbeen reached. Upgrade to Pro\nor wait until tomorrow.';
 
   @override
+  String get uploadStorageFull =>
+      'Upload storage full.\nFrees up once friends\nreceive your media.';
+
+  @override
   String get fileLimitReached => 'Maximum file size\nexceeded';
 
   @override
@@ -3848,6 +3852,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storyStatusUploadLimit => 'Upload limit reached';
+
+  @override
+  String get storyStatusStorageFull => 'Upload storage full';
 
   @override
   String get storyStatusFileLimit => 'File too large';

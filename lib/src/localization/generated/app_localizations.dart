@@ -2362,6 +2362,12 @@ abstract class AppLocalizations {
   /// **'The upload limit has\nbeen reached. Upgrade to Pro\nor wait until tomorrow.'**
   String get uploadLimitReached;
 
+  /// No description provided for @uploadStorageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload storage full.\nFrees up once friends\nreceive your media.'**
+  String get uploadStorageFull;
+
   /// No description provided for @fileLimitReached.
   ///
   /// In en, this message translates to:
@@ -6429,6 +6435,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Upload limit reached'**
   String get storyStatusUploadLimit;
+
+  /// No description provided for @storyStatusStorageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload storage full'**
+  String get storyStatusStorageFull;
 
   /// No description provided for @storyStatusFileLimit.
   ///

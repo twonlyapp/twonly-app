@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lottie/lottie.dart' show RenderCache;
+import 'package:provider/provider.dart';
 import 'package:twonly/core/bridge/database/messages.dart' as rust_messages;
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
@@ -13,6 +14,8 @@ import 'package:twonly/core/database/app/reactions/table.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/model/message_enums.dart';
+import 'package:twonly/src/providers/purchases.provider.dart';
+import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database_values.dart';
@@ -274,11 +277,21 @@ class _MessageSendStateIconState extends State<MessageSendStateIcon> {
                 color: color,
               );
 
+              // Only the free plan has a daily limit, and upgrading lifts it.
+              // Paid plans reach this only once their uploads fill the server
+              // storage, which frees up as recipients download them.
+              final isFreePlan =
+                  context.watch<PurchasesProvider>().plan ==
+                  SubscriptionPlan.Free;
               textWidget = Text(
-                context.lang.uploadLimitReached,
+                isFreePlan
+                    ? context.lang.uploadLimitReached
+                    : context.lang.uploadStorageFull,
                 style: const TextStyle(fontSize: 9),
               );
-              onTap = () => context.push(Routes.settingsSubscription);
+              if (isFreePlan) {
+                onTap = () => context.push(Routes.settingsSubscription);
+              }
             }
 
             if (mediaFile.uploadState == UploadState.initialized) {

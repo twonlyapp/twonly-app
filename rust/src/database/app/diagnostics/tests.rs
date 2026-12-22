@@ -257,6 +257,8 @@ async fn mock_media_arrives_in_its_own_chat_as_snaps_saved_media_and_stories() {
         month: "December 2026".into(),
         is_story,
         stored,
+        outgoing: false,
+        upload_state: None,
     };
 
     let group = writes::seed_media_messages(
@@ -366,4 +368,133 @@ async fn mock_media_arrives_in_its_own_chat_as_snaps_saved_media_and_stories() {
     assert!(writes::seed_media_messages(&mut tx, 1, vec![real], 300)
         .await
         .is_err());
+}
+
+#[tokio::test]
+async fn sent_mock_media_keeps_its_upload_state_and_reaches_the_server_only_once_uploaded() {
+    let directory = tempfile::tempdir().unwrap();
+
+    let database = AppDatabase::new(
+        directory.path().join("app.sqlite").to_str().unwrap(),
+        None,
+        false,
+    )
+    .await
+    .unwrap();
+
+    database.run_migrations().await.unwrap();
+
+    let mut tx = database.pool.begin().await.unwrap();
+
+    let item = |id: &str, is_story, upload_state: &str| MockMediaMessage {
+        media_id: format!("mock_gen_{id}"),
+        message_id: format!("mock_message_{id}"),
+        created_at: 100,
+        month: "December 2026".into(),
+        is_story,
+        stored: false,
+        outgoing: true,
+        upload_state: Some(upload_state.into()),
+    };
+
+    let group = writes::seed_media_messages(
+        &mut tx,
+        1,
+        vec![
+            item("delivered", false, "uploaded"),
+            item("limited", false, "uploadLimitReached"),
+            item("limited_story", true, "uploadLimitReached"),
+        ],
+        200,
+    )
+    .await
+    .unwrap();
+
+    let rows = sqlx::query!(
+        r#"
+        SELECT m.message_id AS "message_id!", m.group_id AS "group_id!", m.sender_id,
+               m.is_story AS "is_story!: bool", m.ack_by_server, f.download_state, f.upload_state
+        FROM messages m JOIN media_files f USING (media_id)
+        ORDER BY m.message_id
+        "#,
+    )
+    .fetch_all(&mut *tx)
+    .await
+    .unwrap();
+
+    let rows: Vec<_> = rows
+        .into_iter()
+        .map(|row| {
+            (
+                row.message_id,
+                row.group_id,
+                row.sender_id,
+                row.is_story,
+                row.ack_by_server,
+                row.download_state,
+                row.upload_state,
+            )
+        })
+        .collect();
+
+    assert_eq!(
+        rows,
+        vec![
+            (
+                "mock_message_delivered".into(),
+                group.clone(),
+                None,
+                false,
+                Some(100),
+                None,
+                Some("uploaded".into())
+            ),
+            (
+                "mock_message_limited".into(),
+                group.clone(),
+                None,
+                false,
+                None,
+                None,
+                Some("uploadLimitReached".into())
+            ),
+            (
+                "mock_message_limited_story".into(),
+                group.clone(),
+                None,
+                true,
+                None,
+                None,
+                Some("uploadLimitReached".into())
+            ),
+        ]
+    );
+
+    // Nothing was received, so the chat shows no new message from the contact.
+    let received = sqlx::query_scalar!(
+        "SELECT last_message_received FROM groups WHERE group_id = ?",
+        group
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+
+    assert_eq!(received, None);
+
+    // Received media has no upload state, sent media always has one.
+    let mut received_with_state = item("received", false, "uploaded");
+    received_with_state.outgoing = false;
+    assert!(
+        writes::seed_media_messages(&mut tx, 1, vec![received_with_state], 300)
+            .await
+            .is_err()
+    );
+
+    let mut sent_without_state = item("sent", false, "uploaded");
+    sent_without_state.upload_state = None;
+    assert!(
+        writes::seed_media_messages(&mut tx, 1, vec![sent_without_state], 300)
+            .await
+            .is_err()
+    );
 }

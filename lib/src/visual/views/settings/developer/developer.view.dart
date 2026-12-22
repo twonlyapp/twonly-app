@@ -59,6 +59,7 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
   bool _isGeneratingMockContacts = false;
   bool _isGeneratingMockChats = false;
   bool _isGeneratingMockMedia = false;
+  bool _isGeneratingUploadLimitMedia = false;
 
   @override
   void initState() {
@@ -505,62 +506,14 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
     if (kReleaseMode || _isGeneratingMockMedia) return;
     setState(() => _isGeneratingMockMedia = true);
     try {
-      final now = clock.now();
-      final batch = now.microsecondsSinceEpoch;
-      final kinds = [
+      await _seedMockMediaChat([
         for (var i = 1; i <= 3; i++)
-          (label: 'Snap $i', story: false, saved: false),
+          (label: 'Snap $i', story: false, saved: false, upload: null),
         for (var i = 1; i <= 3; i++)
-          (label: 'Saved $i', story: false, saved: true),
+          (label: 'Saved $i', story: false, saved: true, upload: null),
         for (var i = 1; i <= 3; i++)
-          (label: 'Story $i', story: true, saved: false),
-      ];
-      final items = <MockMediaMessage>[];
-      for (final (index, kind) in kinds.indexed) {
-        // Phone camera size, so opening one decodes as much as a real snap.
-        final bytes = await _renderMockImage(index, kind.label, scale: 3);
-        if (bytes == null) continue;
-        final mediaId = 'mock_gen_media_${batch}_$index';
-        final createdAt = now.subtract(Duration(minutes: kinds.length - index));
-        final media = MediaFileService(
-          MediaFile(
-            mediaId: mediaId,
-            typeName: MediaType.image.name,
-            stored: kind.saved,
-            requiresAuthentication: false,
-            isDraftMedia: false,
-            isWidgetMedia: false,
-            isFavorite: false,
-            hasCropAnalyzed: false,
-            hasThumbnail: kind.saved,
-            galleryExportPending: false,
-            cloudStateName: CloudState.none.name,
-            createdAtSeconds: databaseSeconds(createdAt),
-          ),
-        );
-        // Received media waits in the temporary folder until it is saved.
-        final file = kind.saved ? media.storedPath : media.tempPath;
-        file.parent.createSync(recursive: true);
-        file.writeAsBytesSync(bytes);
-        if (kind.saved) media.thumbnailPath.writeAsBytesSync(bytes);
-        items.add(
-          MockMediaMessage(
-            mediaId: mediaId,
-            messageId: 'mock_media_${batch}_$index',
-            createdAt: databaseSeconds(createdAt),
-            month: DateFormat('MMMM yyyy').format(createdAt),
-            isStory: kind.story,
-            stored: kind.saved,
-          ),
-        );
-      }
-
-      // The files are in place before the chat sees the rows.
-      await rust_diagnostics.seedMockMediaMessages(
-        items: items,
-        now: databaseSeconds(now),
-        transaction: currentDatabaseSession(),
-      );
+          (label: 'Story $i', story: true, saved: false, upload: null),
+      ]);
       if (mounted) {
         showSnackbar(
           context,
@@ -573,6 +526,118 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
     } finally {
       if (mounted) setState(() => _isGeneratingMockMedia = false);
     }
+  }
+
+  /// Snaps the user sent to the "Mock Media" contact until the upload limit
+  /// was reached: the first ones uploaded, the rest and a story item stopped
+  /// at the limit, as when the server refuses further uploads, and one too
+  /// large to send at all. The limit reads as the daily one on the free plan
+  /// and as full upload storage on paid plans. Mock media is never really
+  /// uploaded, so they keep that state.
+  Future<void> _generateUploadLimitMedia() async {
+    if (kReleaseMode || _isGeneratingUploadLimitMedia) return;
+    setState(() => _isGeneratingUploadLimitMedia = true);
+    try {
+      await _seedMockMediaChat([
+        for (var i = 1; i <= 3; i++)
+          (
+            label: 'Sent $i',
+            story: false,
+            saved: false,
+            upload: UploadState.uploaded,
+          ),
+        for (var i = 1; i <= 3; i++)
+          (
+            label: 'Over limit $i',
+            story: false,
+            saved: false,
+            upload: UploadState.uploadLimitReached,
+          ),
+        (
+          label: 'Story over limit',
+          story: true,
+          saved: false,
+          upload: UploadState.uploadLimitReached,
+        ),
+        (
+          label: 'Too large',
+          story: false,
+          saved: false,
+          upload: UploadState.fileLimitReached,
+        ),
+      ]);
+      if (mounted) {
+        showSnackbar(
+          context,
+          'Sent 3 snaps to Mock Media; 3 more, a story and a large one '
+          'hit the limit.',
+          level: SnackbarLevel.success,
+        );
+      }
+    } catch (error) {
+      if (mounted) showSnackbar(context, 'Could not generate media: $error');
+    } finally {
+      if (mounted) setState(() => _isGeneratingUploadLimitMedia = false);
+    }
+  }
+
+  /// Renders an image for each of [kinds] and adds them to the "Mock Media"
+  /// chat, oldest first. Without an `upload` state the media is received from
+  /// the mock contact, with one it was sent by the user.
+  Future<void> _seedMockMediaChat(
+    List<({String label, bool story, bool saved, UploadState? upload})> kinds,
+  ) async {
+    final now = clock.now();
+    final batch = now.microsecondsSinceEpoch;
+    final items = <MockMediaMessage>[];
+    for (final (index, kind) in kinds.indexed) {
+      // Phone camera size, so opening one decodes as much as a real snap.
+      final bytes = await _renderMockImage(index, kind.label, scale: 3);
+      if (bytes == null) continue;
+      final mediaId = 'mock_gen_media_${batch}_$index';
+      final createdAt = now.subtract(Duration(minutes: kinds.length - index));
+      final media = MediaFileService(
+        MediaFile(
+          mediaId: mediaId,
+          typeName: MediaType.image.name,
+          stored: kind.saved,
+          requiresAuthentication: false,
+          isDraftMedia: false,
+          isWidgetMedia: false,
+          isFavorite: false,
+          hasCropAnalyzed: false,
+          hasThumbnail: kind.saved,
+          galleryExportPending: false,
+          cloudStateName: CloudState.none.name,
+          createdAtSeconds: databaseSeconds(createdAt),
+        ),
+      );
+      // Received media waits in the temporary folder until it is saved, and
+      // sent media until it is uploaded.
+      final file = kind.saved ? media.storedPath : media.tempPath;
+      file.parent.createSync(recursive: true);
+      file.writeAsBytesSync(bytes);
+      if (kind.saved) media.thumbnailPath.writeAsBytesSync(bytes);
+      items.add(
+        MockMediaMessage(
+          mediaId: mediaId,
+          messageId: 'mock_media_${batch}_$index',
+          createdAt: databaseSeconds(createdAt),
+          month: DateFormat('MMMM yyyy').format(createdAt),
+          isStory: kind.story,
+          stored: kind.saved,
+          outgoing: kind.upload != null,
+          uploadState: kind.upload?.name,
+        ),
+      );
+    }
+
+    // The files are in place before the chat sees the rows.
+    await rust_diagnostics.seedMockMediaMessages(
+      items: items,
+      now: databaseSeconds(now),
+      transaction: currentDatabaseSession(),
+    );
   }
 
   Future<void> _generate1000RandomMessages() async {
@@ -898,6 +963,24 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
                         )
                       : null,
                   onTap: _isGeneratingMockMedia ? null : _generateMockMedia,
+                ),
+                ListTile(
+                  title: const Text('Generate Upload Limit Mock'),
+                  subtitle: const Text(
+                    'Snaps and a story to "Mock Media" up to the upload limit',
+                  ),
+                  trailing: _isGeneratingUploadLimitMedia
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator.adaptive(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : null,
+                  onTap: _isGeneratingUploadLimitMedia
+                      ? null
+                      : _generateUploadLimitMedia,
                 ),
                 ListTile(
                   title: const Text('Generate 1000 Mock Images'),

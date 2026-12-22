@@ -20183,6 +20183,8 @@ impl SseDecode for crate::database::app::diagnostics::table::MockMediaMessage {
         let mut var_month = <String>::sse_decode(deserializer);
         let mut var_isStory = <bool>::sse_decode(deserializer);
         let mut var_stored = <bool>::sse_decode(deserializer);
+        let mut var_outgoing = <bool>::sse_decode(deserializer);
+        let mut var_uploadState = <Option<String>>::sse_decode(deserializer);
         return crate::database::app::diagnostics::table::MockMediaMessage {
             media_id: var_mediaId,
             message_id: var_messageId,
@@ -20190,6 +20192,8 @@ impl SseDecode for crate::database::app::diagnostics::table::MockMediaMessage {
             month: var_month,
             is_story: var_isStory,
             stored: var_stored,
+            outgoing: var_outgoing,
+            upload_state: var_uploadState,
         };
     }
 }
@@ -24473,6 +24477,8 @@ impl flutter_rust_bridge::IntoDart for crate::database::app::diagnostics::table:
             self.month.into_into_dart().into_dart(),
             self.is_story.into_into_dart().into_dart(),
             self.stored.into_into_dart().into_dart(),
+            self.outgoing.into_into_dart().into_dart(),
+            self.upload_state.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -28687,6 +28693,8 @@ impl SseEncode for crate::database::app::diagnostics::table::MockMediaMessage {
         <String>::sse_encode(self.month, serializer);
         <bool>::sse_encode(self.is_story, serializer);
         <bool>::sse_encode(self.stored, serializer);
+        <bool>::sse_encode(self.outgoing, serializer);
+        <Option<String>>::sse_encode(self.upload_state, serializer);
     }
 }
 

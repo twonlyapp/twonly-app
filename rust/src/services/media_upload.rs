@@ -578,6 +578,12 @@ impl MediaUploadService {
             return Ok(());
         }
 
+        // Developer mock media goes to a made-up contact; it keeps the upload
+        // state it was seeded with, such as `uploadLimitReached`.
+        if media_id.starts_with("mock_gen_") {
+            return Ok(());
+        }
+
         let Some(media) = self.load(media_id).await? else {
             return Ok(());
         };
@@ -2746,6 +2752,40 @@ mod tests {
             assert_eq!(std::fs::read(&temp)?, complete);
             video::validate_file(&temp)?;
         }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn developer_mock_media_keeps_its_seeded_upload_state() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+        crate::api::ApiRuntime::close(&ctx).await?;
+        let database = ctx.app_db.read().await.clone();
+        sqlx::raw_sql(
+            "INSERT INTO contacts(user_id, username) VALUES (7, 'mock_media_sender');
+            INSERT INTO groups(group_id, group_name) VALUES ('g', 'g');
+            INSERT INTO group_members(group_id, contact_id) VALUES ('g', 7);
+            INSERT INTO media_files(media_id, type, upload_state) VALUES ('mock_gen_limited', \
+             'image', 'uploadLimitReached');
+            INSERT INTO messages(message_id, group_id, type, media_id) VALUES ('m', 'g', 'media', \
+             'mock_gen_limited');",
+        )
+        .execute(&database.pool)
+        .await?;
+
+        // Neither a direct start nor the startup sweep prepares it for upload.
+        let service = MediaUploadService::new(&ctx);
+        service.start_upload("mock_gen_limited").await?;
+        service.finish_started_uploads().await?;
+
+        let state = sqlx::query_scalar!(
+            "SELECT upload_state FROM media_files WHERE media_id = 'mock_gen_limited'"
+        )
+        .fetch_one(&database.pool)
+        .await?;
+        assert_eq!(state.as_deref(), Some("uploadLimitReached"));
         Ok(())
     }
 

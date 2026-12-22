@@ -18123,8 +18123,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MockMediaMessage dco_decode_mock_media_message(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return MockMediaMessage(
       mediaId: dco_decode_String(arr[0]),
       messageId: dco_decode_String(arr[1]),
@@ -18132,6 +18132,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       month: dco_decode_String(arr[3]),
       isStory: dco_decode_bool(arr[4]),
       stored: dco_decode_bool(arr[5]),
+      outgoing: dco_decode_bool(arr[6]),
+      uploadState: dco_decode_opt_String(arr[7]),
     );
   }
 
@@ -22766,6 +22768,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_month = sse_decode_String(deserializer);
     var var_isStory = sse_decode_bool(deserializer);
     var var_stored = sse_decode_bool(deserializer);
+    var var_outgoing = sse_decode_bool(deserializer);
+    var var_uploadState = sse_decode_opt_String(deserializer);
     return MockMediaMessage(
       mediaId: var_mediaId,
       messageId: var_messageId,
@@ -22773,6 +22777,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       month: var_month,
       isStory: var_isStory,
       stored: var_stored,
+      outgoing: var_outgoing,
+      uploadState: var_uploadState,
     );
   }
 
@@ -27645,6 +27651,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.month, serializer);
     sse_encode_bool(self.isStory, serializer);
     sse_encode_bool(self.stored, serializer);
+    sse_encode_bool(self.outgoing, serializer);
+    sse_encode_opt_String(self.uploadState, serializer);
   }
 
   @protected

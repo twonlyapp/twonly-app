@@ -7,8 +7,10 @@ pub struct MockGalleryItem {
     pub month: String,
 }
 
-/// A received media message for trying out the media viewers. The image file
-/// itself is written by Flutter, which knows where media files live.
+/// A media message in the mock media chat, received from the mock contact or
+/// sent by the user, for trying out the media viewers and the send states.
+/// The image file itself is written by Flutter, which knows where media files
+/// live.
 #[derive(Debug, Clone)]
 pub struct MockMediaMessage {
     pub media_id: String,
@@ -21,4 +23,10 @@ pub struct MockMediaMessage {
     /// Already opened and saved in the chat, so it shows there as an image.
     /// Otherwise it waits unopened, as if just downloaded.
     pub stored: bool,
+    /// Sent by the user to the mock contact instead of received from it.
+    pub outgoing: bool,
+    /// For sent media only: how far its upload got, such as `uploaded` or
+    /// `uploadLimitReached`. Mock media is never really uploaded, so it keeps
+    /// this state.
+    pub upload_state: Option<String>,
 }

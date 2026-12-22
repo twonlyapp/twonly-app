@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            UPDATE groups\n            SET archived = 0, deleted_content = 0,\n                last_message_received = CASE WHEN ? THEN ? ELSE last_message_received END,\n                last_message_exchange = ?\n            WHERE group_id = ?\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "d0229334a78b36c984144f55c5206238248ddcf5fc0e963899bc710f63d400e5"
+}

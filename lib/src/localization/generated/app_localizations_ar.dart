@@ -1386,6 +1386,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'تم الوصول إلى حد الرفع.\nقم بالترقية إلى Pro\nأو انتظر حتى الغد.';
 
   @override
+  String get uploadStorageFull =>
+      'مساحة الرفع ممتلئة.\nتتوفر المساحة عندما\nيستلم أصدقاؤك وسائطك.';
+
+  @override
   String get fileLimitReached => 'تم تجاوز الحد الأقصى\nلحجم الملف';
 
   @override
@@ -3925,6 +3929,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get storyStatusUploadLimit => 'تم بلوغ حد الرفع';
+
+  @override
+  String get storyStatusStorageFull => 'مساحة الرفع ممتلئة';
 
   @override
   String get storyStatusFileLimit => 'الملف كبير جدًا';

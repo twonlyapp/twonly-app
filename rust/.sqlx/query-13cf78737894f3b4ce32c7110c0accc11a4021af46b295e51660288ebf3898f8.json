@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT last_message_received FROM groups WHERE group_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "last_message_received",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "last_message_received"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "13cf78737894f3b4ce32c7110c0accc11a4021af46b295e51660288ebf3898f8"
+}
