@@ -2,7 +2,7 @@
 
 ## 0.9.1
 
-- Fix: Multile smaller scroll issues
+- Fix: Multile bug fixes
 
 ## 0.9.0
 

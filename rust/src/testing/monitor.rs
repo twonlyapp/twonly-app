@@ -122,6 +122,23 @@ impl NativeTransfer {
         self.requests.len() > 1
     }
 
+    /// The download tokens the upload hands out, one per recipient, as its
+    /// manifest lists them. None for a transfer without a manifest.
+    pub fn download_tokens(&self) -> anyhow::Result<Vec<Vec<u8>>> {
+        let Some(manifest) = self.requests.iter().find(|request| request.role == "manifest")
+        else {
+            return Ok(Vec::new());
+        };
+
+        Ok(
+            crate::api::proto::http_requests::AttachmentManifest::decode(manifest.body.as_slice())?
+                .dispatches
+                .into_iter()
+                .map(|dispatch| dispatch.download_token)
+                .collect(),
+        )
+    }
+
     /// Sends the requests as the Android worker does (`DirectMediaUploadWorker.kt`):
     /// the media, the manifest, then the completion, each only after the one
     /// before succeeded. Returns every request's role and HTTP status.
@@ -550,7 +567,15 @@ impl Tester {
     pub async fn run_native_transfers(&self) -> anyhow::Result<usize> {
         let transfers = self.take_native_transfers()?;
 
-        for transfer in &transfers {
+        self.finish_native_transfers(&transfers).await?;
+
+        Ok(transfers.len())
+    }
+
+    /// Runs `transfers`, taken with [`Self::take_native_transfers`], the way
+    /// [`Self::run_native_transfers`] does: for a test that reads them first.
+    pub async fn finish_native_transfers(&self, transfers: &[NativeTransfer]) -> anyhow::Result<()> {
+        for transfer in transfers {
             if let Some((role, status)) = transfer
                 .send()
                 .await?
@@ -567,7 +592,7 @@ impl Tester {
                 .await?;
         }
 
-        Ok(transfers.len())
+        Ok(())
     }
 
     /// The message a sent media file became in `group_id`.
