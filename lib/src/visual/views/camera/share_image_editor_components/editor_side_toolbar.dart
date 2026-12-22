@@ -7,6 +7,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/emoji_picker.bottom.dart';
 import 'package:twonly/src/visual/components/notification_badge.comp.dart';
+import 'package:twonly/src/visual/views/camera/media_icons.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/action_button.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/editor_layer_stack.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layer_data.dart';
@@ -75,11 +76,11 @@ class EditorSideToolbar extends StatelessWidget {
     return (limit ~/ 1000).toString();
   }
 
-  IconData get _displayTimeIcon {
-    if (media.type != MediaType.video) return Icons.timer_outlined;
+  Object get _displayTimeIcon {
+    if (media.type != MediaType.video) return MediaIcons.displayTime;
     return (media.displayLimitInMilliseconds == null)
-        ? Icons.repeat_rounded
-        : Icons.repeat_one_rounded;
+        ? MediaIcons.loopVideo
+        : MediaIcons.playVideoOnce;
   }
 
   @override
@@ -93,7 +94,7 @@ class EditorSideToolbar extends StatelessWidget {
       children: [
         if (canBeEdited)
           ActionButton(
-            Icons.text_fields_rounded,
+            MediaIcons.text,
             tooltipText: context.lang.addTextItem,
             onPressed: () {
               layerStack.addTextLayer();
@@ -103,7 +104,7 @@ class EditorSideToolbar extends StatelessWidget {
         const SizedBox(height: 8),
         if (canBeEdited)
           ActionButton(
-            Icons.draw_rounded,
+            MediaIcons.draw,
             tooltipText: context.lang.addDrawing,
             onPressed: () {
               layerStack.addDrawLayer(colorSamplerLoader: colorSamplerLoader);
@@ -113,7 +114,7 @@ class EditorSideToolbar extends StatelessWidget {
         const SizedBox(height: 8),
         if (canBeEdited)
           ActionButton(
-            Icons.add_reaction_outlined,
+            MediaIcons.emoji,
             tooltipText: context.lang.addEmoji,
             onPressed: () async {
               final layer = await showModalBottomSheet<Layer>(
@@ -134,7 +135,7 @@ class EditorSideToolbar extends StatelessWidget {
           SizedBox(
             key: widgetActionKey,
             child: ActionButton(
-              sendToWidget ? Icons.widgets_rounded : Icons.widgets_outlined,
+              MediaIcons.sendToWidget(on: sendToWidget),
               tooltipText: context.lang.shareImageSendToWidget,
               color: sendToWidget || highlightWidgetOption
                   ? Theme.of(context).colorScheme.primary
@@ -147,11 +148,10 @@ class EditorSideToolbar extends StatelessWidget {
         if (!sendToWidget) ...[
           const SizedBox(height: 8),
           ActionButton(
-            loadingLocation
-                ? Icons.location_searching_rounded
-                : includeLocation
-                ? Icons.location_on_rounded
-                : Icons.location_on_outlined,
+            MediaIcons.location(
+              on: includeLocation,
+              searching: loadingLocation,
+            ),
             key: const Key('includeMediaLocation'),
             tooltipText: loadingLocation
                 ? context.lang.locationFilterSearching
@@ -175,7 +175,7 @@ class EditorSideToolbar extends StatelessWidget {
         if (canTrim) ...[
           const SizedBox(height: 8),
           ActionButton(
-            Icons.content_cut_rounded,
+            MediaIcons.trimVideo,
             tooltipText: 'Trim video',
             color: trimmerVisible
                 ? Theme.of(context).colorScheme.primary
@@ -186,9 +186,7 @@ class EditorSideToolbar extends StatelessWidget {
         if (media.type == MediaType.video) ...[
           const SizedBox(height: 8),
           ActionButton(
-            (mediaService.removeAudio)
-                ? Icons.volume_off_rounded
-                : Icons.volume_up_rounded,
+            MediaIcons.audio(on: !mediaService.removeAudio),
             tooltipText: 'Enable Audio in Video',
             color: (mediaService.removeAudio)
                 ? context.appColor(AppColor.mediaForegroundMuted)
@@ -199,7 +197,7 @@ class EditorSideToolbar extends StatelessWidget {
         if (media.type == MediaType.image) ...[
           const SizedBox(height: 8),
           ActionButton(
-            Icons.select_all_rounded,
+            MediaIcons.createSticker,
             key: const Key('createStickerFromImage'),
             tooltipText: context.lang.createStickerFromImage,
             color: context.appColor(AppColor.mediaForeground),

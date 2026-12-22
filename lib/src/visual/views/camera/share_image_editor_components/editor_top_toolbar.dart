@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/views/camera/media_icons.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/action_button.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/editor_layer_stack.dart';
 
@@ -26,14 +26,14 @@ class EditorTopToolbar extends StatelessWidget {
     return Row(
       children: [
         ActionButton(
-          FontAwesomeIcons.xmark,
+          MediaIcons.close,
           tooltipText: context.lang.close,
           onPressed: onClose,
         ),
         Expanded(child: Container()),
         const SizedBox(width: 8),
         ActionButton(
-          FontAwesomeIcons.rotateLeft,
+          MediaIcons.undo,
           tooltipText: context.lang.undo,
           disable: !layerStack.canUndo,
           onPressed: () {
@@ -43,7 +43,7 @@ class EditorTopToolbar extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         ActionButton(
-          FontAwesomeIcons.rotateRight,
+          MediaIcons.redo,
           tooltipText: context.lang.redo,
           disable: !layerStack.canRedo,
           onPressed: () {

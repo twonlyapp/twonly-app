@@ -12,6 +12,8 @@ class ActionButton extends StatelessWidget {
     this.disable = false,
   });
   final VoidCallback? onPressed;
+
+  /// An [IconData], a [FaIconData] or a widget shown as is.
   final dynamic icon;
   final Color? color;
   final String tooltipText;
@@ -23,7 +25,9 @@ class ActionButton extends StatelessWidget {
     return Tooltip(
       message: tooltipText,
       child: IconButton(
-        icon: isFaIcon
+        icon: icon is Widget
+            ? icon as Widget
+            : isFaIcon
             ? FaIcon(
                 icon as FaIconData?,
                 size: 25,

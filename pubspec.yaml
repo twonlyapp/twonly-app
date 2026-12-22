@@ -30,6 +30,7 @@ dependencies:
   
   # Trusted publisher flutter.dev 
   camera: ^0.12.0+1
+  cupertino_icons: ^1.0.8
   flutter_svg: ^2.0.17
   image_picker: ^1.2.2
   local_auth: ^3.0.0

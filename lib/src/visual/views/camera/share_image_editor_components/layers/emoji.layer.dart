@@ -3,9 +3,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/views/camera/media_icons.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/action_button.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layer_data.dart';
 
@@ -165,7 +165,7 @@ class _EmojiLayerState extends State<EmojiLayer> {
             child: Center(
               child: GestureDetector(
                 child: ActionButton(
-                  FontAwesomeIcons.trashCan,
+                  MediaIcons.delete,
                   tooltipText: '',
                   color: deleteLayer
                       ? context.appColor(AppColor.recording)

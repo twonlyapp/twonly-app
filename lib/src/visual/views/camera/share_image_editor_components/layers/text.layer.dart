@@ -2,10 +2,10 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:twonly/src/providers/image_editor.provider.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/views/camera/media_icons.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/action_button.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layer_data.dart';
 
@@ -244,7 +244,7 @@ class _TextViewState extends State<TextLayer> {
                   textController.text = '';
                 },
                 child: ActionButton(
-                  FontAwesomeIcons.trashCan,
+                  MediaIcons.delete,
                   tooltipText: '',
                   color: deleteLayer
                       ? context.appColor(AppColor.recording)
