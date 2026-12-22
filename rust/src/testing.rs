@@ -912,6 +912,105 @@ impl Tester {
         ))
     }
 
+    /// When `contact_id`'s typing announcement in `group_id` counts from, in
+    /// seconds, as stored here: this device's arrival time for an online-only
+    /// announcement, the sender's own clock for a queued one. `None` while
+    /// they are not typing.
+    pub async fn typing_indicator_at(
+        &self, group_id: &str, contact_id: i64,
+    ) -> anyhow::Result<Option<i64>> {
+        let database = self.context.app_db.read().await.clone();
+
+        Ok(sqlx::query_scalar!(
+            "SELECT last_type_indicator FROM group_members WHERE group_id = ? AND contact_id = ?",
+            group_id,
+            contact_id,
+        )
+        .fetch_optional(&database.pool)
+        .await?
+        .flatten())
+    }
+
+    /// Sends `contact_id` a typing announcement for `group_id` stamped with
+    /// `created_at_ms` instead of now, as a sender whose clock is off would.
+    /// Without `online_only` it goes out the way older apps send it: queued,
+    /// and kept until the receiver's delivery receipt.
+    pub async fn send_typing_indicator_at(
+        &self, group_id: &str, contact_id: i64, created_at_ms: i64, online_only: bool,
+    ) -> anyhow::Result<()> {
+        use prost::Message as _;
+
+        let content = crate::api::proto::client::EncryptedContent {
+            group_id: Some(group_id.to_owned()),
+            typing_indicator: Some(crate::api::proto::client::encrypted_content::TypingIndicator {
+                is_typing: true,
+                created_at: created_at_ms,
+                chat_closed: false,
+                is_recording_audio: false,
+            }),
+            ..Default::default()
+        };
+
+        crate::api::messages::outgoing::send_c2c_message_to_contact()
+            .ctx(&self.context)
+            .contact_id(contact_id)
+            .encrypted_content(content.encode_to_vec())
+            .online_only(online_only)
+            .blocking(true)
+            .call()
+            .await?;
+
+        Ok(())
+    }
+
+    /// How many typing announcements to `contact_id` are still queued here.
+    pub async fn queued_typing_indicators_to(&self, contact_id: i64) -> anyhow::Result<usize> {
+        use prost::Message as _;
+
+        let database = self.context.app_db.read().await.clone();
+
+        let messages = sqlx::query_scalar!(
+            "SELECT message FROM receipts WHERE contact_id = ?",
+            contact_id
+        )
+        .fetch_all(&database.pool)
+        .await?;
+
+        // Queued receipts hold the content before it is encrypted.
+        Ok(messages
+            .iter()
+            .filter_map(|message| crate::api::proto::client::Message::decode(message.as_slice()).ok())
+            .filter_map(|message| message.encrypted_content)
+            .filter_map(|content| {
+                crate::api::proto::client::EncryptedContent::decode(content.as_slice()).ok()
+            })
+            .filter(|content| content.typing_indicator.is_some())
+            .count())
+    }
+
+    /// Waits until no typing announcement to `contact_id` is queued here any
+    /// more: an online-only one is gone after its single send attempt, a
+    /// queued one once the receiver's delivery receipt came back.
+    pub async fn wait_for_no_queued_typing_indicators(
+        &self, contact_id: i64,
+    ) -> anyhow::Result<()> {
+        let mut queued = 0;
+
+        for _ in 0..100 {
+            queued = self.queued_typing_indicators_to(contact_id).await?;
+
+            if queued == 0 {
+                return Ok(());
+            }
+
+            sleep(Duration::from_millis(100)).await;
+        }
+
+        Err(anyhow::anyhow!(
+            "{queued} typing indicators to contact {contact_id} are still queued"
+        ))
+    }
+
     pub async fn wait_for_recording_audio(
         &self, group_id: &str, contact_id: i64, recording: bool,
     ) -> anyhow::Result<()> {

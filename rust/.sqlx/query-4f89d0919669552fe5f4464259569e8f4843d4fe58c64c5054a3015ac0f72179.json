@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT last_chat_opened, last_type_indicator FROM group_members WHERE group_id = 'chat' AND contact_id = 7",
+  "describe": {
+    "columns": [
+      {
+        "name": "last_chat_opened",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "group_members",
+            "name": "last_chat_opened"
+          }
+        }
+      },
+      {
+        "name": "last_type_indicator",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "group_members",
+            "name": "last_type_indicator"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "4f89d0919669552fe5f4464259569e8f4843d4fe58c64c5054a3015ac0f72179"
+}

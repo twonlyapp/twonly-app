@@ -17,6 +17,11 @@ message EncryptedContent {
   // the payload only when this advances; the image is never broadcast.
   optional int64 sender_custom_avatar_counter   = 32;
   optional uint32 custom_avatar_protocol_version = 33;
+  // Sent online-only: the server only delivered it to a connected receiver,
+  // within seconds, and the sender kept no copy. The receiver takes its
+  // arrival as the time it was sent, rather than the sender's clock, and sends
+  // no delivery receipt for it. Older clients ignore this and acknowledge it.
+  optional bool sent_online_only = 34;
 
   optional MessageUpdate                 message_update                  = 5;
   optional Media                         media                           = 6;

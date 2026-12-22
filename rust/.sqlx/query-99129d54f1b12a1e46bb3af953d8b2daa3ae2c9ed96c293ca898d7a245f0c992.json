@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM receipts WHERE online_only = 1 AND created_at < ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "99129d54f1b12a1e46bb3af953d8b2daa3ae2c9ed96c293ca898d7a245f0c992"
+}

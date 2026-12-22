@@ -919,7 +919,7 @@ async fn handle_message(
                     .await?;
                     withhold_delivery_receipt = delivery != Delivery::Ack;
                     defer_until_accepted = delivery == Delivery::Deferred;
-                    handled = delivery == Delivery::Ack;
+                    handled = matches!(delivery, Delivery::Ack | Delivery::HandledWithoutReceipt);
                 }
                 // The ratchet has already consumed this message, so it was
                 // handled and the peer is only missing the answer. Falling
@@ -1153,6 +1153,9 @@ pub(crate) enum Delivery {
     Withhold,
     /// Keep decrypted content and retry it after the friendship is accepted.
     Deferred,
+    /// Handled, but the sender expects no delivery receipt: it sent the
+    /// content online-only and kept no copy to stop retrying.
+    HandledWithoutReceipt,
 }
 
 /// Dispatches already-decrypted client-to-client content to its concrete
@@ -1177,6 +1180,11 @@ pub(crate) async fn handle_encrypted(
     // mailbox drain of the message that is still waiting for acceptance.
     let terminal_error = content.error_messages.is_some();
 
+    // Sent online-only: the sender kept no copy, so a delivery receipt would
+    // find nothing to stop, and content kept back for later would be stale by
+    // then.
+    let online_only = content.sent_online_only == Some(true);
+
     // A peer that sends a message again -- after a session reset it resends
     // its queue under new receipt IDs -- finds the chat row already there, and
     // the chat shows nothing new. Alerting for it would announce a message the
@@ -1184,6 +1192,9 @@ pub(crate) async fn handle_encrypted(
     let already_held = already_held(t, from_user_id, &content).await?;
 
     match handle_encrypted_inner(ctx, t, from_user_id, receipt_id, content).await {
+        Err(TwonlyError::ContactAcceptancePending) if online_only => {
+            return Ok(Delivery::Withhold);
+        }
         Err(TwonlyError::ContactAcceptancePending) => return Ok(Delivery::Deferred),
         result => result?,
     }
@@ -1203,6 +1214,8 @@ pub(crate) async fn handle_encrypted(
 
     Ok(if terminal_error {
         Delivery::Withhold
+    } else if online_only {
+        Delivery::HandledWithoutReceipt
     } else {
         Delivery::Ack
     })
@@ -1527,8 +1540,14 @@ async fn handle_encrypted_inner(
     }
 
     if let Some(indicator) = content.typing_indicator {
-        return typing_indicator::handle_typing_indicator(t, from_user_id, &group_id, indicator)
-            .await;
+        return typing_indicator::handle_typing_indicator(
+            t,
+            from_user_id,
+            &group_id,
+            indicator,
+            content.sent_online_only == Some(true),
+        )
+        .await;
     }
 
     Err(TwonlyError::UnprocessableContent(format!(

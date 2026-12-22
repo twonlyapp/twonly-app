@@ -669,6 +669,16 @@ impl RustApi {
     #[frb(sync)]
 
     pub fn api_base_url(protocol: String) -> String {
+        // Unit tests never talk to a real server, not even a local one named
+        // by `TWONLY_TEST_API_ORIGIN`: every test context connects on its own,
+        // and an account a test made up would be refused there, which rejects
+        // the API for the whole test process (`reject_permanently`). Tests that
+        // need a server start a fake one and point their client at it. Nothing
+        // listens on port 1, so these connections fail right away.
+        if cfg!(test) {
+            return format!("{protocol}://127.0.0.1:1/api/");
+        }
+
         // Integration tests may target the local Docker API. This override is
         // excluded from release builds and never changes store-build routing.
         // The `monitor` feature, never part of an app build, also lets it name
@@ -1246,7 +1256,7 @@ impl RustApi {
     pub async fn send_text_message(user_id: i64, body: Vec<u8>) -> Result<()> {
         let ctx = Context::get_static()?;
 
-        Server::send_text_message(ctx, user_id, body, false)
+        Server::send_text_message(ctx, user_id, body, false, false)
             .await
             .and_then(api_result)
     }

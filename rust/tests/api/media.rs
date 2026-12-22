@@ -38,7 +38,7 @@ async fn deliver_media_envelope(
         .ok_or_else(|| anyhow::anyhow!("no envelope was prepared for {contact_id}"))?;
 
     let ServerResult::Ok(()) =
-        Server::send_text_message(&sender.context, contact_id, body, false).await?
+        Server::send_text_message(&sender.context, contact_id, body, false, false).await?
     else {
         anyhow::bail!("the server refused the media envelope for {contact_id}");
     };

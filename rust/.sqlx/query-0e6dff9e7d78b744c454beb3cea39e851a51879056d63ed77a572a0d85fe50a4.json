@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n        SELECT r.contact_id, r.message, r.message_id, r.contact_will_sends_receipt,\n               r.wake_receiver, c.account_deleted, c.signal_version,\n               r.ack_by_server_at, r.last_retry\n        FROM receipts r\n        JOIN contacts c ON c.user_id = r.contact_id\n        WHERE r.receipt_id = ? AND r.mark_for_retry_after_accepted IS NULL\n        ",
+  "query": "\n        SELECT r.contact_id, r.message, r.message_id, r.contact_will_sends_receipt,\n               r.wake_receiver, r.online_only, c.account_deleted, c.signal_version,\n               r.ack_by_server_at, r.last_retry\n        FROM receipts r\n        JOIN contacts c ON c.user_id = r.contact_id\n        WHERE r.receipt_id = ? AND r.mark_for_retry_after_accepted IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -59,8 +59,19 @@
         }
       },
       {
-        "name": "account_deleted",
+        "name": "online_only",
         "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "receipts",
+            "name": "online_only"
+          }
+        }
+      },
+      {
+        "name": "account_deleted",
+        "ordinal": 6,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -71,7 +82,7 @@
       },
       {
         "name": "signal_version",
-        "ordinal": 6,
+        "ordinal": 7,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -82,7 +93,7 @@
       },
       {
         "name": "ack_by_server_at",
-        "ordinal": 7,
+        "ordinal": 8,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -93,7 +104,7 @@
       },
       {
         "name": "last_retry",
-        "ordinal": 8,
+        "ordinal": 9,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -114,9 +125,10 @@
       false,
       false,
       false,
+      false,
       true,
       true
     ]
   },
-  "hash": "b60f1934de703e6a4443b9cad4ecd4fbc331ef933468e5b906e0ff8dd8d303fd"
+  "hash": "0e6dff9e7d78b744c454beb3cea39e851a51879056d63ed77a572a0d85fe50a4"
 }

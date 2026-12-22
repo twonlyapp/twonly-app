@@ -105,6 +105,7 @@ impl OutboxDispatchService {
         let receipt_ids = sqlx::query_scalar!(
             r#"SELECT receipt_id FROM receipts
                WHERE will_be_retried_by_media_upload = 0
+                 AND online_only = 0
                  AND deferred_until_session IS NULL
                  AND ack_by_server_at IS NULL
                  AND receipt_id NOT IN (SELECT receipt_id FROM outbox_dispatch_jobs)
@@ -157,6 +158,12 @@ impl OutboxDispatchService {
         else {
             return Ok(false);
         };
+
+        // A background transfer delivers when the OS gets round to it, which
+        // is exactly the delay an online-only envelope must not have.
+        if prepared.online_only {
+            return Ok(false);
+        }
 
         let dispatch_id = new_uuid_v7();
 

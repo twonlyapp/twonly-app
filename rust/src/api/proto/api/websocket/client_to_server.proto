@@ -120,6 +120,10 @@ message ApplicationData {
       bytes body = 3;
       reserved 4;
       bool wake_receiver = 5;
+      // Only worth delivering right now, like a typing indicator. The server
+      // drops it when the receiver has no open connection and never wakes the
+      // receiver for it. Older servers ignore the flag and queue it.
+      bool online_only = 6;
   }
 
   message GetUserByUsername {

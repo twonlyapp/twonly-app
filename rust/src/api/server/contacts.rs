@@ -217,8 +217,10 @@ impl Server {
         )
     }
 
+    /// `online_only` asks the server to deliver only to a connected receiver,
+    /// see `TextMessage.online_only`.
     pub async fn send_text_message(
-        ctx: &Arc<Context>, user_id: i64, body: Vec<u8>, wake_receiver: bool,
+        ctx: &Arc<Context>, user_id: i64, body: Vec<u8>, wake_receiver: bool, online_only: bool,
     ) -> Result<ServerResult<()>> {
         server_ok!(
             Self::application_for_contact(
@@ -228,6 +230,7 @@ impl Server {
                         user_id,
                         body,
                         wake_receiver,
+                        online_only,
                     },
                 ),
                 user_id,

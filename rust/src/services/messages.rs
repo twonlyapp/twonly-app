@@ -127,6 +127,22 @@ impl MessageService {
         &self, group_id: String, encrypted_content: Vec<u8>, message_id: Option<String>,
         only_send_if_no_receipts_are_open: bool,
     ) -> Result<()> {
+        self.send_to_group_members(
+            group_id,
+            encrypted_content,
+            message_id,
+            only_send_if_no_receipts_are_open,
+            false,
+        )
+        .await
+    }
+
+    /// [`Self::send_to_group`], optionally online-only, see
+    /// [`send_c2c_message_to_contact`].
+    async fn send_to_group_members(
+        &self, group_id: String, encrypted_content: Vec<u8>, message_id: Option<String>,
+        only_send_if_no_receipts_are_open: bool, online_only: bool,
+    ) -> Result<()> {
         let mut content = proto::EncryptedContent::decode(encrypted_content.as_slice())?;
 
         content.group_id = Some(group_id.clone());
@@ -176,6 +192,7 @@ impl MessageService {
                 .encrypted_content(bytes.clone())
                 .maybe_message_id(message_id.clone())
                 .only_send_if_no_receipts_are_open(only_send_if_no_receipts_are_open)
+                .online_only(online_only)
                 .call()
                 .await?;
         }
@@ -649,7 +666,9 @@ impl MessageService {
             return Ok(());
         }
 
-        self.send_to_group(
+        // Online-only: an indicator that cannot be delivered right now is
+        // stale by the time it could be, so it is never queued or retried.
+        self.send_to_group_members(
             group_id,
             proto::EncryptedContent {
                 typing_indicator: Some(encrypted_content::TypingIndicator {
@@ -662,6 +681,7 @@ impl MessageService {
             }
             .encode_to_vec(),
             None,
+            true,
             true,
         )
         .await
