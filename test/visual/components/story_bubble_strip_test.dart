@@ -155,6 +155,11 @@ void main() {
       'unseen',
       'seen-old',
     ]);
+    expect(items.map((item) => item.preview.message.messageId), [
+      'partly-unseen',
+      'unseen',
+      'seen-new',
+    ]);
     expect(items.map((item) => item.seen), [false, false, true]);
   });
 

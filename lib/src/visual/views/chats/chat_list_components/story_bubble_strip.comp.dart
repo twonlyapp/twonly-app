@@ -19,9 +19,17 @@ import 'package:twonly/src/visual/helpers/viewer_image.dart';
 /// A contact and the item their bubble opens: the first unseen one in their
 /// active story, or its first item once all of it was seen.
 class StoryBubbleItem {
-  const StoryBubbleItem({required this.story, required this.label});
+  const StoryBubbleItem({
+    required this.story,
+    required this.label,
+    StoryItem? preview,
+  }) : preview = preview ?? story;
 
   final StoryItem story;
+
+  /// The item the bubble shows: the one it opens, or the contact's newest
+  /// once all of their story was seen.
+  final StoryItem preview;
   final String label;
 
   /// Whether the contact's whole story was seen.
@@ -30,7 +38,8 @@ class StoryBubbleItem {
 
 /// Groups active story items into one bubble per contact, leaving out the
 /// contacts whose story was seen completely unless [includeSeen]. A bubble
-/// opens the oldest unseen item. Contacts with something unseen come first,
+/// opens and shows the oldest unseen item; once all were seen it opens the
+/// oldest and shows the newest. Contacts with something unseen come first,
 /// and within that those with newer activity.
 List<StoryBubbleItem> buildStoryBubbleItems({
   required Iterable<StoryItem> stories,
@@ -57,8 +66,13 @@ List<StoryBubbleItem> buildStoryBubbleItems({
       return b.last.postedAt.compareTo(a.last.postedAt);
     });
   return [
-    for (final story in groupedStories.map(opens))
-      StoryBubbleItem(story: story, label: labelFor(story)),
+    for (final stories in groupedStories)
+      if (opens(stories) case final story)
+        StoryBubbleItem(
+          story: story,
+          preview: story.seen ? stories.last : story,
+          label: labelFor(story),
+        ),
   ];
 }
 
@@ -204,10 +218,10 @@ class StoryBubbleStrip extends StatelessWidget {
                     child: Column(
                       children: [
                         _StoryBubble(
-                          mediaFile: item.story.mediaFile,
-                          postedAt: item.story.postedAt,
-                          expiresAt: item.story.expiresAt,
-                          seen: item.story.seen,
+                          mediaFile: item.preview.mediaFile,
+                          postedAt: item.preview.postedAt,
+                          expiresAt: item.preview.expiresAt,
+                          seen: item.seen,
                         ),
                         const SizedBox(height: 4),
                         Text(
