@@ -91,6 +91,39 @@ class HomeNavigationBar extends StatefulWidget {
   State<HomeNavigationBar> createState() => _HomeNavigationBarState();
 }
 
+/// Keeps touches that start below the bar's pill from reaching the pages
+/// underneath, so the system's swipe up to leave the app does not scroll
+/// them. It lies behind the [child], whose own buttons keep working.
+class HomeBarSwipeGuard extends StatelessWidget {
+  const HomeBarSwipeGuard({
+    required this.barShown,
+    required this.child,
+    super.key,
+  });
+
+  /// While the bar is hidden only the system's gesture area is guarded.
+  final bool barShown;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height:
+              MediaQuery.paddingOf(context).bottom +
+              (barShown ? HomeNavigationBar._bottomPadding : 0),
+          child: const Listener(behavior: HitTestBehavior.opaque),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
 class _HomeNavigationBarState extends State<HomeNavigationBar>
     with TickerProviderStateMixin {
   static const double _maxWidth = HomeNavigationBar._maxWidth;
