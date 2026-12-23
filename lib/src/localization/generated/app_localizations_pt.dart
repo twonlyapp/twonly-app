@@ -1253,6 +1253,33 @@ class AppLocalizationsPt extends AppLocalizations {
       'A senha deve ter pelo menos 10 caracteres.';
 
   @override
+  String get backupPasswordBreachCheck =>
+      'Verificar vazamentos de dados conhecidos';
+
+  @override
+  String get backupPasswordBreachCheckInfo =>
+      'Sobre a verificação de vazamentos';
+
+  @override
+  String get backupPasswordBreachCheckDesc =>
+      'O twonly verifica se sua senha aparece em vazamentos de dados conhecidos. Invasores testam primeiro as senhas vazadas.\n\nA verificação usa o serviço Have I Been Pwned. Sua senha nunca sai do seu aparelho: apenas os 5 primeiros caracteres do hash SHA-1 dela são enviados, e a comparação é feita no seu aparelho. O serviço também vê seu endereço IP.\n\nA verificação é opcional. Desmarque a caixa se não quiser usá-la.';
+
+  @override
+  String get backupPasswordBreached => 'Senha encontrada em um vazamento';
+
+  @override
+  String get backupPasswordBreachedDesc =>
+      'Esta senha aparece em um vazamento de dados conhecido e pode ser adivinhada facilmente por um invasor. Escolha outra senha.';
+
+  @override
+  String get backupPasswordBreachCheckFailed =>
+      'Falha na verificação de vazamentos';
+
+  @override
+  String get backupPasswordBreachCheckFailedDesc =>
+      'Não foi possível verificar se sua senha aparece em vazamentos de dados conhecidos. Verifique sua internet e tente novamente, ou continue sem a verificação.';
+
+  @override
   String get backupEnableBackup => 'Ativar backup com senha';
 
   @override

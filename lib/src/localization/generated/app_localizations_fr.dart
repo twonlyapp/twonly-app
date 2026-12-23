@@ -1259,6 +1259,34 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le mot de passe doit comporter au moins 10 caractères.';
 
   @override
+  String get backupPasswordBreachCheck =>
+      'Vérifier les fuites de données connues';
+
+  @override
+  String get backupPasswordBreachCheckInfo =>
+      'À propos de la vérification des fuites de données';
+
+  @override
+  String get backupPasswordBreachCheckDesc =>
+      'twonly vérifie si ton mot de passe figure dans des fuites de données connues. Les attaquants essaient d’abord les mots de passe divulgués.\n\nLa vérification utilise le service Have I Been Pwned. Ton mot de passe ne quitte jamais ton appareil : seuls les 5 premiers caractères de son hachage SHA-1 sont envoyés, et la comparaison se fait sur ton appareil. Le service voit aussi ton adresse IP.\n\nLa vérification est facultative. Décoche la case si tu ne veux pas l’utiliser.';
+
+  @override
+  String get backupPasswordBreached =>
+      'Mot de passe trouvé dans une fuite de données';
+
+  @override
+  String get backupPasswordBreachedDesc =>
+      'Ce mot de passe figure dans une fuite de données connue et peut donc être facilement deviné par des attaquants. Choisis un autre mot de passe.';
+
+  @override
+  String get backupPasswordBreachCheckFailed =>
+      'Échec de la vérification des fuites';
+
+  @override
+  String get backupPasswordBreachCheckFailedDesc =>
+      'Impossible de vérifier si ton mot de passe figure dans des fuites de données connues. Vérifie ta connexion internet et réessaie, ou continue sans la vérification.';
+
+  @override
   String get backupEnableBackup => 'Activer la sauvegarde par mot de passe';
 
   @override

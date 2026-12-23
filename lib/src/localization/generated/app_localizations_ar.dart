@@ -1275,6 +1275,31 @@ class AppLocalizationsAr extends AppLocalizations {
   String get backupPasswordRequirement => 'يجب ألا تقل كلمة المرور عن 10 أحرف.';
 
   @override
+  String get backupPasswordBreachCheck => 'التحقق من تسريبات البيانات المعروفة';
+
+  @override
+  String get backupPasswordBreachCheckInfo => 'حول التحقق من تسريبات البيانات';
+
+  @override
+  String get backupPasswordBreachCheckDesc =>
+      'يتحقق twonly مما إذا كانت كلمة مرورك موجودة في تسريبات بيانات معروفة. يجرّب المهاجمون كلمات المرور المسرّبة أولًا.\n\nيستخدم التحقق خدمة Have I Been Pwned. لا تغادر كلمة مرورك جهازك أبدًا: تُرسل فقط أول 5 أحرف من تجزئة SHA-1 الخاصة بها، وتتم المقارنة على جهازك. ترى الخدمة أيضًا عنوان IP الخاص بك.\n\nهذا التحقق اختياري. أزل العلامة من المربع إذا كنت لا ترغب في استخدامه.';
+
+  @override
+  String get backupPasswordBreached => 'كلمة المرور موجودة في تسريب بيانات';
+
+  @override
+  String get backupPasswordBreachedDesc =>
+      'كلمة المرور هذه موجودة في تسريب بيانات معروف، لذا يمكن للمهاجمين تخمينها بسهولة. يُرجى اختيار كلمة مرور أخرى.';
+
+  @override
+  String get backupPasswordBreachCheckFailed =>
+      'تعذّر التحقق من تسريبات البيانات';
+
+  @override
+  String get backupPasswordBreachCheckFailedDesc =>
+      'تعذّر التحقق مما إذا كانت كلمة مرورك موجودة في تسريبات بيانات معروفة. تحقق من اتصالك بالإنترنت وحاول مرة أخرى، أو تابع دون التحقق.';
+
+  @override
   String get backupEnableBackup => 'تفعيل النسخ الاحتياطي بكلمة مرور';
 
   @override

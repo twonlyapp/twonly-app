@@ -1278,6 +1278,31 @@ class AppLocalizationsPl extends AppLocalizations {
       'Hasło musi mieć co najmniej 10 znaków.';
 
   @override
+  String get backupPasswordBreachCheck => 'Sprawdź znane wycieki danych';
+
+  @override
+  String get backupPasswordBreachCheckInfo => 'O sprawdzaniu wycieków danych';
+
+  @override
+  String get backupPasswordBreachCheckDesc =>
+      'twonly sprawdza, czy Twoje hasło występuje w znanych wyciekach danych. Atakujący najpierw próbują haseł, które wyciekły.\n\nSprawdzanie korzysta z usługi Have I Been Pwned. Twoje hasło nigdy nie opuszcza urządzenia: wysyłanych jest tylko 5 pierwszych znaków jego skrótu SHA-1, a porównanie odbywa się na Twoim urządzeniu. Usługa widzi też Twój adres IP.\n\nSprawdzanie jest opcjonalne. Odznacz pole, jeśli nie chcesz z niego korzystać.';
+
+  @override
+  String get backupPasswordBreached => 'Hasło znalezione w wycieku danych';
+
+  @override
+  String get backupPasswordBreachedDesc =>
+      'To hasło występuje w znanym wycieku danych, więc atakujący mogą je łatwo odgadnąć. Wybierz inne hasło.';
+
+  @override
+  String get backupPasswordBreachCheckFailed =>
+      'Nie udało się sprawdzić wycieków';
+
+  @override
+  String get backupPasswordBreachCheckFailedDesc =>
+      'Nie udało się sprawdzić, czy hasło występuje w znanych wyciekach danych. Sprawdź połączenie z internetem i spróbuj ponownie albo kontynuuj bez sprawdzania.';
+
+  @override
   String get backupEnableBackup => 'Włącz kopię zapasową z hasłem';
 
   @override

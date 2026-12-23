@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
+import 'package:twonly/src/services/password_breach.service.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
@@ -21,6 +23,91 @@ Future<bool> isSecurePassword(String password) async {
   return RegExp('[A-Z]').hasMatch(password) &&
       RegExp('[a-z]').hasMatch(password) &&
       RegExp('[0-9]').hasMatch(password);
+}
+
+/// Warns about a weak password, and about a leaked one when [checkBreaches] is
+/// set. Resolves to `true` when the password should be used.
+Future<bool> confirmBackupPassword(
+  BuildContext context,
+  String password, {
+  required bool checkBreaches,
+}) async {
+  Future<bool> continueAnyway(String title, String description) async {
+    final tryAgain = await showAlertDialog(
+      context,
+      title,
+      description,
+      customCancel: context.lang.backupInsecurePasswordOk,
+      customOk: context.lang.backupInsecurePasswordCancel,
+    );
+    return !tryAgain;
+  }
+
+  if (checkBreaches) {
+    final result = await checkPasswordBreach(password);
+    if (!context.mounted) return false;
+    switch (result) {
+      case PasswordBreachResult.breached:
+        return await continueAnyway(
+          context.lang.backupPasswordBreached,
+          context.lang.backupPasswordBreachedDesc,
+        );
+      case PasswordBreachResult.unavailable:
+        if (!await continueAnyway(
+          context.lang.backupPasswordBreachCheckFailed,
+          context.lang.backupPasswordBreachCheckFailedDesc,
+        )) {
+          return false;
+        }
+      case PasswordBreachResult.notFound:
+        break;
+    }
+  }
+
+  if (await isSecurePassword(password)) return true;
+  if (!context.mounted) return false;
+  return await continueAnyway(
+    context.lang.backupInsecurePassword,
+    context.lang.backupInsecurePasswordDesc,
+  );
+}
+
+class PasswordBreachCheckbox extends StatelessWidget {
+  const PasswordBreachCheckbox({
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final bool value;
+
+  /// Null disables the checkbox.
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return CheckboxListTile.adaptive(
+      value: value,
+      onChanged: onChanged == null
+          ? null
+          : (checked) => onChanged!(checked ?? false),
+      controlAffinity: ListTileControlAffinity.leading,
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        context.lang.backupPasswordBreachCheck,
+        style: const TextStyle(fontSize: 14),
+      ),
+      secondary: IconButton(
+        onPressed: () => _showExplanation(
+          context,
+          context.lang.backupPasswordBreachCheck,
+          context.lang.backupPasswordBreachCheckDesc,
+        ),
+        tooltip: context.lang.backupPasswordBreachCheckInfo,
+        icon: const MyIcon(MyIcons.infoOutline, size: 18),
+      ),
+    );
+  }
 }
 
 class BackupPasswordTextField extends StatefulWidget {
@@ -98,7 +185,13 @@ class PasswordRequirementText extends StatelessWidget {
   }
 }
 
-void showBackupExplanation(BuildContext context) {
+void showBackupExplanation(BuildContext context) => _showExplanation(
+  context,
+  context.lang.settingsBackup,
+  context.lang.backupTwonlySafeLongDesc,
+);
+
+void _showExplanation(BuildContext context, String title, String description) {
   final backgroundColor = Theme.of(context).scaffoldBackgroundColor;
   final textColor = context.color.onSurface;
   final subtitleColor = context.color.onSurfaceVariant;
@@ -114,7 +207,7 @@ void showBackupExplanation(BuildContext context) {
     isScrollControlled: true,
     builder: (context) {
       return SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -132,7 +225,7 @@ void showBackupExplanation(BuildContext context) {
               ),
               const SizedBox(height: 24),
               Text(
-                context.lang.settingsBackup,
+                title,
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
@@ -142,7 +235,7 @@ void showBackupExplanation(BuildContext context) {
               ),
               const SizedBox(height: 16),
               Text(
-                context.lang.backupTwonlySafeLongDesc,
+                description,
                 style: TextStyle(
                   fontSize: 16,
                   height: 1.5,
@@ -152,7 +245,7 @@ void showBackupExplanation(BuildContext context) {
               const SizedBox(height: 32),
               MyButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Got it'),
+                child: Text(context.lang.passwordlessRecoveryInfoGotIt),
               ),
             ],
           ),

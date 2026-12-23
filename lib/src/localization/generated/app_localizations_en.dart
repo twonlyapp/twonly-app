@@ -1245,6 +1245,30 @@ class AppLocalizationsEn extends AppLocalizations {
       'Password must be at least 10 characters long.';
 
   @override
+  String get backupPasswordBreachCheck => 'Check for known data breaches';
+
+  @override
+  String get backupPasswordBreachCheckInfo => 'About the data breach check';
+
+  @override
+  String get backupPasswordBreachCheckDesc =>
+      'twonly checks whether your password appears in known data breaches. Attackers try leaked passwords first.\n\nThe check uses the service Have I Been Pwned. Your password never leaves your device: only the first 5 characters of its SHA-1 hash are sent, and the comparison happens on your device. The service also sees your IP address.\n\nThe check is optional. Uncheck the box if you do not want to use it.';
+
+  @override
+  String get backupPasswordBreached => 'Password found in a data breach';
+
+  @override
+  String get backupPasswordBreachedDesc =>
+      'This password appears in a known data breach and is therefore easy for attackers to guess. Please choose a different password.';
+
+  @override
+  String get backupPasswordBreachCheckFailed => 'Data breach check failed';
+
+  @override
+  String get backupPasswordBreachCheckFailedDesc =>
+      'Your password could not be checked for known data breaches. Check your internet connection and try again, or continue without the check.';
+
+  @override
   String get backupEnableBackup => 'Enable Password Backup';
 
   @override

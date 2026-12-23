@@ -9,7 +9,6 @@ import 'package:twonly/src/services/backup.service.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
-import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
@@ -32,6 +31,7 @@ class SetupBackupView extends StatefulWidget {
 
 class _SetupBackupViewState extends State<SetupBackupView> {
   bool _isLoading = false;
+  bool _checkBreaches = true;
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _repeatedController = TextEditingController();
   StreamSubscription<BackupProgress>? _progressSub;
@@ -55,24 +55,19 @@ class _SetupBackupViewState extends State<SetupBackupView> {
   }
 
   Future<void> _updateBackupPassword() async {
-    if (!await isSecurePassword(_passwordController.text)) {
-      if (!mounted) return;
-      final ignore = await showAlertDialog(
-        context,
-        context.lang.backupInsecurePassword,
-        context.lang.backupInsecurePasswordDesc,
-        customCancel: context.lang.backupInsecurePasswordOk,
-        customOk: context.lang.backupInsecurePasswordCancel,
-      );
-      if (ignore) {
-        return;
-      }
-    }
-    setState(() {
-      _isLoading = true;
-    });
-
+    final password = _passwordController.text;
+    setState(() => _isLoading = true);
+    final confirmed = await confirmBackupPassword(
+      context,
+      password,
+      checkBreaches: _checkBreaches,
+    );
     if (!mounted) return;
+    if (!confirmed) {
+      setState(() => _isLoading = false);
+      return;
+    }
+
     final verified = await authenticateUser(
       context.lang.backupChangePasswordAuthReason,
     );
@@ -87,7 +82,7 @@ class _SetupBackupViewState extends State<SetupBackupView> {
     }
 
     try {
-      await BackupService.updateBackupPassword(_passwordController.text);
+      await BackupService.updateBackupPassword(password);
     } catch (error, stackTrace) {
       Log.warn('Could not change the backup password.', error, stackTrace);
       if (!mounted) return;
@@ -158,6 +153,13 @@ class _SetupBackupViewState extends State<SetupBackupView> {
                 showError:
                     _passwordController.text != _repeatedController.text &&
                     _repeatedController.text.isNotEmpty,
+              ),
+              const SizedBox(height: 5),
+              PasswordBreachCheckbox(
+                value: _checkBreaches,
+                onChanged: _isLoading
+                    ? null
+                    : (value) => setState(() => _checkBreaches = value),
               ),
               const SizedBox(height: 10),
               Center(

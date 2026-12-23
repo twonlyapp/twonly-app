@@ -1246,6 +1246,30 @@ class AppLocalizationsDa extends AppLocalizations {
       'Adgangskoden skal være på mindst 10 tegn.';
 
   @override
+  String get backupPasswordBreachCheck => 'Tjek for kendte datalæk';
+
+  @override
+  String get backupPasswordBreachCheckInfo => 'Om tjekket for datalæk';
+
+  @override
+  String get backupPasswordBreachCheckDesc =>
+      'twonly tjekker, om din adgangskode findes i kendte datalæk. Angribere prøver lækkede adgangskoder først.\n\nTjekket bruger tjenesten Have I Been Pwned. Din adgangskode forlader aldrig din enhed: Kun de første 5 tegn af dens SHA-1-hash sendes, og sammenligningen sker på din enhed. Tjenesten ser også din IP-adresse.\n\nTjekket er valgfrit. Fjern fluebenet, hvis du ikke vil bruge det.';
+
+  @override
+  String get backupPasswordBreached => 'Adgangskoden findes i et datalæk';
+
+  @override
+  String get backupPasswordBreachedDesc =>
+      'Denne adgangskode findes i et kendt datalæk og kan derfor let gættes af angribere. Vælg en anden adgangskode.';
+
+  @override
+  String get backupPasswordBreachCheckFailed => 'Tjek for datalæk mislykkedes';
+
+  @override
+  String get backupPasswordBreachCheckFailedDesc =>
+      'Din adgangskode kunne ikke tjekkes for kendte datalæk. Tjek din internetforbindelse, og prøv igen, eller fortsæt uden tjekket.';
+
+  @override
   String get backupEnableBackup => 'Slå backup med adgangskode til';
 
   @override

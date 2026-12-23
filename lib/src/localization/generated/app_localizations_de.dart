@@ -1253,6 +1253,31 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das Passwort muss mindestens 10 Zeichen lang sein.';
 
   @override
+  String get backupPasswordBreachCheck => 'Auf bekannte Datenlecks prüfen';
+
+  @override
+  String get backupPasswordBreachCheckInfo => 'Über die Prüfung auf Datenlecks';
+
+  @override
+  String get backupPasswordBreachCheckDesc =>
+      'twonly prüft, ob dein Passwort in bekannten Datenlecks vorkommt. Angreifer probieren geleakte Passwörter zuerst aus.\n\nDie Prüfung nutzt den Dienst Have I Been Pwned. Dein Passwort verlässt dabei nie dein Gerät: Nur die ersten 5 Zeichen seines SHA-1-Hashes werden gesendet, der Abgleich findet auf deinem Gerät statt. Der Dienst sieht außerdem deine IP-Adresse.\n\nDie Prüfung ist optional. Entferne das Häkchen, wenn du sie nicht nutzen möchtest.';
+
+  @override
+  String get backupPasswordBreached => 'Passwort in einem Datenleck gefunden';
+
+  @override
+  String get backupPasswordBreachedDesc =>
+      'Dieses Passwort kommt in einem bekannten Datenleck vor und kann daher leicht von Angreifern erraten werden. Bitte wähle ein anderes Passwort.';
+
+  @override
+  String get backupPasswordBreachCheckFailed =>
+      'Prüfung auf Datenlecks fehlgeschlagen';
+
+  @override
+  String get backupPasswordBreachCheckFailedDesc =>
+      'Dein Passwort konnte nicht auf bekannte Datenlecks geprüft werden. Prüfe deine Internetverbindung und versuche es erneut, oder fahre ohne die Prüfung fort.';
+
+  @override
   String get backupEnableBackup => 'Passwort-Backup aktivieren';
 
   @override

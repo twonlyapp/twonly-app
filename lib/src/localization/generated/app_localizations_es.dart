@@ -1253,6 +1253,34 @@ class AppLocalizationsEs extends AppLocalizations {
       'La contraseña debe tener al menos 10 caracteres.';
 
   @override
+  String get backupPasswordBreachCheck =>
+      'Comprobar filtraciones de datos conocidas';
+
+  @override
+  String get backupPasswordBreachCheckInfo =>
+      'Acerca de la comprobación de filtraciones';
+
+  @override
+  String get backupPasswordBreachCheckDesc =>
+      'twonly comprueba si tu contraseña aparece en filtraciones de datos conocidas. Los atacantes prueban primero las contraseñas filtradas.\n\nLa comprobación usa el servicio Have I Been Pwned. Tu contraseña nunca sale de tu dispositivo: solo se envían los 5 primeros caracteres de su hash SHA-1 y la comparación se hace en tu dispositivo. El servicio también ve tu dirección IP.\n\nLa comprobación es opcional. Desmarca la casilla si no quieres usarla.';
+
+  @override
+  String get backupPasswordBreached =>
+      'Contraseña encontrada en una filtración';
+
+  @override
+  String get backupPasswordBreachedDesc =>
+      'Esta contraseña aparece en una filtración de datos conocida, por lo que un atacante podría adivinarla fácilmente. Elige otra contraseña.';
+
+  @override
+  String get backupPasswordBreachCheckFailed =>
+      'No se pudo comprobar la contraseña';
+
+  @override
+  String get backupPasswordBreachCheckFailedDesc =>
+      'No se pudo comprobar si tu contraseña aparece en filtraciones de datos conocidas. Comprueba tu conexión a internet e inténtalo de nuevo, o continúa sin la comprobación.';
+
+  @override
   String get backupEnableBackup => 'Activar copia de seguridad con contraseña';
 
   @override

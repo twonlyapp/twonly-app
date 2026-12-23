@@ -2197,6 +2197,48 @@ abstract class AppLocalizations {
   /// **'Password must be at least 10 characters long.'**
   String get backupPasswordRequirement;
 
+  /// No description provided for @backupPasswordBreachCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for known data breaches'**
+  String get backupPasswordBreachCheck;
+
+  /// No description provided for @backupPasswordBreachCheckInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'About the data breach check'**
+  String get backupPasswordBreachCheckInfo;
+
+  /// No description provided for @backupPasswordBreachCheckDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'twonly checks whether your password appears in known data breaches. Attackers try leaked passwords first.\n\nThe check uses the service Have I Been Pwned. Your password never leaves your device: only the first 5 characters of its SHA-1 hash are sent, and the comparison happens on your device. The service also sees your IP address.\n\nThe check is optional. Uncheck the box if you do not want to use it.'**
+  String get backupPasswordBreachCheckDesc;
+
+  /// No description provided for @backupPasswordBreached.
+  ///
+  /// In en, this message translates to:
+  /// **'Password found in a data breach'**
+  String get backupPasswordBreached;
+
+  /// No description provided for @backupPasswordBreachedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'This password appears in a known data breach and is therefore easy for attackers to guess. Please choose a different password.'**
+  String get backupPasswordBreachedDesc;
+
+  /// No description provided for @backupPasswordBreachCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Data breach check failed'**
+  String get backupPasswordBreachCheckFailed;
+
+  /// No description provided for @backupPasswordBreachCheckFailedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password could not be checked for known data breaches. Check your internet connection and try again, or continue without the check.'**
+  String get backupPasswordBreachCheckFailedDesc;
+
   /// No description provided for @backupEnableBackup.
   ///
   /// In en, this message translates to:

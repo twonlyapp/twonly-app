@@ -5,7 +5,6 @@ import 'package:twonly/src/services/backup.service.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
-import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
@@ -23,6 +22,7 @@ class BackupSetupPage extends StatefulWidget {
 
 class _BackupSetupPageState extends State<BackupSetupPage> {
   bool _isLoading = false;
+  bool _checkBreaches = true;
 
   /// Set when the user returns to this step after already choosing a
   /// password and asks to replace it.
@@ -36,28 +36,22 @@ class _BackupSetupPageState extends State<BackupSetupPage> {
   Future<bool> onPressedEnableTwonlySafe() async {
     if (_keepPassword) return false;
 
-    if (!await isSecurePassword(_passwordCtrl.text)) {
-      if (!mounted) return true;
-      final ignore = await showAlertDialog(
-        context,
-        context.lang.backupInsecurePassword,
-        context.lang.backupInsecurePasswordDesc,
-        customCancel: context.lang.backupInsecurePasswordOk,
-        customOk: context.lang.backupInsecurePasswordCancel,
-      );
-      if (!mounted) return true;
-      if (ignore) {
-        return true;
-      }
+    final password = _passwordCtrl.text;
+    setState(() => _isLoading = true);
+    final confirmed = await confirmBackupPassword(
+      context,
+      password,
+      checkBreaches: _checkBreaches,
+    );
+    if (!mounted) return true;
+    if (!confirmed) {
+      setState(() => _isLoading = false);
+      return true;
     }
-
-    setState(() {
-      _isLoading = true;
-    });
 
     await Future.delayed(const Duration(milliseconds: 100));
     try {
-      await BackupService.updateBackupPassword(_passwordCtrl.text);
+      await BackupService.updateBackupPassword(password);
     } catch (error, stackTrace) {
       Log.warn('Could not set the backup password.', error, stackTrace);
       if (!mounted) return true;
@@ -147,6 +141,13 @@ class _BackupSetupPageState extends State<BackupSetupPage> {
                 showError:
                     _repeatedPasswordCtrl.text.isNotEmpty &&
                     !isRepeatedPasswordValid,
+              ),
+              const SizedBox(height: 8),
+              PasswordBreachCheckbox(
+                value: _checkBreaches,
+                onChanged: _isLoading
+                    ? null
+                    : (value) => setState(() => _checkBreaches = value),
               ),
             ],
     );
