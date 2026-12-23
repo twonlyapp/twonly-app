@@ -2640,7 +2640,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get recoverErrorUsernameNotValid =>
-      'Le nom d’utilisateur saisi n’est pas valide ou n’existe pas.';
+      'Aucun compte n’existe avec ce nom d’utilisateur. Vérifie l’orthographe. Le compte a peut-être aussi été supprimé.';
+
+  @override
+  String get recoverErrorAccountDeleted =>
+      'Ce compte n’existe plus sur le serveur, sa sauvegarde ne peut donc pas être restaurée. Crée un nouveau compte.';
 
   @override
   String get recoverErrorPasswordInvalid =>

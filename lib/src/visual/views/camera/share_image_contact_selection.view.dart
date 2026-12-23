@@ -716,8 +716,8 @@ class _ShareImageView extends State<ShareImageView> {
                         children: [
                           if (!mediaStoreFutureReady || sendingImage)
                             SizedBox(
-                              height: 14,
-                              width: 14,
+                              height: 20,
+                              width: 20,
                               child: CircularProgressIndicator.adaptive(
                                 strokeWidth: 2,
                                 valueColor: AlwaysStoppedAnimation(
@@ -728,7 +728,7 @@ class _ShareImageView extends State<ShareImageView> {
                           else
                             const MyIcon(
                               MyIcons.send,
-                              size: 14,
+                              size: 20,
                             ),
                           const SizedBox(width: 8),
                           Text(

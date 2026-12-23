@@ -928,7 +928,8 @@
     }
   },
   "recoverErrorNoInternet": "Keine Internetverbindung. Bitte überprüfe deine Netzwerkverbindung und versuche es erneut.",
-  "recoverErrorUsernameNotValid": "Der eingegebene Benutzername ist ungültig oder existiert nicht.",
+  "recoverErrorUsernameNotValid": "Es gibt kein Konto mit diesem Benutzernamen. Überprüfe die Schreibweise. Möglicherweise wurde das Konto auch gelöscht.",
+  "recoverErrorAccountDeleted": "Dieses Konto existiert auf dem Server nicht mehr, daher kann das Backup nicht wiederhergestellt werden. Bitte registriere ein neues Konto.",
   "recoverErrorPasswordInvalid": "Das eingegebene Passwort ist falsch.",
   "recoverErrorTryAgainLater": "Der Server ist derzeit nicht erreichbar. Bitte versuche es später erneut.",
   "recoverErrorUnknown": "Ein unbekannter Fehler ist aufgetreten. Bitte versuche es erneut.",

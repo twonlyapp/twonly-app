@@ -15,41 +15,27 @@ class SvgIcons {
   }
 }
 
+/// A multicolored icon precompiled with scripts/compile_svgs.dart.
+///
+/// Monochrome icons belong in the icon font, see MyIcon.
 class SvgIcon extends StatelessWidget {
   const SvgIcon({
     required this.assetPath,
     super.key,
     this.size = 24.0,
     this.color,
-    this.renderingStrategy = RenderingStrategy.picture,
   });
   final String assetPath;
   final double? size;
   final Color? color;
-  final RenderingStrategy renderingStrategy;
 
   @override
-  Widget build(BuildContext context) {
-    final filter = color != null
+  Widget build(BuildContext context) => SvgPicture(
+    AssetBytesLoader(assetPath),
+    width: size,
+    height: size,
+    colorFilter: color != null
         ? ColorFilter.mode(color!, BlendMode.srcIn)
-        : null;
-
-    if (assetPath.endsWith('.vec')) {
-      return SvgPicture(
-        AssetBytesLoader(assetPath),
-        renderingStrategy: renderingStrategy,
-        width: size,
-        height: size,
-        colorFilter: filter,
-      );
-    }
-
-    return SvgPicture.asset(
-      assetPath,
-      renderingStrategy: renderingStrategy,
-      width: size,
-      height: size,
-      colorFilter: filter,
-    );
-  }
+        : null,
+  );
 }

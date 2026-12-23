@@ -26,3 +26,17 @@ SHA-256:
 - `Figtree-Bold.ttf`: `2a33fa55aa9411948d2ae776ffa9eaf97d72b8847b34857e7d59d6c8e26c563e`
 - `Figtree-ExtraBold.ttf`: `31990321d2ea87d80497fc046eca0b783d1f90c1e577c8511d66a97a80f4234b`
 - `Figtree-Black.ttf`: `667d678b7ced2f9824ede1332134abafb5242567b6add3b0b897bf6bdcff663d`
+
+## MyIcons
+
+The app's monochrome icons, generated from the SVGs in `../icons`. Never edit
+the font by hand. To add or change an icon:
+
+1. Save the SVG as `assets/icons/<snake_case_name>.svg`. It must be black on a
+   square view box. Add `data-mirror-rtl="true"` to its `<svg>` element if it
+   should flip in right-to-left layouts.
+2. Run `python3 scripts/generate_icon_font.py`.
+3. Use `MyIcon(MyIcons.<camelCaseName>)` and fully restart the app.
+
+`flutter test test/visual/elements/my_icon_font_test.dart` checks that every
+glyph looks like its SVG.

@@ -2,7 +2,6 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/services/password_breach.service.dart';
 import 'package:twonly/src/utils/misc.dart';
-import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
@@ -32,30 +31,22 @@ Future<bool> confirmBackupPassword(
   String password, {
   required bool checkBreaches,
 }) async {
-  Future<bool> continueAnyway(String title, String description) async {
-    final tryAgain = await showAlertDialog(
-      context,
-      title,
-      description,
-      customCancel: context.lang.backupInsecurePasswordOk,
-      customOk: context.lang.backupInsecurePasswordCancel,
-    );
-    return !tryAgain;
-  }
-
   if (checkBreaches) {
     final result = await checkPasswordBreach(password);
     if (!context.mounted) return false;
     switch (result) {
       case PasswordBreachResult.breached:
-        return await continueAnyway(
-          context.lang.backupPasswordBreached,
-          context.lang.backupPasswordBreachedDesc,
+        return await _showPasswordWarning(
+          context,
+          title: context.lang.backupPasswordBreached,
+          description: context.lang.backupPasswordBreachedDesc,
         );
       case PasswordBreachResult.unavailable:
-        if (!await continueAnyway(
-          context.lang.backupPasswordBreachCheckFailed,
-          context.lang.backupPasswordBreachCheckFailedDesc,
+        if (!await _showPasswordWarning(
+          context,
+          title: context.lang.backupPasswordBreachCheckFailed,
+          description: context.lang.backupPasswordBreachCheckFailedDesc,
+          isUnsafe: false,
         )) {
           return false;
         }
@@ -66,10 +57,83 @@ Future<bool> confirmBackupPassword(
 
   if (await isSecurePassword(password)) return true;
   if (!context.mounted) return false;
-  return await continueAnyway(
-    context.lang.backupInsecurePassword,
-    context.lang.backupInsecurePasswordDesc,
+  return await _showPasswordWarning(
+    context,
+    title: context.lang.backupInsecurePassword,
+    description: context.lang.backupInsecurePasswordDesc,
   );
+}
+
+/// Resolves to `true` only when the user chooses to continue anyway.
+/// [isUnsafe] adds a red warning icon and draws that button in red. It is
+/// unset when nothing is known to be wrong with the password.
+Future<bool> _showPasswordWarning(
+  BuildContext context, {
+  required String title,
+  required String description,
+  bool isUnsafe = true,
+}) async {
+  return await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          backgroundColor: dialogContext.color.surface,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (isUnsafe) ...[
+                  Center(
+                    child: MyIcon(
+                      MyIcons.warningAmberRounded,
+                      size: 48,
+                      color: dialogContext.color.error,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  description,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.35,
+                    color: dialogContext.color.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                MyButton(
+                  variant: MyButtonVariant.primaryMiddle,
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: Text(dialogContext.lang.backupInsecurePasswordCancel),
+                ),
+                const SizedBox(height: 8),
+                MyButton(
+                  variant: isUnsafe
+                      ? MyButtonVariant.errorMiddle
+                      : MyButtonVariant.secondaryMiddle,
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: Text(dialogContext.lang.backupInsecurePasswordOk),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ) ??
+      false;
 }
 
 class PasswordBreachCheckbox extends StatelessWidget {

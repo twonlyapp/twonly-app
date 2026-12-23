@@ -582,6 +582,63 @@ pub async fn purge_undelivered_media(tx: &mut Transaction<'_, Sqlite>, cutoff: i
     Ok(undelivered.len() as u64)
 }
 
+/// How long a sent message waits to be opened before
+/// [`purge_skipped_messages`] may delete it, on top of the chat's timer.
+const SKIPPED_MESSAGE_AGE_MS: i64 = 60 * 24 * 60 * 60 * 1000;
+
+/// Deletes this device's own messages that a recipient will not open any more.
+///
+/// The deletion timer only starts once everybody opened a message. A recipient
+/// who lost it, for example by restoring an older backup, never does, and the
+/// message stayed with its sender for good. Age alone does not tell that from
+/// somebody who was away for long, so every member who did not open the
+/// message must have opened a newer one since. Returns how many messages were
+/// deleted.
+pub async fn purge_skipped_messages(tx: &mut Transaction<'_, Sqlite>, now_ms: i64) -> Result<u64> {
+    let latest_ms = now_ms - SKIPPED_MESSAGE_AGE_MS;
+
+    let skipped = sqlx::query!(
+        r#"
+            SELECT m.message_id AS "message_id!", m.media_id
+            FROM messages m
+            JOIN groups g ON g.group_id = m.group_id
+            WHERE m.sender_id IS NULL
+                AND m.type != 'webxdcApp'
+                AND m.is_story = 0
+                AND m.media_stored = 0
+                AND m.is_deleted_from_sender = 0
+                AND m.opened_by_all IS NULL
+                AND m.created_at < CAST((? - g.delete_messages_after_milliseconds) / 1000 AS INTEGER)
+                AND EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id = m.group_id)
+                AND NOT EXISTS (
+                    SELECT 1 FROM group_members gm
+                    WHERE gm.group_id = m.group_id
+                        AND COALESCE(gm.newest_opened_message_at, 0) <= m.created_at
+                        AND NOT EXISTS (
+                            SELECT 1 FROM message_actions a
+                            WHERE a.message_id = m.message_id
+                                AND a.contact_id = gm.contact_id
+                                AND a.type IN ('openedAt', 'sendFailed')
+                        )
+                )
+        "#,
+        latest_ms,
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+
+    for message in &skipped {
+        // Receipts, actions and histories go with the row.
+        delete(tx, &message.message_id).await?;
+
+        if let Some(media) = message.media_id.as_deref() {
+            release_unreferenced_media(tx, media).await?;
+        }
+    }
+
+    Ok(skipped.len() as u64)
+}
+
 pub async fn delete_from_sender(
     tx: &mut Transaction<'_, Sqlite>, sender: Option<i64>, id: &str,
 ) -> Result<()> {

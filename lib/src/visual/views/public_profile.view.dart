@@ -81,7 +81,7 @@ class _PublicProfileViewState extends State<PublicProfileView> {
           const Divider(),
           const SizedBox(height: 20),
           BetterListTile(
-            leading: const MyIcon(MyIcons.qrCodeScannerRounded),
+            icon: MyIcons.qrCodeScannerRounded,
             text: context.lang.scanOtherProfile,
             onTap: () => context.push(
               Routes.cameraQRScanner,
@@ -91,10 +91,7 @@ class _PublicProfileViewState extends State<PublicProfileView> {
             ),
           ),
           BetterListTile(
-            leading: const MyIcon(
-              MyIcons.iosShareRounded,
-              size: 18,
-            ),
+            icon: MyIcons.iosShareRounded,
             text: context.lang.shareYourProfile,
             subtitle: (_publicKey == null)
                 ? null

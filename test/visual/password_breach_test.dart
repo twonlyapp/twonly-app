@@ -8,6 +8,8 @@ import 'package:twonly/locator.dart';
 import 'package:twonly/src/localization/generated/app_localizations.dart';
 import 'package:twonly/src/services/password_breach.service.dart';
 import 'package:twonly/src/services/user.service.dart';
+import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/onboarding/setup/backup.setup.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/backup_setup.comp.dart';
@@ -89,20 +91,49 @@ void main() {
     return (decision: result);
   }
 
+  void expectUnsafeStyle(WidgetTester tester, {required bool unsafe}) {
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is MyIcon &&
+            w.icon == MyIcons.warningAmberRounded &&
+            w.color == lightTheme.colorScheme.error,
+      ),
+      unsafe ? findsOneWidget : findsNothing,
+    );
+    expect(
+      tester
+          .widget<MyButton>(find.widgetWithText(MyButton, 'Continue anyway'))
+          .variant,
+      unsafe ? MyButtonVariant.errorMiddle : MyButtonVariant.secondaryMiddle,
+    );
+  }
+
   testWidgets('a breached password can be rejected or kept', (tester) async {
     Future<http.Response> breached(http.Request _) async =>
         http.Response('$_suffix:42', 200);
 
     var result = await confirm(tester, breached);
     expect(find.text('Password found in a data breach'), findsOneWidget);
-    await tester.tap(find.text('Try again'));
+    expectUnsafeStyle(tester, unsafe: true);
+    await tester.tap(find.widgetWithText(MyButton, 'Try again'));
     await tester.pumpAndSettle();
     expect(await result.decision, isFalse);
 
     result = await confirm(tester, breached);
-    await tester.tap(find.text('Continue anyway'));
+    await tester.tap(find.widgetWithText(MyButton, 'Continue anyway'));
     await tester.pumpAndSettle();
     expect(await result.decision, isTrue);
+  });
+
+  testWidgets('dismissing the warning rejects the password', (tester) async {
+    final result = await confirm(
+      tester,
+      (_) async => http.Response('$_suffix:42', 200),
+    );
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(await result.decision, isFalse);
   });
 
   testWidgets('a failed check is shown', (tester) async {
@@ -111,7 +142,8 @@ void main() {
       (_) async => throw const SocketException('offline'),
     );
     expect(find.text('Data breach check failed'), findsOneWidget);
-    await tester.tap(find.text('Try again'));
+    expectUnsafeStyle(tester, unsafe: false);
+    await tester.tap(find.widgetWithText(MyButton, 'Try again'));
     await tester.pumpAndSettle();
     expect(await result.decision, isFalse);
   });
@@ -124,7 +156,8 @@ void main() {
     }, checkBreaches: false);
     expect(requests, 0);
     expect(find.text('Insecure password'), findsOneWidget);
-    await tester.tap(find.text('Try again'));
+    expectUnsafeStyle(tester, unsafe: true);
+    await tester.tap(find.widgetWithText(MyButton, 'Try again'));
     await tester.pumpAndSettle();
     expect(await result.decision, isFalse);
   });

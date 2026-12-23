@@ -135,24 +135,12 @@ class _ProfileViewState extends State<ProfileView> {
               const OwnStoryStrip(),
               const SettingsDivider(),
               BetterListTile(
-                leading: const Padding(
-                  padding: EdgeInsets.only(right: 5, left: 1),
-                  child: MyIcon(
-                    MyIcons.qrCodeScannerRounded,
-                    size: 20,
-                  ),
-                ),
+                icon: MyIcons.qrCodeScannerRounded,
                 onTap: () => context.push(Routes.settingsPublicProfile),
                 text: context.lang.profileYourQrCode,
               ),
               BetterListTile(
-                leading: const Padding(
-                  padding: EdgeInsets.only(right: 5, left: 1),
-                  child: MyIcon(
-                    MyIcons.alternateEmail,
-                    size: 20,
-                  ),
-                ),
+                icon: MyIcons.alternateEmail,
                 text: context.lang.registerUsernameDecoration,
                 subtitle: Text(userService.currentUser.username),
                 onTap: () async {

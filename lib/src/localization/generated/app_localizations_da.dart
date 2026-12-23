@@ -2610,7 +2610,11 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get recoverErrorUsernameNotValid =>
-      'Det angivne brugernavn er ugyldigt eller findes ikke.';
+      'Der findes ingen konto med dette brugernavn. Tjek stavemåden. Kontoen kan også være blevet slettet.';
+
+  @override
+  String get recoverErrorAccountDeleted =>
+      'Denne konto findes ikke længere på serveren, så backuppen kan ikke gendannes. Opret en ny konto.';
 
   @override
   String get recoverErrorPasswordInvalid =>

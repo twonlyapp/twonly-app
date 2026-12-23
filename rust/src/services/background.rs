@@ -92,6 +92,12 @@ async fn purge_expired_data(ctx: &Arc<Context>) -> Result<()> {
     )
     .await?;
 
+    let skipped = crate::database::app::messages::writes::purge_skipped_messages(
+        &mut transaction,
+        now.timestamp_millis(),
+    )
+    .await?;
+
     crate::database::app::receipts::writes::purge(
         &mut transaction,
         (now - chrono::Duration::days(45)).timestamp(),
@@ -113,7 +119,16 @@ async fn purge_expired_data(ctx: &Arc<Context>) -> Result<()> {
             count = undelivered,
             "deleted own media nobody received before its upload expired"
         );
+    }
 
+    if skipped > 0 {
+        tracing::info!(
+            count = skipped,
+            "deleted own messages left unopened while newer ones were opened"
+        );
+    }
+
+    if undelivered > 0 || skipped > 0 {
         if let Err(error) = crate::services::mediafiles::cleanup_pending_file_removals(ctx).await {
             tracing::warn!(%error, "pending media file cleanup will be retried");
         }

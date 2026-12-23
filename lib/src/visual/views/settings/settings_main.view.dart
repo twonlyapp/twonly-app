@@ -17,15 +17,9 @@ class SettingsMainView extends StatelessWidget {
 
     void open(String location) => context.push<void>(location);
 
-    Widget category(
-      MyIcons icon,
-      String title,
-      String route, {
-      double iconSize = 20,
-    }) {
+    Widget category(MyIcons icon, String title, String route) {
       return BetterListTile(
         icon: icon,
-        iconSize: iconSize,
         text: title,
         onTap: () => open(route),
       );
@@ -121,7 +115,6 @@ class SettingsMainView extends StatelessWidget {
                   MyIcons.pieChart,
                   lang.settingsStorageData,
                   Routes.settingsStorage,
-                  iconSize: 15,
                 ),
                 const SettingsDivider(),
                 category(

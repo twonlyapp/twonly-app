@@ -125,8 +125,8 @@ class SaveToGalleryButtonState extends State<SaveToGalleryButton> {
         children: [
           if (_imageSaving || widget.isLoading)
             SizedBox(
-              width: 12,
-              height: 12,
+              width: 20,
+              height: 20,
               child: CircularProgressIndicator.adaptive(
                 strokeWidth: 1,
                 valueColor: AlwaysStoppedAnimation(
@@ -135,9 +135,9 @@ class SaveToGalleryButtonState extends State<SaveToGalleryButton> {
               ),
             )
           else if (_imageSaved)
-            const MyIcon(MyIcons.check, size: 14)
+            const MyIcon(MyIcons.check, size: 20)
           else
-            const MyIcon(MyIcons.save, size: 14),
+            const MyIcon(MyIcons.save, size: 20),
           if (widget.displayButtonLabel) const SizedBox(width: 10),
           if (widget.displayButtonLabel)
             Text(

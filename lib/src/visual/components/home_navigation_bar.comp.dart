@@ -907,6 +907,7 @@ class HomeBarButton extends StatelessWidget {
     required this.onPressed,
     this.primary = false,
     this.size = HomeNavigationBar.height,
+    this.iconSize,
     super.key,
   });
 
@@ -915,6 +916,7 @@ class HomeBarButton extends StatelessWidget {
   final VoidCallback onPressed;
   final bool primary;
   final double size;
+  final double? iconSize;
 
   @override
   Widget build(BuildContext context) {
@@ -949,7 +951,7 @@ class HomeBarButton extends StatelessWidget {
               Center(
                 child: MyIcon(
                   icon,
-                  size: size * 0.36,
+                  size: iconSize ?? size * 0.36,
                   color: primary ? colors.onPrimary : colors.onSurface,
                 ),
               ),

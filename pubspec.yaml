@@ -3,7 +3,7 @@ description: "Open-source, end-to-end encrypted Snapchat alternative."
 
 publish_to: 'none'
 
-version: 0.9.2+250
+version: 0.9.2+251
 
 environment:
   sdk: ^3.11.0
@@ -181,8 +181,12 @@ flutter:
     - path: assets/licenses/noto_emoji.txt
       platforms: [android]
     - assets/licenses/figtree.txt
-    - assets/icons/
-    - assets/icons/verification_badge_numeric/
+    # The other icons are in the MyIcons font, so their SVGs are not bundled.
+    - assets/icons/verification_badge_numeric/verified_badge_1.svg.vec
+    - assets/icons/verification_badge_numeric/verified_badge_2.svg.vec
+    - assets/icons/verification_badge_numeric/verified_badge_3.svg.vec
+    - assets/icons/verified_badge_green.svg.vec
+    - assets/icons/verified_badge_red.svg.vec
     - assets/animated_icons/
     - assets/animations/
     - assets/passwords/
@@ -209,6 +213,10 @@ flutter:
           weight: 800
         - asset: assets/fonts/Figtree-Black.ttf
           weight: 900
+    # Generated from assets/icons by scripts/generate_icon_font.py.
+    - family: MyIcons
+      fonts:
+        - asset: assets/fonts/MyIcons.ttf
     # Scalable color emoji shared by Android text, pickers, and the editor.
     - family: NotoColorEmoji
       fonts:

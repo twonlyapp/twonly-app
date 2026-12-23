@@ -56,7 +56,7 @@ class EditorBottomBar extends StatelessWidget {
             MyButton(
               variant: MyButtonVariant.secondaryMiddle,
               onPressed: onAddMoreRecipients,
-              child: const MyIcon(MyIcons.personAddAlt1Outlined, size: 14),
+              child: const MyIcon(MyIcons.personAddAlt1Outlined, size: 20),
             ),
           ],
           SizedBox(width: hasFixedReceiver ? 10 : 20),
@@ -70,8 +70,8 @@ class EditorBottomBar extends StatelessWidget {
                 children: [
                   if (isSending)
                     SizedBox(
-                      height: 12,
-                      width: 12,
+                      height: 20,
+                      width: 20,
                       child: CircularProgressIndicator.adaptive(
                         strokeWidth: 2,
                         valueColor: AlwaysStoppedAnimation(
@@ -80,7 +80,7 @@ class EditorBottomBar extends StatelessWidget {
                       ),
                     )
                   else
-                    const MyIcon(MyIcons.send, size: 14),
+                    const MyIcon(MyIcons.send, size: 20),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(

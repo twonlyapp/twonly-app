@@ -2614,7 +2614,11 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get recoverErrorUsernameNotValid =>
-      'यूज़रनेम मान्य नहीं है या मौजूद नहीं है.';
+      'इस यूज़रनेम वाला कोई खाता नहीं है. वर्तनी जांचें. हो सकता है कि खाता डिलीट कर दिया गया हो.';
+
+  @override
+  String get recoverErrorAccountDeleted =>
+      'यह खाता अब सर्वर पर मौजूद नहीं है, इसलिए इसका बैकअप रीस्टोर नहीं किया जा सकता. कृपया नया खाता बनाएं.';
 
   @override
   String get recoverErrorPasswordInvalid => 'पासवर्ड गलत है.';

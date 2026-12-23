@@ -105,6 +105,7 @@ class _ChatViewData {
 class _ChatSubscriptions {
   StreamSubscription<Group?>? group;
   StreamSubscription<List<StoredMessage>>? messages;
+  StreamSubscription<List<StoredMessage>>? olderMessages;
   StreamSubscription<List<GroupHistory>>? groupActions;
   StreamSubscription<List<Contact>>? contacts;
   StreamSubscription<List<MediaFile>>? media;
@@ -115,6 +116,7 @@ class _ChatSubscriptions {
     final pending = <Future<void>>[
       if (group != null) group!.cancel(),
       if (messages != null) messages!.cancel(),
+      if (olderMessages != null) olderMessages!.cancel(),
       if (groupActions != null) groupActions!.cancel(),
       if (contacts != null) contacts!.cancel(),
       if (media != null) media!.cancel(),
@@ -123,6 +125,7 @@ class _ChatSubscriptions {
     ];
     group = null;
     messages = null;
+    olderMessages = null;
     groupActions = null;
     contacts = null;
     media = null;
@@ -174,6 +177,10 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
   bool _searching = false;
   Future<void>? _olderMessagesLoad;
   bool _hasMoreMessages = true;
+
+  /// Raised when the older pages are dropped, so a page still being read for
+  /// them is not added afterwards.
+  int _olderPagesGeneration = 0;
   int _loadedMessagesRevision = 0;
 
   Timer? _nextTypingIndicator;
@@ -647,6 +654,7 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
     if (!active()) return;
     _subscriptions.messages = msgStream.listen((update) async {
       if (!active()) return;
+      _keepOlderPagesConnected(update);
       _data.latestMessages = update;
       if (_data.olderMessages.isEmpty) {
         _hasMoreMessages = update.length == _messagePageSize;
@@ -663,6 +671,8 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
         failed(error, stackTrace);
       }
     }, onError: failed);
+    // A retry cancelled this watch but keeps the pages already loaded.
+    _watchOlderMessages();
 
     final groupContacts = joinedGroupContacts(
       await watchRustDatabase(
@@ -864,8 +874,16 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
   }
 
   Future<void> _performLoadOlderMessages() async {
-    final oldestMessage = _data.allMessages.firstOrNull;
-    if (oldestMessage == null) return;
+    // Not taken from the messages on screen: those still show the previous
+    // pages while an update is being applied.
+    final loaded = [..._data.olderMessages, ..._data.latestMessages];
+    if (loaded.isEmpty) return;
+    final oldestMessage = loaded.reduce((a, b) {
+      final byTime = a.createdAt.compareTo(b.createdAt);
+      if (byTime != 0) return byTime < 0 ? a : b;
+      return a.messageId.compareTo(b.messageId) < 0 ? a : b;
+    });
+    final generation = _olderPagesGeneration;
     final older = await rust_messages.listMessages(
       input: db_messages.MessageQuery(
         filter: db_messages.MessageFilter.page,
@@ -876,9 +894,78 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
       ),
       transaction: currentDatabaseSession(),
     );
+    if (!mounted || generation != _olderPagesGeneration) return;
     _hasMoreMessages = older.length == _messagePageSize;
     _data.olderMessages = [...older, ..._data.olderMessages];
+    _watchOlderMessages();
     await _applyLoadedMessages(reportOpened: true);
+  }
+
+  /// The newest page always holds the same number of messages, so every new one
+  /// pushes the oldest out of it. Once older pages are loaded above it, that
+  /// message would be on neither and leave a hole in the chat.
+  void _keepOlderPagesConnected(List<StoredMessage> update) {
+    // Without older pages the next one is read from the end of this one.
+    if (_data.olderMessages.isEmpty && _olderMessagesLoad == null) return;
+    final previous = _data.latestMessages;
+    if (previous.isEmpty || update.length < _messagePageSize) return;
+
+    final updateIds = {for (final message in update) message.messageId};
+    if (!previous.any((message) => updateIds.contains(message.messageId))) {
+      // More than a whole page arrived at once, and what lies between was
+      // never read. Start over from the newest page; scrolling up reads the
+      // rest without a hole.
+      _olderPagesGeneration++;
+      _data.olderMessages = [];
+      _watchOlderMessages();
+      return;
+    }
+
+    final oldest = update.first;
+    final known = {
+      for (final message in _data.olderMessages) message.messageId,
+    };
+    // A message that was deleted instead of pushed out leaves again with the
+    // first answer of the watch.
+    final pushedOut = previous.where((message) {
+      final byTime = message.createdAt.compareTo(oldest.createdAt);
+      final isOlder =
+          byTime < 0 ||
+          (byTime == 0 && message.messageId.compareTo(oldest.messageId) < 0);
+      return isOlder && !known.contains(message.messageId);
+    }).toList();
+    if (pushedOut.isEmpty) return;
+    _data.olderMessages = [..._data.olderMessages, ...pushedOut];
+    _watchOlderMessages();
+  }
+
+  /// Keeps the pages loaded by scrolling up current. The message watch only
+  /// covers the newest page, so without this a message deleted further up
+  /// stayed on screen until the chat was opened again.
+  void _watchOlderMessages() {
+    unawaited(_subscriptions.olderMessages?.cancel());
+    _subscriptions.olderMessages = null;
+    final ids = _data.olderMessages
+        .map((message) => message.messageId)
+        .toList();
+    if (ids.isEmpty) return;
+    _subscriptions.olderMessages =
+        watchRustDatabase(
+          (control) => rust_messages.watchMessages(
+            input: db_messages.MessageQuery(
+              filter: db_messages.MessageFilter.ids,
+              ids: ids,
+              nowMs: clock.now().millisecondsSinceEpoch,
+            ),
+            control: control,
+          ),
+        ).listen((current) async {
+          if (!mounted) return;
+          // The first answer usually repeats the page that was just loaded.
+          if (setEquals(current.toSet(), _data.olderMessages.toSet())) return;
+          _data.olderMessages = current;
+          await _applyLoadedMessages(reportOpened: true);
+        });
   }
 
   /// Restarts the watches that depend on which messages are loaded. The

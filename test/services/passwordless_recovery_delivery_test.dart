@@ -485,6 +485,15 @@ void _recoveredKeyTests(_RecoveryApi api) {
     );
   });
 
+  test('a deleted account is not mistaken for wrong keys', () async {
+    api.verifyRecoveredIdentity = () async =>
+        throw StateError('API error code ${ErrorCode.UserIdNotFound.value}');
+    await expectLater(
+      PasswordlessRecoveryService.recoveredKeysBelongTo(1, keys),
+      throwsStateError,
+    );
+  });
+
   test('other server errors during key verification propagate', () async {
     api.verifyRecoveredIdentity = () async =>
         throw StateError('API error code ${ErrorCode.InternalError.value}');

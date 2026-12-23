@@ -420,6 +420,8 @@ extension RecoveryErrorLocalization on RecoveryError {
         return context.lang.recoverErrorNoInternet;
       case RecoveryError.usernameNotValid:
         return context.lang.recoverErrorUsernameNotValid;
+      case RecoveryError.accountDeleted:
+        return context.lang.recoverErrorAccountDeleted;
       case RecoveryError.passwordInvalid:
         return context.lang.recoverErrorPasswordInvalid;
       case RecoveryError.tryAgainLater:

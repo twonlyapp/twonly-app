@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE group_members\n               SET newest_opened_message_at = MAX(COALESCE(newest_opened_message_at, m.created_at),\n                                                  m.created_at)\n               FROM messages m\n               WHERE m.message_id = ? AND m.sender_id IS NULL\n                 AND m.is_story = 0 AND m.is_widget_media = 0\n                 AND group_members.group_id = m.group_id AND group_members.contact_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "d36f51c771d5a2564798432b3f77e9a661e567b354537bfe078c842a1207300e"
+}

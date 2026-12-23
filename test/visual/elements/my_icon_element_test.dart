@@ -1,28 +1,12 @@
-import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
-import 'package:twonly/src/visual/elements/svg_icon.element.dart';
 import 'package:twonly/src/visual/themes/dark.dart';
 import 'package:twonly/src/visual/themes/light.dart';
-import 'package:vector_graphics/vector_graphics_compat.dart'
-    show RenderingStrategy;
 
 import '../../helpers/icon_finder.dart';
 
 void main() {
-  testWidgets('every registered icon is bundled and decodes', (tester) async {
-    final paths = MyIcons.values.map((icon) => icon.assetPath).toSet();
-    expect(paths, hasLength(MyIcons.values.length));
-    for (final path in paths) {
-      final svg = await rootBundle.loadString(path);
-      final info = await vg.loadPicture(SvgStringLoader(svg), null);
-      expect(info.size, const Size.square(24), reason: path);
-      info.picture.dispose();
-    }
-  });
-
   testWidgets('inherits size, scaling and opacity and tints explicit colors', (
     tester,
   ) async {
@@ -54,16 +38,17 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
-    final icons = tester.widgetList<SvgIcon>(find.byType(SvgIcon)).toList();
-    expect(icons.first.color, Colors.teal.withValues(alpha: 0.5));
-    expect(icons.first.size, 30);
-    expect(icons.last.color, const Color(0x40FF0000));
-    final pictures = tester.widgetList<SvgPicture>(find.byType(SvgPicture));
+    final glyphs = tester.widgetList<RichText>(find.byType(RichText)).toList();
     expect(
-      pictures.last.colorFilter,
-      const ColorFilter.mode(Color(0x40FF0000), BlendMode.srcIn),
+      glyphs.first.text.style!.color,
+      isSameColorAs(Colors.teal.withValues(alpha: 0.5)),
     );
+    expect(glyphs.first.text.style!.fontSize, 30);
+    expect(
+      glyphs.last.text.style!.color,
+      isSameColorAs(const Color(0x40FF0000)),
+    );
+    expect(glyphs.last.text.style!.fontFamily, 'MyIcons');
     expect(tester.getSize(findMyIcon(MyIcons.favorite)), const Size.square(16));
     expect(find.bySemanticsLabel('Favorite'), findsOneWidget);
   });
@@ -88,27 +73,23 @@ void main() {
     );
   });
 
-  testWidgets('only the blurred shadow is rasterized, keeping the icon sharp', (
-    tester,
-  ) async {
+  testWidgets('casts shadows without changing its size', (tester) async {
+    const shadows = [Shadow(blurRadius: 4, offset: Offset(1, 2))];
     await tester.pumpWidget(
-      const Center(
-        child: MyIcon(
-          MyIcons.textFieldsRounded,
-          size: 32,
-          color: Colors.white,
-          shadows: [Shadow(blurRadius: 4, offset: Offset(1, 2))],
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: MyIcon(
+            MyIcons.textFieldsRounded,
+            size: 32,
+            color: Colors.white,
+            shadows: shadows,
+          ),
         ),
       ),
     );
-    final icons = tester.widgetList<SvgIcon>(find.byType(SvgIcon)).toList();
-    expect(icons.first.assetPath, icons.last.assetPath);
-    expect(icons.first.color, Colors.black);
-    expect(icons.last.color, Colors.white);
-    final pictures = tester.widgetList<SvgPicture>(find.byType(SvgPicture));
-    expect(pictures.first.renderingStrategy, RenderingStrategy.raster);
-    expect(pictures.last.renderingStrategy, RenderingStrategy.picture);
-    expect(find.byType(ImageFiltered), findsOneWidget);
+    final glyph = tester.widget<RichText>(find.byType(RichText));
+    expect(glyph.text.style!.shadows, shadows);
     expect(tester.getSize(find.byType(MyIcon)), const Size.square(32));
   });
 
@@ -137,14 +118,14 @@ void main() {
       );
       expect(findMyIcon(MyIcons.arrowBackIosNewRounded), findsOneWidget);
       expect(findMyIcon(MyIcons.close), findsOneWidget);
-      final disabled = tester.widget<SvgIcon>(
+      final disabled = tester.widget<RichText>(
         find.descendant(
           of: findMyIcon(MyIcons.add),
-          matching: find.byType(SvgIcon),
+          matching: find.byType(RichText),
         ),
       );
-      expect(disabled.color, Colors.deepOrange);
-      expect(disabled.size, 18);
+      expect(disabled.text.style!.color, isSameColorAs(Colors.deepOrange));
+      expect(disabled.text.style!.fontSize, 18);
     });
   }
 }

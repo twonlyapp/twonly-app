@@ -892,6 +892,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           icon: MyIcons.qrCodeScannerRounded,
           label: context.lang.profileYourQrCode,
           size: size,
+          iconSize: 22,
           onPressed: () => context.push(Routes.settingsPublicProfile),
         ),
       ),

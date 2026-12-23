@@ -2628,7 +2628,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get recoverErrorUsernameNotValid =>
-      'Der eingegebene Benutzername ist ungültig oder existiert nicht.';
+      'Es gibt kein Konto mit diesem Benutzernamen. Überprüfe die Schreibweise. Möglicherweise wurde das Konto auch gelöscht.';
+
+  @override
+  String get recoverErrorAccountDeleted =>
+      'Dieses Konto existiert auf dem Server nicht mehr, daher kann das Backup nicht wiederhergestellt werden. Bitte registriere ein neues Konto.';
 
   @override
   String get recoverErrorPasswordInvalid =>

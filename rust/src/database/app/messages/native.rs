@@ -123,6 +123,22 @@ impl Message {
         .execute(&mut **t)
         .await?;
 
+        // Outlives the message, which the deletion timer is about to remove.
+        // Stories and widget media are not opened in the chat.
+        sqlx::query!(
+            r#"UPDATE group_members
+               SET newest_opened_message_at = MAX(COALESCE(newest_opened_message_at, m.created_at),
+                                                  m.created_at)
+               FROM messages m
+               WHERE m.message_id = ? AND m.sender_id IS NULL
+                 AND m.is_story = 0 AND m.is_widget_media = 0
+                 AND group_members.group_id = m.group_id AND group_members.contact_id = ?"#,
+            message_id,
+            contact_id,
+        )
+        .execute(&mut **t)
+        .await?;
+
         // The first open starts the deletion timer. Each member's own open time
         // stays in message_actions. Moving opened_at to a later opener would
         // restart the timer and bring a message that has already disappeared

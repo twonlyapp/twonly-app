@@ -462,7 +462,6 @@ class _ContactViewState extends State<ContactView> {
           ),
           BetterListTile(
             icon: MyIcons.personRemove,
-            iconSize: 16,
             color: context.color.error,
             text: context.lang.contactRemove,
             onTap: () => handleUserRemoveRequest(contact),

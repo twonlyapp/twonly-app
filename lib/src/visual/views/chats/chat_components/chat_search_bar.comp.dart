@@ -140,7 +140,7 @@ class _ChatSearchBarState extends State<ChatSearchBar> {
                   child: GlassCircle(
                     icon: MyIcon(
                       MyIcons.close,
-                      size: 18,
+                      size: 22,
                       color: context.color.onSurface,
                     ),
                   ),

@@ -171,10 +171,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
             },
           ),
           BetterListTile(
-            leading: const MyIcon(
-              MyIcons.gavel,
-              size: 15,
-            ),
+            icon: MyIcons.gavel,
             text: context.lang.privacyPolicy,
             trailing: const MyIcon(
               MyIcons.openInNew,

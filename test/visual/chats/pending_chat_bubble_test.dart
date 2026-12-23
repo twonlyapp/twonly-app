@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twonly/core/bridge.dart' show FlameState;
 import 'package:twonly/core/bridge/database.dart';
@@ -561,6 +562,123 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
     },
   );
+
+  testWidgets('a message deleted on an older page leaves the open chat', (
+    tester,
+  ) async {
+    // One page holds 100 messages, so the first 30 are only loaded by
+    // scrolling up.
+    final start = databaseSeconds(DateTime.now()) - 130 * 120;
+    await runNative(
+      tester,
+      () => withDatabaseTransaction(() async {
+        for (var i = 0; i < 130; i++) {
+          await testDatabase.customStatement(
+            "INSERT INTO messages(message_id,group_id,type,content,created_at) VALUES (?,'chat','text',?,?)",
+            ['old-$i', 'Old message $i', start + i * 120],
+          );
+        }
+      }),
+    );
+    await openChat(tester);
+    await pumpNative(
+      tester,
+      until: () => find.byKey(const Key('old-129')).evaluate().isNotEmpty,
+    );
+    final forMe = find.byKey(const Key('old-5'));
+    final forAll = find.byKey(const Key('old-6'));
+    for (var i = 0; i < 100 && forMe.evaluate().isEmpty; i++) {
+      await tester.drag(
+        find.byType(ScrollablePositionedList),
+        const Offset(0, 400),
+      );
+      await pumpNative(tester, until: () => true);
+    }
+    expect(tester.takeException(), isNull);
+    expect(forMe, findsOneWidget);
+    expect(forAll, findsOneWidget);
+
+    await runNative(
+      tester,
+      () => rust_messages.deleteMessage(
+        id: 'old-5',
+        transaction: currentDatabaseSession(),
+      ),
+    );
+    await pumpNative(tester, until: () => forMe.evaluate().isEmpty);
+
+    await runNative(
+      tester,
+      () => rust_messages.deleteMessageFromSender(
+        id: 'old-6',
+        transaction: currentDatabaseSession(),
+      ),
+    );
+    await pumpNative(
+      tester,
+      until: () =>
+          tester.widget<ChatListEntry>(forAll).message.isDeletedFromSender,
+    );
+
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await flush(tester);
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  for (final arriving in [1, 150]) {
+    testWidgets('$arriving new messages leave no hole above the newest page', (
+      tester,
+    ) async {
+      final start = databaseSeconds(DateTime.now()) - 300 * 120;
+      Future<void> insert(String prefix, int count, int from) => runNative(
+        tester,
+        () => withDatabaseTransaction(() async {
+          for (var i = 0; i < count; i++) {
+            await testDatabase.customStatement(
+              "INSERT INTO messages(message_id,group_id,type,content,created_at) VALUES (?,'chat','text',?,?)",
+              ['$prefix-$i', 'Message $prefix $i', from + i * 120],
+            );
+          }
+        }),
+      );
+      Future<void> scrollUpTo(Finder target) async {
+        for (var i = 0; i < 100 && target.evaluate().isEmpty; i++) {
+          await tester.drag(
+            find.byType(ScrollablePositionedList),
+            const Offset(0, 300),
+          );
+          await pumpNative(tester, until: () => true);
+        }
+        expect(tester.takeException(), isNull);
+        expect(target, findsOneWidget);
+      }
+
+      await insert('old', 130, start);
+      await openChat(tester);
+      await pumpNative(
+        tester,
+        until: () => find.byKey(const Key('old-129')).evaluate().isNotEmpty,
+      );
+      // old-30 is the oldest message of the newest page, old-28 is on the
+      // page above it.
+      await scrollUpTo(find.byKey(const Key('old-28')));
+
+      await insert('new', arriving, start + 130 * 120);
+      for (var i = 0; i < 5; i++) {
+        await flush(tester);
+      }
+      // The message right above the new newest page.
+      await scrollUpTo(
+        find.byKey(Key(arriving == 1 ? 'old-30' : 'new-49')),
+      );
+
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await flush(tester);
+      await tester.pump(const Duration(milliseconds: 1));
+    });
+  }
 
   testWidgets('a missing conversation has no composer or retry error', (
     tester,

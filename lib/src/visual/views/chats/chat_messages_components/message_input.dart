@@ -591,7 +591,7 @@ class _MessageInputState extends State<MessageInput>
 
   /// Diameter of the red circle the microphone grows into while recording.
   static const _recordCircleSize = 36.0;
-  static const _iconSize = 20.0;
+  static const _iconSize = 24.0;
 
   /// One line of text plus its padding is exactly [_controlSize]. The strut
   /// is forced so emoji, whose glyphs are taller, cannot stretch the line.
@@ -1211,7 +1211,7 @@ class _MessageInputState extends State<MessageInput>
             curve: const SpringCurve(),
             child: MyIcon(
               MyIcons.send,
-              size: 18,
+              size: 22,
               color: selectedIconColor(context),
             ),
           ),

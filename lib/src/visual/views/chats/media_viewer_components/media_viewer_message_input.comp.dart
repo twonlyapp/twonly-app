@@ -158,7 +158,7 @@ class MediaViewerMessageInput extends StatelessWidget {
           selected: true,
           icon: MyIcon(
             MyIcons.send,
-            size: 18,
+            size: 22,
             color: selectedIconColor(context),
           ),
         ),

@@ -2655,7 +2655,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get recoverErrorUsernameNotValid =>
-      'Podana nazwa użytkownika jest nieprawidłowa lub nie istnieje.';
+      'Nie ma konta o tej nazwie użytkownika. Sprawdź pisownię. Konto mogło też zostać usunięte.';
+
+  @override
+  String get recoverErrorAccountDeleted =>
+      'To konto nie istnieje już na serwerze, więc nie można przywrócić jego kopii zapasowej. Zarejestruj nowe konto.';
 
   @override
   String get recoverErrorPasswordInvalid => 'Podane hasło jest nieprawidłowe.';

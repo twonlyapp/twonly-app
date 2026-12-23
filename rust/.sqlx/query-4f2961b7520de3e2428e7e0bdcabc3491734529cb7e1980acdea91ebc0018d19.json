@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            SELECT m.message_id AS \"message_id!\", m.media_id\n            FROM messages m\n            JOIN groups g ON g.group_id = m.group_id\n            WHERE m.sender_id IS NULL\n                AND m.type != 'webxdcApp'\n                AND m.is_story = 0\n                AND m.media_stored = 0\n                AND m.is_deleted_from_sender = 0\n                AND m.opened_by_all IS NULL\n                AND m.created_at < CAST((? - g.delete_messages_after_milliseconds) / 1000 AS INTEGER)\n                AND EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id = m.group_id)\n                AND NOT EXISTS (\n                    SELECT 1 FROM group_members gm\n                    WHERE gm.group_id = m.group_id\n                        AND COALESCE(gm.newest_opened_message_at, 0) <= m.created_at\n                        AND NOT EXISTS (\n                            SELECT 1 FROM message_actions a\n                            WHERE a.message_id = m.message_id\n                                AND a.contact_id = gm.contact_id\n                                AND a.type IN ('openedAt', 'sendFailed')\n                        )\n                )\n        ",
+  "describe": {
+    "columns": [
+      {
+        "name": "message_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "messages",
+            "name": "message_id"
+          }
+        }
+      },
+      {
+        "name": "media_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "messages",
+            "name": "media_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "4f2961b7520de3e2428e7e0bdcabc3491734529cb7e1980acdea91ebc0018d19"
+}

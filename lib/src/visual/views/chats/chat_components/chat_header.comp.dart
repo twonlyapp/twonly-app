@@ -134,7 +134,7 @@ class _ChatHeaderState extends State<ChatHeader> {
               onTap: () => Navigator.of(context).maybePop(),
               icon: MyIcon(
                 MyIcons.chevronLeft,
-                size: 18,
+                size: 22,
                 color: context.color.onSurface,
               ),
             )
@@ -169,7 +169,7 @@ class _ChatHeaderState extends State<ChatHeader> {
                 child: MyIcon(
                   _menuOpen ? MyIcons.close : MyIcons.moreHorizontal,
                   key: ValueKey(_menuOpen),
-                  size: 18,
+                  size: 22,
                   color: _menuOpen
                       ? selectedIconColor(context)
                       : context.color.onSurface,

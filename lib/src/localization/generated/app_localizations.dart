@@ -4450,8 +4450,14 @@ abstract class AppLocalizations {
   /// No description provided for @recoverErrorUsernameNotValid.
   ///
   /// In en, this message translates to:
-  /// **'The username provided is not valid or does not exist.'**
+  /// **'There is no account with this username. Check the spelling. The account may also have been deleted.'**
   String get recoverErrorUsernameNotValid;
+
+  /// No description provided for @recoverErrorAccountDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This account no longer exists on the server, so its backup can\'t be restored. Please register a new account.'**
+  String get recoverErrorAccountDeleted;
 
   /// No description provided for @recoverErrorPasswordInvalid.
   ///

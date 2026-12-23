@@ -12,7 +12,7 @@ class BetterListTile extends StatelessWidget {
     this.color,
     this.subtitle,
     this.trailing,
-    this.iconSize = 20,
+    this.iconSize = 24,
     this.padding,
   });
   final MyIcons? icon;

@@ -128,7 +128,8 @@ impl Server {
     /// that pair one account's id with other keys stop here.
     ///
     /// `VerifyLoginToken` checks the token like a login does but leaves the
-    /// session logged out.
+    /// session logged out. A deleted account is the error `UserIdNotFound`, so
+    /// the UI can say so instead of blaming the shares.
     pub async fn verify_recovered_identity(
         ctx: &Arc<Context>, user_id: i64, serialized_key_manager: &[u8],
     ) -> Result<bool> {
@@ -153,8 +154,7 @@ impl Server {
             ServerResult::Ok(()) => Ok(true),
             ServerResult::ErrorCode(code)
                 if code == ErrorCode::AuthTokenNotValid as i32
-                    || code == ErrorCode::LoginTokenNotRegistered as i32
-                    || code == ErrorCode::UserIdNotFound as i32 =>
+                    || code == ErrorCode::LoginTokenNotRegistered as i32 =>
             {
                 Ok(false)
             }

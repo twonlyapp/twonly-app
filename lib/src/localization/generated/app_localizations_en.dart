@@ -2606,7 +2606,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recoverErrorUsernameNotValid =>
-      'The username provided is not valid or does not exist.';
+      'There is no account with this username. Check the spelling. The account may also have been deleted.';
+
+  @override
+  String get recoverErrorAccountDeleted =>
+      'This account no longer exists on the server, so its backup can\'t be restored. Please register a new account.';
 
   @override
   String get recoverErrorPasswordInvalid =>

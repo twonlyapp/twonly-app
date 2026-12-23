@@ -481,7 +481,9 @@ class _RecoverPasswordlessState extends State<RecoverPasswordless> {
       if (mounted) {
         showSnackbar(
           context,
-          '${context.lang.recoverErrorUnknown}: $e',
+          apiErrorCodeOf(e) == ErrorCode.UserIdNotFound.value
+              ? context.lang.recoverErrorAccountDeleted
+              : '${context.lang.recoverErrorUnknown}: $e',
         );
       }
     } finally {

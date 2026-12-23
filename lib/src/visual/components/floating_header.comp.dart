@@ -174,7 +174,7 @@ class GlassIconButton extends StatelessWidget {
                 ),
                 IconTheme.merge(
                   data: IconThemeData(
-                    size: 18,
+                    size: 22,
                     color: filled ? colors.onPrimary : colors.onSurface,
                   ),
                   child: icon,

@@ -2647,7 +2647,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get recoverErrorUsernameNotValid =>
-      'اسم المستخدم المُدخل غير صالح أو غير موجود.';
+      'لا يوجد حساب باسم المستخدم هذا. تحقق من كتابته. ربما تم حذف الحساب أيضًا.';
+
+  @override
+  String get recoverErrorAccountDeleted =>
+      'لم يعد هذا الحساب موجودًا على الخادم، لذا لا يمكن استعادة نسخته الاحتياطية. يُرجى تسجيل حساب جديد.';
 
   @override
   String get recoverErrorPasswordInvalid => 'كلمة المرور المُدخلة غير صحيحة.';
