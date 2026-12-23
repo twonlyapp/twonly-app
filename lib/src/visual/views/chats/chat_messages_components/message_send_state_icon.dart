@@ -70,9 +70,14 @@ class MessageSendStateIcon extends StatefulWidget {
     this.group,
     this.lastReaction,
     this.mainAxisAlignment = MainAxisAlignment.end,
+    this.iconBackground,
   });
   final List<StoredMessage> messages;
   final List<MediaFile> mediaFiles;
+
+  /// Put behind the icon where the bubble has a color of its own, which could
+  /// be the very color that tells the kind of media.
+  final Color? iconBackground;
   final StoredReaction? lastReaction;
   final MainAxisAlignment mainAxisAlignment;
   final bool canBeReopened;
@@ -490,7 +495,17 @@ class _MessageSendStateIconState extends State<MessageSendStateIcon> {
       child: Row(
         mainAxisAlignment: widget.mainAxisAlignment,
         children: [
-          icon,
+          if (widget.iconBackground case final background?)
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: icon,
+            )
+          else
+            icon,
           const SizedBox(width: 3),
           if (textWidget != null)
             textWidget

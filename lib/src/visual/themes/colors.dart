@@ -13,6 +13,9 @@ enum AppColor {
   chatBubbleDeleted(light: Color(0xFFE1E4E1), dark: Color(0xFF101311)),
   onChatBubbleDeleted(light: Color(0xFF626863), dark: Color(0xFF8A918B)),
   chatMessageMeta(light: Color(0xFF69706A), dark: Color(0xFFAAB2AC)),
+  // Its own entry, so a chat design can recolor the two kinds of bubbles
+  // independently.
+  chatMessageMetaSent(light: Color(0xFF69706A), dark: Color(0xFFAAB2AC)),
   reactionBackground(light: Color(0xFFE1E5E2), dark: Color(0xFF343936)),
   onReaction(light: Color(0xFF191C1A), dark: Color(0xFFF0F2F0)),
 
@@ -86,6 +89,15 @@ class AppColors extends ThemeExtension<AppColors> {
 
   @override
   AppColors copyWith() => this;
+
+  /// These colors with some of them replaced, for a part of the app that has
+  /// its own look.
+  AppColors withOverrides(Map<AppColor, Color> overrides) {
+    return AppColors._interpolated({
+      for (final color in AppColor.values)
+        color: overrides[color] ?? this[color],
+    });
+  }
 
   @override
   AppColors lerp(covariant AppColors? other, double t) {

@@ -33,7 +33,8 @@ pub async fn get(connection: &mut SqliteConnection, id: &str) -> Result<Option<G
                     max_flame_counter AS "max_flame_counter!",
                     max_flame_counter_from AS "max_flame_counter_from?",
                     last_message_exchange AS "last_message_exchange!",
-                    notifications_muted AS "notifications_muted!: bool"
+                    notifications_muted AS "notifications_muted!: bool",
+                    chat_design AS "chat_design?"
                 FROM groups WHERE group_id = ?
         "#,
         id,
@@ -75,7 +76,8 @@ pub async fn list(connection: &mut SqliteConnection, input: &GroupQuery) -> Resu
                         g.max_flame_counter AS "max_flame_counter!",
                         g.max_flame_counter_from AS "max_flame_counter_from?",
                         g.last_message_exchange AS "last_message_exchange!",
-                        g.notifications_muted AS "notifications_muted!: bool"
+                        g.notifications_muted AS "notifications_muted!: bool",
+                        g.chat_design AS "chat_design?"
                     FROM groups g
                 "# + $tail,
                 $($arg),*

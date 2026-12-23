@@ -39,6 +39,8 @@ pub struct Group {
     pub last_message_exchange: i64,
     /// Nothing posted in this group raises a notification on this device.
     pub notifications_muted: bool,
+    /// The look the user gave this chat, as JSON, see `ChatDesign` in Dart.
+    pub chat_design: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -70,6 +72,7 @@ pub struct GroupPatch {
     pub max_flame_counter_from: Option<NullableInt>,
     pub last_message_exchange: Option<i64>,
     pub notifications_muted: Option<bool>,
+    pub chat_design: Option<NullableText>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]

@@ -34,6 +34,8 @@ import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_chip.element.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
+import 'package:twonly/src/visual/elements/pro_badge.element.dart';
+import 'package:twonly/src/visual/views/chats/chat_design.view.dart';
 import 'package:twonly/src/visual/views/contact/contact_components/avatar_preference.comp.dart';
 import 'package:twonly/src/visual/views/contact/contact_components/mutual_groups_expansion_tile.comp.dart';
 import 'package:twonly/src/visual/views/contact/contact_components/restore_flame.comp.dart';
@@ -223,6 +225,17 @@ class _ContactViewState extends State<ContactView> {
     );
   }
 
+  Future<Group?> _directChat(Contact contact) async {
+    final rows = await rust_groups.listGroups(
+      input: db_groups.GroupQuery(
+        filter: db_groups.GroupFilter.directContact,
+        contactId: contact.userId,
+      ),
+      transaction: currentDatabaseSession(),
+    );
+    return rows.isEmpty ? null : rows.single;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_contact == null) return Container();
@@ -340,15 +353,7 @@ class _ContactViewState extends State<ContactView> {
             icon: MyIcons.chatsFilled,
             text: context.lang.contactViewMessage,
             onTap: () async {
-              final group = await rust_groups
-                  .listGroups(
-                    input: db_groups.GroupQuery(
-                      filter: db_groups.GroupFilter.directContact,
-                      contactId: contact.userId,
-                    ),
-                    transaction: currentDatabaseSession(),
-                  )
-                  .then((rows) => rows.isEmpty ? null : rows.single);
+              final group = await _directChat(contact);
               if (group != null && context.mounted) {
                 await context.push(
                   Routes.chatsMessages(group.groupId),
@@ -394,6 +399,17 @@ class _ContactViewState extends State<ContactView> {
               userId: widget.userId,
               otherUserId: userService.currentUser.userId,
             ),
+          ),
+          BetterListTile(
+            icon: MyIcons.paletteOutlined,
+            text: context.lang.chatDesignTitle,
+            trailing: const ProBadge(),
+            onTap: () async {
+              final group = await _directChat(contact);
+              if (group != null && context.mounted) {
+                await context.navPush(ChatDesignView(group: group));
+              }
+            },
           ),
           ContactGroupsSubtitleBuilder(
             userId: contact.userId,

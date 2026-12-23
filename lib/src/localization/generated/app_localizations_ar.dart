@@ -2765,6 +2765,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subscriptionBenefitStreakIcon => 'أيقونة سلسلة خاصة بك';
 
   @override
+  String get subscriptionBenefitChatDesign => 'تصميم خاص بك لكل محادثة';
+
+  @override
   String get subscriptionBenefitSupport => 'ادعم twonly';
 
   @override
@@ -3512,6 +3515,37 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get streakIconNoAnimation => 'لا توجد حركة لهذا الرمز التعبيري.';
+
+  @override
+  String get chatDesignTitle => 'تصميم المحادثة';
+
+  @override
+  String get chatDesignSentBubbles => 'رسائلك';
+
+  @override
+  String get chatDesignReceivedBubbles => 'الرسائل المستلمة';
+
+  @override
+  String get chatDesignBackground => 'الخلفية';
+
+  @override
+  String get chatDesignDefault => 'افتراضي';
+
+  @override
+  String get chatDesignImage => 'اختيار صورة';
+
+  @override
+  String get chatDesignBlurImage => 'تمويه الصورة';
+
+  @override
+  String get chatDesignApply => 'تطبيق على هذه المحادثة';
+
+  @override
+  String get chatDesignPreviewReceived =>
+      'اختر لونًا يعجبك. لن يتغير شيء حتى تطبقه.';
+
+  @override
+  String get chatDesignPreviewSent => 'أنت فقط من يرى هذا التصميم.';
 
   @override
   String get contactGroupsTitle => 'مجموعات جهات الاتصال';

@@ -18432,6 +18432,7 @@ impl SseDecode for crate::database::app::groups::table::Group {
         let mut var_maxFlameCounterFromSeconds = <Option<i64>>::sse_decode(deserializer);
         let mut var_lastMessageExchangeSeconds = <i64>::sse_decode(deserializer);
         let mut var_notificationsMuted = <bool>::sse_decode(deserializer);
+        let mut var_chatDesign = <Option<String>>::sse_decode(deserializer);
         return crate::database::app::groups::table::Group {
             group_id: var_groupId,
             is_group_admin: var_isGroupAdmin,
@@ -18459,6 +18460,7 @@ impl SseDecode for crate::database::app::groups::table::Group {
             max_flame_counter_from: var_maxFlameCounterFromSeconds,
             last_message_exchange: var_lastMessageExchangeSeconds,
             notifications_muted: var_notificationsMuted,
+            chat_design: var_chatDesign,
         };
     }
 }
@@ -18663,6 +18665,8 @@ impl SseDecode for crate::database::app::groups::table::GroupPatch {
             <Option<crate::database::app::patch::NullableInt>>::sse_decode(deserializer);
         let mut var_lastMessageExchange = <Option<i64>>::sse_decode(deserializer);
         let mut var_notificationsMuted = <Option<bool>>::sse_decode(deserializer);
+        let mut var_chatDesign =
+            <Option<crate::database::app::patch::NullableText>>::sse_decode(deserializer);
         return crate::database::app::groups::table::GroupPatch {
             group_id: var_groupId,
             is_group_admin: var_isGroupAdmin,
@@ -18690,6 +18694,7 @@ impl SseDecode for crate::database::app::groups::table::GroupPatch {
             max_flame_counter_from: var_maxFlameCounterFrom,
             last_message_exchange: var_lastMessageExchange,
             notifications_muted: var_notificationsMuted,
+            chat_design: var_chatDesign,
         };
     }
 }
@@ -23459,6 +23464,7 @@ impl flutter_rust_bridge::IntoDart for crate::database::app::groups::table::Grou
             self.max_flame_counter_from.into_into_dart().into_dart(),
             self.last_message_exchange.into_into_dart().into_dart(),
             self.notifications_muted.into_into_dart().into_dart(),
+            self.chat_design.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -23697,6 +23703,7 @@ impl flutter_rust_bridge::IntoDart for crate::database::app::groups::table::Grou
             self.max_flame_counter_from.into_into_dart().into_dart(),
             self.last_message_exchange.into_into_dart().into_dart(),
             self.notifications_muted.into_into_dart().into_dart(),
+            self.chat_design.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -27337,6 +27344,7 @@ impl SseEncode for crate::database::app::groups::table::Group {
         <Option<i64>>::sse_encode(self.max_flame_counter_from, serializer);
         <i64>::sse_encode(self.last_message_exchange, serializer);
         <bool>::sse_encode(self.notifications_muted, serializer);
+        <Option<String>>::sse_encode(self.chat_design, serializer);
     }
 }
 
@@ -27527,6 +27535,10 @@ impl SseEncode for crate::database::app::groups::table::GroupPatch {
         );
         <Option<i64>>::sse_encode(self.last_message_exchange, serializer);
         <Option<bool>>::sse_encode(self.notifications_muted, serializer);
+        <Option<crate::database::app::patch::NullableText>>::sse_encode(
+            self.chat_design,
+            serializer,
+        );
     }
 }
 

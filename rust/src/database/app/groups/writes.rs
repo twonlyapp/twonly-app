@@ -41,7 +41,8 @@ pub async fn upsert(tx: &mut Transaction<'_, Sqlite>, patch: GroupPatch) -> Resu
                 max_flame_counter,
                 max_flame_counter_from,
                 last_message_exchange,
-                notifications_muted
+                notifications_muted,
+                chat_design
             ) VALUES (
                 ?,
                 COALESCE(?, 0),
@@ -68,7 +69,8 @@ pub async fn upsert(tx: &mut Transaction<'_, Sqlite>, patch: GroupPatch) -> Resu
                 COALESCE(?, 0),
                 ?,
                 COALESCE(?, CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)),
-                COALESCE(?, 0)
+                COALESCE(?, 0),
+                ?
             )
             ON CONFLICT(group_id) DO UPDATE SET
                 is_group_admin = CASE WHEN ? THEN excluded.is_group_admin ELSE groups.is_group_admin END,
@@ -104,7 +106,8 @@ pub async fn upsert(tx: &mut Transaction<'_, Sqlite>, patch: GroupPatch) -> Resu
                 last_message_exchange = CASE WHEN ? THEN excluded.last_message_exchange
                     ELSE groups.last_message_exchange END,
                 notifications_muted = CASE WHEN ? THEN excluded.notifications_muted
-                    ELSE groups.notifications_muted END
+                    ELSE groups.notifications_muted END,
+                chat_design = CASE WHEN ? THEN excluded.chat_design ELSE groups.chat_design END
         "#,
         patch.group_id.as_deref(),
         patch.is_group_admin,
@@ -132,6 +135,7 @@ pub async fn upsert(tx: &mut Transaction<'_, Sqlite>, patch: GroupPatch) -> Resu
         patch.max_flame_counter_from.as_ref().and_then(|value| value.value),
         patch.last_message_exchange,
         patch.notifications_muted,
+        patch.chat_design.as_ref().and_then(|value| value.value.as_deref()),
         patch.is_group_admin.is_some(),
         patch.is_direct_chat.is_some(),
         patch.pinned.is_some(),
@@ -157,6 +161,7 @@ pub async fn upsert(tx: &mut Transaction<'_, Sqlite>, patch: GroupPatch) -> Resu
         patch.max_flame_counter_from.is_some(),
         patch.last_message_exchange.is_some(),
         patch.notifications_muted.is_some(),
+        patch.chat_design.is_some(),
     ).execute(&mut **tx).await?;
 
     Ok(super::queries::get(tx, &id).await?.expect("row exists"))
@@ -190,7 +195,8 @@ pub async fn update(
         || patch.max_flame_counter.is_some()
         || patch.max_flame_counter_from.is_some()
         || patch.last_message_exchange.is_some()
-        || patch.notifications_muted.is_some())
+        || patch.notifications_muted.is_some()
+        || patch.chat_design.is_some())
     {
         return Ok(());
     }
@@ -225,7 +231,8 @@ pub async fn update(
                         max_flame_counter = CASE WHEN ? THEN ? ELSE max_flame_counter END,
                         max_flame_counter_from = CASE WHEN ? THEN ? ELSE max_flame_counter_from END,
                         last_message_exchange = CASE WHEN ? THEN ? ELSE last_message_exchange END,
-                        notifications_muted = CASE WHEN ? THEN ? ELSE notifications_muted END
+                        notifications_muted = CASE WHEN ? THEN ? ELSE notifications_muted END,
+                        chat_design = CASE WHEN ? THEN ? ELSE chat_design END
                 "# + $predicate,
                 patch.group_id.is_some(),
                 patch.group_id.as_deref(),
@@ -279,6 +286,8 @@ pub async fn update(
                 patch.last_message_exchange,
                 patch.notifications_muted.is_some(),
                 patch.notifications_muted,
+                patch.chat_design.is_some(),
+                patch.chat_design.as_ref().and_then(|value| value.value.as_deref()),
                 $($target),*
             ).execute(&mut **tx).await?
         };

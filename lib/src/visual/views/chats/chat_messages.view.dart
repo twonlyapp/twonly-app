@@ -29,6 +29,7 @@ import 'package:twonly/core/database/app/stickers/table.dart';
 import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
+import 'package:twonly/src/model/chat_design.model.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
 import 'package:twonly/src/model/memory_item.model.dart';
 import 'package:twonly/src/model/message_enums.dart';
@@ -46,6 +47,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/scroll_to_item.dart';
 import 'package:twonly/src/visual/views/chats/chat_components/chat_body_safe_area.dart';
+import 'package:twonly/src/visual/views/chats/chat_components/chat_design.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_components/chat_header.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_components/chat_identity.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_components/chat_search_bar.comp.dart';
@@ -1376,7 +1378,13 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
     return Listener(
       onPointerDown: _onPointer,
       onPointerMove: _onPointer,
-      child: _buildScaffold(context, group),
+      child: GroupChatDesign(
+        group: group,
+        builder: (context, design) => ChatDesignTheme(
+          design: design,
+          child: _buildScaffold(context, group, design),
+        ),
+      ),
     );
   }
 
@@ -1542,7 +1550,8 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
         children: [
           Expanded(child: messages),
           ?searchBar,
-          if (_receiverDeletedAccount) Text(context.lang.userDeletedAccount),
+          if (_receiverDeletedAccount)
+            OnChatBackground(child: Text(context.lang.userDeletedAccount)),
         ],
       );
     }
@@ -1577,18 +1586,22 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
     setState(() => _searching = false);
   }
 
-  Widget _buildScaffold(BuildContext context, Group group) {
+  Widget _buildScaffold(BuildContext context, Group group, ChatDesign design) {
     // Back closes the search before it leaves the chat.
     return PopScope(
       canPop: !_searching,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _searching) _closeSearch();
       },
-      child: _buildScaffoldBody(context, group),
+      child: _buildScaffoldBody(context, group, design),
     );
   }
 
-  Widget _buildScaffoldBody(BuildContext context, Group group) {
+  Widget _buildScaffoldBody(
+    BuildContext context,
+    Group group,
+    ChatDesign design,
+  ) {
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -1604,6 +1617,7 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
               child: ChatBodySafeArea(
                 showingPicker: _inputPanel != ChatInputPanel.none,
                 floatingTop: true,
+                background: ChatBackground(design: design),
                 floatingBottom: !group.leftGroup && !_receiverDeletedAccount,
                 child: _buildChatBody(context, group),
               ),

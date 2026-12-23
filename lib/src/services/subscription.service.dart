@@ -16,6 +16,7 @@ enum PremiumFeatures {
   OnVacation,
   StreakIcon,
   HqImages,
+  ChatDesign,
 }
 
 const Map<PremiumFeatures, List<SubscriptionPlan>> planPermissions = {
@@ -48,6 +49,13 @@ const Map<PremiumFeatures, List<SubscriptionPlan>> planPermissions = {
   // The camera's own photo instead of a screenshot of the preview. Taken on
   // this device, so the app alone enforces it.
   PremiumFeatures.HqImages: [
+    SubscriptionPlan.Family,
+    SubscriptionPlan.Plus,
+    SubscriptionPlan.Tester,
+    SubscriptionPlan.Pro,
+  ],
+  // Only shown on this device, so the app alone enforces it.
+  PremiumFeatures.ChatDesign: [
     SubscriptionPlan.Family,
     SubscriptionPlan.Plus,
     SubscriptionPlan.Tester,

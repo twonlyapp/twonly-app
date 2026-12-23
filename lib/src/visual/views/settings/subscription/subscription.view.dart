@@ -888,6 +888,7 @@ class _BenefitList extends StatelessWidget {
       ('🔥', lang.subscriptionBenefitRestoreFlames),
       ('🏕️', lang.subscriptionBenefitOnVacation),
       ('😎', lang.subscriptionBenefitStreakIcon),
+      ('🎨', lang.subscriptionBenefitChatDesign),
       ('🎡', lang.subscriptionAllApps),
       ('❤', lang.subscriptionBenefitSupport),
     ];

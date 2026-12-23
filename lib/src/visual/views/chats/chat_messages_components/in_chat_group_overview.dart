@@ -17,6 +17,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/views/chats/chat_components/chat_design.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_components/chat_identity.comp.dart';
 
 class InChatGroupOverview extends StatefulWidget {
@@ -224,6 +225,13 @@ class _InChatGroupOverviewState extends State<InChatGroupOverview>
                 right: 14,
                 bottom: 14,
               ),
+              // Readable over whatever the image behind it shows.
+              decoration: ChatDesignTheme.of(context).image == null
+                  ? null
+                  : BoxDecoration(
+                      color: context.color.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

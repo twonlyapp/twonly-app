@@ -21,6 +21,7 @@ import 'package:twonly/src/providers/image_editor.provider.dart';
 import 'package:twonly/src/providers/purchases.provider.dart';
 import 'package:twonly/src/providers/settings.provider.dart';
 import 'package:twonly/src/services/backup.service.dart';
+import 'package:twonly/src/services/chat_design.service.dart';
 import 'package:twonly/src/services/home_widget.service.dart';
 import 'package:twonly/src/services/live_location.service.dart';
 import 'package:twonly/src/services/location_metadata.service.dart';
@@ -431,4 +432,5 @@ Future<void> postStartupTasks() async {
   unawaited(newsService.init());
   unawaited(BackupService.checkStartupBackupFallback());
   unawaited(BackupService.requestMediaLostInRestore());
+  unawaited(ChatDesignService.removeUnusedImages());
 }

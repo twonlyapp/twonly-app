@@ -98,6 +98,9 @@ class Group {
   /// Nothing posted in this group raises a notification on this device.
   final bool notificationsMuted;
 
+  /// The look the user gave this chat, as JSON, see `ChatDesign` in Dart.
+  final String? chatDesign;
+
   const Group({
     required this.groupId,
     required this.isGroupAdmin,
@@ -125,6 +128,7 @@ class Group {
     this.maxFlameCounterFromSeconds,
     required this.lastMessageExchangeSeconds,
     required this.notificationsMuted,
+    this.chatDesign,
   });
 
   @override
@@ -154,7 +158,8 @@ class Group {
       maxFlameCounter.hashCode ^
       maxFlameCounterFromSeconds.hashCode ^
       lastMessageExchangeSeconds.hashCode ^
-      notificationsMuted.hashCode;
+      notificationsMuted.hashCode ^
+      chatDesign.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -188,7 +193,8 @@ class Group {
           maxFlameCounter == other.maxFlameCounter &&
           maxFlameCounterFromSeconds == other.maxFlameCounterFromSeconds &&
           lastMessageExchangeSeconds == other.lastMessageExchangeSeconds &&
-          notificationsMuted == other.notificationsMuted;
+          notificationsMuted == other.notificationsMuted &&
+          chatDesign == other.chatDesign;
 }
 
 enum GroupFilter {
@@ -490,6 +496,7 @@ class GroupPatch {
   final NullableInt? maxFlameCounterFrom;
   final PlatformInt64? lastMessageExchange;
   final bool? notificationsMuted;
+  final NullableText? chatDesign;
 
   const GroupPatch({
     this.groupId,
@@ -518,6 +525,7 @@ class GroupPatch {
     this.maxFlameCounterFrom,
     this.lastMessageExchange,
     this.notificationsMuted,
+    this.chatDesign,
   });
 
   @override
@@ -547,7 +555,8 @@ class GroupPatch {
       maxFlameCounter.hashCode ^
       maxFlameCounterFrom.hashCode ^
       lastMessageExchange.hashCode ^
-      notificationsMuted.hashCode;
+      notificationsMuted.hashCode ^
+      chatDesign.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -580,7 +589,8 @@ class GroupPatch {
           maxFlameCounter == other.maxFlameCounter &&
           maxFlameCounterFrom == other.maxFlameCounterFrom &&
           lastMessageExchange == other.lastMessageExchange &&
-          notificationsMuted == other.notificationsMuted;
+          notificationsMuted == other.notificationsMuted &&
+          chatDesign == other.chatDesign;
 }
 
 class GroupQuery {

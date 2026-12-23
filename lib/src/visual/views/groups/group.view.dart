@@ -27,6 +27,8 @@ import 'package:twonly/src/visual/components/text_input_sheet.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
+import 'package:twonly/src/visual/elements/pro_badge.element.dart';
+import 'package:twonly/src/visual/views/chats/chat_design.view.dart';
 import 'package:twonly/src/visual/views/contact/contact.view.dart';
 import 'package:twonly/src/visual/views/contact/select_contact_groups.view.dart';
 import 'package:twonly/src/visual/views/groups/group_create_select_members.view.dart';
@@ -274,6 +276,12 @@ class _GroupViewState extends State<GroupView> {
           SelectChatDeletionTimeListTitle(
             groupId: widget.groupId,
             disabled: !_group!.isGroupAdmin,
+          ),
+          BetterListTile(
+            icon: MyIcons.paletteOutlined,
+            text: context.lang.chatDesignTitle,
+            trailing: const ProBadge(),
+            onTap: () => context.navPush(ChatDesignView(group: _group!)),
           ),
           if (_hasChatApps!)
             BetterListTile(

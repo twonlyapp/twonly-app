@@ -11,6 +11,7 @@ import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/views/chats/chat_components/chat_design.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/common.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/friendly_message_time.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/message_send_state_icon.dart';
@@ -166,6 +167,12 @@ class _InChatMediaViewerState extends State<InChatMediaViewer> {
         widget.message.isWidgetMedia ||
         !widget.message.mediaStored ||
         !widget.mediaService.imagePreviewAvailable) {
+      final design = ChatDesignTheme.of(context);
+      final recolored =
+          (widget.message.senderId == null
+              ? design.sentBubble
+              : design.receivedBubble) !=
+          null;
       final status = Row(
         mainAxisSize: awaitsStoredPreview ? MainAxisSize.min : MainAxisSize.max,
         children: [
@@ -177,14 +184,18 @@ class _InChatMediaViewerState extends State<InChatMediaViewer> {
                 : MainAxisAlignment.start,
             canBeReopened: widget.canBeReopened,
             group: widget.group,
+            iconBackground: recolored ? context.color.surface : null,
           ),
           if (widget.info.displayTime || widget.message.modifiedAt != null)
-            FriendlyMessageTime(
-              message: widget.message,
-              color: context.appColor(AppColor.chatMessageMeta),
-            ),
+            FriendlyMessageTime(message: widget.message),
         ],
       );
+      final content = recolored
+          ? DefaultTextStyle.merge(
+              style: TextStyle(color: widget.info.textColor),
+              child: status,
+            )
+          : status;
       return Container(
         constraints: awaitsStoredPreview
             ? const BoxConstraints.expand()
@@ -197,9 +208,9 @@ class _InChatMediaViewerState extends State<InChatMediaViewer> {
           padding: widget.info.padding,
           child: awaitsStoredPreview
               ? Center(
-                  child: FittedBox(fit: BoxFit.scaleDown, child: status),
+                  child: FittedBox(fit: BoxFit.scaleDown, child: content),
                 )
-              : status,
+              : content,
         ),
       );
     }

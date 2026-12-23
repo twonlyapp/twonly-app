@@ -2715,6 +2715,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subscriptionBenefitStreakIcon => 'Your own streak icon';
 
   @override
+  String get subscriptionBenefitChatDesign => 'Your own design for every chat';
+
+  @override
   String get subscriptionBenefitSupport => 'Support twonly';
 
   @override
@@ -3447,6 +3450,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get streakIconNoAnimation => 'This emoji has no animation.';
+
+  @override
+  String get chatDesignTitle => 'Chat design';
+
+  @override
+  String get chatDesignSentBubbles => 'Your bubbles';
+
+  @override
+  String get chatDesignReceivedBubbles => 'Their bubbles';
+
+  @override
+  String get chatDesignBackground => 'Background';
+
+  @override
+  String get chatDesignDefault => 'Default';
+
+  @override
+  String get chatDesignImage => 'Choose an image';
+
+  @override
+  String get chatDesignBlurImage => 'Blur image';
+
+  @override
+  String get chatDesignApply => 'Apply to this chat';
+
+  @override
+  String get chatDesignPreviewReceived =>
+      'Pick a color you like. Nothing changes until you apply it.';
+
+  @override
+  String get chatDesignPreviewSent => 'Only you will see this design.';
 
   @override
   String get contactGroupsTitle => 'Contact Groups';

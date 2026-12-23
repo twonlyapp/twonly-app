@@ -23,6 +23,7 @@ import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
+import 'package:twonly/src/visual/views/chats/chat_components/chat_design.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/chat_reaction_row.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/chat_ask_a_friend.entry.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/chat_audio_entry.dart';
@@ -346,12 +347,14 @@ class _ChatListEntryState extends State<ChatListEntry> {
               if (info.displayUserName != '' && !widget.group.isDirectChat)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 2, left: 4),
-                  child: Text(
-                    info.displayUserName,
-                    style: TextStyle(
-                      color: context.color.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                  child: OnChatBackground(
+                    child: Text(
+                      info.displayUserName,
+                      style: TextStyle(
+                        color: context.color.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ),

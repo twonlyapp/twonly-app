@@ -11,6 +11,7 @@ import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart'
 import 'package:twonly/src/visual/components/spring_press.comp.dart';
 import 'package:twonly/src/visual/context_menu/group.context_menu.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
+import 'package:twonly/src/visual/views/chats/chat_design.view.dart';
 
 /// The chat's header, floating over the messages in the glass of the menu
 /// bar and the composer: a back button and a menu with the chat's settings.
@@ -104,6 +105,11 @@ class _ChatHeaderState extends State<ChatHeader> {
             ? lang.chatMenuViewProfile
             : lang.chatMenuGroupInfo,
         action: widget.onOpenProfile,
+      ),
+      _MenuEntry(
+        icon: MyIcons.paletteOutlined,
+        label: lang.chatDesignTitle,
+        action: () => context.navPush(ChatDesignView(group: group)),
       ),
       _MenuEntry(
         icon: MyIcons.deleteOutline,

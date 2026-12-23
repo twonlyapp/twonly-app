@@ -4618,6 +4618,12 @@ abstract class AppLocalizations {
   /// **'Your own streak icon'**
   String get subscriptionBenefitStreakIcon;
 
+  /// No description provided for @subscriptionBenefitChatDesign.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own design for every chat'**
+  String get subscriptionBenefitChatDesign;
+
   /// No description provided for @subscriptionBenefitSupport.
   ///
   /// In en, this message translates to:
@@ -5781,6 +5787,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This emoji has no animation.'**
   String get streakIconNoAnimation;
+
+  /// No description provided for @chatDesignTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat design'**
+  String get chatDesignTitle;
+
+  /// No description provided for @chatDesignSentBubbles.
+  ///
+  /// In en, this message translates to:
+  /// **'Your bubbles'**
+  String get chatDesignSentBubbles;
+
+  /// No description provided for @chatDesignReceivedBubbles.
+  ///
+  /// In en, this message translates to:
+  /// **'Their bubbles'**
+  String get chatDesignReceivedBubbles;
+
+  /// No description provided for @chatDesignBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get chatDesignBackground;
+
+  /// No description provided for @chatDesignDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get chatDesignDefault;
+
+  /// No description provided for @chatDesignImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an image'**
+  String get chatDesignImage;
+
+  /// No description provided for @chatDesignBlurImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Blur image'**
+  String get chatDesignBlurImage;
+
+  /// No description provided for @chatDesignApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to this chat'**
+  String get chatDesignApply;
+
+  /// No description provided for @chatDesignPreviewReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a color you like. Nothing changes until you apply it.'**
+  String get chatDesignPreviewReceived;
+
+  /// No description provided for @chatDesignPreviewSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you will see this design.'**
+  String get chatDesignPreviewSent;
 
   /// No description provided for @contactGroupsTitle.
   ///

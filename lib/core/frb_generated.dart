@@ -17055,8 +17055,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Group dco_decode_group(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 26)
-      throw Exception('unexpected arr length: expect 26 but see ${arr.length}');
+    if (arr.length != 27)
+      throw Exception('unexpected arr length: expect 27 but see ${arr.length}');
     return Group(
       groupId: dco_decode_String(arr[0]),
       isGroupAdmin: dco_decode_bool(arr[1]),
@@ -17084,6 +17084,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       maxFlameCounterFromSeconds: dco_decode_opt_box_autoadd_i_64(arr[23]),
       lastMessageExchangeSeconds: dco_decode_i_64(arr[24]),
       notificationsMuted: dco_decode_bool(arr[25]),
+      chatDesign: dco_decode_opt_String(arr[26]),
     );
   }
 
@@ -17202,8 +17203,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   GroupPatch dco_decode_group_patch(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 26)
-      throw Exception('unexpected arr length: expect 26 but see ${arr.length}');
+    if (arr.length != 27)
+      throw Exception('unexpected arr length: expect 27 but see ${arr.length}');
     return GroupPatch(
       groupId: dco_decode_opt_String(arr[0]),
       isGroupAdmin: dco_decode_opt_box_autoadd_bool(arr[1]),
@@ -17231,6 +17232,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       maxFlameCounterFrom: dco_decode_opt_box_autoadd_nullable_int(arr[23]),
       lastMessageExchange: dco_decode_opt_box_autoadd_i_64(arr[24]),
       notificationsMuted: dco_decode_opt_box_autoadd_bool(arr[25]),
+      chatDesign: dco_decode_opt_box_autoadd_nullable_text(arr[26]),
     );
   }
 
@@ -21101,6 +21103,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
     var var_lastMessageExchangeSeconds = sse_decode_i_64(deserializer);
     var var_notificationsMuted = sse_decode_bool(deserializer);
+    var var_chatDesign = sse_decode_opt_String(deserializer);
     return Group(
       groupId: var_groupId,
       isGroupAdmin: var_isGroupAdmin,
@@ -21128,6 +21131,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       maxFlameCounterFromSeconds: var_maxFlameCounterFromSeconds,
       lastMessageExchangeSeconds: var_lastMessageExchangeSeconds,
       notificationsMuted: var_notificationsMuted,
+      chatDesign: var_chatDesign,
     );
   }
 
@@ -21339,6 +21343,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
     var var_lastMessageExchange = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_notificationsMuted = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_chatDesign = sse_decode_opt_box_autoadd_nullable_text(deserializer);
     return GroupPatch(
       groupId: var_groupId,
       isGroupAdmin: var_isGroupAdmin,
@@ -21366,6 +21371,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       maxFlameCounterFrom: var_maxFlameCounterFrom,
       lastMessageExchange: var_lastMessageExchange,
       notificationsMuted: var_notificationsMuted,
+      chatDesign: var_chatDesign,
     );
   }
 
@@ -26385,6 +26391,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
     sse_encode_i_64(self.lastMessageExchangeSeconds, serializer);
     sse_encode_bool(self.notificationsMuted, serializer);
+    sse_encode_opt_String(self.chatDesign, serializer);
   }
 
   @protected
@@ -26530,6 +26537,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
     sse_encode_opt_box_autoadd_i_64(self.lastMessageExchange, serializer);
     sse_encode_opt_box_autoadd_bool(self.notificationsMuted, serializer);
+    sse_encode_opt_box_autoadd_nullable_text(self.chatDesign, serializer);
   }
 
   @protected

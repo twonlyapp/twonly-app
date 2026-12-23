@@ -11,6 +11,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
+import 'package:twonly/src/visual/views/chats/chat_components/chat_design.comp.dart';
 
 class FriendlyMessageTime extends StatelessWidget {
   const FriendlyMessageTime({
@@ -24,10 +25,14 @@ class FriendlyMessageTime extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final statusIcon = _buildStatusIcon(
-      context,
-      color ?? context.appColor(AppColor.chatMessageMeta),
-    );
+    final color =
+        this.color ??
+        context.appColor(
+          message.senderId == null
+              ? AppColor.chatMessageMetaSent
+              : AppColor.chatMessageMeta,
+        );
+    final statusIcon = _buildStatusIcon(context, color);
 
     return Padding(
       padding: const EdgeInsets.only(left: 6),
@@ -41,7 +46,7 @@ class FriendlyMessageTime extends StatelessWidget {
                 height: 10,
                 child: MyIcon(
                   MyIcons.editOutlined,
-                  color: color ?? context.appColor(AppColor.chatMessageMeta),
+                  color: color,
                   size: 10,
                 ),
               ),
@@ -55,7 +60,7 @@ class FriendlyMessageTime extends StatelessWidget {
             ),
             style: TextStyle(
               fontSize: 10,
-              color: color ?? context.appColor(AppColor.chatMessageMeta),
+              color: color,
               decoration: TextDecoration.none,
               fontWeight: FontWeight.normal,
             ),
@@ -67,6 +72,10 @@ class FriendlyMessageTime extends StatelessWidget {
   }
 
   Widget? _buildStatusIcon(BuildContext context, Color iconColor) {
+    // Red cannot be read on every color a chat design may give the bubble.
+    final errorColor = ChatDesignTheme.of(context).sentBubble == null
+        ? context.color.error
+        : iconColor;
     if (message.senderId == null &&
         (ChatMessageActionScope.maybeOf(context)?.failedMessageIds.contains(
               message.messageId,
@@ -85,14 +94,14 @@ class FriendlyMessageTime extends StatelessWidget {
               MyIcon(
                 MyIcons.errorOutline,
                 size: 12,
-                color: context.color.error,
+                color: errorColor,
               ),
               const SizedBox(width: 2),
               Text(
                 context.lang.messageSendFailedUserInactive,
                 style: TextStyle(
                   fontSize: 10,
-                  color: context.color.error,
+                  color: errorColor,
                   decoration: TextDecoration.none,
                   fontWeight: FontWeight.normal,
                 ),
@@ -108,7 +117,7 @@ class FriendlyMessageTime extends StatelessWidget {
           child: MyIcon(
             MyIcons.errorOutline,
             size: 12,
-            color: context.color.error,
+            color: errorColor,
           ),
         ),
       );
