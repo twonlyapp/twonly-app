@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/themes/colors.dart';
@@ -8,6 +10,19 @@ const defaultPrimaryColor = Color(0xFF32BE80);
 
 /// The app's typeface, bundled in assets/fonts.
 const appFontFamily = 'Figtree';
+
+/// The default transitions, but on Android with the live page. By default a
+/// snapshot of a page's first frame is shown until the transition is over, so
+/// messages and avatars, loaded within milliseconds, only popped in after it.
+const appPageTransitionsTheme = PageTransitionsTheme(
+  builders: {
+    TargetPlatform.android: PredictiveBackPageTransitionsBuilder(
+      allowSnapshotting: false,
+    ),
+    TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+    TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+  },
+);
 
 Color _onPrimary(Color primary) {
   return ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
@@ -50,6 +65,7 @@ ThemeData getLightTheme([Color primary = defaultPrimaryColor]) {
   final colorScheme = _lightColorScheme(primary);
   final base = ThemeData(
     actionIconTheme: MyIcon.actionIconTheme,
+    pageTransitionsTheme: appPageTransitionsTheme,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: colorScheme.surface,
     // Bundled rather than fetched, so no font request ever leaves the app.

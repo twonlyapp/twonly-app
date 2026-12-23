@@ -616,9 +616,6 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           ),
         );
       }
-    } else if (state == AppLifecycleState.inactive) {
-      // Still on screen: the next start of the camera begins with this.
-      if (_offsetRatio == 0) _mainCameraController.rememberLastFrame();
     } else if (state == AppLifecycleState.paused) {
       _syncStoreReviewTimer();
       unawaited(_mainCameraController.suspendCamera());
@@ -653,13 +650,6 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           if (delta < -5) _showBottomNav();
         }
       }
-    }
-
-    // The camera page is still fully shown when a swipe away starts.
-    if (notification.depth == 0 &&
-        notification is ScrollStartNotification &&
-        _offsetRatio == 0) {
-      _mainCameraController.rememberLastFrame();
     }
 
     if (notification.depth == 0) {

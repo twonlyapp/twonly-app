@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/helpers/media_view_sizing.helper.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
-import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_last_frame.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/dual_camera.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/main_camera_controller.dart';
 
@@ -27,17 +26,7 @@ class MainCameraPreview extends StatelessWidget {
     }
     if (mainCameraController.cameraController == null ||
         !mainCameraController.cameraController!.value.isInitialized) {
-      // The camera is still opening: its last frame stands in.
-      return const Positioned.fill(
-        child: MediaViewSizingHelper(
-          bottomNavigation: SizedBox.shrink(),
-          child: Stack(
-            children: [
-              AspectRatio(aspectRatio: 9 / 16, child: CameraLastFrameView()),
-            ],
-          ),
-        ),
-      );
+      return Container();
     }
     return Positioned.fill(
       child: MediaViewSizingHelper(
@@ -122,12 +111,11 @@ class MainCameraPreview extends StatelessWidget {
                   ),
                 ),
               ),
-            // Over the preview until it shows live frames, then faded out.
             // Outside the screenshot, so it is never in a photo.
             AspectRatio(
               aspectRatio: 9 / 16,
               child: IgnorePointer(
-                child: _LastFrameCover(
+                child: _StoppedPreviewCover(
                   livePreview: mainCameraController.livePreview,
                   // The editor lies over the paused preview meanwhile.
                   hidden: mainCameraController.isSharePreviewIsShown,
@@ -141,10 +129,10 @@ class MainCameraPreview extends StatelessWidget {
   }
 }
 
-/// [CameraLastFrameView] while the preview is not live. It shows at once
-/// when the preview stops and fades out when live frames arrive.
-class _LastFrameCover extends StatelessWidget {
-  const _LastFrameCover({required this.livePreview, required this.hidden});
+/// Hides the preview's old frame behind the page's own color while the camera
+/// starts, so the preview looks empty until live frames arrive.
+class _StoppedPreviewCover extends StatelessWidget {
+  const _StoppedPreviewCover({required this.livePreview, required this.hidden});
 
   final ValueListenable<bool> livePreview;
   final bool hidden;
@@ -159,7 +147,10 @@ class _LastFrameCover extends StatelessWidget {
         curve: Curves.easeOut,
         child: child,
       ),
-      child: const CameraLastFrameView(),
+      child: ColoredBox(
+        color: context.color.surface,
+        child: const SizedBox.expand(),
+      ),
     );
   }
 }

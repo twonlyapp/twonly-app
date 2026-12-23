@@ -45,6 +45,7 @@ ThemeData getDarkTheme([Color primary = defaultPrimaryColor]) {
   final colorScheme = _darkColorScheme(primary);
   final base = ThemeData(
     actionIconTheme: MyIcon.actionIconTheme,
+    pageTransitionsTheme: appPageTransitionsTheme,
     brightness: Brightness.dark,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: colorScheme.surface,

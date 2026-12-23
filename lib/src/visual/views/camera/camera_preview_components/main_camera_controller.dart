@@ -29,7 +29,6 @@ import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/verification_failure_dialog.comp.dart';
 import 'package:twonly/src/visual/components/verification_success_dialog.comp.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
-import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_last_frame.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_view.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/dual_camera.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/painters/barcode_detector_painter.dart';
@@ -224,7 +223,7 @@ class MainCameraController {
   bool get cameraRunning => hasCamera && !_suspended;
 
   /// Whether the preview shows live frames. False while the camera starts,
-  /// switches lenses or is suspended, when [CameraLastFrame] stands in.
+  /// switches lenses or is suspended.
   final ValueNotifier<bool> livePreview = ValueNotifier(false);
 
   /// Whether [cameraController] was stopped by [suspendCamera]. The next
@@ -248,13 +247,6 @@ class MainCameraController {
     } finally {
       livePreview.removeListener(listener);
     }
-  }
-
-  /// Keeps what the preview shows now as [CameraLastFrame]. Call it before
-  /// the preview goes away, while it is still on screen.
-  void rememberLastFrame() {
-    if (!livePreview.value || cameraController == null) return;
-    unawaited(CameraLastFrame.remember(screenshotController));
   }
 
   /// The back camera opened during startup and not yet taken over.
@@ -871,7 +863,6 @@ class MainCameraController {
         (!isVideoRecording &&
             highResolutionStills != _stillsAreHighResolution)) {
       final controllerToDispose = cameraController;
-      if (controllerToDispose != null) rememberLastFrame();
       cameraController = null;
       livePreview.value = false;
       setState?.call();
@@ -1025,7 +1016,6 @@ class MainCameraController {
         if (sessionId != _cameraSessionId) return;
 
         if (hidePreview) {
-          rememberLastFrame();
           livePreview.value = false;
           setState?.call();
         }
