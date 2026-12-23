@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM signal_kyber_pre_keys WHERE retired_at < ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "7ac322991a9877a13f424f229f93bb51e201d343426618436874fc296867aa09"
+}

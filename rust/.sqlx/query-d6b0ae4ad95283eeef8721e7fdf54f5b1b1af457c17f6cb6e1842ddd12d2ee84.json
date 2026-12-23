@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT signed_pre_key_id, record_bytes, retired_at FROM signal_signed_pre_keys",
+  "describe": {
+    "columns": [
+      {
+        "name": "signed_pre_key_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "signal_signed_pre_keys",
+            "name": "signed_pre_key_id"
+          }
+        }
+      },
+      {
+        "name": "record_bytes",
+        "ordinal": 1,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "signal_signed_pre_keys",
+            "name": "record_bytes"
+          }
+        }
+      },
+      {
+        "name": "retired_at",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "signal_signed_pre_keys",
+            "name": "retired_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "d6b0ae4ad95283eeef8721e7fdf54f5b1b1af457c17f6cb6e1842ddd12d2ee84"
+}

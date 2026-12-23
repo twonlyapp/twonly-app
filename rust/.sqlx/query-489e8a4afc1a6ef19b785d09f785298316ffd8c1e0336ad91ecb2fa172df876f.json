@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT kyber_pre_key_id, record_bytes, retired_at, one_time FROM signal_kyber_pre_keys",
+  "describe": {
+    "columns": [
+      {
+        "name": "kyber_pre_key_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "signal_kyber_pre_keys",
+            "name": "kyber_pre_key_id"
+          }
+        }
+      },
+      {
+        "name": "record_bytes",
+        "ordinal": 1,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "signal_kyber_pre_keys",
+            "name": "record_bytes"
+          }
+        }
+      },
+      {
+        "name": "retired_at",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "signal_kyber_pre_keys",
+            "name": "retired_at"
+          }
+        }
+      },
+      {
+        "name": "one_time",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "signal_kyber_pre_keys",
+            "name": "one_time"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "489e8a4afc1a6ef19b785d09f785298316ffd8c1e0336ad91ecb2fa172df876f"
+}

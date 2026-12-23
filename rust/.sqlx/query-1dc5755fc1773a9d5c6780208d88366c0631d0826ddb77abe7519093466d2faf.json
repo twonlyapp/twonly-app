@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM signal_signed_pre_keys WHERE retired_at < ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "1dc5755fc1773a9d5c6780208d88366c0631d0826ddb77abe7519093466d2faf"
+}

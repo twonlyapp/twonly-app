@@ -93,7 +93,7 @@ async fn production_backup_compresses_rows_rebuilds_indexes_and_preserves_databa
     live.pool
         .execute(
             "INSERT INTO signal_sessions VALUES ('peer', 1, zeroblob(262144)); INSERT INTO \
-             signal_pre_keys VALUES (1, x'010203'); INSERT INTO signal_identities VALUES ('peer', \
+             signal_pre_keys(pre_key_id, record_bytes) VALUES (1, x'010203'); INSERT INTO signal_identities VALUES ('peer', \
              x'040506', 1);",
         )
         .await
@@ -367,5 +367,66 @@ async fn backup_with_unknown_migration_requires_an_app_update_and_preserves_live
             .unwrap(),
         "yes"
     );
+    close(&ctx).await;
+}
+
+/// Backups made before prekeys were retired must keep every private key: other
+/// users may still send messages that need them.
+#[tokio::test]
+async fn backup_from_before_prekey_retirement_restores_with_all_its_keys() {
+    let (directory, ctx) = context().await;
+    let live = ctx.rust_db.read().await.clone();
+    // Take the database back to how the previous app version left it.
+    live.pool
+        .execute(
+            "DROP TABLE signal_kyber_base_keys;
+             ALTER TABLE signal_kyber_pre_keys DROP COLUMN one_time;
+             ALTER TABLE signal_kyber_pre_keys DROP COLUMN retired_at;
+             ALTER TABLE signal_signed_pre_keys DROP COLUMN retired_at;
+             ALTER TABLE signal_pre_keys DROP COLUMN retired_at;
+             DELETE FROM _sqlx_migrations WHERE version = 5;
+             INSERT INTO signal_pre_keys VALUES (1, x'01');
+             INSERT INTO signal_signed_pre_keys VALUES (2, x'02');
+             INSERT INTO signal_kyber_pre_keys VALUES (3, x'03');",
+        )
+        .await
+        .unwrap();
+    // Keep a copy, the next backup may replace this one.
+    let sqlite_format = directory.path().join("sqlite-format");
+    std::fs::copy(
+        BackupArchive::create_backup(&ctx).await.unwrap(),
+        &sqlite_format,
+    )
+    .unwrap();
+    let (_, dump_format) = BackupArchive::create_backup_with_token(&ctx).await.unwrap();
+    for path in [&sqlite_format, &dump_format] {
+        BackupArchive::restore_from_backup(&ctx, path)
+            .await
+            .unwrap();
+        let restored = ctx.rust_db.read().await.clone();
+        let one_time =
+            sqlx::query!("SELECT pre_key_id, record_bytes, retired_at FROM signal_pre_keys")
+                .fetch_one(&restored.pool)
+                .await
+                .unwrap();
+        assert_eq!((one_time.pre_key_id, one_time.retired_at), (1, None));
+        assert_eq!(one_time.record_bytes, [1]);
+        let signed = sqlx::query!(
+            "SELECT signed_pre_key_id, record_bytes, retired_at FROM signal_signed_pre_keys"
+        )
+        .fetch_one(&restored.pool)
+        .await
+        .unwrap();
+        assert_eq!((signed.signed_pre_key_id, signed.retired_at), (2, None));
+        assert_eq!(signed.record_bytes, [2]);
+        let kyber = sqlx::query!(
+            "SELECT kyber_pre_key_id, record_bytes, retired_at, one_time FROM signal_kyber_pre_keys"
+        )
+        .fetch_one(&restored.pool)
+        .await
+        .unwrap();
+        assert_eq!((kyber.kyber_pre_key_id, kyber.retired_at), (3, None));
+        assert_eq!((kyber.record_bytes, kyber.one_time), (vec![3], 0));
+    }
     close(&ctx).await;
 }

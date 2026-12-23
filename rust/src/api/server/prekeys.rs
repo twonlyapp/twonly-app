@@ -117,7 +117,18 @@ impl Server {
             .as_ref()
             .ok_or(crate::error::TwonlyError::SignalIdentityNotFound)?
             .generate_pqc_prekeys()
-            .await?
+            .await?;
+
+        let signed_pre_key_id = bundle.signed_pre_key_id;
+
+        let kyber_pre_key_id = bundle.kyber_pre_key_id;
+
+        let one_time: Vec<(u32, u32)> = prekeys
+            .iter()
+            .map(|key| (key.ecc_pre_key_id, key.kyber_pre_key_id))
+            .collect();
+
+        let prekeys = prekeys
             .into_iter()
             .map(|key| PqcPreKeyInput {
                 ecc_pre_key_id: i64::from(key.ecc_pre_key_id),
@@ -152,6 +163,17 @@ impl Server {
             config.signal_last_signed_pre_key_updated = Some(now);
             config.signal_last_pqc_pre_keys_uploaded = Some(now);
         })?;
+
+        // Only now does the server hand out nothing but the new bundle. A
+        // failure leaves old keys for the next rotation to retire.
+        if let Some(engine) = ctx.signal_engine.lock().await.as_ref() {
+            if let Err(error) = engine
+                .retire_replaced_prekeys(signed_pre_key_id, kyber_pre_key_id, &one_time)
+                .await
+            {
+                tracing::warn!(%error, "could not retire the replaced prekeys");
+            }
+        }
         Ok(response)
     }
 

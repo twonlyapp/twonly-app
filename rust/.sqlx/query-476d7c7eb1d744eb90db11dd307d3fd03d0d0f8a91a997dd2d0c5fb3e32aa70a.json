@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO signal_kyber_base_keys(\n                       kyber_pre_key_id, signed_pre_key_id, base_key, name\n                   )\n                   VALUES (?, ?, ?, ?)\n                   ON CONFLICT(kyber_pre_key_id, signed_pre_key_id, base_key) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "476d7c7eb1d744eb90db11dd307d3fd03d0d0f8a91a997dd2d0c5fb3e32aa70a"
+}

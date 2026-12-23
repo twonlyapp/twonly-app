@@ -144,7 +144,7 @@ class _SetupBackupViewState extends State<SetupBackupView> {
               PasswordRequirementText(
                 text: context.lang.backupPasswordRequirement,
                 showError:
-                    _passwordController.text.length < 8 &&
+                    _passwordController.text.length < minBackupPasswordLength &&
                     _passwordController.text.isNotEmpty,
               ),
               const SizedBox(height: 5),
@@ -167,7 +167,8 @@ class _SetupBackupViewState extends State<SetupBackupView> {
                       (!_isLoading &&
                           (_passwordController.text ==
                                       _repeatedController.text &&
-                                  _passwordController.text.length >= 8 ||
+                                  _passwordController.text.length >=
+                                      minBackupPasswordLength ||
                               !kReleaseMode))
                       ? _updateBackupPassword
                       : null,

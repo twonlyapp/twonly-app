@@ -5,6 +5,10 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 
+/// The backup password protects every key of the account and can be guessed
+/// offline by whoever holds the backup. `backupPasswordRequirement` names it.
+const minBackupPasswordLength = 10;
+
 Future<bool> isSecurePassword(String password) async {
   final badPasswordsStr = await rootBundle.loadString(
     'assets/passwords/bad_passwords.txt',

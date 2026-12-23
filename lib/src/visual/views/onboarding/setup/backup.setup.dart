@@ -86,7 +86,8 @@ class _BackupSetupPageState extends State<BackupSetupPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isPasswordValid = _passwordCtrl.text.length >= 10;
+    final isPasswordValid =
+        _passwordCtrl.text.length >= minBackupPasswordLength;
     final isRepeatedPasswordValid =
         _passwordCtrl.text == _repeatedPasswordCtrl.text;
     final canSubmit =

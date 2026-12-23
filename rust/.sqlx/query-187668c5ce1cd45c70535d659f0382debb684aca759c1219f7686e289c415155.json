@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM signal_kyber_pre_keys WHERE kyber_pre_key_id = ? AND one_time = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "187668c5ce1cd45c70535d659f0382debb684aca759c1219f7686e289c415155"
+}

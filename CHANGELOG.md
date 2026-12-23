@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.2
+
+- Fix: Multiple bug fixes
+
 ## 0.9.1
 
 - Fix: Multiple bug fixes

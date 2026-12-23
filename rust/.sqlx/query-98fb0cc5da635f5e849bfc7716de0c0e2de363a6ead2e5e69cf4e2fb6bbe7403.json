@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(\n                   SELECT 1 FROM signal_kyber_base_keys\n                   WHERE kyber_pre_key_id = ? AND signed_pre_key_id = ? AND base_key = ?\n               ) AS \"replayed!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "replayed!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "98fb0cc5da635f5e849bfc7716de0c0e2de363a6ead2e5e69cf4e2fb6bbe7403"
+}
