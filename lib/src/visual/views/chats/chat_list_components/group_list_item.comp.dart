@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge.dart' show FlameState;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
@@ -11,14 +11,14 @@ import 'package:twonly/core/bridge/database/reactions.dart' as rust_reactions;
 import 'package:twonly/core/bridge/database/stories.dart' as rust_stories;
 import 'package:twonly/core/database/app/contact_groups/table.dart';
 import 'package:twonly/core/database/app/contacts/table.dart';
-import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
+import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/key_verifications/table.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
-import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/core/database/app/messages/table.dart' as db_messages;
+import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/core/database/app/reactions/table.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/database_snapshots.dart';

@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';

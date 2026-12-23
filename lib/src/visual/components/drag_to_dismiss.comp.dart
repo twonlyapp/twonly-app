@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Lets the user pull a full screen viewer down to close it, as in the
 /// memories viewer: the content follows the finger and shrinks a little while

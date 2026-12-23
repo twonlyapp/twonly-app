@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/visual/helpers/memory_map_countries.helper.dart';
 
 /// A small offline map of [points], drawn from the bundled country outlines

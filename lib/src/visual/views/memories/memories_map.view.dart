@@ -4,10 +4,10 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
@@ -757,20 +757,9 @@ class _MemoriesMapViewState extends State<MemoriesMapView> {
     final epoch = _epoch;
     final visibleHeight = _mapSize.height * (1 - _sheetSize);
     if (_mapSize.isEmpty || !_layersReady || _visibleItemsLocked) return;
-    // Android's native projection takes physical pixels. UIKit and the web
-    // renderer use logical points, matching Flutter's layout coordinates.
-    final projectionScale =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-        ? MediaQuery.devicePixelRatioOf(context)
-        : 1.0;
     final corners = await Future.wait([
       map.toLatLng(const math.Point<double>(0, 0)),
-      map.toLatLng(
-        math.Point<double>(
-          _mapSize.width * projectionScale,
-          visibleHeight * projectionScale,
-        ),
-      ),
+      map.toLatLng(math.Point<double>(_mapSize.width, visibleHeight)),
     ]);
     if (!_current(epoch, map) ||
         request != _viewportRequest ||

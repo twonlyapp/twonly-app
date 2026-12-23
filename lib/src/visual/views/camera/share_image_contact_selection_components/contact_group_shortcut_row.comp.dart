@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contact_groups.dart'
     as rust_contact_groups;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;

@@ -4,9 +4,9 @@ import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart'
     show ValueListenable, listEquals, mapEquals, setEquals;
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart' show SpanStatus;
 import 'package:twonly/core/bridge.dart' show FlameState;
@@ -24,14 +24,14 @@ import 'package:twonly/core/bridge/database/user_discovery.dart'
     as rust_user_discovery;
 import 'package:twonly/core/database/app/contact_groups/table.dart';
 import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
-import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
+import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/key_verifications/table.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
-import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/core/database/app/messages/table.dart' as db_messages;
+import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/core/database/app/reactions/table.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';

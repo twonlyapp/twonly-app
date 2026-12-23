@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
+import 'package:material_ui/material_ui.dart';
 
 // animations from: https://googlefonts.github.io/noto-emoji-animation/
 // from https://github.com/eitanliu/emoji_regex/tree/master

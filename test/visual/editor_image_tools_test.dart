@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/editor_image_tools.dart';
 
 void main() {

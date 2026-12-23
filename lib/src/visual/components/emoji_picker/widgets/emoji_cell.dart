@@ -4,8 +4,8 @@
  * Copyright (c) 2024 Stefan Humm
  */
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/visual/components/emoji_picker/emoji_picker.dart';
 
 /// A widget that represents an individual clickable emoji cell.

@@ -4,7 +4,7 @@
  * Copyright (c) 2024 Stefan Humm
  */
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/visual/components/emoji_picker/emoji_picker.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
 

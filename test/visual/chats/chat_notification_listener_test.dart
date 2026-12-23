@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database.dart';
 import 'package:twonly/core/frb_generated.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/chat_notification_listener.dart';

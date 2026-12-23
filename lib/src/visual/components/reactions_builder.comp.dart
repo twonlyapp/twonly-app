@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/reactions.dart' as rust_reactions;
 import 'package:twonly/core/database/app/reactions/table.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';

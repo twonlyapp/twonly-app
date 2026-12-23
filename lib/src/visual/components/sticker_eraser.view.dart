@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/services/stickers.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/utils/misc.dart';

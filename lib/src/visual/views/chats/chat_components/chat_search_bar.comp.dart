@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/messages.dart' as rust_messages;
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/log.dart';

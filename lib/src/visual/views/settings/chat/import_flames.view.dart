@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge.dart'
     show FlameImportCandidate, FlameImportStatus;
 import 'package:twonly/core/bridge/groups.dart' as rust_groups;

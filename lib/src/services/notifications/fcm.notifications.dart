@@ -44,9 +44,10 @@ class FcmNotificationService {
   // The native receivers own message delivery. This single registration owner
   // keeps startup, authentication, refresh events and recovery from racing.
   static final _registration = FcmTokenRegistration(
-    readToken: _readToken,
-    deleteToken: () => FirebaseMessaging.instance.deleteToken(),
-    tokenRefreshes: () => FirebaseMessaging.instance.onTokenRefresh,
+    readToken: readToken,
+    deleteToken: () => FirebaseMessaging.instance.unregister(),
+    tokenRefreshes: () => FirebaseMessaging.instance.onRegistered,
+    savedToken: () => userService.currentUser.fcmToken,
     saveToken: (token) => UserService.update((user) {
       user
         ..fcmToken = token
@@ -88,7 +89,10 @@ class FcmNotificationService {
     Log.warn('FCM registration will be retried.', error, stackTrace);
   }
 
-  static Future<String?> _readToken() async {
+  /// The Firebase installation ID, which replaced the FCM registration token.
+  /// The server passes it to FCM in the same field, so both are stored and
+  /// uploaded as the token.
+  static Future<String?> readToken() async {
     if (Platform.isIOS) {
       for (var attempt = 0; attempt < 20; attempt++) {
         if (await FirebaseMessaging.instance.getAPNSToken() != null) break;
@@ -96,7 +100,10 @@ class FcmNotificationService {
         await Future<void>.delayed(const Duration(seconds: 1));
       }
     }
-    return FirebaseMessaging.instance.getToken();
+    // register() does not return the ID. Listen first, so it is not missed.
+    final registered = FirebaseMessaging.instance.onRegistered.first;
+    await FirebaseMessaging.instance.register();
+    return registered.timeout(const Duration(seconds: 20));
   }
 
   static Future<void> resetFCMTokens() async {

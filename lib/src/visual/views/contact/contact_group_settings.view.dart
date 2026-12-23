@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show setEquals;
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contact_groups.dart'
     as rust_contact_groups;
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;

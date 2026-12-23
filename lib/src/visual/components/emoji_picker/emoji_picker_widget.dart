@@ -8,7 +8,7 @@
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/visual/components/emoji_picker/category_view/category.dart';
 import 'package:twonly/src/visual/components/emoji_picker/config.dart';
 import 'package:twonly/src/visual/components/emoji_picker/emoji.dart';

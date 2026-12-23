@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/groups.dart' as rust_groups;
 import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/src/utils/contact_name.dart';

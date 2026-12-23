@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Paint the picker surface under system navigation while keeping the chat
 /// canvas and the reserved bottom inset stable during keyboard transitions.

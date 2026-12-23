@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/user_config.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';

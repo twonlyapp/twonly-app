@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A chat background to choose from. Each has its own light and dark colors,
 /// so the names and dates written straight onto it stay readable in either

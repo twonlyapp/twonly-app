@@ -1,7 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/visual/elements/svg_icon.element.dart';
 
 /// Monochrome assets. Only directional actions mirror in right-to-left layouts.

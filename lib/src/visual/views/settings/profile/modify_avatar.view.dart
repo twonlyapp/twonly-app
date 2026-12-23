@@ -1,8 +1,8 @@
 import 'dart:math';
 
 import 'package:avatar_maker/avatar_maker.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/database/app/stickers/table.dart';
 import 'package:twonly/core/services/avatars.dart';
 import 'package:twonly/core/services/stickers.dart';

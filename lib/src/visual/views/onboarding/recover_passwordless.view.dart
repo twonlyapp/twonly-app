@@ -5,8 +5,8 @@ import 'package:cryptography_plus/cryptography_plus.dart'
     show Hkdf, Hmac, Mac, SecretBox, SecretKey, Xchacha20;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:twonly/locator.dart';
@@ -494,10 +494,10 @@ class _RecoverPasswordlessState extends State<RecoverPasswordless> {
   }
 
   Future<void> _registerPasswordlessNotification(OnboardingState state) async {
-    // Without Play Services getToken throws and recovery could never register;
+    // Without Play Services registering throws and recovery could never register;
     // the server accepts a missing token and the view polls instead.
     final fcmToken = await FcmNotificationService.isAvailable()
-        ? await FirebaseMessaging.instance.getToken()
+        ? await FcmNotificationService.readToken()
         : null;
     if (!mounted) return;
     final res = await rustApiResult(

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Observes keyboard dismiss via viewInsets without causing the parent to
 /// rebuild on every keyboard animation frame.

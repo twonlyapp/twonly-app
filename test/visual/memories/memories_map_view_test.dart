@@ -6,9 +6,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
@@ -52,7 +52,6 @@ class _MapPlatform extends MapLibrePlatform {
   final renderingPaused = <bool>[];
   Map<String, dynamic>? creationParams;
   Size viewportSize = Size.zero;
-  double projectionScale = 1;
   double west = 12;
   double east = 14;
   double north = 54;
@@ -138,6 +137,7 @@ class _MapPlatform extends MapLibrePlatform {
     String? sourceLayer,
     double? minzoom,
     double? maxzoom,
+    dynamic filter,
   }) async {
     layers.add(layerId);
   }
@@ -147,6 +147,7 @@ class _MapPlatform extends MapLibrePlatform {
     String name,
     Uint8List bytes, [
     bool sdf = false,
+    double? pixelRatio,
   ]) async {
     images.add(name);
     imageBytes[name] = bytes;
@@ -234,8 +235,8 @@ class _MapPlatform extends MapLibrePlatform {
   @override
   Future<LatLng> toLatLng(math.Point screenLocation) async {
     projectedPoints.add(screenLocation);
-    final x = screenLocation.x / (viewportSize.width * projectionScale);
-    final y = screenLocation.y / (viewportSize.height * projectionScale);
+    final x = screenLocation.x / viewportSize.width;
+    final y = screenLocation.y / viewportSize.height;
     final coordinates = LatLng(
       north - (north - south) * y,
       west + (east - west) * x,
@@ -838,7 +839,6 @@ void main() {
           ..devicePixelRatio = 3;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        platform.projectionScale = target == TargetPlatform.android ? 3 : 1;
 
         await load(tester);
 
@@ -852,14 +852,12 @@ void main() {
         final bottomRight = platform.projectedPoints.last;
         expect(
           bottomRight.x,
-          platform.viewportSize.width * platform.projectionScale,
+          platform.viewportSize.width,
         );
         expect(
           bottomRight.y,
           closeTo(
-            platform.viewportSize.height *
-                (1 - MemoriesMapGallery.initialSize) *
-                platform.projectionScale,
+            platform.viewportSize.height * (1 - MemoriesMapGallery.initialSize),
             0.001,
           ),
         );
@@ -919,7 +917,7 @@ void main() {
         expect(
           platform.projectedPoints.last.y,
           closeTo(
-            platform.viewportSize.height * 0.50 * platform.projectionScale,
+            platform.viewportSize.height * 0.50,
             0.001,
           ),
         );

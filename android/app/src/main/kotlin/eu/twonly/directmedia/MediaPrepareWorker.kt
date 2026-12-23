@@ -13,7 +13,7 @@ import eu.twonly.R
 import eu.twonly.NativeErrorReporting
 import eu.twonly.notifications.NativeNotificationBridge
 import com.google.android.gms.tasks.Tasks
-import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.installations.FirebaseInstallations
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
@@ -46,7 +46,8 @@ class MediaPrepareWorker(
             if (isStopped) return Result.retry()
             val directory = applicationContext.filesDir.absolutePath
             if (inputData.getBoolean(REFRESH_FCM_TOKEN, false)) {
-                val token = Tasks.await(FirebaseMessaging.getInstance().token, 15, TimeUnit.SECONDS)
+                // Already registered, see TwonlyFirebaseMessagingService.onRegistered.
+                val token = Tasks.await(FirebaseInstallations.getInstance().id, 15, TimeUnit.SECONDS)
                 if (isStopped) return Result.retry()
                 val stored = JSONObject(NativeNotificationBridge.storeFcmToken(directory, directory, token))
                 check(stored.optBoolean("ok")) { stored.optString("error", "Token storage failed") }

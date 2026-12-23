@@ -1,6 +1,6 @@
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/key_verifications.dart'
     as rust_key_verifications;
 import 'package:twonly/core/bridge/wrapper/signal.dart';

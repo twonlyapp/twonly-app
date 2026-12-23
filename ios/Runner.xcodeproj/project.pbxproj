@@ -1597,7 +1597,7 @@
 			repositoryURL = "https://github.com/getsentry/sentry-apple-binaries";
 			requirement = {
 				kind = exactVersion;
-				version = 9.32.0;
+				version = 9.37.1;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

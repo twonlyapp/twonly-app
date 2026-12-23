@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/services/avatars.dart';
 import 'package:twonly/core/user_config.dart';
 import 'package:twonly/locator.dart';
