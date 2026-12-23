@@ -166,6 +166,19 @@ class _MapPlatform extends MapLibrePlatform {
   }) async => layers.add(layerId);
 
   @override
+  Future<void> addLineLayer(
+    String sourceId,
+    String layerId,
+    Map<String, dynamic> properties, {
+    required bool enableInteraction,
+    String? belowLayerId,
+    String? sourceLayer,
+    double? minzoom,
+    double? maxzoom,
+    dynamic filter,
+  }) async => layers.add(layerId);
+
+  @override
   Future<void> addSymbolLayer(
     String sourceId,
     String layerId,
@@ -313,7 +326,11 @@ void main() {
     await finishLoading(tester);
   }
 
-  MemoryItem storyItem(MediaFile file, int senderId) => MemoryItem(
+  MemoryItem storyItem(
+    MediaFile file,
+    int senderId, {
+    double longitude = 13,
+  }) => MemoryItem(
     mediaService: MediaFileService(file),
     messages: [
       StoredMessage(
@@ -323,7 +340,7 @@ void main() {
         type: 'media',
         mediaId: file.mediaId,
         additionalMessageData: AdditionalMessageData(
-          photoLocation: PhotoLocationData(latitude: 52, longitude: 13),
+          photoLocation: PhotoLocationData(latitude: 52, longitude: longitude),
         ).writeToBuffer(),
         mediaStored: false,
         mediaReopened: false,
@@ -374,15 +391,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(platform.layers, isNot(contains('memory-heatmap')));
       expect(platform.layers, isNot(contains('memory-cluster-counts')));
-      expect(platform.symbols[markerLayer]!['icon-size'], 0.55);
+      expect(platform.symbols[markerLayer]!['icon-size'], 56 / 68);
       expect(platform.symbols[clusterLayer]!['icon-size'], [
         'interpolate',
         ['linear'],
         ['get', 'point_count'],
         2,
-        0.6,
+        60 / 68,
         20,
-        0.65,
+        1,
       ]);
       for (final layer in [markerLayer, clusterLayer]) {
         expect(
@@ -403,6 +420,9 @@ void main() {
         );
         final frame = await codec.getNextFrame();
         codec.dispose();
+        // 68 logical pixels at the test's device pixel ratio of 3.
+        expect(frame.image.width, 204);
+        expect(frame.image.height, 204);
         final data = await frame.image.toByteData();
         frame.image.dispose();
         return data!.buffer.asUint8List();
@@ -419,9 +439,9 @@ void main() {
       }
       expect(hasAvatar, isTrue);
       expect(
-        pixels[(2 * 96 + 48) * 4 + 3],
+        pixels[3],
         0,
-        reason: 'Avatar markers have no painted background or border.',
+        reason: 'Avatar markers are round, without a painted background.',
       );
       for (final layer in [markerLayer, clusterLayer]) {
         expect(platform.symbols[layer]!['icon-image'], avatarKey);
@@ -589,6 +609,32 @@ void main() {
       );
       expect(platform.layers.contains('memory-markers-8'), isFalse);
       expect(platform.layers.contains('memory-cluster-circles-8'), isFalse);
+
+      // A second place turns the author's stories into a route.
+      expect(features('story-routes'), isEmpty);
+      stream.add([storyItem(files[0]!, 7, longitude: 14), items.last]);
+      await pumpNative(
+        tester,
+        until: () => features('story-routes').isNotEmpty,
+      );
+      expect(
+        (features('story-routes').single['geometry'] as Map)['coordinates'],
+        [
+          [13, 52],
+          [14, 52],
+        ],
+      );
+      final layers = platform.layers.toList();
+      expect(
+        layers.indexOf('story-route-lines'),
+        lessThan(layers.indexOf('memory-markers-7')),
+        reason: 'Routes run below the avatars.',
+      );
+      stream.add([items.last]);
+      await pumpNative(
+        tester,
+        until: () => features('story-routes').isEmpty,
+      );
 
       await tester.pumpWidget(app(mode: ThemeMode.dark, home: home));
       await pumpNative(

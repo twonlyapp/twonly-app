@@ -39,6 +39,7 @@ class MemoriesMapView extends StatefulWidget {
        onOpenStories = null;
 
   /// Stories share the Memories map's camera, viewport filtering and gallery.
+  /// [storyItems] must be ordered newest first, for the authors' routes.
   const MemoriesMapView.stories({
     required Stream<List<MemoryItem>> this.storyItems,
     required Future<void> Function(List<MemoryItem>, int) this.onOpenStories,
@@ -66,6 +67,14 @@ class _MemoriesMapViewState extends State<MemoriesMapView> {
   static const _counts = 'memory-cluster-counts';
   static const _markers = 'memory-markers';
   static const _storySourcePrefix = 'story-locations-';
+  static const _routeSource = 'story-routes';
+  static const _routeLines = 'story-route-lines';
+
+  /// Avatar diameters in logical pixels: a single story, the smallest cluster
+  /// and the largest cluster. The bitmap is rendered for the largest.
+  static const _avatarSize = 56.0;
+  static const _minClusterAvatarSize = 60.0;
+  static const _maxClusterAvatarSize = 68.0;
 
   final _sheetController = DraggableScrollableController();
   final _activeMediaId = ValueNotifier<String?>(null);
@@ -317,6 +326,9 @@ class _MemoriesMapViewState extends State<MemoriesMapView> {
     int epoch, {
     Iterable<int>? senders,
   }) async {
+    // The native map treats bitmap pixels as physical pixels.
+    final imageSize =
+        (_maxClusterAvatarSize * MediaQuery.devicePixelRatioOf(context)).ceil();
     for (final sender
         in senders ?? _points.map((p) => p.senderId).whereType<int>().toSet()) {
       if (!_current(epoch, map)) return;
@@ -325,15 +337,14 @@ class _MemoriesMapViewState extends State<MemoriesMapView> {
       if (bytes == null) {
         final recorder = ui.PictureRecorder();
         final canvas = Canvas(recorder);
-        const center = Offset(48, 48);
+        final bounds = Offset.zero & Size.square(imageSize.toDouble());
         final codec = await _avatarCodec(sender);
         final frame = await codec.getNextFrame();
         codec.dispose();
         canvas
           ..save()
-          ..clipPath(
-            Path()..addOval(Rect.fromCircle(center: center, radius: 42)),
-          )
+          // Leave a pixel for the antialiased edge.
+          ..clipPath(Path()..addOval(bounds.deflate(1)))
           ..drawImageRect(
             frame.image,
             Rect.fromLTWH(
@@ -342,14 +353,14 @@ class _MemoriesMapViewState extends State<MemoriesMapView> {
               frame.image.width.toDouble(),
               frame.image.height.toDouble(),
             ),
-            const Rect.fromLTWH(6, 6, 84, 84),
+            bounds,
             Paint()..filterQuality = FilterQuality.medium,
           )
           ..restore();
         final picture = recorder.endRecording();
         final ui.Image image;
         try {
-          image = await picture.toImage(96, 96);
+          image = await picture.toImage(imageSize, imageSize);
         } finally {
           picture.dispose();
           frame.image.dispose();
@@ -408,6 +419,7 @@ class _MemoriesMapViewState extends State<MemoriesMapView> {
           data: data,
           cluster: true,
           clusterMaxZoom: 16,
+          clusterRadius: _avatarSize,
           // Cluster IDs are local to a source. Retain it for tap-to-zoom.
           clusterProperties: {
             'storySource': [
@@ -428,19 +440,19 @@ class _MemoriesMapViewState extends State<MemoriesMapView> {
           _storyLayer(sender, clustered: clustered),
           SymbolLayerProperties(
             iconImage: 'story-avatar-$sender',
-            // Single stories use 0.55; clusters grow gently and stop at
-            // 0.65, even for very large collections.
+            // Clusters grow gently and stop at the bitmap's own size, even
+            // for very large collections.
             iconSize: clustered
                 ? const [
                     'interpolate',
                     ['linear'],
                     ['get', 'point_count'],
                     2,
-                    0.6,
+                    _minClusterAvatarSize / _maxClusterAvatarSize,
                     20,
-                    0.65,
+                    1,
                   ]
-                : 0.55,
+                : _avatarSize / _maxClusterAvatarSize,
             iconAllowOverlap: true,
             iconIgnorePlacement: true,
             textFont: const ['Noto Sans Regular'],
@@ -457,6 +469,7 @@ class _MemoriesMapViewState extends State<MemoriesMapView> {
       }
       _storySenders.add(sender);
     }
+    await map.setGeoJsonSource(_routeSource, storyRouteGeoJson(_points));
   }
 
   MemoryMapPoint _point(MediaFile file) => MemoryMapPoint(
@@ -506,13 +519,19 @@ class _MemoriesMapViewState extends State<MemoriesMapView> {
       final layerIds = (await map.getLayerIds()).cast<String>();
       final sourceIds = (await map.getSourceIds()).cast<String>();
       final steps = <Future<void> Function()>[
-        for (final layer in [_counts, _markers, _clusters, _heatmap])
+        for (final layer in [
+          _counts,
+          _markers,
+          _clusters,
+          _heatmap,
+          _routeLines,
+        ])
           if (layerIds.contains(layer)) () => map.removeLayer(layer),
         for (final layer in layerIds.where(
           (id) => id.startsWith('$_clusters-') || id.startsWith('$_markers-'),
         ))
           () => map.removeLayer(layer),
-        for (final source in [_clusterSource, _rawSource])
+        for (final source in [_clusterSource, _rawSource, _routeSource])
           if (sourceIds.contains(source)) () => map.removeSource(source),
         for (final source in sourceIds.where(
           (id) => id.startsWith(_storySourcePrefix),
@@ -528,7 +547,34 @@ class _MemoriesMapViewState extends State<MemoriesMapView> {
               clusterMaxZoom: 16,
             ),
           ),
-        if (widget.isStories) () => _syncStorySources(map, epoch),
+        // Added before the avatars, so the routes run below them.
+        if (widget.isStories) ...[
+          () => map.addSource(
+            _routeSource,
+            GeojsonSourceProperties(data: storyRouteGeoJson(_points)),
+          ),
+          () => map.addLineLayer(
+            _routeSource,
+            _routeLines,
+            const LineLayerProperties(
+              lineColor: '#337eae',
+              lineWidth: 4,
+              lineOpacity: [
+                'interpolate',
+                ['linear'],
+                ['get', 'age'],
+                0,
+                0.3,
+                1,
+                0.9,
+              ],
+              lineCap: 'round',
+              lineJoin: 'round',
+            ),
+            enableInteraction: false,
+          ),
+          () => _syncStorySources(map, epoch),
+        ],
         if (!widget.isStories)
           () => map.addHeatmapLayer(
             _rawSource,

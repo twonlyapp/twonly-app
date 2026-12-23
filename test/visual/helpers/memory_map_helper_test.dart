@@ -14,6 +14,39 @@ void main() {
   late List<MemoryMapCountry> countries;
   setUpAll(() async => countries = await loadMemoryMapCountries());
 
+  test('story routes connect each author from oldest to newest', () {
+    MemoryMapPoint stop(int sender, double latitude, double longitude) =>
+        MemoryMapPoint(
+          mediaId: 'story',
+          latitude: latitude,
+          longitude: longitude,
+          senderId: sender,
+        );
+    final features =
+        (storyRouteGeoJson([
+                  stop(1, 34, -118),
+                  stop(2, 48, 11),
+                  stop(1, 35, 139),
+                  stop(1, 35, 139),
+                  stop(1, 52, 13),
+                  stop(2, 48, 11),
+                ])['features']!
+                as List)
+            .cast<Map<String, Object>>();
+    expect(features.map((f) => (f['geometry']! as Map)['coordinates']), [
+      [
+        [13, 52],
+        [139, 35],
+      ],
+      // Across the Pacific, not back around the globe.
+      [
+        [139, 35],
+        [242, 34],
+      ],
+    ]);
+    expect(features.map((f) => (f['properties']! as Map)['age']), [0.5, 1]);
+  });
+
   test('starts at the country with most photos across all its cities', () {
     final camera = mostPopulatedMemoryCamera(
       [
