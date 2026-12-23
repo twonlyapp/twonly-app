@@ -508,7 +508,7 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
-  for (final locale in ['de', 'ar']) {
+  for (final locale in ['de', 'ar', 'fr', 'da', 'pl', 'es', 'pt', 'hi']) {
     testWidgets(
       'periodic check dialogs fit with large $locale text',
       (tester) async {
@@ -687,9 +687,9 @@ void main() {
   );
 
   testWidgets(
-    'main settings fit on a phone with large German and Arabic text',
+    'main settings fit on a phone with large translated text',
     (tester) async {
-      for (final locale in ['de', 'ar']) {
+      for (final locale in ['de', 'ar', 'fr', 'da', 'pl', 'es', 'pt', 'hi']) {
         await pumpSettings(tester, textScale: 2, locale: locale);
         expect(tester.takeException(), isNull);
         await tester.drag(find.byType(ListView), const Offset(0, -1800));

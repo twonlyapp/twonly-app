@@ -17,6 +17,12 @@ const _languageNames = {
   'en': 'English',
   'de': 'Deutsch',
   'ar': 'العربية',
+  'fr': 'Français',
+  'da': 'Dansk',
+  'pl': 'Polski',
+  'es': 'Español',
+  'pt': 'Português',
+  'hi': 'हिन्दी',
 };
 
 class AppearanceView extends StatefulWidget {

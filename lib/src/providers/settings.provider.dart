@@ -11,6 +11,12 @@ const supportedLocales = [
   Locale('en'),
   Locale('de'),
   Locale('ar'),
+  Locale('fr'),
+  Locale('da'),
+  Locale('pl'),
+  Locale('es'),
+  Locale('pt'),
+  Locale('hi'),
 ];
 
 class SettingsChangeProvider with ChangeNotifier, DiagnosticableTreeMixin {

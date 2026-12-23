@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Billeder, dine venner sender til dig</string>
+    <string name="widget_choose_groups">Vælg personer og grupper</string>
+    <string name="widget_choose_groups_description">Vælg de personer eller kontaktgrupper, der må sende billeder til denne widget.</string>
+    <string name="widget_people">Personer</string>
+    <string name="widget_contact_groups">Kontaktgrupper</string>
+    <string name="widget_open_app_first">Åbn twonly én gang for at indlæse dine kontakter og kontaktgrupper.</string>
+    <string name="widget_save">Tilføj widget</string>
+    <string name="widget_image_description">Seneste billede i din widget</string>
+    <string name="notification_sync_channel">Synkronisering i baggrunden</string>
+    <string name="notification_sync_title">Søger efter nye beskeder</string>
+</resources>

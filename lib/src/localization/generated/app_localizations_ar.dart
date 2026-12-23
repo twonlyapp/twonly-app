@@ -9,11 +9,10 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get subscriptionAllApps => 'الوُصُولُ إِلَى جَمِيعِ التَّطْبِيقَات';
+  String get subscriptionAllApps => 'الوصول إلى جميع التطبيقات';
 
   @override
-  String get subscriptionHqImages =>
-      'صُوَرٌ بِجَوْدَةٍ عَالِيَةٍ مُبَاشَرَةً مِنَ الكَامِيرَا';
+  String get subscriptionHqImages => 'صور بجودة عالية مباشرة من الكاميرا';
 
   @override
   String get onboardingHeadline => 'شارِك لحظاتك';
@@ -35,13 +34,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get onboardingRegisterButton => 'إنشاء حساب';
 
   @override
-  String get registerUsernameSlogan => 'أَنْشِئْ\nحِسَابَكَ';
+  String get registerUsernameSlogan => 'أنشئ\nحسابك';
 
   @override
-  String get registerUsernameDecoration => 'اِسْمُ المُسْتَخْدِمِ';
+  String get registerUsernameDecoration => 'اسم المستخدم';
 
   @override
-  String get registerUsernameLimits => '3 حُرُوفٍ عَلَى الأَقَلِّ.';
+  String get registerUsernameLimits => '3 حروف على الأقل.';
 
   @override
   String get registerUsernameBody =>
@@ -49,44 +48,44 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get registerProofOfWorkFailed =>
-      'حَدَثَتْ مُشْكِلَةٌ أَثْنَاءَ اخْتِبَارِ التَّحَقُّقِ مِنْ أَنَّكَ لَسْتَ رُوبُوتًا. يُرْجَى المُحَاوَلَةُ مَرَّةً أُخْرَى.';
+      'حدثت مشكلة أثناء اختبار التحقق من أنك لست روبوتًا. يُرجى المحاولة مرة أخرى.';
 
   @override
-  String get registerSubmitButton => 'سَجِّلْ الآنَ!';
+  String get registerSubmitButton => 'سجل الآن!';
 
   @override
-  String get chatsTapToSend => 'اِنْقُرْ لِإِرْسَالِ أَوَّلِ صُورَةٍ لَكَ';
+  String get chatsTapToSend => 'انقر لإرسال أول صورة لك';
 
   @override
-  String get cameraPreviewSendTo => 'إِرْسَالٌ إِلَى';
+  String get cameraPreviewSendTo => 'إرسال إلى';
 
   @override
   String get cameraPermissionsBody =>
-      'يَحْتَاجُ twonly إِلَى الوُصُولِ إِلَى الكَامِيرَا وَالمِيكْرُوفُونِ.';
+      'يحتاج twonly إلى الوصول إلى الكاميرا والميكروفون.';
 
   @override
-  String get cameraPermissionsRequestButton => 'طَلَبُ الأَذُونَاتِ';
+  String get cameraPermissionsRequestButton => 'طلب الأذونات';
 
   @override
-  String get shareImageTitle => 'مُشَارَكَةٌ مَعَ';
+  String get shareImageTitle => 'مشاركة مع';
 
   @override
-  String get shareImageBestFriends => 'أَعَزُّ الأَصْدِقَاءِ';
+  String get shareImageBestFriends => 'أعز الأصدقاء';
 
   @override
-  String get shareImagePinnedContacts => 'جِهَاتُ الاِتِّصَالِ المُثَبَّتَةُ';
+  String get shareImagePinnedContacts => 'جهات الاتصال المثبتة';
 
   @override
-  String get shareImagedEditorSendImage => 'إِرْسَال';
+  String get shareImagedEditorSendImage => 'إرسال';
 
   @override
-  String get shareImagedEditorShareWith => 'مُشَارَكَةٌ مَعَ';
+  String get shareImagedEditorShareWith => 'مشاركة مع';
 
   @override
-  String get shareImagedEditorSaveImage => 'حَفْظ';
+  String get shareImagedEditorSaveImage => 'حفظ';
 
   @override
-  String get shareImagedEditorSavedImage => 'تَمَّ الحَفْظُ';
+  String get shareImagedEditorSavedImage => 'تم الحفظ';
 
   @override
   String get imageLoadFailed => 'تعذّر تحميل هذه الصورة.';
@@ -95,153 +94,146 @@ class AppLocalizationsAr extends AppLocalizations {
   String get retry => 'إعادة المحاولة';
 
   @override
-  String get shareImageSearchAllContacts =>
-      'البَحْثُ فِي جَمِيعِ جِهَاتِ الاِتِّصَالِ';
+  String get shareImageSearchAllContacts => 'البحث في جميع جهات الاتصال';
 
   @override
-  String get startNewChatSearchHint =>
-      'الاِسْمُ أَوِ اسْمُ المُسْتَخْدِمِ أَوِ اسْمُ المَجْمُوعَةِ';
+  String get startNewChatSearchHint => 'الاسم أو اسم المستخدم أو اسم المجموعة';
 
   @override
-  String get shareImagedSelectAll => 'تَحْدِيدُ الكُلِّ';
+  String get shareImagedSelectAll => 'تحديد الكل';
 
   @override
-  String get startNewChatTitle => 'اِخْتِيَارُ جِهَةِ الاِتِّصَالِ';
+  String get startNewChatTitle => 'اختيار جهة الاتصال';
 
   @override
-  String get startNewChatNewContact => 'جِهَةُ اتِّصَالٍ جَدِيدَةٌ';
+  String get startNewChatNewContact => 'جهة اتصال جديدة';
 
   @override
-  String get shareImageAllUsers => 'جَمِيعُ جِهَاتِ الاِتِّصَالِ';
+  String get shareImageAllUsers => 'جميع جهات الاتصال';
 
   @override
-  String get shareImageShowArchived =>
-      'إِظْهَارُ المُسْتَخْدِمِينَ المُؤَرْشَفِينَ';
+  String get shareImageShowArchived => 'إظهار المستخدمين المؤرشفين';
 
   @override
-  String get shareImageSendToWidget =>
-      'إِرْسَالٌ إِلَى أَدَاةِ الشَّاشَةِ الرَّئِيسِيَّةِ';
+  String get shareImageSendToWidget => 'إرسال إلى أداة الشاشة الرئيسية';
 
   @override
-  String get shareImageWidgetExplainerTitle => 'إِرْسَالٌ إِلَى أَدَاةٍ';
+  String get shareImageWidgetExplainerTitle => 'إرسال إلى أداة';
 
   @override
   String get shareImageWidgetExplainerBody =>
-      'يُرْسِلُ الصُّورَةَ مُبَاشَرَةً إِلَى أَدَوَاتِ الشَّاشَةِ الرَّئِيسِيَّةِ لِأَصْدِقَائِكَ وَيُمْكِنُكَ تَحْدِيدُ الأَصْدِقَاءِ الَّذِينَ سَمَحُوا بِذَلِكَ فَقَطْ.';
+      'يرسل الصورة مباشرة إلى أدوات الشاشة الرئيسية لأصدقائك ويمكنك تحديد الأصدقاء الذين سمحوا بذلك فقط.';
 
   @override
-  String get shareImageWidgetExplainerDismiss => 'فَهِمْتُ';
+  String get shareImageWidgetExplainerDismiss => 'فهمت';
 
   @override
-  String get searchUsernameInput => 'اِسْمُ المُسْتَخْدِمِ';
+  String get searchUsernameInput => 'اسم المستخدم';
 
   @override
-  String get addFriendTitle => 'إِضَافَةُ الأَصْدِقَاءِ';
+  String get addFriendTitle => 'إضافة الأصدقاء';
 
   @override
-  String get searchUserNamePending => 'الطَّلَبُ قَيْدُ الاِنْتِظَارِ';
+  String get searchUserNamePending => 'الطلب قيد الانتظار';
 
   @override
-  String get searchUsernameNotFound =>
-      'لَمْ يَتِمَّ العُثُورُ عَلَى اسْمِ المُسْتَخْدِمِ';
+  String get searchUsernameNotFound => 'لم يتم العثور على اسم المستخدم';
 
   @override
-  String get searchUsernameNewFollowerTitle => 'الطَّلَبَاتُ المَفْتُوحَةُ';
+  String get searchUsernameNewFollowerTitle => 'الطلبات المفتوحة';
 
   @override
-  String get chatListDetailInput => 'اُكْتُبْ رِسَالَةً';
+  String get chatListDetailInput => 'اكتب رسالة';
 
   @override
   String get chatUnavailable => 'هذه المحادثة لم تعد متاحة.';
 
   @override
-  String get userDeletedAccount => 'لَقَدْ حَذَفَ المُسْتَخْدِمُ حِسَابَهُ.';
+  String get userDeletedAccount => 'لقد حذف المستخدم حسابه.';
 
   @override
-  String get contextMenuUserProfile => 'المَلَفُّ الشَّخْصِيُّ';
+  String get contextMenuUserProfile => 'الملف الشخصي';
 
   @override
-  String get contextMenuArchiveUser => 'أَرْشَفَة';
+  String get contextMenuArchiveUser => 'أرشفة';
 
   @override
-  String get contextMenuUndoArchiveUser => 'إِلْغَاءُ الأَرْشَفَةِ';
+  String get contextMenuUndoArchiveUser => 'إلغاء الأرشفة';
 
   @override
-  String get contextMenuOpenChat => 'فَتْحُ المُحَادَثَةِ';
+  String get contextMenuOpenChat => 'فتح المحادثة';
 
   @override
-  String get contextMenuPin => 'تَثْبِيت';
+  String get contextMenuPin => 'تثبيت';
 
   @override
-  String get contextMenuUnpin => 'إِلْغَاءُ التَّثْبِيتِ';
+  String get contextMenuUnpin => 'إلغاء التثبيت';
 
   @override
   String get contextMenuUnmute => 'إلغاء الكتم';
 
   @override
-  String get contextMenuViewAgain => 'عَرْضٌ مَرَّةً أُخْرَى';
+  String get contextMenuViewAgain => 'عرض مرة أخرى';
 
   @override
-  String get mediaViewerAuthReason =>
-      'يُرْجَى المُصَادَقَةُ لِرُؤْيَةِ هَذَا twonly!';
+  String get mediaViewerAuthReason => 'يُرجى المصادقة لرؤية هذا twonly!';
 
   @override
-  String get mediaViewerTwonlyTapToOpen =>
-      'اِنْقُرْ لِفَتْحِ twonly الخَاصِّ بِكَ!';
+  String get mediaViewerTwonlyTapToOpen => 'انقر لفتح twonly الخاص بك!';
 
   @override
-  String get messageSendState_Received => 'تَمَّ الاِسْتِلَامُ';
+  String get messageSendState_Received => 'تم الاستلام';
 
   @override
-  String get messageSendState_Opened => 'تَمَّ الفَتْحُ';
+  String get messageSendState_Opened => 'تم الفتح';
 
   @override
-  String get messageSendState_Send => 'تَمَّ الإِرْسَالُ';
+  String get messageSendState_Send => 'تم الإرسال';
 
   @override
-  String get messageSendState_Delivered => 'تَمَّ التَّسْلِيمُ';
+  String get messageSendState_Delivered => 'تم التسليم';
 
   @override
-  String get messageSendState_Sending => 'جَارٍ الإِرْسَالُ';
+  String get messageSendState_Sending => 'جارٍ الإرسال';
 
   @override
-  String get messageSendState_TapToLoad => 'اِنْقُرْ لِلتَّحْمِيلِ';
+  String get messageSendState_TapToLoad => 'انقر للتحميل';
 
   @override
-  String get messageSendState_Loading => 'جَارٍ التَّنْزِيلُ';
+  String get messageSendState_Loading => 'جارٍ التنزيل';
 
   @override
-  String get messageStoredInGallery => 'مَحْفُوظٌ فِي مَعْرِضِ الصُّوَرِ';
+  String get messageStoredInGallery => 'محفوظ في معرض الصور';
 
   @override
-  String get messageReopened => 'تَمَّتْ إِعَادَةُ الفَتْحِ';
+  String get messageReopened => 'تمت إعادة الفتح';
 
   @override
-  String get imageEditorDrawOk => 'اعْتِمَادُ الرَّسْمِ';
+  String get imageEditorDrawOk => 'اعتماد الرسم';
 
   @override
-  String get settingsTitle => 'الإِعْدَادَاتُ';
+  String get settingsTitle => 'الإعدادات';
 
   @override
-  String get settingsChats => 'الدردشات والشعلات والكاميرا';
+  String get settingsChats => 'المحادثات والشعلات والكاميرا';
 
   @override
   String get settingsPreSelectedReactions => 'التفاعلات السريعة';
 
   @override
   String get settingsAutomaticallyMarkEqualMediaFilesAsOpenedTitle =>
-      'تَمْيِيزُ المُكَرَّرِ عَلَى أَنَّهُ مَفْتُوحٌ';
+      'تمييز المكرر على أنه مفتوح';
 
   @override
   String get settingsAutomaticallyMarkEqualMediaFilesAsOpenedSubtitle =>
-      'إِذَا تَلَقَّيْتَ نَفْسَ الوَسَائِطِ فِي عِدَّةِ مُحَادَثَاتٍ، فَإِنَّ فَتْحَهَا فِي إِحْدَاهَا يُمَيِّزُهَا كَمَفْتُوحَةٍ فِي البَقِيَّة.';
+      'إذا تلقيت نفس الوسائط في عدة محادثات، فإن فتحها في إحداها يميزها كمفتوحة في البقية.';
 
   @override
   String get settingsPreSelectedReactionsError =>
-      'يُمْكِنُ تَحْدِيدُ 12 رَدَّ فِعْلٍ كَحَدٍّ أَقْصَى.';
+      'يمكن تحديد 12 رد فعل كحد أقصى.';
 
   @override
-  String get settingsProfile => 'المَلَفُّ الشَّخْصِيُّ';
+  String get settingsProfile => 'الملف الشخصي';
 
   @override
   String get settingsStorageData => 'التخزين والتنزيلات';
@@ -265,10 +257,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get memoryDetailsLocationPending => 'جارٍ تحديد موقع الالتقاط…';
 
   @override
-  String get memoryDetailsNoLocation => 'لم يتم تسجيل موقع';
+  String get memoryDetailsNoLocation => 'لم يُسجل أي موقع';
 
   @override
-  String get memoryDetailsOpenMap => 'فتح في الخريطة';
+  String get memoryDetailsOpenMap => 'افتح في الخريطة';
 
   @override
   String memoryDetailsSavedInChats(int count) {
@@ -282,11 +274,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get memoryLocationTitle => 'حَفْظُ المَوْقِعِ فِي الذِّكْرَيَاتِ';
+  String get memoryLocationTitle => 'حفظ الموقع في الذكريات';
 
   @override
   String get memoryLocationSubtitle =>
-      'المَوْقِعُ لِلذِّكْرَيَاتِ وَتَصْدِيرِ الصُّوَرِ إِلَى مَعْرِضِ الصُّوَرِ. لَنْ يُرْسَلَ أَبَداً إِلَى جِهَاتِ الاِتِّصَالِ.';
+      'التقاط الإحداثيات للذكريات وتصديرات المعرض. لا تُرسل هذه الإحداثيات إلى جهات الاتصال أبدًا.';
 
   @override
   String get liveLocationMenu => 'الموقع';
@@ -314,14 +306,23 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get liveLocationExplanation =>
-      'شارك موقعك الحالي في هذه المحادثة. يمكن لجميع أعضاء هذه المجموعة رؤيته ورؤية مواقعك القليلة الأخيرة لمعرفة اتجاهك. عند انتهاء المشاركة، يُحفظ آخر موقع فقط.';
+      'شارك موقعك الحالي في هذه المحادثة. يمكن للجميع في هذه المجموعة رؤيته ورؤية مواقعك القليلة الأخيرة لمعرفة اتجاهك. عند انتهاء المشاركة يُحتفظ بأحدث موقع لك فقط.';
 
   @override
   String get liveLocationDuration => 'مدة المشاركة';
 
   @override
   String liveLocationMinutes(int count) {
-    return '$count دقائق';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دقيقة',
+      many: '$count دقيقة',
+      few: '$count دقائق',
+      two: 'دقيقتان',
+      one: 'دقيقة واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -329,7 +330,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count ساعات',
+      other: '$count ساعة',
+      many: '$count ساعة',
+      few: '$count ساعات',
+      two: 'ساعتان',
       one: 'ساعة واحدة',
     );
     return '$_temp0';
@@ -355,11 +359,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get liveLocationNotificationBody =>
-      'تتم مشاركة موقعك الحالي. اضغط على إيقاف المشاركة لإنهائها.';
+      'تتم مشاركة موقعك الحالي. اضغط على «إيقاف المشاركة» لإنهائها.';
 
   @override
   String get liveLocationStartFailed =>
-      'تعذر بدء المشاركة. اسمح بالوصول إلى الموقع والإشعارات ثم حاول مجددًا.';
+      'تعذّر بدء المشاركة. يُرجى السماح بالوصول إلى الموقع والإشعارات ثم المحاولة مرة أخرى.';
 
   @override
   String get liveLocationNotificationsTitle => 'السماح بالإشعارات';
@@ -386,10 +390,11 @@ class AppLocalizationsAr extends AppLocalizations {
       'شغّل الموقع على هاتفك حتى يتمكن twonly من تحديد مكانك.';
 
   @override
-  String get liveLocationStopFailed => 'تعذر إيقاف المشاركة. حاول مجددًا.';
+  String get liveLocationStopFailed =>
+      'تعذّر إيقاف المشاركة. يُرجى المحاولة مرة أخرى.';
 
   @override
-  String get liveLocationWaiting => 'في انتظار الموقع…';
+  String get liveLocationWaiting => 'بانتظار الموقع…';
 
   @override
   String get liveLocationEnded => 'انتهت مشاركة الموقع';
@@ -473,65 +478,60 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get memoryLocationPermissionDenied =>
-      'لَمْ يُمْنَحِ الوُصُولُ إِلَى المَوْقِعِ الدَّقِيقِ وَيَبْقَى الإِعْدَادُ مُعَطَّلاً.';
+      'لم يمنح الوصول إلى الموقع الدقيق ويبقى الإعداد معطلًا.';
 
   @override
-  String get settingsStorageDataStoreInGTitle =>
-      'الحَفْظُ فِي مَعْرِضِ الصُّوَرِ';
+  String get settingsStorageDataStoreInGTitle => 'الحفظ في معرض الصور';
 
   @override
   String get settingsStorageDataStoreInGSubtitle =>
-      'Also keep saved memories in your device\'s gallery.';
+      'الاحتفاظ أيضًا بالذكريات المحفوظة في معرض جهازك.';
 
   @override
-  String get settingsStorageDataMediaAutoDownload =>
-      'التَّنْزِيلُ التِّلْقَائِيُّ لِلْوَسَائِطِ';
+  String get settingsStorageDataMediaAutoDownload => 'التنزيل التلقائي للوسائط';
 
   @override
   String get settingsStorageDataAutoDownMobile =>
-      'عِنْدَ اِسْتِخْدَامِ بَيَانَاتِ الهَاتِفِ المَحْمُولِ';
+      'عند استخدام بيانات الهاتف المحمول';
 
   @override
-  String get settingsStorageDataAutoDownWifi =>
-      'عِنْدَ اِسْتِخْدَامِ شَبَكَةِ الوَايْ فَاي';
+  String get settingsStorageDataAutoDownWifi => 'عند استخدام شبكة الواي فاي';
 
   @override
-  String get settingsStorageManageTitle => 'إِدَارَةُ التَّخْزِينِ';
+  String get settingsStorageManageTitle => 'إدارة التخزين';
 
   @override
-  String get settingsStorageUsed => 'مَسَاحَةُ التَّخْزِينِ المُسْتَخْدَمَةُ';
+  String get settingsStorageUsed => 'مساحة التخزين المستخدمة';
 
   @override
-  String get settingsStorageImages => 'الصُّوَرُ';
+  String get settingsStorageImages => 'الصور';
 
   @override
-  String get settingsStorageVideos => 'المَرْئِيَّات';
+  String get settingsStorageVideos => 'المرئيات';
 
   @override
-  String get settingsStorageGifs => 'الصُّوَرُ المَتَحَرِّكَةُ';
+  String get settingsStorageGifs => 'الصور المتحركة';
 
   @override
-  String get settingsProfileCustomizeAvatar =>
-      'تَخْصِيصُ الصُّورَةِ الرَّمْزِيَّةِ';
+  String get settingsProfileCustomizeAvatar => 'تخصيص الصورة الرمزية';
 
   @override
-  String get settingsProfileEditDisplayName => 'الاِسْمُ المَعْرُوضُ';
+  String get settingsProfileEditDisplayName => 'الاسم المعروض';
 
   @override
-  String get settingsProfileEditDisplayNameNew =>
-      'الاِسْمُ المَعْرُوضُ الجَدِيدُ';
+  String get settingsProfileEditDisplayNameNew => 'الاسم المعروض الجديد';
 
   @override
-  String get settingsAccount => 'الحِسَابُ';
+  String get settingsAccount => 'الحساب';
 
   @override
-  String get settingsSubscription => 'الاِشْتِرَاكُ';
+  String get settingsSubscription => 'الاشتراك';
 
   @override
   String get settingsAppearance => 'المظهر واللغة';
 
   @override
-  String get settingsPrivacy => 'الخُصُوصِيَّةُ وَالأَمَانُ';
+  String get settingsPrivacy => 'الخصوصية والأمان';
 
   @override
   String get settingsPrivacyBlockUsers => 'جهات الاتصال المحظورة';
@@ -541,11 +541,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsPrivacyBlockUsersDesc =>
-      'لَنْ تَسْتَطِيعَ جِهَاتُ الاِتِّصَالِ المَحْظُورَةُ التَّوَاصُلَ مَعَكَ وَيُمْكِنُكَ إِلْغَاءُ حَظْرِ أَيِّ جِهَةِ اتِّصَالٍ فِي أَيِّ وَقْتٍ.';
+      'لن تستطيع جهات الاتصال المحظورة التواصل معك ويمكنك إلغاء حظر أي جهة اتصال في أي وقت.';
 
   @override
   String settingsPrivacyBlockUsersCount(Object len) {
-    return 'جِهَاتُ الاِتِّصَالِ المَحْظُورَةُ: $len';
+    return 'جهات الاتصال المحظورة: $len';
   }
 
   @override
@@ -560,7 +560,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get contactTwonlyScoreDescription =>
-      'تعكس نقاط twonly نشاط الشخص على twonly. ويتم احتسابها استنادًا إلى عدة عوامل، مثل عدد الصور ومقاطع الفيديو التي يرسلها ويستلمها.';
+      'تعكس نقاط twonly نشاط الشخص على twonly وتُحسب من عدة عوامل، مثل عدد الصور والمقاطع المرئية المرسلة والمستقبلة.';
 
   @override
   String get twonlyScoreRankLabel => 'بين جهات اتصالك';
@@ -582,6 +582,7 @@ class AppLocalizationsAr extends AppLocalizations {
       few: 'انضم منذ $days أيام',
       two: 'انضم منذ يومين',
       one: 'انضم منذ يوم واحد',
+      zero: 'انضم اليوم',
     );
     return '$_temp0';
   }
@@ -596,6 +597,7 @@ class AppLocalizationsAr extends AppLocalizations {
       few: 'انضم منذ $months أشهر',
       two: 'انضم منذ شهرين',
       one: 'انضم منذ شهر واحد',
+      zero: 'انضم هذا الشهر',
     );
     return '$_temp0';
   }
@@ -610,6 +612,7 @@ class AppLocalizationsAr extends AppLocalizations {
       few: 'انضم منذ $years سنوات',
       two: 'انضم منذ سنتين',
       one: 'انضم منذ سنة واحدة',
+      zero: 'انضم هذه السنة',
     );
     return '$_temp0';
   }
@@ -627,7 +630,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsNotification => 'الإشعارات';
 
   @override
-  String get settingsNotifyPermission => 'أَذُونَاتُ الإِشْعَارَاتِ';
+  String get settingsNotifyPermission => 'أذونات الإشعارات';
 
   @override
   String get settingsNotifyPermissionDesc =>
@@ -673,12 +676,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsNotifyPollLater => 'لاحقًا';
 
   @override
-  String get settingsNotifyResetTitle =>
-      'إِعَادَةُ تَعْيِينِ رُمُوزِ الإِشْعَارَاتِ';
+  String get settingsNotifyResetTitle => 'إعادة تعيين رموز الإشعارات';
 
   @override
   String get settingsNotifyResetTitleSubtitle =>
-      'أَعِدْ تَعْيِينِ رُمُوزِ الإِشْعَارَاتِ الخَاصَّةِ بِكَ إِذَا كَانَتْ لَدَيْكَ مُشْكِلَةٌ فِي تَلَقِّي الإِشْعَارَاتِ الفَوْرِيَّةِ.';
+      'أعد تعيين رموز الإشعارات الخاصة بك إذا كانت لديك مشكلة في تلقي الإشعارات الفورية.';
 
   @override
   String get settingsNotifyResetTitleReset => 'تم تجديد اتصال الإشعارات';
@@ -691,81 +693,78 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsHelp => 'المساعدة والمعلومات';
 
   @override
-  String get settingsHelpDiagnostics => 'سِجِلُّ التَّشْخِيصِ';
+  String get settingsHelpDiagnostics => 'سجل التشخيص';
 
   @override
-  String get settingsHelpFAQ => 'الأَسْئِلَةُ الأَكْثَرُ تَكْرَاراً';
+  String get settingsHelpFAQ => 'الأسئلة الأكثر تكرارًا';
 
   @override
-  String get settingsHelpContactUs => 'التَّوَاصُلُ مَعَنَا';
+  String get settingsHelpContactUs => 'التواصل معنا';
 
   @override
-  String get settingsHelpVersion => 'الإِصْدَارُ';
+  String get settingsHelpVersion => 'الإصدار';
 
   @override
-  String get settingsHelpLicenses => 'تَرَاخِيصُ الرَّمْزِ المَصْدَرِيِّ';
+  String get settingsHelpLicenses => 'تراخيص الرمز المصدري';
 
   @override
-  String get settingsHelpCredits => 'تَرَاخِيصُ الصُّوَرِ';
+  String get settingsHelpCredits => 'تراخيص الصور';
 
   @override
-  String get settingsHelpImprint =>
-      'البَيَانَاتُ القَانُونِيَّةُ وَسِيَاسَةُ الخُصُوصِيَّةِ';
+  String get settingsHelpImprint => 'البيانات القانونية وسياسة الخصوصية';
 
   @override
-  String get contactUsFaq =>
-      'هَلْ قَرَأْتَ الأَسْئِلَةَ الأَكْثَرَ تَكْرَاراً حَتَّى الآنَ؟';
+  String get contactUsFaq => 'هل قرأت الأسئلة الأكثر تكرارًا حتى الآن؟';
 
   @override
-  String get contactUsSelectOption => 'يُرْجَى تَحْدِيدُ خِيَارٍ';
+  String get contactUsSelectOption => 'يُرجى تحديد خيار';
 
   @override
-  String get contactUsReason => 'يُرْجَى بَيَانُ سَبَبِ التَّوَاصُلِ';
+  String get contactUsReason => 'يُرجى بيان سبب التواصل';
 
   @override
   String get contactUsMessage =>
-      'إِذَا كُنْتَ تَرْغَبُ فِي تَلَقِّي الإِجَابَةِ يُرْجَى إِضَافَةُ عُنْوَانِ بَرِيدِكَ الإِلِكْتُرُونِيِّ لِنَتَمَكَّنَ مِنَ التَّوَاصُلِ مَعَكَ.';
+      'إذا كنت ترغب في تلقي الإجابة يُرجى إضافة عنوان بريدك الإلكتروني لنتمكن من التواصل معك.';
 
   @override
-  String get contactUsYourMessage => 'رِسَالَتُكَ';
+  String get contactUsYourMessage => 'رسالتك';
 
   @override
-  String get contactUsMessageTitle => 'يُرْجَى بَيَانُ المَشْكَلَةِ';
+  String get contactUsMessageTitle => 'يُرجى بيان المشكلة';
 
   @override
-  String get contactUsReasonNotWorking => 'ثَمَّةَ خَلَلٌ مَا';
+  String get contactUsReasonNotWorking => 'ثمة خلل ما';
 
   @override
-  String get contactUsReasonFeatureRequest => 'طَلَبُ مِيَزَةٍ';
+  String get contactUsReasonFeatureRequest => 'طلب ميزة';
 
   @override
-  String get contactUsReasonQuestion => 'سُؤَالٌ';
+  String get contactUsReasonQuestion => 'سؤال';
 
   @override
-  String get contactUsReasonFeedback => 'آَرَاءٌ وَمُلاَحَظَاتٌ';
+  String get contactUsReasonFeedback => 'آراء وملاحظات';
 
   @override
-  String get contactUsReasonOther => 'أُخْرَى';
+  String get contactUsReasonOther => 'أخرى';
 
   @override
-  String get contactUsIncludeLog => 'إِدْرَاجُ سِجِلِّ التَّصْحِيحِ';
+  String get contactUsIncludeLog => 'إدراج سجل التصحيح';
 
   @override
-  String get contactUsWhatsThat => 'تَفَاصِيلُ سِجِلِّ التَّشْغِيلِ';
+  String get contactUsWhatsThat => 'تفاصيل سجل التشغيل';
 
   @override
   String get contactUsLastWarning =>
-      'هَذِهِ هِيَ المَعْلُومَاتُ الَّتِي سَتُرْسَلُ إِلَيْنَا، يُرْجَى التَّأَكُّدُ مِنْ صِحَّتِهَا ثُمَّ الضَّغْطُ عَلَى زِرِّ الإِرْسَالِ.';
+      'هذه هي المعلومات التي ستُرسل إلينا، يُرجى التأكد من صحتها ثم الضغط على زر الإرسال.';
 
   @override
-  String get contactUsSuccess =>
-      'تَمَّ إِرْسَالُ الآَرَاءِ وَالمُلاَحَظَاتِ بِنَجَاحٍ!';
+  String get contactUsSuccess => 'تم إرسال الآراء والملاحظات بنجاح!';
 
   @override
-  String get hideNewsIcon => 'إِخْفَاءُ أَيْقُونَةِ الأَخْبَارِ';
+  String get hideNewsIcon => 'إخفاء أيقونة الأخبار';
 
   @override
-  String get settingsHelpTerms => 'شُرُوطُ الخِدْمَةِ';
+  String get settingsHelpTerms => 'شروط الخدمة';
 
   @override
   String get settingsAppearanceTheme => 'الوضع الفاتح أو الداكن';
@@ -774,212 +773,209 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsAppearanceLanguage => 'اللغة';
 
   @override
-  String get settingsAccountDeleteAccount => 'حَذْفُ الحِسَابِ';
+  String get settingsAccountDeleteAccount => 'حذف الحساب';
 
   @override
   String get settingsAccountDeleteAccountNoBallance =>
-      'بِمُجَرَّدِ حَذْفِ حِسَابِكَ لَنْ تَتَمَكَّنَ مِنَ الرُّجُوعِ عَنْ هَذَا الإِجْرَاءِ.';
+      'بمجرد حذف حسابك لن تتمكن من الرجوع عن هذا الإجراء.';
 
   @override
-  String get settingsAccountDeleteModalTitle => 'هَلْ أَنْتَ مُتَأَكِّدٌ؟';
+  String get settingsAccountDeleteModalTitle => 'هل أنت متأكد؟';
 
   @override
   String get settingsAccountDeleteModalBody =>
-      'سَيُحْذَفُ حِسَابُكَ وَلَنْ تَكُونَ هُنَاكَ أَيُّ فُرْصَةٍ لاِسْتِرْدَادِهِ.';
+      'سيُحذف حسابك ولن تكون هناك أي فرصة لاسترداده.';
 
   @override
   String verifyUserIdentity(Object username) {
-    return 'التَّحَقُّقُ مِنْ هُوِيَّةِ $username';
+    return 'التحقق من هوية $username';
   }
 
   @override
-  String get inChatContactNotVerified =>
-      'جِهَةُ الإِتِّصَالِ غَيْرُ مُتَحَقَّقٍ مِنْهَا.';
+  String get inChatContactNotVerified => 'جهة الاتصال غير متحقق منها.';
 
   @override
   String groupMembersNotVerified(Object count) {
-    return 'عَدَدُ $count مِنْ الأَعْضَاءِ غَيْرُ مُتَحَقَّقٍ مِنْهُمْ.';
+    return '$count من الأعضاء غير متحقق منهم.';
   }
 
   @override
-  String get userVerifiedTitle => 'جِهَةُ الإِتِّصَالِ مُتَحَقَّقٌ مِنْهَا.';
+  String get userVerifiedTitle => 'جهة الاتصال متحقق منها';
 
   @override
   String scanUserQrCode(Object username) {
-    return 'مَسْحُ رَمْزِ الِاسْتِجَابَةِ السَّرِيعَةِ الخَاصِّ بِـ $username';
+    return 'مسح رمز الاستجابة السريعة الخاص بـ $username';
   }
 
   @override
-  String get openOwnQrCode =>
-      'افْتَحْ رَمْزَ الِاسْتِجَابَةِ السَّرِيعَةِ الخَاصَّ بِكَ';
+  String get openOwnQrCode => 'افتح رمز الاستجابة السريعة الخاص بك';
 
   @override
   String contactVerifiedBy(Object username) {
-    return 'تَمَّ التَّحَقُّقُ بِوَاسِطَةِ $username';
+    return 'تم التحقق بواسطة $username';
   }
 
   @override
   String get contactSharedByUnknown =>
-      'مُشَارَكٌ مِنْ جِهَةِ اتِّصَالٍ مُتَحَقَّقٍ مِنْهَا (اسْمُ المُسْتَخْدِمِ غَيْرُ مُتَاحٍ)';
+      'مشارك من جهة اتصال متحقق منها (اسم المستخدم غير متاح)';
 
   @override
   String get verificationTypeQrScanned =>
-      'مَسَحْتَ رَمْزَ الِاسْتِجَابَةِ السَّرِيعَةِ الخَاصَّ بِهِ.';
+      'مسحت رمز الاستجابة السريعة الخاص به.';
 
   @override
   String verificationTypeSecretQrToken(Object username) {
-    return 'قَامَ $username بِمَسْحِ رَمْزِ الِاسْتِجَابَةِ السَّرِيعَةِ الخَاصِّ بِكَ';
+    return 'قام $username بمسح رمز الاستجابة السريعة الخاص بك.';
   }
 
   @override
-  String get verificationTypeLink => 'تَمَّ التَّحَقُّقُ عَبْرَ الرَّابِطِ.';
+  String get verificationTypeLink => 'تم التحقق عبر الرابط.';
 
   @override
-  String get verificationTypeManual =>
-      'تَمَّتْ مُقَارَنَةُ رَقْمِ الأَمَانِ يَدَوِيًّا.';
+  String get verificationTypeManual => 'تمت مقارنة رقم الأمان يدويًا.';
 
   @override
   String get verificationTypeMigratedFromOldVersion =>
-      'تَمَّ النَّقْلُ مِنَ الإِصْدَارِ القَدِيمِ.';
+      'تم النقل من الإصدار القديم.';
 
   @override
-  String get contactViewMessage => 'رِسَالَةٌ';
+  String get contactViewMessage => 'رسالة';
 
   @override
-  String get contactNickname => 'الاِسْمُ المُسْتَعَارُ';
+  String get contactNickname => 'الاسم المستعار';
 
   @override
-  String get contactNicknameNew => 'الاِسْمُ المُسْتَعَارُ الجَدِيدُ';
+  String get contactNicknameNew => 'الاسم المستعار الجديد';
 
   @override
-  String get contactBlock => 'حَظْر';
+  String get contactBlock => 'حظر';
 
   @override
   String get contactMuteNotifications => 'كتم الإشعارات';
 
   @override
-  String get contactTroubleshoot => 'اِسْتَكْشِفْ أَخْطَاءَ الاِتِّصَالِ';
+  String get contactTroubleshoot => 'استكشف أخطاء الاتصال';
 
   @override
   String contactResetSessionTitle(String username) {
-    return 'إِعَادَةُ تَعْيِينِ الاِتِّصَالِ مَعَ $username؟';
+    return 'إعادة تعيين الاتصال مع $username؟';
   }
 
   @override
   String get contactResetSessionBody =>
-      'سَيُزِيلُ twonly الاِتِّصَالَ المُشَفَّرَ الحَالِيَّ وَيُنشِئُ اتِّصَالًا جَدِيدًا. قَدْ تُفْقَدُ الرَّسَائِلُ الَّتِي هِيَ قَيْدَ الإِرْسَالِ حَالِيًّا.';
+      'سيزيل twonly الاتصال المشفر الحالي وينشئ اتصالًا جديدًا. قد تُفقد الرسائل التي هي قيد الإرسال حاليا.';
 
   @override
-  String get contactResetSessionConfirm => 'إِعَادَةُ تَعْيِينِ الاِتِّصَالِ';
+  String get contactResetSessionConfirm => 'إعادة تعيين الاتصال';
 
   @override
   String contactResetSessionSuccess(String username) {
-    return 'أُعِيدَ إِنْشَاءُ الاِتِّصَالِ المُشَفَّرِ مَعَ $username.';
+    return 'أعيد إنشاء الاتصال المشفر مع $username.';
   }
 
   @override
   String get contactResetSessionFailed =>
-      'تَعَذَّرَ إِعَادَةُ تَعْيِينِ الاِتِّصَالِ. يُرْجَى التَّحَقُّقُ مِنِ اتِّصَالِكَ بِالإِنْتَرْنِتِ وَالمُحَاوَلَةُ مَرَّةً أُخْرَى.';
+      'تعذّرت إعادة تعيين الاتصال. يُرجى التحقق من اتصالك بالإنترنت والمحاولة مرة أخرى.';
 
   @override
   String contactBlockTitle(Object username) {
-    return 'حَظْرُ $username';
+    return 'حظر $username';
   }
 
   @override
   String get contactBlockBody =>
-      'لَنْ تَتَمَكَّنَ جِهَةُ الاِتِّصَالِ المَحْظُورَةُ بَعْدَ الآنَ مِنْ إِرْسَالِ رَسَائِلَ إِلَيْكَ وَلَنْ يَعُودَ مَلَفُّهَا الشَّخْصِيُّ ظَاهِرًا لَكَ وَلِإِلْغَاءِ حَظْرِ جِهَةِ اتِّصَالٍ اِنْتَقِلْ إِلَى الإِعْدَادَاتِ > الخُصُوصِيَّةِ > جِهَاتِ الاِتِّصَالِ المَحْظُورَةِ.';
+      'لن تتمكن جهة الاتصال المحظورة بعد الآن من إرسال رسائل إليك ولن يعود ملفها الشخصي ظاهرًا لك. لإلغاء حظر جهة اتصال انتقل إلى الإعدادات > الخصوصية > جهات الاتصال المحظورة.';
 
   @override
-  String get contactRemove => 'إِزَالَةُ جِهَةِ الاِتِّصَالِ';
+  String get contactRemove => 'إزالة جهة الاتصال';
 
   @override
   String contactRemoveTitle(Object username) {
-    return 'إِزَالَةُ $username';
+    return 'إزالة $username';
   }
 
   @override
   String get contactRemoveBody =>
-      'إِزَالَةُ جِهَةِ الاِتِّصَالِ نِهَائِيًّا. إِذَا حَاوَلَتْ جِهَةُ الاِتِّصَالِ إِرْسَالَ رِسَالَةٍ جَدِيدَةٍ إِلَيْكَ فَسَيَتَعَيَّنُ عَلَيْكَ قَبُولُ جِهَةِ الاِتِّصَالِ مِنْ جَدِيدٍ أَوَّلًا.';
+      'إزالة جهة الاتصال نهائيًا. إذا حاولت جهة الاتصال إرسال رسالة جديدة إليك فسيتعين عليك قبول جهة الاتصال من جديد أولًا.';
 
   @override
-  String get undo => 'تَرَاجُع';
+  String get undo => 'تراجع';
 
   @override
-  String get redo => 'إِعَادَةُ التَّنْفِيذِ';
+  String get redo => 'إعادة التنفيذ';
 
   @override
-  String get next => 'التَّالِي';
+  String get next => 'التالي';
 
   @override
-  String get finishSetup => 'إِكْمَالُ الإِعْدَادِ';
+  String get finishSetup => 'إكمال الإعداد';
 
   @override
-  String get submit => 'تَقْدِيم';
+  String get submit => 'تقديم';
 
   @override
-  String get close => 'إِغْلَاق';
+  String get close => 'إغلاق';
 
   @override
-  String get disable => 'تَعْطِيل';
+  String get disable => 'تعطيل';
 
   @override
-  String get enable => 'تَفْعِيل';
+  String get enable => 'تفعيل';
 
   @override
-  String get cancel => 'إِلْغَاء';
+  String get cancel => 'إلغاء';
 
   @override
-  String get now => 'الآنَ';
+  String get now => 'الآن';
 
   @override
-  String get you => 'أَنْتَ';
+  String get you => 'أنت';
 
   @override
-  String get minutesShort => 'دَقِيقَة';
+  String get minutesShort => 'دقيقة';
 
   @override
-  String get image => 'صُورَة';
+  String get image => 'صورة';
 
   @override
-  String get video => 'مَقْطَعٌ مَرْئِيٌّ';
+  String get video => 'مقطع مرئي';
 
   @override
-  String get react => 'تَفَاعُل';
+  String get react => 'تفاعل';
 
   @override
-  String get reply => 'رَدّ';
+  String get reply => 'رد';
 
   @override
-  String get copy => 'نَسْخ';
+  String get copy => 'نسخ';
 
   @override
-  String get edit => 'تَعْدِيل';
+  String get edit => 'تعديل';
 
   @override
-  String get delete => 'حَذْف';
+  String get delete => 'حذف';
 
   @override
-  String get info => 'مَعْلُومَات';
+  String get info => 'معلومات';
 
   @override
-  String get ok => 'حَسَنًا';
+  String get ok => 'حسنًا';
 
   @override
   String get switchFrontAndBackCamera =>
-      'التَّبْدِيلُ بَيْنَ الكَامِيرَا الأَمَامِيَّةِ وَالكَامِيرَا الخَلْفِيَّةِ';
+      'التبديل بين الكاميرا الأمامية والكاميرا الخلفية';
 
   @override
-  String get addTextItem => 'نَصّ';
+  String get addTextItem => 'نص';
 
   @override
-  String get protectAsARealTwonly => 'أَرْسِلْ كَـtwonly حَقِيقِيٍّ!';
+  String get protectAsARealTwonly => 'أرسل كـtwonly حقيقي!';
 
   @override
-  String get addDrawing => 'رَسْم';
+  String get addDrawing => 'رسم';
 
   @override
-  String get addEmoji => 'رَمْزٌ تَعْبِيرِيٌّ';
+  String get addEmoji => 'رمز تعبيري';
 
   @override
   String get drawingColorPicker => 'اختيار لون من الصورة';
@@ -989,21 +985,19 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get stickerSelectionHint =>
-      'حرّك الإطار أو غيّر حجمه حول الجزء الذي تريده كملصق.';
+      'حرك الإطار أو غير حجمه حول الجزء الذي تريد جعله ملصقًا.';
 
   @override
   String get stickerCreating => 'جارٍ إنشاء الملصق…';
 
   @override
-  String get toggleFlashLight => 'تَشْغِيلُ مَصْبَاحِ الوَمْضِ وَإِيقَافُهُ';
+  String get toggleFlashLight => 'تشغيل مصباح الومض وإيقافه';
 
   @override
-  String get toggleHqImages =>
-      'تَشْغِيلُ الصُّوَرِ عَالِيَةِ الجَوْدَةِ وَإِيقَافُهَا';
+  String get toggleHqImages => 'تشغيل الصور عالية الجودة وإيقافها';
 
   @override
-  String get toggleDualCamera =>
-      'تَشْغِيلُ الكَامِيرَا المُزْدَوِجَةِ وَإِيقَافُهَا';
+  String get toggleDualCamera => 'تشغيل الكاميرا المزدوجة وإيقافها';
 
   @override
   String get dualCameraFailed =>
@@ -1011,7 +1005,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String userFoundBody(String username) {
-    return 'هَلْ تُرِيدُ الاِتِّصَالَ بِـ$username؟';
+    return 'هل تريد الاتصال بـ$username؟';
   }
 
   @override
@@ -1067,86 +1061,81 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get errorInternalError =>
-      'الخَادِمُ غَيْرُ مُتَاحٍ حَالِيًّا. يُرْجَى المُحَاوَلَةُ مَرَّةً أُخْرَى لَاحِقًا.';
+      'الخادم غير متاح حاليًا. يُرجى المحاولة مرة أخرى لاحقًا.';
 
   @override
   String get errorInvalidInvitationCode =>
-      'رَمْزُ الدَّعْوَةِ الَّذِي أَدْخَلْتَهُ غَيْرُ صَالِحٍ. يُرْجَى التَّحَقُّقُ مِنَ الرَّمْزِ وَالمُحَاوَلَةُ مَرَّةً أُخْرَى.';
+      'رمز الدعوة الذي أدخلته غير صالح. يُرجى التحقق من الرمز والمحاولة مرة أخرى.';
 
   @override
-  String get errorUsernameAlreadyTaken =>
-      'اِسْمُ المُسْتَخْدِمِ مُسْتَخْدَمٌ مُسْبَقًا.';
+  String get errorUsernameAlreadyTaken => 'اسم المستخدم مستخدم مسبقًا.';
 
   @override
   String get errorUsernameNotValid =>
-      'اِسْمُ المُسْتَخْدِمِ الَّذِي أَدْخَلْتَهُ لَا يَسْتَوْفِي المَعَايِيرَ المَطْلُوبَةَ. يُرْجَى اِخْتِيَارُ اِسْمِ مُسْتَخْدِمٍ صَالِحٍ.';
+      'اسم المستخدم الذي أدخلته لا يستوفي المعايير المطلوبة. يُرجى اختيار اسم مستخدم صالح.';
 
   @override
-  String get errorNotEnoughCredit => 'ليس لديك رصيد twonly كافٍ.';
+  String get errorNotEnoughCredit => 'ليس لديك رصيد كافٍ في twonly.';
 
   @override
-  String get errorVoucherInvalid =>
-      'رَمْزُ القَسِيمَةِ الَّذِي أَدْخَلْتَهُ غَيْرُ صَالِحٍ.';
+  String get errorVoucherInvalid => 'رمز القسيمة الذي أدخلته غير صالح.';
 
   @override
   String get errorPlanLimitReached =>
-      'لَقَدْ بَلَغْتَ الحَدَّ الأَقْصَى لِخُطَّتِكَ. يُرْجَى تَرْقِيَةُ خُطَّتِكَ.';
+      'لقد بلغت الحد الأقصى لخطتك. يُرجى ترقية خطتك.';
 
   @override
-  String get errorPlanNotAllowed =>
-      'هَذِهِ المِيْزَةُ غَيْرُ مُتَاحَةٍ فِي خُطَّتِكَ الحَالِيَّةِ.';
+  String get errorPlanNotAllowed => 'هذه الميزة غير متاحة في خطتك الحالية.';
 
   @override
   String get errorPlanUpgradeNotYearly =>
-      'يَجِبُ دَفْعُ تَرْقِيَةِ الخُطَّةِ سَنَوِيًّا، لِأَنَّ الخُطَّةَ الحَالِيَّةَ تُفْرَضُ رُسُومُهَا سَنَوِيًّا أَيْضًا.';
+      'يجب دفع ترقية الخطة سنويًا، لأن الخطة الحالية تُفرض رسومها سنويًا أيضًا.';
 
   @override
-  String get partOfPaidPlanFrom => 'ضِمْنَ الخُطَّةِ المَدْفُوعَةِ لِـ';
+  String get partOfPaidPlanFrom => 'ضمن الخطة المدفوعة لـ';
 
   @override
-  String get subscriptionCurrentPlanBadge => 'الحَالِيَّة';
+  String get subscriptionCurrentPlanBadge => 'الحالية';
 
   @override
-  String get year => 'سَنَة';
+  String get year => 'سنة';
 
   @override
-  String get yearly => 'سَنَوِيّ';
+  String get yearly => 'سنوي';
 
   @override
-  String get month => 'شَهْر';
+  String get month => 'شهر';
 
   @override
-  String get monthly => 'شَهْرِيّ';
+  String get monthly => 'شهري';
 
   @override
-  String get manageAdditionalUsers =>
-      'إِدَارَةُ المُسْتَخْدِمِينَ الإِضَافِيِّينَ';
+  String get manageAdditionalUsers => 'إدارة المستخدمين الإضافيين';
 
   @override
-  String get open => 'فَتْح';
+  String get open => 'فتح';
 
   @override
-  String get buy => 'شِرَاء';
+  String get buy => 'شراء';
 
   @override
-  String get autoRenewal => 'التَّجْدِيدُ التِّلْقَائِيُّ';
+  String get autoRenewal => 'التجديد التلقائي';
 
   @override
-  String get additionalUsersList => 'مُسْتَخْدِمُوكَ الإِضَافِيُّونَ';
+  String get additionalUsersList => 'مستخدموك الإضافيون';
 
   @override
-  String get galleryExportSuccess =>
-      'تَمَّ الحَفْظُ فِي مَعْرِضِ الصُّوَرِ بِنَجَاحٍ.';
+  String get galleryExportSuccess => 'تم الحفظ في معرض الصور بنجاح.';
 
   @override
-  String get galleryCancel => 'إِلْغَاء';
+  String get galleryCancel => 'إلغاء';
 
   @override
   String get memoriesEmpty =>
-      'بِمُجَرَّدِ حَفْظِكَ لِلصُّوَرِ أَوْ مَقَاطِعِ المَرْئِيَّاتِ سَتَجِدُهَا هُنَا فِي ذِكْرَيَاتِكَ.';
+      'بمجرد حفظك للصور أو مقاطع المرئيات ستجدها هنا في ذكرياتك.';
 
   @override
-  String get deleteOkBtnForAll => 'حَذْفٌ لِلْجَمِيعِ';
+  String get deleteOkBtnForAll => 'حذف للجميع';
 
   @override
   String memoriesRemovedLocallySnackbar(num count) {
@@ -1154,8 +1143,14 @@ class AppLocalizationsAr extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'Removed $count items from this device, still backed up in the cloud',
-      one: 'Removed from this device, still backed up in the cloud',
+          'تمت إزالة $count عنصر من هذا الجهاز، ولا تزال النسخة الاحتياطية في السحابة',
+      many:
+          'تمت إزالة $count عنصرًا من هذا الجهاز، ولا تزال النسخة الاحتياطية في السحابة',
+      few:
+          'تمت إزالة $count عناصر من هذا الجهاز، ولا تزال النسخة الاحتياطية في السحابة',
+      two:
+          'تمت إزالة عنصرين من هذا الجهاز، ولا تزال النسخة الاحتياطية في السحابة',
+      one: 'تمت الإزالة من هذا الجهاز، ولا تزال النسخة الاحتياطية في السحابة',
     );
     return '$_temp0';
   }
@@ -1165,124 +1160,119 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'تَمَّ حَذْفُ $count عُنْصُرٍ بِنَجَاحٍ',
-      many: 'تَمَّ حَذْفُ $count عُنْصُرًا بِنَجَاحٍ',
-      few: 'تَمَّ حَذْفُ $count عَنَاصِرَ بِنَجَاحٍ',
-      two: 'تَمَّ حَذْفُ عُنْصُرَيْنِ بِنَجَاحٍ',
-      one: 'تَمَّ حَذْفُ عُنْصُرٍ وَاحِدٍ بِنَجَاحٍ',
+      other: 'تم حذف $count عنصر بنجاح',
+      many: 'تم حذف $count عنصرًا بنجاح',
+      few: 'تم حذف $count عناصر بنجاح',
+      two: 'تم حذف عنصرين بنجاح',
+      one: 'تم حذف عنصر واحد بنجاح',
     );
     return '$_temp0';
   }
 
   @override
-  String get deleteOkBtnForMe => 'حَذْفٌ لِي';
+  String get deleteOkBtnForMe => 'حذف لي';
 
   @override
-  String get deleteOnlyForMe => 'حَذْفٌ لِي فَقَطْ';
+  String get deleteOnlyForMe => 'حذف لي فقط';
 
   @override
   String get messageDeleteFailed =>
-      'تَعَذَّرَ حَذْفُ الرِّسَالَةِ. يُرْجَى المُحَاوَلَةُ مَرَّةً أُخْرَى.';
+      'تعذّر حذف الرسالة. يُرجى المحاولة مرة أخرى.';
 
   @override
-  String get deleteImageTitle => 'هَلْ أَنْتَ مُتَأَكِّدٌ؟';
+  String get deleteImageTitle => 'هل أنت متأكد؟';
 
   @override
   String deleteMemoriesBody(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'سَتُحْذَفُ $count صُورَةٍ نِهَائِيًّا وَلَا يُمْكِنُ اسْتِرْدَادُهَا.',
-      many:
-          'سَتُحْذَفُ $count صُورَةً نِهَائِيًّا وَلَا يُمْكِنُ اسْتِرْدَادُهَا.',
-      few:
-          'سَتُحْذَفُ $count صُوَرٍ نِهَائِيًّا وَلَا يُمْكِنُ اسْتِرْدَادُهَا.',
-      two:
-          'سَتُحْذَفُ الصُّورَتَانِ نِهَائِيًّا وَلَا يُمْكِنُ اسْتِرْدَادُهُمَا.',
-      one: 'سَتُحْذَفُ الصُّورَةُ نِهَائِيًّا وَلَا يُمْكِنُ اسْتِرْدَادُهَا.',
+      other: 'ستُحذف $count صورة نهائيا ولا يمكن استردادها.',
+      many: 'ستُحذف $count صورة نهائيا ولا يمكن استردادها.',
+      few: 'ستُحذف $count صور نهائيا ولا يمكن استردادها.',
+      two: 'ستُحذف الصورتان نهائيا ولا يمكن استردادهما.',
+      one: 'ستُحذف الصورة نهائيا ولا يمكن استردادها.',
     );
     return '‏$_temp0';
   }
 
   @override
-  String get deleteMemoriesLocalOnly => 'مَحَلِّيٌّ فَقَطْ';
+  String get deleteMemoriesLocalOnly => 'محلي فقط';
 
   @override
-  String get deleteMemoriesCompletely => 'بِالْكَامِلِ';
+  String get deleteMemoriesCompletely => 'بالكامل';
 
   @override
   String memoriesSelectedCount(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count عُنْصُرٍ',
-      many: '$count عُنْصُرًا',
-      few: '$count عَنَاصِرَ',
-      two: 'عُنْصُرَانِ',
-      one: 'عُنْصُرٌ وَاحِدٌ',
+      other: '$count عنصر',
+      many: '$count عنصرًا',
+      few: '$count عناصر',
+      two: 'عنصران',
+      one: 'عنصر واحد',
     );
     return '$_temp0';
   }
 
   @override
-  String get memoriesMenuSelectAll => 'تَحْدِيدُ الكُلِّ';
+  String get memoriesMenuSelectAll => 'تحديد الكل';
 
   @override
-  String get memoriesMenuDeselectAll => 'إِلْغَاءُ تَحْدِيدِ الكُلِّ';
+  String get memoriesMenuDeselectAll => 'إلغاء تحديد الكل';
 
   @override
-  String get memoriesMenuExport => 'تَصْدِيرٌ إِلَى مَعْرِضِ الصُّوَرِ';
+  String get memoriesMenuExport => 'تصدير إلى معرض الصور';
 
   @override
-  String get memoriesMenuFavorite => 'إِضَافَةٌ إِلَى المُفَضَّلَةِ';
+  String get memoriesMenuFavorite => 'إضافة إلى المفضلة';
 
   @override
-  String get memoriesMenuDelete => 'حَذْفٌ كَامِلٌ';
+  String get memoriesMenuDelete => 'حذف كامل';
 
   @override
-  String get memoriesMenuDeleteLocal => 'حَذْفٌ مَحَلِّيٌّ';
+  String get memoriesMenuDeleteLocal => 'حذف محلي';
 
   @override
-  String get settingsBackup => 'نُسْخَةٌ اِحْتِيَاطِيَّةٌ';
+  String get settingsBackup => 'نسخة احتياطية';
 
   @override
   String get backupNoPasswordRecovery =>
-      'بسبب نظام الأمان في twonly، لا توجد (حاليًا) وظيفة لاستعادة كلمة المرور. لذلك يجب عليك تذكّر كلمة مرورك، أو الأفضل من ذلك أن تدوّنها.';
+      'نظرًا لنظام الأمان في twonly لا تُوجد (حاليا) ميزة لاسترداد كلمة المرور، لذلك يجب عليك تذكرها، أو الأفضل من ذلك تدوينها.';
 
   @override
   String get backupInsecurePassword => 'كلمة مرور غير آمنة';
 
   @override
   String get backupInsecurePasswordDesc =>
-      'كلمة المرور المختارة غير آمنة إطلاقًا، ويمكن للمهاجمين تخمينها بسهولة. يُرجى اختيار كلمة مرور آمنة.';
+      'كلمة المرور المختارة غير آمنة إطلاقًا ويمكن للمهاجمين تخمينها بسهولة. يُرجى اختيار كلمة مرور آمنة.';
 
   @override
   String get backupInsecurePasswordOk => 'المتابعة على أي حال';
 
   @override
-  String get backupInsecurePasswordCancel => 'حاول مرة أخرى';
+  String get backupInsecurePasswordCancel => 'إعادة المحاولة';
 
   @override
   String get backupTwonlySafeLongDesc =>
-      'لَا تَمْتَلِكُ twonly أَيَّ حِسَابَاتِ مُسْتَخْدِمِينَ مَرْكَزِيَّةٍ. يُنْشَأُ أَثْنَاءَ التَّثْبِيتِ مُفْتَاحٌ عَامٌّ وَمِفْتَاحٌ خَاصٌّ يُشَكِّلَانِ مَعًا زَوْجًا مِنَ المَفَاتِيحِ لَا يُخَزَّنُ المِفْتَاحُ الخَاصُّ إِلَّا عَلَى جِهَازِكَ لِحِمَايَتِهِ مِنَ الوُصُولِ غَيْرِ المُصَرَّحِ بِهِ. أَمَّا المِفْتَاحُ العَامُّ فَيُرْفَعُ إِلَى الخَادِمِ وَيُرْبَطُ بِاسْمِ المُسْتَخْدِمِ الَّذِي تَخْتَارُهُ لِيَتَمَكَّنَ الآخَرُونَ مِنَ العُثُورِ عَلَيْكَ.\n\nيُنْشِئُ twonly نُسَخًا اِحْتِيَاطِيَّةً مُشَفَّرَةً وَمَجْهُولَةَ الهُوِيَّةِ مِنْ مِفْتَاحِكَ الخَاصِّ إِلَى جَانِبِ جِهَاتِ اتِّصَالِكَ وَإِعْدَادَاتِكَ بِصُورَةٍ دَوْرِيَّةٍ وَيَكْفِي اِسْمُ المُسْتَخْدِمِ وَكَلِمَةُ المُرُورِ الَّتِي تَخْتَارُهَا لِاسْتِعَادَةِ هَذِهِ البَيَانَاتِ عَلَى جِهَازٍ آخَرَ.';
+      'لا يمتلك twonly أي حسابات مستخدمين مركزية. يُنشأ أثناء التثبيت مفتاح عام ومفتاح خاص يشكلان معًا زوجًا من المفاتيح. لا يُخزن المفتاح الخاص إلا على جهازك لحمايته من الوصول غير المصرح به. أما المفتاح العام فيُرفع إلى الخادم ويُربط باسم المستخدم الذي تختاره ليتمكن الآخرون من العثور عليك.\n\nينشئ twonly نسخًا احتياطية مشفرة ومجهولة الهوية من مفتاحك الخاص إلى جانب جهات اتصالك وإعداداتك بصورة دورية. ويكفي اسم المستخدم وكلمة المرور التي تختارها لاستعادة هذه البيانات على جهاز آخر.';
 
   @override
   String get backupSelectStrongPassword =>
-      'اختر كلمة مرور آمنة. يُنصح بإنشائها وحفظها باستخدام مدير كلمات المرور الذي تفضّله.';
+      'اختر كلمة مرور آمنة. يوصى بإنشائها وحفظها عبر مدير كلمات المرور المفضل لديك.';
 
   @override
   String get password => 'كلمة المرور';
 
   @override
-  String get passwordRepeated => 'أعد إدخال كلمة المرور';
+  String get passwordRepeated => 'إعادة كتابة كلمة المرور';
 
   @override
   String get passwordRepeatedNotEqual => 'كلمتا المرور غير متطابقتين.';
 
   @override
-  String get backupPasswordRequirement =>
-      'يجب أن تتكوّن كلمة المرور من 10 أحرف على الأقل.';
+  String get backupPasswordRequirement => 'يجب ألا تقل كلمة المرور عن 10 أحرف.';
 
   @override
   String get backupEnableBackup => 'تفعيل النسخ الاحتياطي بكلمة مرور';
@@ -1311,18 +1301,18 @@ class AppLocalizationsAr extends AppLocalizations {
       'جارٍ رفع النسخة الاحتياطية المشفرة…';
 
   @override
-  String get backupTwonlySaveNow => 'احفظ الآن';
+  String get backupTwonlySaveNow => 'الحفظ الآن';
 
   @override
   String get backupChangePassword => 'تغيير كلمة المرور';
 
   @override
   String get backupChangePasswordAuthReason =>
-      'تغيير كلمة مرور النسخ الاحتياطي';
+      'تغيير كلمة مرور النسخة الاحتياطية';
 
   @override
   String get backupChangePasswordAuthFailed =>
-      'لا يمكنك تغيير كلمة المرور إلا بعد المصادقة!';
+      'لا يمكن تغيير كلمة المرور إلا بعد إتمام المصادقة!';
 
   @override
   String get backupChangePasswordFailed =>
@@ -1330,13 +1320,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get backupFreeSpaceWithCloud =>
-      'وفّر المساحة بالنسخ الاحتياطي السحابي';
+      'توفير المساحة مع النسخة الاحتياطية السحابية';
 
   @override
-  String get backupMemoriesNotEnabled => 'غير مفعّل';
+  String get backupMemoriesNotEnabled => 'غير مفعل';
 
   @override
-  String get backupMemoriesUpgradeRequired => 'يتطلب ترقية';
+  String get backupMemoriesUpgradeRequired => 'الترقية مطلوبة';
 
   @override
   String todayAt(Object time) {
@@ -1362,7 +1352,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get twonlySafeRecoverOr => 'أو';
 
   @override
-  String get inviteFriends => 'ادعُ أصدقاءك';
+  String get inviteFriends => 'دعوة الأصدقاء';
 
   @override
   String get inviteFriendsShareBtn => 'مشاركة';
@@ -1373,17 +1363,17 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get appOutdated => 'إصدار twonly لديك قديم.';
+  String get appOutdated => 'نسخة twonly لديك قديمة.';
 
   @override
-  String get appOutdatedBtn => 'حدّث الآن';
+  String get appOutdatedBtn => 'التحديث الآن';
 
   @override
-  String get doubleClickToReopen => 'انقر مرتين\nلفتحها مجددًا';
+  String get doubleClickToReopen => 'النقر مرتين\nللفتح مجددًا';
 
   @override
   String get uploadLimitReached =>
-      'تم الوصول إلى حد الرفع.\nقم بالترقية إلى Pro\nأو انتظر حتى الغد.';
+      'تم بلوغ حد الرفع.\nيُرجى الترقية إلى Pro\nأو الانتظار حتى الغد.';
 
   @override
   String get uploadStorageFull =>
@@ -1411,10 +1401,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get newDeviceRegistered =>
-      'لقد سجّلت الدخول على جهاز آخر، لذلك تم تسجيل خروجك هنا.';
+      'تم تسجيل الدخول من جهاز آخر، لذلك تم تسجيل خروجك هنا.';
 
   @override
-  String get tabToRemoveEmoji => 'اضغط للإزالة';
+  String get tabToRemoveEmoji => 'النقر للإزالة';
 
   @override
   String get quotedMessageWasDeleted => 'تم حذف الرسالة المقتبسة.';
@@ -1438,7 +1428,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get opened => 'تم الفتح';
 
   @override
-  String get waitingForInternet => 'في انتظار الاتصال بالإنترنت';
+  String get waitingForInternet => 'بانتظار الاتصال بالإنترنت';
 
   @override
   String get editHistory => 'سجل التعديلات';
@@ -1496,7 +1486,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get newGroup => 'مجموعة جديدة';
 
   @override
-  String get selectMembers => 'اختر الأعضاء';
+  String get selectMembers => 'تحديد الأعضاء';
 
   @override
   String get selectAllContacts => 'تحديد الكل';
@@ -1505,13 +1495,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deselectAllContacts => 'إلغاء تحديد الكل';
 
   @override
-  String get selectGroupName => 'اختر اسم المجموعة';
+  String get selectGroupName => 'تحديد اسم المجموعة';
 
   @override
   String get groupNameInput => 'اسم المجموعة';
 
   @override
-  String get contactGroupNamePlaceholder => 'أدخل الاسم هنا';
+  String get contactGroupNamePlaceholder => 'كتابة الاسم هنا';
 
   @override
   String get groupMembers => 'الأعضاء';
@@ -1535,7 +1525,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get makeAdmin => 'تعيين كمشرف';
 
   @override
-  String get removeAdmin => 'إزالة من الإشراف';
+  String get removeAdmin => 'إزالة الإشراف';
 
   @override
   String get removeFromGroup => 'إزالة من المجموعة';
@@ -1545,11 +1535,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String revokeAdminRightsTitle(Object username) {
-    return 'سحب صلاحيات الإشراف من $username؟';
+    return 'إزالة صلاحيات الإشراف عن $username؟';
   }
 
   @override
-  String get revokeAdminRightsOkBtn => 'إزالة من الإشراف';
+  String get revokeAdminRightsOkBtn => 'إزالة الإشراف';
 
   @override
   String makeAdminRightsTitle(Object username) {
@@ -1568,10 +1558,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateGroup => 'تحديث المجموعة';
 
   @override
-  String get alreadyInGroup => 'موجود في المجموعة بالفعل';
+  String get alreadyInGroup => 'عضو في المجموعة بالفعل';
 
   @override
-  String get contactNotVerified => 'غير موثّق';
+  String get contactNotVerified => 'غير موثق';
 
   @override
   String removeContactFromGroupTitle(Object username) {
@@ -1580,12 +1570,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String youChangedGroupName(Object newGroupName) {
-    return 'لقد غيّرت اسم المجموعة إلى «$newGroupName».';
+    return 'لقد غيرت اسم المجموعة إلى «$newGroupName».';
   }
 
   @override
   String makerChangedGroupName(Object maker, Object newGroupName) {
-    return 'غيّر $maker اسم المجموعة إلى «$newGroupName».';
+    return 'غير $maker اسم المجموعة إلى «$newGroupName».';
   }
 
   @override
@@ -1618,22 +1608,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String youMadeAdmin(Object affected) {
-    return 'لقد منحت $affected صلاحيات الإشراف.';
+    return 'لقد عينت $affected مشرفًا.';
   }
 
   @override
   String makerMadeAdmin(Object affected, Object maker) {
-    return 'منح $maker $affected صلاحيات الإشراف.';
+    return 'عين $maker $affected مشرفًا.';
   }
 
   @override
   String youRevokedAdminRights(Object affectedR) {
-    return 'لقد سحبت صلاحيات الإشراف من $affectedR.';
+    return 'لقد ألغيت صلاحيات الإشراف لـ $affectedR.';
   }
 
   @override
   String makerRevokedAdminRights(Object affectedR, Object maker) {
-    return 'سحب $maker صلاحيات الإشراف من $affectedR.';
+    return 'ألغى $maker صلاحيات الإشراف لـ $affectedR.';
   }
 
   @override
@@ -1668,32 +1658,32 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String notificationText(Object inGroup) {
-    return 'رسالة جديدة$inGroup.';
+    return 'أرسل رسالة$inGroup.';
   }
 
   @override
   String notificationTextMessages(Object count, Object inGroup) {
-    return '$count رسائل جديدة$inGroup.';
+    return 'أرسل رسائل جديدة ($count)$inGroup.';
   }
 
   @override
   String notificationTwonly(Object inGroup) {
-    return 'رسالة twonly جديدة$inGroup.';
+    return 'أرسل twonly$inGroup.';
   }
 
   @override
   String notificationVideo(Object inGroup) {
-    return 'فيديو جديد$inGroup.';
+    return 'أرسل مقطعًا مرئيا$inGroup.';
   }
 
   @override
   String notificationImage(Object inGroup) {
-    return 'صورة جديدة$inGroup.';
+    return 'أرسل صورة$inGroup.';
   }
 
   @override
   String notificationAudio(Object inGroup) {
-    return 'رسالة صوتية جديدة$inGroup.';
+    return 'أرسل رسالة صوتية$inGroup.';
   }
 
   @override
@@ -1705,35 +1695,35 @@ class AppLocalizationsAr extends AppLocalizations {
   String get notificationContactRequest => 'طلب جديد للتواصل معك.';
 
   @override
-  String get notificationAcceptRequest => 'أنتما متصلان الآن.';
+  String get notificationAcceptRequest => 'صار متصلًا بك.';
 
   @override
-  String get notificationStoredMediaFile => 'تم حفظ صورتك.';
+  String get notificationStoredMediaFile => 'احتفظ بصورتك.';
 
   @override
-  String get notificationReaction => 'تفاعل جديد مع صورتك.';
+  String get notificationReaction => 'تفاعل مع صورتك.';
 
   @override
-  String get notificationReopenedMedia => 'تمت إعادة فتح صورتك.';
+  String get notificationReopenedMedia => 'أعاد فتح صورتك.';
 
   @override
   String notificationReactionToVideo(Object reaction) {
-    return 'تفاعل $reaction مع الفيديو الخاص بك.';
+    return 'تفاعل بـ $reaction مع مقطعك المرئي.';
   }
 
   @override
   String notificationReactionToText(Object reaction) {
-    return 'تفاعل $reaction مع رسالتك.';
+    return 'تفاعل بـ $reaction مع رسالتك.';
   }
 
   @override
   String notificationReactionToImage(Object reaction) {
-    return 'تفاعل $reaction مع صورتك.';
+    return 'تفاعل بـ $reaction مع صورتك.';
   }
 
   @override
   String notificationReactionToAudio(Object reaction) {
-    return 'تفاعل $reaction مع رسالتك الصوتية.';
+    return 'تفاعل بـ $reaction مع رسالتك الصوتية.';
   }
 
   @override
@@ -1750,11 +1740,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get notificationCategoryMessageTitle => 'الرسائل';
 
   @override
-  String get notificationConnectionFallback => 'قد تكون لديك رسائل جديدة.';
+  String get notificationConnectionFallback => 'قد تكون لك رسائل جديدة.';
 
   @override
   String get groupContextMenuDeleteGroup =>
-      'سيؤدي هذا إلى حذف جميع الرسائل في هذه المحادثة نهائيًا.';
+      'سيحذف هذا جميع الرسائل في هذه المحادثة نهائيًا.';
 
   @override
   String get deleteChatHistoryTitle => 'حذف سجل الرسائل؟';
@@ -1763,32 +1753,32 @@ class AppLocalizationsAr extends AppLocalizations {
   String get groupYouAreNowLongerAMember => 'لم تعد عضوًا في هذه المجموعة.';
 
   @override
-  String get groupNetworkIssue => 'مشكلة في الشبكة. حاول مرة أخرى لاحقًا.';
+  String get groupNetworkIssue => 'خلل في الشبكة. عاود الكرة لاحقًا.';
 
   @override
   String get leaveGroupSelectOtherAdminTitle => 'اختر مشرفًا آخر';
 
   @override
   String get leaveGroupSelectOtherAdminBody =>
-      'لمغادرة المجموعة، يجب عليك أولًا اختيار مشرف جديد.';
+      'لمغادرة المجموعة يجب عليك أولًا اختيار مشرف جديد.';
 
   @override
   String get leaveGroupSureTitle => 'مغادرة المجموعة';
 
   @override
-  String get leaveGroupSureBody => 'هل تريد حقًا مغادرة المجموعة؟';
+  String get leaveGroupSureBody => 'هل تريد مغادرة المجموعة حقا؟';
 
   @override
   String get leaveGroupSureOkBtn => 'مغادرة المجموعة';
 
   @override
   String changeDisplayMaxTime(Object time, Object username) {
-    return 'سيتم الآن حذف المحادثات بعد $time ($username).';
+    return 'سيتم حذف المحادثات الآن بعد $time ($username).';
   }
 
   @override
   String youChangedDisplayMaxTime(Object time) {
-    return 'سيتم الآن حذف المحادثات بعد $time.';
+    return 'سيتم حذف المحادثات الآن بعد $time.';
   }
 
   @override
@@ -1849,26 +1839,26 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deleteChatAfter => 'حذف المحادثة بعد...';
 
   @override
-  String get deleteChatAfterAnHour => 'سَاعَةٌ وَاحِدَةٌ.';
+  String get deleteChatAfterAnHour => 'ساعة واحدة.';
 
   @override
-  String get deleteChatAfterADay => 'يَوْمٌ وَاحِدٌ.';
+  String get deleteChatAfterADay => 'يوم واحد.';
 
   @override
-  String get deleteChatAfterAWeek => 'أُسْبُوعٌ وَاحِدٌ.';
+  String get deleteChatAfterAWeek => 'أسبوع واحد.';
 
   @override
-  String get deleteChatAfterAMonth => 'شَهْرٌ وَاحِدٌ.';
+  String get deleteChatAfterAMonth => 'شهر واحد.';
 
   @override
-  String get deleteChatAfterAYear => 'سَنَةٌ وَاحِدَةٌ.';
+  String get deleteChatAfterAYear => 'سنة واحدة.';
 
   @override
-  String get yourTwonlyScore => 'نُقَاطُكَ فِي twonly';
+  String get yourTwonlyScore => 'نقاطك في twonly';
 
   @override
   String get registrationClosed =>
-      'نظرًا للعدد الكبير من التسجيلات حاليًا، أوقفنا التسجيل مؤقتًا لضمان استمرار موثوقية الخدمة. يُرجى المحاولة مرة أخرى بعد بضعة أيام.';
+      'بسبب الإقبال الكبير الحالي على التسجيل، تم إيقاف التسجيل مؤقتًا لضمان استمرارية جودة الخدمة واعتماديتها. يُرجى إعادة المحاولة بعد بضعة أيام.';
 
   @override
   String get dialogAskDeleteMediaFilePopTitle =>
@@ -1882,7 +1872,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get allowErrorTrackingSubtitle =>
-      'إذا تعطّل twonly أو حدثت أخطاء، يتم الإبلاغ عنها تلقائيًا إلى خادم Glitchtip الذي نستضيفه بأنفسنا. لا يتم رفع البيانات الشخصية مثل الرسائل أو الصور أبدًا.';
+      'في حال حدوث أعطال أو أخطاء في twonly يتم الإبلاغ عنها تلقائيا إلى خادم Glitchtip الذي نستضيفه بأنفسنا. لا يتم رفع البيانات الشخصية كالرسائل أو الصور أبدًا.';
 
   @override
   String get avatarSaveChanges => 'هل تريد حفظ التغييرات؟';
@@ -1938,7 +1928,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get customAvatarChooseSource => 'اختر صورة رمزية';
 
   @override
-  String get customAvatarCreateFailed => 'تعذر إنشاء الصورة الرمزية.';
+  String get customAvatarCreateFailed => 'تعذّر إنشاء الصورة الرمزية.';
 
   @override
   String get customAvatarSave => 'استخدامها كصورة رمزية';
@@ -2220,7 +2210,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get deleteUserErrorMessage =>
-      'لَا يُمْكِنُكَ إِزَالَةُ جِهَةِ الاِتِّصَالِ إِلَّا بَعْدَ حَذْفِ المُحَادَثَةِ المُبَاشِرَةِ وَعَدَمِ بَقَاءِ جِهَةِ الاِتِّصَالِ عُضْوًا فِي أَيِّ مَجْمُوعَةٍ.';
+      'لا يمكنك إزالة جهة الاتصال إلا بعد حذف المحادثة المباشرة وعدم بقاء جهة الاتصال عضوًا في أي مجموعة.';
 
   @override
   String groupSizeLimitError(Object size) {
@@ -2252,7 +2242,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get verificationBadgeGeneralDesc =>
-      'تَمْنَحُكَ شَارَةُ التَّحَقُّقِ طُمَأْنِينَةً بِأَنَّكَ تُرَاسِلُ *الشَّخْصَ الصَّحِيحَ* وَأَنَّ *رَسَائِلَكَ تَبْقَى سِرِّيَّةً*.';
+      'تمنحك شارة التحقق طمأنينة بأنك تراسل *الشخص الصحيح* وأن *رسائلك تبقى سرية*.';
 
   @override
   String get verificationBadgeGreenDesc =>
@@ -2347,7 +2337,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chatMenuGroupInfo => 'معلومات المجموعة';
 
   @override
-  String get chatMenuClearChat => 'مسح الدردشة';
+  String get chatMenuClearChat => 'مسح المحادثة';
 
   @override
   String get chatMenuSearch => 'بحث';
@@ -2397,7 +2387,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get profileYourQrCode => 'رمز QR الخاص بك';
+  String get profileYourQrCode => 'رمز الاستجابة السريعة الخاص بك';
 
   @override
   String get settingsScreenLock => 'قفل التطبيق';
@@ -2618,7 +2608,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String makerChangedUsername(Object maker, Object oldName, Object newName) {
-    return 'غيّر $maker اسم المستخدم من $oldName إلى $newName.';
+    return 'غير $maker اسم مستخدمه من $oldName إلى $newName.';
   }
 
   @override
@@ -2683,11 +2673,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get iosRecoveryPrompt =>
-      'لَقَدْ اكْتَشَفْنَا هُوِيَّةَ twonly مُؤَمَّنَةً مُسْبَقًا عَلَى هَذَا الجِهَازِ. هَلْ تُرِيدُ تَنْزِيلَ جِهَاتِ اتِّصَالِكَ وَرَسَائِلِكَ وَإِعْدَادَاتِكَ وَاسْتِعَادَتَهَا تِلْقَائِيًّا مِنْ أَرْشِيفِكَ السَّحَابِيِّ؟';
+      'لقد اكتشفنا هوية twonly مؤمنة مسبقًا على هذا الجهاز. هل تريد تنزيل جهات اتصالك ورسائلك وإعداداتك واستعادتها تلقائيًا من أرشيفك السحابي؟';
 
   @override
   String iosRecoveryNoBackupFound(Object error) {
-    return 'تعذّر استرداد أي أرشيف نسخ احتياطي من الخادم لهذا الجهاز.\n\nالخطأ: $error\n\nيُرجى المتابعة لتسجيل حساب twonly جديد.';
+    return 'لم نتمكن من استرجاع أي نسخة احتياطية من الخادم لهذا الجهاز.\n\nالخطأ: $error\n\nيُرجى المتابعة بإنشاء حساب جديد في twonly.';
   }
 
   @override
@@ -2697,10 +2687,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get tryRestoreAgain => 'إعادة محاولة الاستعادة';
 
   @override
-  String get registeringNewAccount => 'جارٍ تسجيل حساب جديد';
+  String get registeringNewAccount => 'جارٍ تسجيل الحساب الجديد';
 
   @override
-  String get reregistrationRequiredTitle => 'يرجى التسجيل من جديد';
+  String get reregistrationRequiredTitle => 'يُرجى التسجيل من جديد';
 
   @override
   String get reregistrationRequiredBody =>
@@ -2755,11 +2745,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subscriptionBenefitMemoriesBackup => 'نسخ احتياطي مشفّر للذكريات';
 
   @override
-  String get subscriptionBenefitRestoreFlames =>
-      'استعادة سلاسل التواصل المفقودة';
+  String get subscriptionBenefitRestoreFlames => 'استعادة الشعلات المفقودة';
 
   @override
-  String get subscriptionBenefitOnVacation => 'وضع الإجازة لسلاسل التواصل';
+  String get subscriptionBenefitOnVacation => 'وضع الإجازة لشعلاتك';
 
   @override
   String get subscriptionBenefitStreakIcon => 'أيقونة سلسلة خاصة بك';
@@ -2783,7 +2772,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'لك ولـ $count أصدقاء',
+      other: 'لك ولـ $count صديق',
+      many: 'لك ولـ $count صديقًا',
+      few: 'لك ولـ $count أصدقاء',
+      two: 'لك ولصديقين',
       one: 'لك ولصديق واحد',
     );
     return '$_temp0';
@@ -2845,7 +2837,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count أماكن Plus متاحة',
+      other: '$count مكان Plus متاح',
+      many: '$count مكان Plus متاحًا',
+      few: '$count أماكن Plus متاحة',
+      two: 'مكانا Plus متاحان',
       one: 'مكان Plus واحد متاح',
     );
     return '$_temp0';
@@ -2882,7 +2877,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'إعداد خطوة بخطوة لتقرر بنفسك.';
 
   @override
-  String get replyFlameRestored => 'تمت استعادة الشعلات';
+  String get replyFlameRestored => 'استعيدت الشعلات';
 
   @override
   String get replyAskAFriend => 'اسأل صديقًا';
@@ -2891,17 +2886,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get unverifiedWarningButton => 'تحقق الآن';
 
   @override
-  String get today => 'اليَوْم';
+  String get today => 'اليوم';
 
   @override
-  String get yesterday => 'أَمْسِ';
+  String get yesterday => 'أمس';
 
   @override
   String get galleryDisableWarningTitle => 'تعطيل الحفظ في المعرض؟';
 
   @override
   String get galleryDisableWarningBody =>
-      'إذا عطّلت هذا الخيار، فلن تُحفظ ملفات الوسائط في معرضك، وقد تُفقد نهائيًا إذا أُزيل twonly أو واجه مشكلة، لأن ملفات الوسائط لا تُنسخ احتياطيًا بعد.';
+      'إذا عطلت هذا الخيار فلن تُحفظ ملفات الوسائط في معرض صور جهازك وقد تفقدها إلى الأبد إذا حذف تطبيق twonly أو طرأ عليه خلل لأن ملفات الوسائط لم تُحفظ لها نسخ احتياطية بعد.';
 
   @override
   String get galleryDisableWarningConfirm => 'تعطيل';
@@ -3015,16 +3010,16 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get emptyChatListDesc =>
-      'اطلب من أصدقائك مسح رمز QR الخاص بك، أو شارك ملفك الشخصي معهم.';
+      'اطلب من أصدقائك مسح رمز الاستجابة السريعة الخاص بك، أو شارك ملفك الشخصي معهم.';
 
   @override
-  String get emptyChatListShareBtn => 'شارك ملفك الشخصي';
+  String get emptyChatListShareBtn => 'مشاركة الملف الشخصي';
 
   @override
   String get emptyChatListScanBtn => 'رمز QR';
 
   @override
-  String get emptyChatListAddUsernameBtn => 'باسم المستخدم';
+  String get emptyChatListAddUsernameBtn => 'بحسب اسم المستخدم';
 
   @override
   String get avatarCustomizeRandomize => 'عشوائي';
@@ -3089,14 +3084,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get passwordlessRecoveryActiveFriendsDesc =>
-      'هؤلاء الأصدقاء الموثوقون يستخدمون twonly بنشاط، ومن المرجح أن يتمكنوا من مساعدتك في استعادة حسابك.';
+      'هؤلاء الأصدقاء الموثوقون يستخدمون twonly بنشاط ومن المرجح أن يتمكنوا من مساعدتك في استعادة حسابك.';
 
   @override
   String get passwordlessRecoveryInactiveFriends => 'الأصدقاء غير النشطين';
 
   @override
   String get passwordlessRecoveryInactiveFriendsDesc =>
-      'هؤلاء الأصدقاء إما لم يتلقوا حصتهم بعد أو لم يعودوا يستخدمون twonly بنشاط، مما قد يعني أنهم لا يستطيعون المساعدة.';
+      'هؤلاء الأصدقاء إما لم يتلقوا حصتهم بعد أو لم يعودوا يستخدمون twonly بنشاط مما قد يعني عدم قدرتهم على المساعدة.';
 
   @override
   String get passwordlessRecoveryEnableSuccess =>
@@ -3121,7 +3116,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String passwordlessRecoveryStatusEnabled(num count) {
-    return 'مفعّل • الأصدقاء الموثوقون: $count';
+    return 'مفعل • $count من الأصدقاء الموثوقين';
   }
 
   @override
@@ -3129,14 +3124,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get passwordlessRecoveryInfoHowItWorksDesc =>
-      'يعمل twonly دون أرقام هواتف، ولهذا نعتمد على آلية استعادة لامركزية. باستخدام مخطط شامير لتقاسم الأسرار (Shamir\'s Secret Sharing)، تُقسَّم هويتك التشفيرية إلى حصص مستقلة وتُوزَّع على أصدقائك الموثوقين. لاستعادة الوصول، يجب أن يجمع عدد محدد مسبقًا من هؤلاء الأصدقاء حصصهم.';
+      'يعمل twonly دون أرقام هواتف ولهذا السبب نعتمد على آلية استرداد لا مركزية. باستخدام مخطط شامير لتقاسم الأسرار (Shamir\'s Secret Sharing) يتم تقسيم هويتك التشفيرية إلى حصص مستقلة وتوزيعها بين أصدقائك الموثوقين. ولاستعادة الوصول يجب أن يجمع عدد محدد مسبقًا من هؤلاء الأصدقاء حصصهم.';
 
   @override
   String get passwordlessRecoveryInfoWhySecondFactor => 'لماذا العامل الثاني؟';
 
   @override
   String get passwordlessRecoveryInfoWhySecondFactorDesc =>
-      'يوفّر العامل الثاني (البريد الإلكتروني أو رمز PIN) حماية إضافية مهمة. فحتى لو اتفق أصدقاؤك سرًّا فيما بينهم، فلن يتمكنوا من الوصول إلى حسابك دون هذا العامل الثاني.';
+      'يوفر العامل الثاني (البريد الإلكتروني أو رمز PIN) حماية إضافية مهمة. حتى لو تآمر أصدقاؤك سرا فلن يستطيعوا الوصول إلى حسابك دون هذا العامل الثاني.';
 
   @override
   String get passwordlessRecoveryInfoGotIt => 'فهمت';
@@ -3146,7 +3141,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get passwordlessRecoveryMethodNoneDesc =>
-      'بدون عامل ثانٍ، يمكن لأصدقائك التعاون لاستعادة حسابك. لذلك يُنصح بإعداد عامل ثانٍ.';
+      'بدون عامل ثانٍ يمكن لأصدقائك التعاون لاستعادة حسابك؛ لذلك يُنصح بإعداد عامل ثانٍ.';
 
   @override
   String get passwordlessRecoveryMethodPinHint => 'أدخل رمز PIN';
@@ -3157,7 +3152,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get passwordlessRecoveryMethodEmailDesc =>
-      'لا يتم *تخزين عنوان بريدك الإلكتروني على الخادم أبدًا*، ولا يُرسل إليه إلا في حالة الاستعادة.';
+      'لا يتم *تخزين بريدك الإلكتروني على الخادم أبدًا* ولا يُرسل إليه إلا في حالة الاسترداد.';
 
   @override
   String passwordlessRecoveryThresholdDesc(num count) {
@@ -3266,7 +3261,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get passwordlessRecoveryVerifySourceDesc =>
-      'يُرجى التأكد من أن هذا الطلب جاء فعلًا من هذا الشخص. إذا كنت في شك، فاسأله عبر وسيلة أخرى!';
+      'يُرجى التأكد من أن هذا الطلب صادر بالفعل من هذا الشخص وفي حال الشك يُرجى التواصل معه عبر وسيلة أخرى!';
 
   @override
   String get passwordlessRecoveryNo => 'لا';
@@ -3292,46 +3287,48 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          '$count shares were ignored because they were duplicates or did not match.',
-      one: '1 share was ignored because it was a duplicate or did not match.',
+      other: 'تم تجاهل $count حصة لأنها مكررة أو غير مطابقة.',
+      many: 'تم تجاهل $count حصة لأنها مكررة أو غير مطابقة.',
+      few: 'تم تجاهل $count حصص لأنها مكررة أو غير مطابقة.',
+      two: 'تم تجاهل حصتين لأنهما مكررتان أو غير مطابقتين.',
+      one: 'تم تجاهل حصة واحدة لأنها مكررة أو غير مطابقة.',
     );
     return '$_temp0';
   }
 
   @override
   String get recoverPasswordlessSharesDoNotFit =>
-      'The shares received so far do not fit together. Waiting for more friends to help.';
+      'الحصص المستلمة حتى الآن غير متوافقة معًا. في انتظار مساعدة المزيد من الأصدقاء.';
 
   @override
   String get recoverPasswordlessTooManyShares =>
-      'Too many conflicting shares arrived. Start over and share the new link only with friends you trust.';
+      'وصل عدد كبير من الحصص المتعارضة. ابدأ من جديد وشارك الرابط الجديد فقط مع أصدقاء تثق بهم.';
 
   @override
   String get passwordlessRecoveryWrongAccount =>
-      'These shares do not match the account on the server. Waiting for more friends to help.';
+      'هذه الحصص لا تطابق الحساب الموجود على الخادم. في انتظار مساعدة المزيد من الأصدقاء.';
 
   @override
-  String get passwordlessRecoveryStartOver => 'Start over';
+  String get passwordlessRecoveryStartOver => 'البدء من جديد';
 
   @override
   String get passwordlessRecoveryStartOverBody =>
-      'This creates a new recovery link. Shares received so far are discarded, so your friends have to send theirs again.';
+      'سيؤدي هذا إلى إنشاء رابط استعادة جديد. سيتم تجاهل الحصص المستلمة حتى الآن، لذلك يجب على أصدقائك إرسال حصصهم مرة أخرى.';
 
   @override
   String get passwordlessRecoveryLinkExpired =>
-      'Your recovery link expired after 7 days. Share the new link with your friends.';
+      'انتهت صلاحية رابط الاستعادة بعد 7 أيام. شارك الرابط الجديد مع أصدقائك.';
 
   @override
   String get memoriesBackupLimitReached =>
-      'تم الوصول إلى حد النسخ الاحتياطي السحابي! يُرجى ترقية خطتك أو إخلاء بعض المساحة.';
+      'بلغ النسخ الاحتياطي السحابي حده الأقصى! يُرجى ترقية خطتك أو إخلاء بعض المساحة.';
 
   @override
   String get settingsStorageLocal => 'التخزين المحلي';
 
   @override
   String get settingsStorageNoCloudBackupCard =>
-      'انسخ ذكرياتك احتياطيًا إلى السحابة لتوفير المساحة المحلية وضمان عدم فقدان صورك أبدًا. كل ذلك بتشفير تام بين الطرفين.';
+      'احفظ نسخًا احتياطية من ذكرياتك على السحابة لتحرير مساحة التخزين المحلية ولضمان عدم فقدان صورك أبدًا. جميع البيانات مشفرة تشفيرًا تاما من الطرف إلى الطرف.';
 
   @override
   String get galleryActionSave => 'حفظ';
@@ -3367,7 +3364,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count ذكريات في السحابة',
+      other: '$count ذكرى في السحابة',
+      many: '$count ذكرى في السحابة',
+      few: '$count ذكريات في السحابة',
+      two: 'ذكريان في السحابة',
       one: 'ذكرى واحدة في السحابة',
     );
     return '$_temp0';
@@ -3391,16 +3391,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsHelpNews => 'الأخبار';
 
   @override
-  String get settingsStorageDeleteLocal => 'Delete locally';
+  String get settingsStorageDeleteLocal => 'حذف محلي';
 
   @override
-  String get settingsStorageDeleteCompletely => 'Delete completely';
+  String get settingsStorageDeleteCompletely => 'حذف كامل';
 
   @override
   String get settingsStorageContents => 'إخلاء مساحة';
 
   @override
-  String get settingsStorageFilterAll => 'All';
+  String get settingsStorageFilterAll => 'الكل';
 
   @override
   String get settingsStorageSortStorage => 'المساحة المشغولة';
@@ -3429,7 +3429,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsStorageTemporaryMediaDescription =>
-      'ملفات الوسائط المؤقتة هي ملفات وسائط مرسلة لم يتم حفظها. تبقى على جهازك حتى يستلمها المستلم ويفتحها.';
+      'ملفات الوسائط المؤقتة هي وسائط مرسلة لم تُحفظ، وتبقى على جهازك حتى يتلقاها المستقبل ويفتحها.';
 
   @override
   String get settingsStorageNoChats => 'لم يتم العثور على محادثات.';
@@ -3440,7 +3440,7 @@ class AppLocalizationsAr extends AppLocalizations {
       count,
       locale: localeName,
       other: '$count ملف محفوظ',
-      many: '$count ملفًا محفوظًا',
+      many: '$count ملفا محفوظًا',
       few: '$count ملفات محفوظة',
       two: 'ملفان محفوظان',
       one: 'ملف محفوظ واحد',
@@ -3470,13 +3470,13 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'توجد *$count صورة* مخزّنة في السحابة فقط وستُفقد *نهائيًا*.',
-      many: 'توجد *$count صورة* مخزّنة في السحابة فقط وستُفقد *نهائيًا*.',
-      few: 'توجد *$count صور* مخزّنة في السحابة فقط وستُفقد *نهائيًا*.',
-      two: 'توجد *صورتان* مخزّنتان في السحابة فقط وستُفقدان *نهائيًا*.',
-      one: 'توجد *صورة واحدة* مخزّنة في السحابة فقط وستُفقد *نهائيًا*.',
+      other: 'تُوجد *$count صورة* مخزنة في السحابة فقط وستُفقد *نهائيا*.',
+      many: 'تُوجد *$count صورة* مخزنة في السحابة فقط وستُفقد *نهائيا*.',
+      few: 'تُوجد *$count صور* مخزنة في السحابة فقط وستُفقد *نهائيا*.',
+      two: 'تُوجد *صورتان* مخزنتان في السحابة فقط وستفقدان *نهائيا*.',
+      one: 'تُوجد *صورة واحدة* مخزنة في السحابة فقط وستُفقد *نهائيا*.',
     );
-    return 'سيؤدي هذا إلى حذف جميع الذكريات المنسوخة احتياطيًا من السحابة. $_temp0 هل أنت متأكد أنك تريد المتابعة؟';
+    return 'سيؤدي هذا إلى حذف جميع الذكريات المخزنة احتياطيا في السحابة. $_temp0 هل تريد المتابعة؟';
   }
 
   @override
@@ -3494,7 +3494,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String restoreLostFlames(int count) {
-    return 'استعد شعلاتك المفقودة ($count)';
+    return 'استرجع شعلاتك المفقودة ($count)';
   }
 
   @override
@@ -3568,7 +3568,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get deleteContactGroupConfirmation =>
-      'هل أنت متأكد أنك تريد حذف مجموعة جهات الاتصال هذه؟ ستتم إزالتها من جميع جهات الاتصال والمجموعات.';
+      'هل تريد حذف مجموعة جهات الاتصال هذه؟ ستزال من جميع جهات الاتصال والمجموعات.';
 
   @override
   String get contactGroupTextColor => 'لون النص';
@@ -3587,7 +3587,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get contactGroupShowAsLabelSubtitle =>
-      'عرض مجموعة جهات الاتصال هذه بجوار جهات الاتصال التابعة لها.';
+      'إظهار المجموعة بجانب جهات اتصالها.';
 
   @override
   String get contactGroupShowAsShortcut => 'إظهار كاختصار';
@@ -3619,7 +3619,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get contactGroupLabelFeature => 'تسمية ظاهرة';
+  String get contactGroupLabelFeature => 'التسمية الظاهرة';
 
   @override
   String get contactGroupShortcutFeature => 'اختصار';
@@ -3631,7 +3631,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get save => 'حفظ';
 
   @override
-  String get customColor => 'لون مخصص';
+  String get customColor => 'اللون المخصص';
 
   @override
   String get hue => 'درجة اللون';
@@ -3646,7 +3646,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsAppearancePrimaryColor => 'اللون الأساسي';
 
   @override
-  String get themeSystemDefault => 'افتراضي النظام';
+  String get themeSystemDefault => 'الافتراضي للنظام';
 
   @override
   String get themeLight => 'فاتح';
@@ -3668,7 +3668,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get backupRecoveryOptionAMicrocopy =>
-      'اختر أصدقاء يمكنهم مساعدتك في استعادة حسابك.';
+      'تحديد أصدقاء للمساعدة في استرداد الحساب.';
 
   @override
   String get backupRecoveryOptionBPassword => 'كلمة مرور تقليدية';
@@ -3768,7 +3768,7 @@ class AppLocalizationsAr extends AppLocalizations {
       count,
       locale: localeName,
       other: 'تعرض $count أداة على شاشتك الرئيسية صورًا من هذه المجموعة.',
-      many: 'تعرض $count أداةً على شاشتك الرئيسية صورًا من هذه المجموعة.',
+      many: 'تعرض $count أداة على شاشتك الرئيسية صورًا من هذه المجموعة.',
       few: 'تعرض $count أدوات على شاشتك الرئيسية صورًا من هذه المجموعة.',
       two: 'تعرض أداتان على شاشتك الرئيسية صورًا من هذه المجموعة.',
       one: 'تعرض أداة على شاشتك الرئيسية صورًا من هذه المجموعة.',
@@ -3782,15 +3782,15 @@ class AppLocalizationsAr extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'تستخدم $count أداة على شاشتك الرئيسية مجموعة جهات الاتصال هذه. أزل تلك الأدوات أولًا، ثم يمكنك حذف المجموعة.',
+          'تستخدم $count أداة على شاشتك الرئيسية مجموعة جهات الاتصال هذه. أزل تلك الأدوات أولًا ثم يمكنك حذف المجموعة.',
       many:
-          'تستخدم $count أداةً على شاشتك الرئيسية مجموعة جهات الاتصال هذه. أزل تلك الأدوات أولًا، ثم يمكنك حذف المجموعة.',
+          'تستخدم $count أداة على شاشتك الرئيسية مجموعة جهات الاتصال هذه. أزل تلك الأدوات أولًا ثم يمكنك حذف المجموعة.',
       few:
-          'تستخدم $count أدوات على شاشتك الرئيسية مجموعة جهات الاتصال هذه. أزل تلك الأدوات أولًا، ثم يمكنك حذف المجموعة.',
+          'تستخدم $count أدوات على شاشتك الرئيسية مجموعة جهات الاتصال هذه. أزل تلك الأدوات أولًا ثم يمكنك حذف المجموعة.',
       two:
-          'تستخدم أداتان على شاشتك الرئيسية مجموعة جهات الاتصال هذه. أزل هاتين الأداتين أولًا، ثم يمكنك حذف المجموعة.',
+          'تستخدم أداتان على شاشتك الرئيسية مجموعة جهات الاتصال هذه. أزل هاتين الأداتين أولًا ثم يمكنك حذف المجموعة.',
       one:
-          'تستخدم أداةٌ على شاشتك الرئيسية مجموعة جهات الاتصال هذه. أزل تلك الأداة أولًا، ثم يمكنك حذف المجموعة.',
+          'تستخدم أداة على شاشتك الرئيسية مجموعة جهات الاتصال هذه. أزل تلك الأداة أولًا ثم يمكنك حذف المجموعة.',
     );
     return '$_temp0';
   }
@@ -3833,21 +3833,21 @@ class AppLocalizationsAr extends AppLocalizations {
       'سيتم حذف كل ما حفظه هذا التطبيق على هذا الجهاز. يحتفظ الأعضاء الآخرون بنسختهم الخاصة.';
 
   @override
-  String get webxdcExternalLinkTitle => 'مُغَادَرَةُ twonly؟';
+  String get webxdcExternalLinkTitle => 'مغادرة twonly؟';
 
   @override
   String get webxdcExternalLinkBody =>
-      'يَفْتَحُ هَذَا الرَّابِطُ خَارِجَ تَطْبِيقِ twonly فِي مُتَصَفِّحِكَ:';
+      'يفتح هذا الرابط خارج تطبيق twonly في متصفحك:';
 
   @override
-  String get notificationStory => 'قصة جديدة.';
+  String get notificationStory => 'نشر قصة جديدة.';
 
   @override
   String get settingsNotifyStories => 'إشعارات القصص';
 
   @override
   String get settingsNotifyStoriesSubtitle =>
-      'تلقَّ إشعارًا بأول قصة في اليوم من جهات الاتصال التي راسلتها خلال الأسبوعين الماضيين.';
+      'تلقي إشعار بالقصة الأولى في اليوم من جهات الاتصال التي تواصلت معها خلال الأسبوعين الماضيين.';
 
   @override
   String get settingsNotifyEnabled => 'إظهار الإشعارات';
@@ -3877,7 +3877,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get contactGroupShareStoriesSubtitle =>
-      'اعرض هذه المجموعة كجمهور عند نشر قصة.';
+      'عرض هذه المجموعة كجمهور عند نشر قصة.';
 
   @override
   String get contactGroupStoriesFeature => 'القصص';
@@ -3895,10 +3895,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get storyDeleteTitle => 'حذف القصة؟';
 
   @override
-  String get storyDeleteBody => 'سيؤدي هذا إلى إزالتها من قصتك.';
+  String get storyDeleteBody => 'يؤدي هذا إلى إزالتها من قصتك.';
 
   @override
-  String get storyDelete => 'حذف';
+  String get storyDelete => 'احذف';
 
   @override
   String get storyDeleteFailed => 'تعذّر الحذف. حاول مرة أخرى بعد قليل.';
@@ -3932,7 +3932,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String shareImageStoryFailed(int max) {
-    return 'تعذّر نشر القصة. يمكن أن يصل الإرسال الواحد إلى $max شخص كحد أقصى.';
+    return 'تعذّر نشر القصة. الحد الأقصى لعدد الأشخاص في الإرسال الواحد هو $max.';
   }
 
   @override
@@ -3940,7 +3940,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String notificationStoryReaction(Object reaction) {
-    return 'تفاعل $reaction مع قصتك.';
+    return 'تفاعل بـ $reaction مع قصتك.';
   }
 
   @override
@@ -3951,9 +3951,12 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count مشاهدات',
+      other: '$count مشاهدة',
+      many: '$count مشاهدة',
+      few: '$count مشاهدات',
+      two: 'مشاهدتان',
       one: 'مشاهدة واحدة',
-      zero: 'لا مشاهدات بعد',
+      zero: 'لا مشاهدات حتى الآن',
     );
     return '$_temp0';
   }
@@ -3991,7 +3994,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get stickerPickFromGallery => 'اختر من المعرض';
 
   @override
-  String get stickerAdded => 'تم حفظ الملصق';
+  String get stickerAdded => 'حفظت الملصق';
 
   @override
   String get stickerCreateFailed => 'تعذّر إنشاء الملصق.';
@@ -4005,16 +4008,16 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get storeSticker => 'حفظ الملصق';
+  String get storeSticker => 'احفظ الملصق';
 
   @override
-  String get removeSticker => 'إزالة من المجموعة';
+  String get removeSticker => 'أزل من مجموعة الملصقات';
 
   @override
-  String get deleteSticker => 'حذف الملصق';
+  String get deleteSticker => 'احذف الملصق';
 
   @override
-  String get rotateSticker => 'تدوير الملصق';
+  String get rotateSticker => 'أدر الملصق';
 
   @override
   String get stickerRotateFailed => 'تعذّر تدوير الملصق.';
@@ -4039,7 +4042,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get stickerEraseFailed =>
-      'تعذر تطبيق التغييرات. تأكد من بقاء جزء من الصورة.';
+      'تعذّر تطبيق التغييرات. تأكد من بقاء جزء من الصورة.';
 
   @override
   String get releaseNotesTitle => 'ما الجديد؟';
@@ -4056,14 +4059,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get releaseNotesStickersDescription =>
-      'حوّل صورك إلى ملصقات وشاركها في المحادثات.';
+      'تحويل الصور إلى ملصقات ومشاركتها في المحادثات.';
 
   @override
   String get releaseNotesWidgets => 'الأدوات';
 
   @override
   String get releaseNotesWidgetsDescription =>
-      'شاهد أحدث صور الأشخاص المفضلين لديك مباشرة على شاشتك الرئيسية.';
+      'شاهد أحدث الصور لأشخاصك المفضلين مباشرة على شاشتك الرئيسية.';
 
   @override
   String get releaseNotesStories => 'القصص';
@@ -4073,27 +4076,28 @@ class AppLocalizationsAr extends AppLocalizations {
       'شارك لحظاتك مع جهات اتصالك لمدة 24 ساعة.';
 
   @override
-  String get releaseNotesMiniGames => 'ألعاب مصغّرة في المحادثات والمجموعات';
+  String get releaseNotesMiniGames => 'ألعاب مصغرة في المحادثات والمجموعات';
 
   @override
   String get releaseNotesMiniGamesDescription =>
-      'العبوا ألعابًا صغيرة معًا داخل محادثاتكم مباشرة.';
+      'العبوا ألعابًا صغيرة معًا، مباشرة داخل محادثاتكم.';
 
   @override
   String get releaseNotesMemoriesMap => 'الذكريات على الخريطة';
 
   @override
   String get releaseNotesMemoriesMapDescription =>
-      'احفظ المواقع مع صورك ومقاطع الفيديو في الذكريات واستكشفها على الخريطة. فعّل هذا الخيار في الإعدادات > الذكريات والتخزين.';
+      'احفظ مواقع التقاط صورك ومقاطعك المرئية ضمن الذكريات واستكشفها على الخريطة. ويمكنك تفعيل هذه الميزة من خلال الإعدادات > الذكريات والتخزين.';
 
   @override
-  String get releaseNotesReliableMessages => 'موثوقية أفضل للرسائل والإشعارات';
+  String get releaseNotesReliableMessages =>
+      'موثوقية أفضل للرسائل والإشعارات الفورية';
 
   @override
-  String get releaseNotesImprovedUi => 'واجهة مستخدم محسّنة';
+  String get releaseNotesImprovedUi => 'واجهة مستخدم محسنة';
 
   @override
-  String get releaseNotesCustomAvatars => 'صور رمزية مخصّصة';
+  String get releaseNotesCustomAvatars => 'صور رمزية مخصصة';
 
   @override
   String get releaseNotesArabic => 'اللغة العربية (تجريبية)';
@@ -4102,16 +4106,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get memoriesMapTitle => 'خريطة الذكريات';
 
   @override
-  String get memoriesMapNoLocations =>
-      'لا توجد ذكريات محفوظة ذات موقع مسجل بعد.';
+  String get memoriesMapNoLocations => 'لم تُسجل مواقع للذكريات المحفوظة بعد.';
 
   @override
   String get memoriesMapNoResults =>
-      'لا توجد ذكريات في هذه المنطقة. حرّك الخريطة أو غيّر مستوى التكبير لاستكشاف مكان آخر.';
+      'لا تُوجد ذكريات في هذه المنطقة. حرك الخريطة أو قربها لاستكشاف مكان آخر.';
 
   @override
   String get memoriesMapLoadError =>
-      'تعذّر تحميل الخريطة. تحقّق من اتصالك وحاول مجددًا.';
+      'تعذّر تحميل الخريطة. يُرجى التحقق من اتصالك بالإنترنت ثم المحاولة مرة أخرى.';
 
   @override
   String memoriesMapVisibleCount(int count) {
@@ -4123,7 +4126,7 @@ class AppLocalizationsAr extends AppLocalizations {
       few: '$count ذكريات في هذه المنطقة',
       two: 'ذكريان في هذه المنطقة',
       one: 'ذكرى واحدة في هذه المنطقة',
-      zero: 'لا توجد ذكريات في هذه المنطقة',
+      zero: 'لا تُوجد ذكريات في هذه المنطقة',
     );
     return '$_temp0';
   }
@@ -4135,11 +4138,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get messageSendFailedUserInactive => 'المستخدم غير نشط';
 
   @override
-  String get messageSendDeferred => 'Sending later';
+  String get messageSendDeferred => 'سيتم الإرسال لاحقًا';
 
   @override
   String get messageSendDeferredExplanation =>
-      'The server is holding this message back for now, usually because the recipient hasn\'t fetched your earlier messages yet. twonly sends it automatically later.';
+      'يحتجز الخادم هذه الرسالة مؤقتًا، غالبًا لأن المستلم لم يستلم رسائلك السابقة بعد. سيرسلها twonly تلقائيًا لاحقًا.';
 
   @override
   String get mailboxSyncTitle => 'جارٍ مزامنة twonly';
@@ -4247,7 +4250,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'ظهور الملف الشخصي والأصدقاء وقفل التطبيق';
 
   @override
-  String get settingsBackupSubtitle => 'الوصول إلى الحساب والرسائل وMemories';
+  String get settingsBackupSubtitle => 'الوصول إلى الحساب والرسائل والذكريات';
 
   @override
   String get settingsStorageSubtitle => 'إخلاء مساحة وحفظ الوسائط';
@@ -4270,7 +4273,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsStatusLoading => 'جارٍ التحقق من الحالة…';
 
   @override
-  String get settingsStatusUnavailable => 'تعذر تحميل الحالة';
+  String get settingsStatusUnavailable => 'تعذّر تحميل الحالة';
 
   @override
   String get settingsNewsShortcut => 'إخفاء رمز الأخبار دائمًا';
@@ -4280,7 +4283,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsDeleteAccountFailed =>
-      'تعذر حذف حسابك. تحقق من اتصالك بالإنترنت وحاول مجددًا.';
+      'تعذّر حذف حسابك. تحقق من اتصالك بالإنترنت وحاول مجددًا.';
 
   @override
   String get settingsAccountDeleted => 'تم حذف الحساب';
@@ -4333,7 +4336,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'أعدّ كلمة مرور للاسترداد أعلاه لنسخ جهات الاتصال والرسائل احتياطيًا.';
 
   @override
-  String get settingsChangelog => 'Changelog';
+  String get settingsChangelog => 'سجل التغييرات';
 
   @override
   String get settingsOnVacationTitle => 'في إجازة';
@@ -4457,7 +4460,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'سيتم تجميد $count محادثات.',
+      other: 'سيتم تجميد $count محادثة.',
+      many: 'سيتم تجميد $count محادثة.',
+      few: 'سيتم تجميد $count محادثات.',
+      two: 'سيتم تجميد محادثتين.',
       one: 'سيتم تجميد محادثة واحدة.',
       zero: 'لا توجد محادثة لديها أكثر من $min شعلات بعد.',
     );
@@ -4477,7 +4483,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'إجازة سعيدة! تم تجميد $count محادثات.',
+      other: 'إجازة سعيدة! تم تجميد $count محادثة.',
+      many: 'إجازة سعيدة! تم تجميد $count محادثة.',
+      few: 'إجازة سعيدة! تم تجميد $count محادثات.',
+      two: 'إجازة سعيدة! تم تجميد محادثتين.',
       one: 'إجازة سعيدة! تم تجميد محادثة واحدة.',
     );
     return '$_temp0';
@@ -4520,89 +4529,90 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsChatsSectionCamera => 'الكاميرا';
 
   @override
-  String get memoryImporterConnectTitle => 'Connect importer';
+  String get memoryImporterConnectTitle => 'ربط أداة الاستيراد';
 
   @override
   String get memoryImporterConnectBody =>
-      'This browser session can only add new memories to your account. It can never access your existing uploads.';
+      'لا يمكن لجلسة المتصفح هذه سوى إضافة ذكريات جديدة إلى حسابك. ولا يمكنها أبدًا الوصول إلى ما رفعته سابقًا.';
 
   @override
   String memoryImporterConnectWarning(String origin) {
-    return 'Only connect if you opened $origin yourself. twonly never asks you to scan a code for support, a reward or a verification.';
+    return 'لا تقم بالربط إلا إذا فتحت $origin بنفسك. لن يطلب منك twonly أبدًا مسح رمز من أجل الدعم أو مكافأة أو تحقق.';
   }
 
   @override
-  String get memoryImporterConnect => 'Connect';
+  String get memoryImporterConnect => 'ربط';
 
   @override
   String memoryImporterConnectIn(int seconds) {
-    return 'Connect ($seconds)';
+    return 'ربط ($seconds)';
   }
 
   @override
-  String get memoryImporterConnectedTitle => 'Connected';
+  String get memoryImporterConnectedTitle => 'تم الربط';
 
   @override
   String get memoryImporterConnected =>
-      'Continue on your computer: check that it shows your username, then start the upload. Your memories appear here while they upload.';
+      'تابع على جهاز الكمبيوتر: تأكد من أنه يعرض اسم المستخدم الخاص بك، ثم ابدأ الرفع. ستظهر ذكرياتك هنا أثناء رفعها.';
 
   @override
-  String get memoryImporterConnectedDone => 'Got it, continue on my computer';
+  String get memoryImporterConnectedDone => 'فهمت، سأتابع على الكمبيوتر';
 
   @override
   String get memoryImporterAlreadyClaimed =>
-      'Someone else already scanned this code. Reload the import page, do not show the code to anyone, and scan again.';
+      'لقد مسح شخص آخر هذا الرمز بالفعل. أعد تحميل صفحة الاستيراد، ولا تُظهر الرمز لأي شخص، ثم امسحه مرة أخرى.';
 
   @override
   String get memoryImporterCodeExpired =>
-      'This code has expired. Reload the import page and scan the new code.';
+      'انتهت صلاحية هذا الرمز. أعد تحميل صفحة الاستيراد وامسح الرمز الجديد.';
 
   @override
   String get memoryImporterTooMany =>
-      'Three importers are already connected. Remove one in Settings → Memories → Import from other apps.';
+      'هناك ثلاث أدوات استيراد مرتبطة بالفعل. أزل إحداها من الإعدادات > الذكريات > الاستيراد من تطبيقات أخرى.';
 
   @override
   String get memoryImporterNeedsPlan =>
-      'Importing memories needs a plan with memories storage.';
+      'يتطلب استيراد الذكريات خطة تتضمن مساحة لتخزين الذكريات.';
 
   @override
-  String get memoryImporterRequiresPlanTitle => 'Requires a subscription';
+  String get memoryImporterRequiresPlanTitle => 'يتطلب اشتراكًا';
 
   @override
   String get memoryImporterRequiresPlan =>
-      'Imported memories are stored in your Memories Backup, which is part of the paid plans. Upgrade to connect an importer.';
+      'تُخزَّن الذكريات المستوردة في النسخ الاحتياطي للذكريات، وهو جزء من الخطط المدفوعة. قم بترقية خطتك لربط أداة استيراد.';
 
   @override
-  String get memoryImporterUpgrade => 'Upgrade plan';
+  String get memoryImporterUpgrade => 'ترقية الخطة';
 
   @override
-  String get memoryImporterRequiresBackupTitle => 'Turn on Memories Backup';
+  String get memoryImporterRequiresBackupTitle =>
+      'تفعيل النسخ الاحتياطي للذكريات';
 
   @override
   String get memoryImporterRequiresBackup =>
-      'Imported memories are stored in your Memories Backup. Turn it on to connect an importer.';
+      'تُخزَّن الذكريات المستوردة في النسخ الاحتياطي للذكريات. فعّله لربط أداة استيراد.';
 
   @override
-  String get memoryImporterEnableBackup => 'Turn on Memories Backup';
+  String get memoryImporterEnableBackup => 'تفعيل النسخ الاحتياطي للذكريات';
 
   @override
   String get memoryImporterConnectFailed =>
-      'The importer could not be connected. Check your connection and try again.';
+      'تعذّر ربط أداة الاستيراد. تحقق من اتصالك وحاول مرة أخرى.';
 
   @override
-  String get memoryImporterScanOnlyTitle => 'Use the twonly camera';
+  String get memoryImporterScanOnlyTitle => 'استخدم كاميرا twonly';
 
   @override
   String get memoryImporterScanOnly =>
-      'A memories importer can only be connected by scanning its code with the twonly camera. Open twonly, then scan the code shown on your computer. Never connect a code someone sent you.';
+      'لا يمكن ربط أداة استيراد الذكريات إلا بمسح رمزها بكاميرا twonly. افتح twonly، ثم امسح الرمز المعروض على جهاز الكمبيوتر. لا تربط أبدًا رمزًا أرسله إليك شخص ما.';
 
   @override
   String memoryImporterHowTo(String origin) {
-    return 'Import memories from Snapchat and other apps: open $origin on your computer and scan the code shown there with the twonly camera.';
+    return 'استورد الذكريات من Snapchat وتطبيقات أخرى: افتح $origin على جهاز الكمبيوتر وامسح الرمز المعروض هناك بكاميرا twonly.';
   }
 
   @override
-  String get memoryImporterTitle => 'Import memories';
+  String get memoryImporterTitle => 'استيراد الذكريات';
 
   @override
   String get memoryImporterFromOtherApps => 'الاستيراد من تطبيقات أخرى';
@@ -4613,69 +4623,68 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get memoryImporterNothingYet => 'Nothing uploaded yet';
+  String get memoryImporterNothingYet => 'لم يُرفع أي شيء بعد';
 
   @override
   String get memoryImporterActionFailed =>
-      'That did not work. Check your connection and try again.';
+      'لم ينجح ذلك. تحقق من اتصالك وحاول مرة أخرى.';
 
   @override
-  String get memoryImporterSectionConnected => 'Connected importers';
+  String get memoryImporterSectionConnected => 'أدوات الاستيراد المرتبطة';
 
   @override
-  String get memoryImporterSectionPast => 'Completed imports';
+  String get memoryImporterSectionPast => 'عمليات الاستيراد المكتملة';
 
   @override
   String memoryImporterUploaded(int count, String size) {
-    return '$count memories, $size';
+    return 'الذكريات: $count، $size';
   }
 
   @override
   String memoryImporterActiveUntil(String date) {
-    return 'Connected until $date';
+    return 'مرتبطة حتى $date';
   }
 
   @override
-  String get memoryImporterRemove => 'Remove';
+  String get memoryImporterRemove => 'إزالة';
 
   @override
-  String get memoryImporterRemoveTitle => 'Remove this importer?';
+  String get memoryImporterRemoveTitle => 'إزالة أداة الاستيراد هذه؟';
 
   @override
   String get memoryImporterRemoveBody =>
-      'The computer can no longer upload. Upload permissions it already received stay valid for up to 5 minutes.';
+      'لن يتمكن الكمبيوتر من الرفع بعد الآن. تبقى أذونات الرفع التي حصل عليها سارية لمدة تصل إلى 5 دقائق.';
 
   @override
-  String get memoryImporterRemoveKeep => 'Remove and keep its memories';
+  String get memoryImporterRemoveKeep => 'إزالة مع الاحتفاظ بذكرياتها';
 
   @override
-  String get memoryImporterRemoveDelete =>
-      'Remove and delete everything it uploaded';
+  String get memoryImporterRemoveDelete => 'إزالة مع حذف كل ما رفعته';
 
   @override
   String memoryImporterPastSummary(int count, String range) {
-    return '$count memories · $range';
+    return 'الذكريات: $count · $range';
   }
 
   @override
-  String get memoryImporterDeleteImport => 'Delete everything from this import';
+  String get memoryImporterDeleteImport => 'حذف كل ما في عملية الاستيراد هذه';
 
   @override
   String memoryImporterDeleteImportConfirm(int count) {
-    return 'Delete $count memories from this import from all your devices and the cloud? This cannot be undone.';
+    return 'هل تريد حذف ذكريات عملية الاستيراد هذه (العدد: $count) من جميع أجهزتك ومن السحابة؟ لا يمكن التراجع عن ذلك.';
   }
 
   @override
   String memoryImporterUnreadable(int count) {
-    return '$count imported items could not be read';
+    return 'تعذّرت قراءة عناصر مستوردة، العدد: $count';
   }
 
   @override
   String get memoryImporterUnreadableBody =>
-      'They were not added to your gallery but still use storage. Delete them to free the space.';
+      'لم تُضف إلى معرضك لكنها لا تزال تشغل مساحة تخزين. احذفها لإخلاء المساحة.';
 
   @override
-  String get memoryImporterDelete => 'Delete';
+  String get memoryImporterDelete => 'حذف';
 
   @override
   String get memoryImportProgressTitle => 'جارٍ استيراد الذكريات';
@@ -4709,7 +4718,16 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String storyDays(int count) {
-    return '$count أيام';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count يوم',
+      many: '$count يومًا',
+      few: '$count أيام',
+      two: 'يومان',
+      one: 'يوم واحد',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4742,7 +4760,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count قصص في هذه المنطقة',
+      other: '$count قصة في هذه المنطقة',
+      many: '$count قصة في هذه المنطقة',
+      few: '$count قصص في هذه المنطقة',
+      two: 'قصتان في هذه المنطقة',
       one: 'قصة واحدة في هذه المنطقة',
     );
     return '$_temp0';

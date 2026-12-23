@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Fotos que seus amigos enviam para você</string>
+    <string name="widget_choose_groups">Escolher pessoas e grupos</string>
+    <string name="widget_choose_groups_description">Escolha as pessoas ou os grupos de contatos que podem enviar fotos para este widget.</string>
+    <string name="widget_people">Pessoas</string>
+    <string name="widget_contact_groups">Grupos de contatos</string>
+    <string name="widget_open_app_first">Abra o twonly uma vez para carregar seus contatos e grupos de contatos.</string>
+    <string name="widget_save">Adicionar widget</string>
+    <string name="widget_image_description">Última foto do seu widget</string>
+    <string name="notification_sync_channel">Sincronização em segundo plano</string>
+    <string name="notification_sync_title">Buscando novas mensagens</string>
+</resources>

@@ -3,6 +3,7 @@
 ## 0.9.2
 
 - New: Customize your chats
+- New: French, Danish, Polish, Spanish, Portuguese and Hindi
 - Improve: New icons
 - Fix: Multiple bug fixes
 

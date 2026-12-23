@@ -35,6 +35,18 @@ const DE_ARB: &str = include_str!("../../../lib/src/localization/translations/de
 
 const AR_ARB: &str = include_str!("../../../lib/src/localization/translations/ar.arb");
 
+const FR_ARB: &str = include_str!("../../../lib/src/localization/translations/fr.arb");
+
+const DA_ARB: &str = include_str!("../../../lib/src/localization/translations/da.arb");
+
+const PL_ARB: &str = include_str!("../../../lib/src/localization/translations/pl.arb");
+
+const ES_ARB: &str = include_str!("../../../lib/src/localization/translations/es.arb");
+
+const PT_ARB: &str = include_str!("../../../lib/src/localization/translations/pt.arb");
+
+const HI_ARB: &str = include_str!("../../../lib/src/localization/translations/hi.arb");
+
 static EN_TRANSLATIONS: LazyLock<HashMap<String, String>> =
     LazyLock::new(|| parse_arb(EN_ARB, "en"));
 
@@ -43,6 +55,24 @@ static DE_TRANSLATIONS: LazyLock<HashMap<String, String>> =
 
 static AR_TRANSLATIONS: LazyLock<HashMap<String, String>> =
     LazyLock::new(|| parse_arb(AR_ARB, "ar"));
+
+static FR_TRANSLATIONS: LazyLock<HashMap<String, String>> =
+    LazyLock::new(|| parse_arb(FR_ARB, "fr"));
+
+static DA_TRANSLATIONS: LazyLock<HashMap<String, String>> =
+    LazyLock::new(|| parse_arb(DA_ARB, "da"));
+
+static PL_TRANSLATIONS: LazyLock<HashMap<String, String>> =
+    LazyLock::new(|| parse_arb(PL_ARB, "pl"));
+
+static ES_TRANSLATIONS: LazyLock<HashMap<String, String>> =
+    LazyLock::new(|| parse_arb(ES_ARB, "es"));
+
+static PT_TRANSLATIONS: LazyLock<HashMap<String, String>> =
+    LazyLock::new(|| parse_arb(PT_ARB, "pt"));
+
+static HI_TRANSLATIONS: LazyLock<HashMap<String, String>> =
+    LazyLock::new(|| parse_arb(HI_ARB, "hi"));
 
 /// The announcement a webxdc update carries, if it has one.
 ///
@@ -1547,6 +1577,12 @@ fn translation(locale: &str, key: &str) -> &'static str {
     let translations = match language.as_str() {
         "de" => &*DE_TRANSLATIONS,
         "ar" => &*AR_TRANSLATIONS,
+        "fr" => &*FR_TRANSLATIONS,
+        "da" => &*DA_TRANSLATIONS,
+        "pl" => &*PL_TRANSLATIONS,
+        "es" => &*ES_TRANSLATIONS,
+        "pt" => &*PT_TRANSLATIONS,
+        "hi" => &*HI_TRANSLATIONS,
         _ => &*EN_TRANSLATIONS,
     };
 
@@ -2374,7 +2410,7 @@ mod tests {
             ("vacation", "notificationVacation"),
             ("vacation_end", "notificationVacationEnd"),
         ] {
-            for locale in ["en", "de", "ar"] {
+            for locale in ["en", "de", "ar", "fr", "da", "pl", "es", "pt", "hi"] {
                 assert_eq!(
                     localized_body(locale, &pending_row(kind)),
                     translation(locale, key)
@@ -3246,7 +3282,7 @@ mod tests {
         for (locale, expected) in [
             ("en", "sent {count} messages in Friends."),
             ("de", "hat {count} Nachrichten in Friends gesendet."),
-            ("ar", "{count} رسائل جديدة في Friends."),
+            ("ar", "أرسل رسائل جديدة ({count}) في Friends."),
         ] {
             let batch = pending_batch(&ctx, locale).await?;
 
@@ -3902,7 +3938,7 @@ mod tests {
             "möchte sich mit dir vernetzen."
         );
 
-        assert_eq!(localized_body("fr-FR", &row), "wants to connect with you.");
+        assert_eq!(localized_body("it-IT", &row), "wants to connect with you.");
     }
 
     #[test]
@@ -4330,7 +4366,7 @@ mod tests {
 
         assert_eq!(localized_body("de", &row), "hat eine Story gepostet.");
 
-        assert_eq!(localized_body("ar", &row), "قصة جديدة.");
+        assert_eq!(localized_body("ar", &row), "نشر قصة جديدة.");
     }
 
     #[test]
@@ -4380,7 +4416,7 @@ mod tests {
 
         assert_eq!(localized_body("en", &group), "sent a message in Friends.");
 
-        assert_eq!(localized_body("ar", &group), "رسالة جديدة في Friends.");
+        assert_eq!(localized_body("ar", &group), "أرسل رسالة في Friends.");
 
         let mut reaction = pending_row("reaction");
 
