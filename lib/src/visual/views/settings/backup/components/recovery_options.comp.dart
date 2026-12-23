@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/recovery_card.comp.dart';
 import 'package:twonly/src/visual/views/settings/backup/passwordless_recovery/components/status.passwordless_recovery.comp.dart';
 import 'package:twonly/src/visual/views/settings/backup/passwordless_recovery/setup.passwordless_recovery.view.dart';
@@ -44,7 +44,7 @@ class RecoveryOptionsComp extends StatelessWidget {
               const PasswordLessRecoveryStatus()
             else
               RecoveryCard(
-                icon: FontAwesomeIcons.shieldHeart,
+                icon: MyIcons.shieldHeart,
                 title: context.lang.backupRecoveryOptionAFriends,
                 subtitle: context.lang.backupRecoveryOptionAMicrocopy,
                 onTap: () => _open(
@@ -55,7 +55,7 @@ class RecoveryOptionsComp extends StatelessWidget {
               const SizedBox(height: 12),
               RecoveryCard(
                 isEnabled: hasPassword,
-                icon: FontAwesomeIcons.key,
+                icon: MyIcons.keyRounded,
                 title: context.lang.backupRecoveryOptionBPassword,
                 subtitle: hasPassword
                     ? (passwordStatus ??

@@ -2,10 +2,10 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/services/stickers.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/action_button.dart';
 
 class _EraseStroke {
@@ -238,7 +238,7 @@ class _StickerEraserViewState extends State<StickerEraserView> {
                     child: Row(
                       children: [
                         ActionButton(
-                          FontAwesomeIcons.xmark,
+                          MyIcons.close,
                           key: const Key('stickerEraserCancel'),
                           tooltipText: context.lang.cancel,
                           disable: _busy,
@@ -253,21 +253,21 @@ class _StickerEraserViewState extends State<StickerEraserView> {
                           ),
                         ),
                         ActionButton(
-                          FontAwesomeIcons.arrowRotateLeft,
+                          MyIcons.replay,
                           key: const Key('stickerEraserUndo'),
                           tooltipText: context.lang.undo,
                           disable: _busy || _strokes.isEmpty,
                           onPressed: _undo,
                         ),
                         ActionButton(
-                          FontAwesomeIcons.arrowRotateRight,
+                          MyIcons.refresh,
                           key: const Key('stickerEraserRedo'),
                           tooltipText: context.lang.redo,
                           disable: _busy || _redo.isEmpty,
                           onPressed: _redoStroke,
                         ),
                         ActionButton(
-                          FontAwesomeIcons.check,
+                          MyIcons.check,
                           key: const Key('stickerEraserApply'),
                           tooltipText: context.lang.stickerEraseApply,
                           disable: _busy || image == null,
@@ -304,7 +304,7 @@ class _StickerEraserViewState extends State<StickerEraserView> {
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                     child: Row(
                       children: [
-                        Icon(Icons.circle, size: 10, color: foreground),
+                        MyIcon(MyIcons.circle, size: 10, color: foreground),
                         Expanded(
                           child: Slider(
                             key: const Key('stickerEraserBrushSize'),
@@ -326,7 +326,7 @@ class _StickerEraserViewState extends State<StickerEraserView> {
                             onChangeEnd: (_) => setState(() => _cursor = null),
                           ),
                         ),
-                        Icon(Icons.circle, size: 26, color: foreground),
+                        MyIcon(MyIcons.circle, size: 26, color: foreground),
                       ],
                     ),
                   ),

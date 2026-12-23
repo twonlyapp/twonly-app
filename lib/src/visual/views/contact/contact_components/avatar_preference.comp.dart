@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/core/database/app/patch.dart';
@@ -13,6 +12,7 @@ import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/reactive_tap_feedback.element.dart';
 
 class AvatarPreferenceTile extends StatelessWidget {
@@ -36,7 +36,7 @@ class AvatarPreferenceTile extends StatelessWidget {
         if (snapshot.data != true) return const SizedBox.shrink();
         final preferPhoto = contact.preferPhotoAvatar ?? true;
         return BetterListTile(
-          icon: FontAwesomeIcons.solidCircleUser,
+          icon: MyIcons.accountCircleFilled,
           text: context.lang.contactAvatarTitle,
           onTap: () async {
             final selected = await showModalBottomSheet<bool>(

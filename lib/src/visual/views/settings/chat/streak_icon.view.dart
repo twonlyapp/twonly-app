@@ -8,6 +8,7 @@ import 'package:twonly/src/visual/components/emoji_choice.comp.dart';
 import 'package:twonly/src/visual/components/emoji_picker.bottom.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/pro_badge.element.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layer_data.dart';
 
@@ -123,7 +124,7 @@ class StreakIconView extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (animated)
-                            const Icon(Icons.add_reaction_outlined)
+                            const MyIcon(MyIcons.addReactionOutlined)
                           else
                             // The picked emoji is not in the grid: show it
                             // here.

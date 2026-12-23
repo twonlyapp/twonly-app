@@ -5,7 +5,6 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart'
     show ValueListenable, listEquals, mapEquals, setEquals;
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
 import 'package:provider/provider.dart';
@@ -54,6 +53,7 @@ import 'package:twonly/src/visual/components/floating_header.comp.dart';
 import 'package:twonly/src/visual/components/notification_badge.comp.dart';
 import 'package:twonly/src/visual/components/spring_press.comp.dart';
 import 'package:twonly/src/visual/components/story_preview.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/views/chats/chat_list_components/empty_chat_list.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_list_components/group_list_item.comp.dart';
@@ -1100,7 +1100,7 @@ class _ChatListViewState extends State<ChatListView>
               key: searchForOtherUsers,
               filled: badgeCount > 0,
               tooltip: context.lang.addFriendTitle,
-              icon: const FaIcon(FontAwesomeIcons.userPlus),
+              icon: const MyIcon(MyIcons.personAddAlt1Outlined),
               onTap: () => context.push(Routes.chatsAddNewUser),
             ),
           ),
@@ -1108,7 +1108,7 @@ class _ChatListViewState extends State<ChatListView>
         const SizedBox(width: FloatingHeader.gap),
         GlassIconButton(
           tooltip: context.lang.settingsTitle,
-          icon: const FaIcon(FontAwesomeIcons.gear),
+          icon: const MyIcon(MyIcons.settingsOutlined),
           onTap: () => context.push(Routes.settings),
         ),
       ],

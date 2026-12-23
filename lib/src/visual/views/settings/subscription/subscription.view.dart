@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -19,6 +18,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/video_recording_budget.dart';
 import 'package:twonly/src/visual/views/settings/subscription/additional_users.view.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -140,7 +140,7 @@ class _SubscriptionViewState extends State<SubscriptionView> {
           if (isPayingUser(currentPlan) ||
               currentPlan == SubscriptionPlan.Tester) ...[
             BetterListTile(
-              icon: FontAwesomeIcons.userPlus,
+              icon: MyIcons.personAddAlt1Outlined,
               text: context.lang.manageAdditionalUsers,
               subtitle: ballance == null
                   ? null
@@ -157,10 +157,10 @@ class _SubscriptionViewState extends State<SubscriptionView> {
             const Divider(),
           ],
           BetterListTile(
-            icon: FontAwesomeIcons.fileContract,
+            icon: MyIcons.contract,
             text: context.lang.termsOfService,
-            trailing: const FaIcon(
-              FontAwesomeIcons.arrowUpRightFromSquare,
+            trailing: const MyIcon(
+              MyIcons.openInNew,
               size: 15,
             ),
             onTap: () async {
@@ -171,13 +171,13 @@ class _SubscriptionViewState extends State<SubscriptionView> {
             },
           ),
           BetterListTile(
-            leading: const FaIcon(
-              FontAwesomeIcons.gavel,
+            leading: const MyIcon(
+              MyIcons.gavel,
               size: 15,
             ),
             text: context.lang.privacyPolicy,
-            trailing: const FaIcon(
-              FontAwesomeIcons.arrowUpRightFromSquare,
+            trailing: const MyIcon(
+              MyIcons.openInNew,
               size: 15,
             ),
             onTap: () async {
@@ -267,8 +267,8 @@ class PlanOwnerCard extends StatelessWidget {
                 ),
                 if (owner != null) ...[
                   const SizedBox(width: 3),
-                  Icon(
-                    Icons.chevron_right_rounded,
+                  MyIcon(
+                    MyIcons.chevronRightRounded,
                     color: context.color.onSurfaceVariant,
                   ),
                 ],
@@ -317,12 +317,12 @@ class _PlanPill extends StatelessWidget {
   }
 }
 
-FaIconData planIcon(SubscriptionPlan plan) => switch (plan) {
-  SubscriptionPlan.Free => FontAwesomeIcons.circleUser,
-  SubscriptionPlan.Plus => FontAwesomeIcons.star,
-  SubscriptionPlan.Pro => FontAwesomeIcons.bolt,
-  SubscriptionPlan.Family => FontAwesomeIcons.peopleRoof,
-  SubscriptionPlan.Tester => FontAwesomeIcons.flask,
+MyIcons planIcon(SubscriptionPlan plan) => switch (plan) {
+  SubscriptionPlan.Free => MyIcons.accountCircle,
+  SubscriptionPlan.Plus => MyIcons.starBorder,
+  SubscriptionPlan.Pro => MyIcons.boltRounded,
+  SubscriptionPlan.Family => MyIcons.family,
+  SubscriptionPlan.Tester => MyIcons.science,
 };
 
 class PlanCard extends StatefulWidget {
@@ -537,7 +537,7 @@ class _PlanCardState extends State<PlanCard> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Center(
-                  child: FaIcon(
+                  child: MyIcon(
                     planIcon(widget.plan),
                     color: context.color.onPrimaryContainer,
                     size: compact ? 15 : 18,
@@ -1005,8 +1005,8 @@ class _BenefitLine extends StatelessWidget {
                       alignment: PlaceholderAlignment.middle,
                       child: Padding(
                         padding: const EdgeInsets.only(left: 6),
-                        child: Icon(
-                          Icons.info_outline_rounded,
+                        child: MyIcon(
+                          MyIcons.infoOutlineRounded,
                           size: 16,
                           color: context.color.onSurfaceVariant,
                         ),

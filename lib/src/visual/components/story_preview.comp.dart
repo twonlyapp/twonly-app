@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// A story item's picture standing in for an avatar: the image itself, or
 /// the frame taken from a video. Until that file is on the device it is a
@@ -45,8 +45,8 @@ class StoryPreview extends StatelessWidget {
     final placeholder = ColoredBox(
       color: context.color.surfaceContainerHighest,
       child: Center(
-        child: FaIcon(
-          isVideo ? FontAwesomeIcons.play : FontAwesomeIcons.image,
+        child: MyIcon(
+          isVideo ? MyIcons.playArrowRounded : MyIcons.imageOutlined,
           size: width / 3,
           color: context.color.onSurface.withAlpha(90),
         ),
@@ -82,7 +82,7 @@ class StoryPreview extends StatelessWidget {
           children: [
             picture,
             Center(
-              child: Icon(Icons.error_outline, color: context.color.error),
+              child: MyIcon(MyIcons.errorOutline, color: context.color.error),
             ),
           ],
         ),

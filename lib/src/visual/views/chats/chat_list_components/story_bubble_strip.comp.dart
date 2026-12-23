@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/src/model/database_snapshots.dart';
@@ -14,6 +13,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/own_story_status.comp.dart';
 import 'package:twonly/src/visual/components/story_map_preview.comp.dart';
 import 'package:twonly/src/visual/components/story_preview.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/viewer_image.dart';
 
 /// A contact and the item their bubble opens: the first unseen one in their
@@ -335,8 +335,8 @@ class _StoryBubbleState extends State<_StoryBubble> {
               child: CircleAvatar(
                 radius: 9,
                 backgroundColor: context.color.surface,
-                child: FaIcon(
-                  FontAwesomeIcons.triangleExclamation,
+                child: MyIcon(
+                  MyIcons.warningAmberOutlined,
                   size: 10,
                   color: context.color.error,
                 ),

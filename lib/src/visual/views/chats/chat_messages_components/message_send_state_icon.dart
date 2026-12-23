@@ -2,7 +2,6 @@ import 'dart:collection';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lottie/lottie.dart' show RenderCache;
 import 'package:provider/provider.dart';
@@ -23,6 +22,7 @@ import 'package:twonly/src/utils/mentions.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/animate_icon.comp.dart';
 import 'package:twonly/src/visual/components/mention_text.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/friendly_message_time.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/file_limit_reached.dialog.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/message_color.dart';
@@ -203,7 +203,7 @@ class _MessageSendStateIconState extends State<MessageSendStateIcon> {
 
       switch (state) {
         case MessageSendState.receivedOpened:
-          icon = Icon(Icons.crop_square, size: 14, color: color);
+          icon = MyIcon(MyIcons.cropSquare, size: 14, color: color);
           if (message.content != null) {
             if (isOneEmoji(message.content!)) {
               icon = Text(
@@ -227,10 +227,10 @@ class _MessageSendStateIconState extends State<MessageSendStateIcon> {
             );
           }
         case MessageSendState.sendOpened:
-          icon = FaIcon(FontAwesomeIcons.paperPlane, size: 12, color: color);
+          icon = MyIcon(MyIcons.sendOutlined, size: 12, color: color);
           text = context.lang.messageSendState_Opened;
         case MessageSendState.received:
-          icon = Icon(Icons.square_rounded, size: 14, color: color);
+          icon = MyIcon(MyIcons.squareRounded, size: 14, color: color);
           text = context.lang.messageSendState_Received;
           if (message.type == MessageType.media.name && mediaFile != null) {
             if (mediaFile.downloadState == DownloadState.pending) {
@@ -243,8 +243,8 @@ class _MessageSendStateIconState extends State<MessageSendStateIcon> {
             }
           }
         case MessageSendState.send:
-          icon = FaIcon(
-            FontAwesomeIcons.solidPaperPlane,
+          icon = MyIcon(
+            MyIcons.send,
             size: 12,
             color: color,
           );
@@ -260,8 +260,8 @@ class _MessageSendStateIconState extends State<MessageSendStateIcon> {
           // message info. Direct failures are rendered below from the action.
           if (mediaFile?.uploadState == UploadState.storedOnly &&
               widget.group?.isDirectChat == false) {
-            icon = FaIcon(
-              FontAwesomeIcons.solidPaperPlane,
+            icon = MyIcon(
+              MyIcons.send,
               size: 12,
               color: color,
             );
@@ -271,8 +271,8 @@ class _MessageSendStateIconState extends State<MessageSendStateIcon> {
 
           if (mediaFile != null) {
             if (mediaFile.uploadState == UploadState.uploadLimitReached) {
-              icon = FaIcon(
-                FontAwesomeIcons.triangleExclamation,
+              icon = MyIcon(
+                MyIcons.warningAmberOutlined,
                 size: 12,
                 color: color,
               );
@@ -317,23 +317,23 @@ class _MessageSendStateIconState extends State<MessageSendStateIcon> {
       // Only the icon marks a widget media apart; the state text stays the
       // same as for any other media so the two read alike.
       if (message.isWidgetMedia && !hasLoader) {
-        icon = Icon(Icons.widgets_rounded, size: 12, color: color);
+        icon = MyIcon(MyIcons.widgetsRounded, size: 12, color: color);
       }
 
       if (message.mediaStored && message.openedAt != null) {
-        icon = FaIcon(FontAwesomeIcons.floppyDisk, size: 12, color: color);
+        icon = MyIcon(MyIcons.save, size: 12, color: color);
         text = context.lang.messageStoredInGallery;
       }
 
       if (mediaFile != null) {
         if (message.mediaReopened) {
-          icon = FaIcon(FontAwesomeIcons.repeat, size: 12, color: color);
+          icon = MyIcon(MyIcons.repeatRounded, size: 12, color: color);
           text = context.lang.messageReopened;
         }
 
         if (mediaFile.downloadState == DownloadState.reuploadRequested) {
-          icon = FaIcon(
-            FontAwesomeIcons.clockRotateLeft,
+          icon = MyIcon(
+            MyIcons.historyRounded,
             size: 12,
             color: color,
           );
@@ -343,8 +343,8 @@ class _MessageSendStateIconState extends State<MessageSendStateIcon> {
           );
         }
         if (mediaFile.uploadState == UploadState.fileLimitReached) {
-          icon = FaIcon(
-            FontAwesomeIcons.triangleExclamation,
+          icon = MyIcon(
+            MyIcons.warningAmberOutlined,
             size: 12,
             color: color,
           );
@@ -361,7 +361,7 @@ class _MessageSendStateIconState extends State<MessageSendStateIcon> {
       }
 
       if (message.isDeletedFromSender) {
-        icon = FaIcon(FontAwesomeIcons.trash, size: 10, color: color);
+        icon = MyIcon(MyIcons.delete, size: 10, color: color);
         text = context.lang.messageWasDeletedShort;
       }
 
@@ -371,7 +371,7 @@ class _MessageSendStateIconState extends State<MessageSendStateIcon> {
           !message.isDeletedFromSender &&
           state == MessageSendState.sending &&
           deferredMessageIds.contains(message.messageId)) {
-        icon = Icon(Icons.schedule, size: 14, color: color);
+        icon = MyIcon(MyIcons.schedule, size: 14, color: color);
         text = context.lang.messageSendDeferred;
         textWidget = null;
         onTap = null;
@@ -383,7 +383,11 @@ class _MessageSendStateIconState extends State<MessageSendStateIcon> {
           (failedMessageIds.contains(message.messageId) ||
               (mediaFile?.uploadState == UploadState.preparationFailed &&
                   state == MessageSendState.sending))) {
-        icon = Icon(Icons.error_outline, size: 14, color: context.color.error);
+        icon = MyIcon(
+          MyIcons.errorOutline,
+          size: 14,
+          color: context.color.error,
+        );
         text = message.type == MessageType.media.name
             ? context.lang.mediaSendFailed
             : context.lang.messageSendFailedUserInactive;
@@ -449,8 +453,8 @@ class _MessageSendStateIconState extends State<MessageSendStateIcon> {
           widget.group!.draftMessage != null &&
           widget.group!.draftMessage != '') {
         icons = [
-          FaIcon(
-            FontAwesomeIcons.pen,
+          MyIcon(
+            MyIcons.edit,
             size: 12,
             color: context.color.onSurfaceVariant,
           ),

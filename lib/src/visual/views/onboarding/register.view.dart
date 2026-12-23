@@ -16,6 +16,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/utils/pow.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/release_notes/release_notices.dart';
 import 'package:twonly/src/visual/views/groups/group.view.dart';
@@ -262,8 +263,8 @@ class _RegisterViewState extends State<RegisterView> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.hourglass_top_rounded,
+                    MyIcon(
+                      MyIcons.hourglassTopRounded,
                       color: context.color.onErrorContainer,
                     ),
                     const SizedBox(width: 14),
@@ -306,7 +307,7 @@ class _RegisterViewState extends State<RegisterView> {
                   ),
                 ],
                 hintText: context.lang.registerUsernameDecoration,
-                prefixIcon: const Icon(Icons.alternate_email),
+                prefixIcon: const MyIcon(MyIcons.alternateEmail),
               ),
               if (_usernameErrorText == null) ...[
                 const SizedBox(height: 10),

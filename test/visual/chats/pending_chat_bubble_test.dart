@@ -5,7 +5,6 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twonly/core/bridge.dart' show FlameState;
@@ -25,6 +24,7 @@ import 'package:twonly/src/providers/settings.provider.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages.view.dart';
@@ -34,6 +34,7 @@ import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/c
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/friendly_message_time.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/message_input.dart';
 
+import '../../helpers/icon_finder.dart';
 import '../../helpers/native_database.dart';
 import '../../mocks/user_config.dart';
 
@@ -340,7 +341,7 @@ void main() {
       until: () => find
           .descendant(
             of: card,
-            matching: find.byIcon(FontAwesomeIcons.check.data),
+            matching: findMyIcon(MyIcons.check),
           )
           .evaluate()
           .isNotEmpty,
@@ -356,7 +357,7 @@ void main() {
       until: () => find
           .descendant(
             of: card,
-            matching: find.byIcon(FontAwesomeIcons.checkDouble.data),
+            matching: findMyIcon(MyIcons.doubleCheck),
           )
           .evaluate()
           .isNotEmpty,
@@ -377,7 +378,7 @@ void main() {
       until: () => find
           .descendant(
             of: card,
-            matching: find.byIcon(FontAwesomeIcons.solidEye.data),
+            matching: findMyIcon(MyIcons.eyeFilled),
           )
           .evaluate()
           .isNotEmpty,
@@ -394,7 +395,7 @@ void main() {
     expect(
       find.descendant(
         of: card,
-        matching: find.byIcon(FontAwesomeIcons.solidEye.data),
+        matching: findMyIcon(MyIcons.eyeFilled),
       ),
       findsNothing,
     );
@@ -437,7 +438,7 @@ void main() {
     expect(entry.message.createdAtSeconds, start + 30);
     expect(gameTime, findsOneWidget);
     expect(
-      find.descendant(of: gameTime, matching: find.byType(FaIcon)),
+      find.descendant(of: gameTime, matching: find.byType(MyIcon)),
       findsNothing,
     );
     await runNative(

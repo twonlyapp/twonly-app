@@ -3,6 +3,7 @@ import 'package:twonly/locator.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 @immutable
 class ReleaseNoteFeature {
@@ -321,8 +322,8 @@ class _AdditionalChange extends StatelessWidget {
               color: context.color.primaryContainer,
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              Icons.check_rounded,
+            child: MyIcon(
+              MyIcons.checkRounded,
               size: 15,
               color: context.color.onPrimaryContainer,
             ),

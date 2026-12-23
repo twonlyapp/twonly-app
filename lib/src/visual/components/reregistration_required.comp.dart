@@ -9,6 +9,7 @@ import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/utils/storage.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// Shown once the server no longer lets this installation log in: the account
 /// is gone, or it never stored a login token and the old login that could
@@ -191,8 +192,8 @@ class _Bar extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
           child: Row(
             children: [
-              Icon(
-                Icons.error_outline,
+              MyIcon(
+                MyIcons.errorOutline,
                 size: 22,
                 color: context.color.onErrorContainer,
               ),

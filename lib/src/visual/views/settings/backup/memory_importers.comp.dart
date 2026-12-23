@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:twonly/core/bridge/memory_importer.dart';
 import 'package:twonly/src/services/memories/memory_importer.service.dart';
@@ -11,6 +10,7 @@ import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/elements/my_card.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Settings → Backup → Memories: how to import, the importer pages that are
@@ -99,13 +99,13 @@ class _MemoryImportersSectionState extends State<MemoryImportersSection> {
               subtitle: Text(context.lang.memoryImporterRemoveBody),
             ),
             ListTile(
-              leading: const FaIcon(FontAwesomeIcons.linkSlash, size: 20),
+              leading: const MyIcon(MyIcons.linkOff, size: 20),
               title: Text(context.lang.memoryImporterRemoveKeep),
               onTap: () => Navigator.pop(context, 'keep'),
             ),
             ListTile(
-              leading: FaIcon(
-                FontAwesomeIcons.trashCan,
+              leading: MyIcon(
+                MyIcons.deleteOutline,
                 size: 20,
                 color: context.color.error,
               ),
@@ -211,7 +211,7 @@ class _MemoryImportersSectionState extends State<MemoryImportersSection> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.open_in_new, size: 18),
+                const MyIcon(MyIcons.openInNew, size: 18),
                 const SizedBox(width: 8),
                 Text(
                   context.lang.memoryImporterOpenPage(
@@ -226,7 +226,7 @@ class _MemoryImportersSectionState extends State<MemoryImportersSection> {
           _label(context.lang.memoryImporterSectionConnected),
           for (final importer in _importers)
             MyCard(
-              icon: FontAwesomeIcons.laptop,
+              icon: MyIcons.laptop,
               title: importer.uploadedCount == 0
                   ? context.lang.memoryImporterNothingYet
                   : context.lang.memoryImporterUploaded(
@@ -250,7 +250,7 @@ class _MemoryImportersSectionState extends State<MemoryImportersSection> {
           _label(context.lang.memoryImporterSectionPast),
           for (final past in _past)
             MyCard(
-              icon: FontAwesomeIcons.images,
+              icon: MyIcons.photoLibraryOutlined,
               title: past.sourceName,
               subtitle: context.lang.memoryImporterPastSummary(
                 past.count,
@@ -260,8 +260,8 @@ class _MemoryImportersSectionState extends State<MemoryImportersSection> {
               ),
               trailing: IconButton(
                 tooltip: context.lang.memoryImporterDeleteImport,
-                icon: FaIcon(
-                  FontAwesomeIcons.trashCan,
+                icon: MyIcon(
+                  MyIcons.deleteOutline,
                   size: 18,
                   color: context.color.onSurfaceVariant,
                 ),
@@ -272,7 +272,7 @@ class _MemoryImportersSectionState extends State<MemoryImportersSection> {
         if (_unreadable.isNotEmpty) ...[
           const SizedBox(height: 16),
           MyCard(
-            icon: FontAwesomeIcons.triangleExclamation,
+            icon: MyIcons.warningAmberOutlined,
             accentColor: context.color.error,
             title: context.lang.memoryImporterUnreadable(_unreadable.length),
             subtitle: context.lang.memoryImporterUnreadableBody,

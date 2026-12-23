@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/bridge/database/messages.dart' as rust_messages;
@@ -25,6 +24,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/recipient_status_row.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/bottom_sheets/message_history.bottom_sheet.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/chat_list_entry.dart';
 
@@ -312,7 +312,7 @@ class _MessageInfoViewState extends State<MessageInfoView> {
               const Divider(),
               const SizedBox(height: 10),
               BetterListTile(
-                icon: FontAwesomeIcons.pencil,
+                icon: MyIcons.editOutlined,
                 padding: EdgeInsets.zero,
                 text: context.lang.editHistory,
                 onTap: () async {

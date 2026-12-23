@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/context_menu/context_menu.helper.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class UserContextMenu extends StatelessWidget {
   const UserContextMenu({
@@ -27,7 +27,7 @@ class UserContextMenu extends StatelessWidget {
           title: context.lang.contextMenuUserProfile,
           onTap: () =>
               navigator.context.push(Routes.profileContact(contact.userId)),
-          icon: FontAwesomeIcons.user,
+          icon: MyIcons.personOutline,
         ),
       ],
       child: child,

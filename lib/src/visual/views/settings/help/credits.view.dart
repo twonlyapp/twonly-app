@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/cached_network_image.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layers/filters/stickers.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -32,7 +32,7 @@ class UrlListTitle extends StatelessWidget {
           mode: LaunchMode.externalApplication,
         );
       },
-      trailing: const FaIcon(FontAwesomeIcons.arrowUpRightFromSquare, size: 15),
+      trailing: const MyIcon(MyIcons.openInNew, size: 15),
     );
   }
 }
@@ -70,11 +70,6 @@ class _CreditsViewState extends State<CreditsView> {
             title: 'twonly Logo',
             subtitle: 'by Font Awesome (modified)',
             url: 'https://fontawesome.com/icons/link?f=classic&s=solid',
-          ),
-          const UrlListTitle(
-            title: 'Most Icons',
-            subtitle: 'by Font Awesome',
-            url: 'https://github.com/FortAwesome/Font-Awesome',
           ),
           const UrlListTitle(
             title: 'Animated Emoji',

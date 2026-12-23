@@ -4,7 +4,6 @@ import 'dart:collection';
 import 'package:clock/clock.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:twonly/core/bridge.dart' show FlameState;
 import 'package:twonly/core/bridge/database/contact_groups.dart'
@@ -34,6 +33,7 @@ import 'package:twonly/src/visual/components/flame_counter.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/headline.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
 import 'package:twonly/src/visual/views/camera/share_image_contact_selection_components/best_friends_selector.dart';
@@ -484,7 +484,7 @@ class _ShareImageView extends State<ShareImageView> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.timer_outlined, size: 18),
+                      const MyIcon(MyIcons.timerOutlined, size: 18),
                       const SizedBox(width: 6),
                       Text(
                         _availability.duration != null
@@ -518,7 +518,7 @@ class _ShareImageView extends State<ShareImageView> {
               padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
               child: Row(
                 children: [
-                  const Icon(Icons.map_outlined, size: 18),
+                  const MyIcon(MyIcons.mapOutlined, size: 18),
                   const SizedBox(width: 8),
                   Text(context.lang.storyIncludedOnMap),
                 ],
@@ -576,7 +576,7 @@ class _ShareImageView extends State<ShareImageView> {
                           dense: true,
                           fontWeight: FontWeight.normal,
                           hintText: context.lang.shareImageSearchAllContacts,
-                          prefixIcon: const Icon(Icons.search, size: 20),
+                          prefixIcon: const MyIcon(MyIcons.search, size: 20),
                           onChanged: _filterUsers,
                         ),
                       ),
@@ -726,8 +726,8 @@ class _ShareImageView extends State<ShareImageView> {
                               ),
                             )
                           else
-                            const FaIcon(
-                              FontAwesomeIcons.solidPaperPlane,
+                            const MyIcon(
+                              MyIcons.send,
                               size: 14,
                             ),
                           const SizedBox(width: 8),

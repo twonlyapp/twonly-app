@@ -63,10 +63,10 @@ class Config {
   final TextStyle? emojiTextStyle;
 
   ///  Custom backspace icon
-  final Icon? customBackspaceIcon;
+  final Widget? customBackspaceIcon;
 
   /// Custom search icon
-  final Icon? customSearchIcon;
+  final Widget? customSearchIcon;
 
   /// Config the order of the views displayed in the UI
   /// (category bar, emoji view, search bar)

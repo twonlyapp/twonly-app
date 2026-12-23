@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:twonly/core/bridge/webxdc.dart' as rust_webxdc;
@@ -12,6 +11,7 @@ import 'package:twonly/src/providers/purchases.provider.dart';
 import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/services/webxdc/webxdc.service.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/pro_badge.element.dart';
 
 /// The in-app store.
@@ -214,7 +214,7 @@ class _WebxdcStoreViewState extends State<WebxdcStoreView> {
         width: 40,
         height: 40,
         child: icon == null
-            ? const FaIcon(FontAwesomeIcons.puzzlePiece)
+            ? const MyIcon(MyIcons.puzzle)
             : ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: Image.memory(icon, fit: BoxFit.cover),

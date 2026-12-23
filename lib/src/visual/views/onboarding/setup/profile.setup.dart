@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/onboarding/components/onboarding_step.comp.dart';
 import 'package:twonly/src/visual/views/onboarding/setup/components/next_button.comp.dart';
 import 'package:twonly/src/visual/views/settings/profile/modify_avatar.view.dart';
@@ -62,8 +63,8 @@ class ProfileSetupPage extends StatelessWidget {
                                     height: _avatarSize,
                                     renderingStrategy: RenderingStrategy.raster,
                                   )
-                                : Icon(
-                                    Icons.person_outline,
+                                : MyIcon(
+                                    MyIcons.personOutline,
                                     size: 84,
                                     color: context.color.onSurfaceVariant,
                                   ),
@@ -79,7 +80,7 @@ class ProfileSetupPage extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.palette_outlined, size: 20),
+                        const MyIcon(MyIcons.paletteOutlined, size: 20),
                         const SizedBox(width: 8),
                         Text(context.lang.settingsProfileCustomizeAvatar),
                       ],

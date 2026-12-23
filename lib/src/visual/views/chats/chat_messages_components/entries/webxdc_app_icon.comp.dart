@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/database/app/webxdc/table.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// One `MemoryImage` per app version, kept for the life of the process.
 ///
@@ -37,8 +37,8 @@ class WebxdcAppIcon extends StatelessWidget {
       width: size,
       height: size,
       child: provider == null
-          ? FaIcon(
-              FontAwesomeIcons.puzzlePiece,
+          ? MyIcon(
+              MyIcons.puzzle,
               size: size * 0.6,
               color: color,
             )

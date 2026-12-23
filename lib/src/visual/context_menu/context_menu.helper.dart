@@ -8,10 +8,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/visual/components/animate_icon.comp.dart';
 import 'package:twonly/src/visual/components/glass_menu.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// Quick reactions shown in a bar above a lifted context menu.
 class ContextMenuReactions {
@@ -293,7 +293,7 @@ class ContextMenuItem {
   });
   final String title;
   final Future<void> Function() onTap;
-  final dynamic icon;
+  final MyIcons icon;
 
   /// Drawn in the error color, for deleting and the like.
   final bool destructive;
@@ -841,8 +841,8 @@ class _ReactionBar extends StatelessWidget {
                               shape: BoxShape.circle,
                             ),
                             child: Center(
-                              child: FaIcon(
-                                FontAwesomeIcons.ellipsis,
+                              child: MyIcon(
+                                MyIcons.moreHorizontal,
                                 size: slotSize * 0.4,
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -952,7 +952,7 @@ class _MenuCard extends StatelessWidget {
 List<GlassMenuEntry> _menuEntries(List<ContextMenuItem> items) => [
   for (final item in items)
     GlassMenuEntry(
-      icon: item.icon as Object,
+      icon: item.icon,
       label: item.title,
       destructive: item.destructive,
     ),

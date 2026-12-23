@@ -1,11 +1,9 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show lerpDouble;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
@@ -35,6 +33,7 @@ import 'package:twonly/src/visual/components/mention_editing_controller.dart';
 import 'package:twonly/src/visual/components/mention_suggestions.dart';
 import 'package:twonly/src/visual/components/spring_press.comp.dart';
 import 'package:twonly/src/visual/components/sticker_picker.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/camera/camera_send_to.view.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/bottom_sheets/share_additional.bottom_sheet.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/chat_audio_entry.dart';
@@ -153,9 +152,8 @@ class _MessageInputState extends State<MessageInput>
   late final AnimationController _panelController;
   late final Animation<double> _panelAnimation;
 
-  /// Height the share panel grows from: nothing, or the keyboard or emoji
-  /// picker it replaces, so that swap does not move the composer.
-  double _panelFromHeight = 0;
+  // Keep the composer in place when swapping from the keyboard or emoji picker.
+  bool _replacingPicker = false;
 
   void _sendMessage() {
     final text = _textFieldController.messageText;
@@ -220,7 +218,7 @@ class _MessageInputState extends State<MessageInput>
         if (widget.panel == ChatInputPanel.none &&
             !widget.textFieldFocus.hasFocus) {
           // Closed for good: sinks back down.
-          _panelFromHeight = 0;
+          _replacingPicker = false;
           _panelController.reverse();
         } else {
           // The keyboard or emoji picker takes its place at the same height.
@@ -409,10 +407,8 @@ class _MessageInputState extends State<MessageInput>
       }
       _stickerShowing = false;
       if (panel == ChatInputPanel.additional) {
-        _panelFromHeight =
-            keyboardHeight > 0 || widget.panel != ChatInputPanel.none
-            ? _additionalPanelHeight(context)
-            : 0;
+        _replacingPicker =
+            keyboardHeight > 0 || widget.panel != ChatInputPanel.none;
       }
     });
     widget.onPanelChanged(panel);
@@ -660,8 +656,8 @@ class _MessageInputState extends State<MessageInput>
                     : context.color.onSurface,
               ),
               duration: _animDuration,
-              builder: (context, color, _) => FaIcon(
-                FontAwesomeIcons.plus,
+              builder: (context, color, _) => MyIcon(
+                MyIcons.add,
                 size: _iconSize,
                 color: color,
               ),
@@ -711,7 +707,7 @@ class _MessageInputState extends State<MessageInput>
   }) {
     final emojiOpen = widget.panel == ChatInputPanel.emoji;
     return SpringPress(
-      radius: _controlSize / 2,
+      glow: false,
       swell: 0.02,
       // Holding the microphone is a recording, not a press on the pill.
       enabled: !recording,
@@ -788,8 +784,8 @@ class _MessageInputState extends State<MessageInput>
                   IconButton(
                     onPressed: widget.onQuoteDismissed,
                     visualDensity: VisualDensity.compact,
-                    icon: FaIcon(
-                      FontAwesomeIcons.xmark,
+                    icon: MyIcon(
+                      MyIcons.close,
                       size: 14,
                       color: context.color.onSurfaceVariant,
                     ),
@@ -840,10 +836,8 @@ class _MessageInputState extends State<MessageInput>
                                   child: child,
                                 ),
                               ),
-                          child: FaIcon(
-                            emojiOpen
-                                ? FontAwesomeIcons.keyboard
-                                : FontAwesomeIcons.faceSmile,
+                          child: MyIcon(
+                            emojiOpen ? MyIcons.keyboard : MyIcons.tagFaces,
                             key: ValueKey(emojiOpen),
                             size: _iconSize,
                             color: emojiOpen
@@ -865,8 +859,8 @@ class _MessageInputState extends State<MessageInput>
                               ),
                             );
                           },
-                          icon: FaIcon(
-                            FontAwesomeIcons.camera,
+                          icon: MyIcon(
+                            MyIcons.camera,
                             size: _iconSize,
                             color: context.color.onSurfaceVariant,
                           ),
@@ -1000,8 +994,8 @@ class _MessageInputState extends State<MessageInput>
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              FaIcon(
-                                FontAwesomeIcons.angleLeft,
+                              MyIcon(
+                                MyIcons.chevronLeft,
                                 size: 12,
                                 color: context.color.onSurfaceVariant,
                               ),
@@ -1053,8 +1047,8 @@ class _MessageInputState extends State<MessageInput>
             duration: const Duration(milliseconds: 150),
             transitionBuilder: (child, animation) =>
                 ScaleTransition(scale: animation, child: child),
-            child: FaIcon(
-              latched ? FontAwesomeIcons.lock : FontAwesomeIcons.lockOpen,
+            child: MyIcon(
+              latched ? MyIcons.lockOutlineRounded : MyIcons.lockOpenRounded,
               key: ValueKey(latched),
               size: 14,
               color: latched
@@ -1064,8 +1058,8 @@ class _MessageInputState extends State<MessageInput>
           ),
           // The chevron climbs towards the lock as the finger does.
           SizedBox(height: 4 + 10 * (1 - _lockProgress)),
-          FaIcon(
-            FontAwesomeIcons.angleUp,
+          MyIcon(
+            MyIcons.chevronUp,
             size: 12,
             color: context.color.onSurfaceVariant,
           ),
@@ -1179,8 +1173,8 @@ class _MessageInputState extends State<MessageInput>
                         end: holding ? Colors.white : context.color.onSurface,
                       ),
                       duration: _animDuration,
-                      builder: (context, color, _) => FaIcon(
-                        FontAwesomeIcons.microphone,
+                      builder: (context, color, _) => MyIcon(
+                        MyIcons.microphone,
                         size: _iconSize,
                         color: color,
                       ),
@@ -1215,8 +1209,8 @@ class _MessageInputState extends State<MessageInput>
             turns: shown ? 0 : -0.2,
             duration: const Duration(milliseconds: 420),
             curve: const SpringCurve(),
-            child: FaIcon(
-              FontAwesomeIcons.solidPaperPlane,
+            child: MyIcon(
+              MyIcons.send,
               size: 18,
               color: selectedIconColor(context),
             ),
@@ -1226,17 +1220,24 @@ class _MessageInputState extends State<MessageInput>
     );
   }
 
-  /// The share panel takes the emoji picker's height, so switching between
-  /// the two, or from the keyboard, does not move the composer.
-  double _additionalPanelHeight(BuildContext context) => _emojiPickerHeight
-      .clamp(0, MediaQuery.sizeOf(context).height * 0.6)
-      .toDouble();
+  // Both panels start at keyboard height and leave the app bar, input and
+  // a few messages visible when fully expanded.
+  double get _maxPickerHeight => MediaQuery.sizeOf(context).height * 0.6;
+  double get _initialPickerHeight =>
+      _emojiPickerHeight.clamp(0, _maxPickerHeight);
+  ResizeConfig get _pickerResizeConfig => ResizeConfig(
+    expandOnScroll: true,
+    maxHeight: _maxPickerHeight,
+  );
 
   Widget _buildAdditionalPanel(BuildContext context) {
     return AnimatedBuilder(
       animation: _panelAnimation,
       child: ShareAdditionalView(
         group: widget.group,
+        initialHeight: _initialPickerHeight,
+        resizeConfig: _pickerResizeConfig,
+        onStickerSelected: _sendSticker,
         onDismiss: () => widget.onPanelChanged(ChatInputPanel.none),
       ),
       builder: (context, child) {
@@ -1244,27 +1245,22 @@ class _MessageInputState extends State<MessageInput>
         if (!open && _panelController.isDismissed) {
           return const SizedBox.shrink();
         }
-        final target = _additionalPanelHeight(context);
-        final t = _panelAnimation.value;
-        // Rises from below, or from the keyboard's height when it replaces
-        // the keyboard, pushing the composer up with it.
+        // Reveal a fraction of the actual drawer so closing it also works
+        // after the user has expanded it beyond the keyboard height.
         return ClipRect(
-          child: SizedBox(
-            // Never past its full height, which would open a gap below it.
-            height: lerpDouble(_panelFromHeight, target, t)!.clamp(0, target),
-            child: OverflowBox(
-              alignment: Alignment.topCenter,
-              minHeight: target,
-              maxHeight: target,
-              child: FadeTransition(
-                opacity: _panelAnimation,
-                child: SlideTransition(
-                  position: Tween(
-                    begin: const Offset(0, 0.06),
-                    end: Offset.zero,
-                  ).animate(_panelAnimation),
-                  child: child,
-                ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: _replacingPicker
+                ? 1
+                : _panelAnimation.value.clamp(0.0, 1.0),
+            child: FadeTransition(
+              opacity: _panelAnimation,
+              child: SlideTransition(
+                position: Tween(
+                  begin: const Offset(0, 0.06),
+                  end: Offset.zero,
+                ).animate(_panelAnimation),
+                child: child,
               ),
             ),
           ),
@@ -1406,15 +1402,8 @@ class _MessageInputState extends State<MessageInput>
           setState(() {});
         },
         config: Config(
-          height: _emojiPickerHeight.clamp(
-            0,
-            MediaQuery.sizeOf(context).height * 0.6,
-          ),
-          resizeConfig: ResizeConfig(
-            expandOnScroll: true,
-            // Leaves the app bar, the input and a few messages visible.
-            maxHeight: MediaQuery.sizeOf(context).height * 0.6,
-          ),
+          height: _initialPickerHeight,
+          resizeConfig: _pickerResizeConfig,
           locale: Localizations.localeOf(context),
           emojiTextStyle: TextStyle(
             fontSize: 24 * (Platform.isIOS ? 1.2 : 1),

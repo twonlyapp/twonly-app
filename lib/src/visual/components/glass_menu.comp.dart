@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart'
     show FrostedBackground, selectedIndicatorColor;
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class GlassMenuEntry {
   const GlassMenuEntry({
@@ -11,8 +11,7 @@ class GlassMenuEntry {
     this.destructive = false,
   });
 
-  /// An [IconData] or a [FaIconData].
-  final Object icon;
+  final MyIcons icon;
   final String label;
 
   /// Drawn in the error colour and set apart, for deleting and the like.
@@ -127,13 +126,6 @@ class _GlassMenuRowState extends State<_GlassMenuRow> {
     if (_pressed != pressed) setState(() => _pressed = pressed);
   }
 
-  Widget _icon(Color color) {
-    final icon = widget.entry.icon;
-    return icon is IconData
-        ? Icon(icon, size: 18, color: color)
-        : FaIcon(icon as FaIconData, size: 16, color: color);
-  }
-
   @override
   Widget build(BuildContext context) {
     final entry = widget.entry;
@@ -171,7 +163,12 @@ class _GlassMenuRowState extends State<_GlassMenuRow> {
             ),
             child: Row(
               children: [
-                SizedBox(width: 22, child: Center(child: _icon(color))),
+                SizedBox(
+                  width: 22,
+                  child: Center(
+                    child: MyIcon(entry.icon, size: 18, color: color),
+                  ),
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(

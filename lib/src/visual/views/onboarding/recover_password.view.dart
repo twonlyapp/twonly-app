@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/src/constants/keyvalue.keys.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
@@ -9,6 +8,7 @@ import 'package:twonly/src/services/backup.service.dart';
 import 'package:twonly/src/utils/keyvalue.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/views/onboarding/components/onboarding_brand.comp.dart';
 import 'package:twonly/src/visual/views/onboarding/recovery_progress.view.dart';
@@ -102,7 +102,9 @@ class _BackupRecoveryViewState extends State<BackupRecoveryView> {
                                   alignment: AlignmentDirectional.centerEnd,
                                   onPressed: () =>
                                       showBackupExplanation(context),
-                                  icon: const Icon(Icons.info_outline_rounded),
+                                  icon: const MyIcon(
+                                    MyIcons.infoOutlineRounded,
+                                  ),
                                   color: iconColor,
                                 ),
                               ],
@@ -136,7 +138,7 @@ class _BackupRecoveryViewState extends State<BackupRecoveryView> {
                                 _LowerCaseFormatter(),
                               ],
                               hintText: context.lang.registerUsernameDecoration,
-                              prefixIcon: const Icon(Icons.alternate_email),
+                              prefixIcon: const MyIcon(MyIcons.alternateEmail),
                             ),
                             const SizedBox(height: 14),
                             MyInput(
@@ -145,8 +147,8 @@ class _BackupRecoveryViewState extends State<BackupRecoveryView> {
                               onSubmitted: (_) => _recoverTwonlySafe(),
                               obscureText: obscureText,
                               hintText: context.lang.password,
-                              prefixIcon: const Icon(
-                                Icons.lock_outline_rounded,
+                              prefixIcon: const MyIcon(
+                                MyIcons.lockOutlineRounded,
                               ),
                               suffixIcon: IconButton(
                                 onPressed: () {
@@ -154,10 +156,8 @@ class _BackupRecoveryViewState extends State<BackupRecoveryView> {
                                     obscureText = !obscureText;
                                   });
                                 },
-                                icon: FaIcon(
-                                  obscureText
-                                      ? FontAwesomeIcons.eye
-                                      : FontAwesomeIcons.eyeSlash,
+                                icon: MyIcon(
+                                  obscureText ? MyIcons.eye : MyIcons.eyeOff,
                                   size: 16,
                                 ),
                               ),
@@ -206,7 +206,7 @@ class _BackupRecoveryViewState extends State<BackupRecoveryView> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.group_outlined, size: 22),
+                                  const MyIcon(MyIcons.groupOutlined, size: 22),
                                   const SizedBox(width: 10),
                                   Flexible(
                                     child: Text(

@@ -14,6 +14,7 @@ import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 
 class HelpAFriendPasswordlessRecoveryView extends StatefulWidget {
@@ -165,8 +166,8 @@ class _HelpAFriendPasswordlessRecoveryViewState
                       padding: const EdgeInsets.all(16),
                       child: Row(
                         children: [
-                          const Icon(
-                            Icons.info_outline_rounded,
+                          const MyIcon(
+                            MyIcons.infoOutlineRounded,
                             size: 22,
                           ),
                           const SizedBox(width: 12),
@@ -188,7 +189,7 @@ class _HelpAFriendPasswordlessRecoveryViewState
                     MyInput(
                       controller: _searchController,
                       hintText: context.lang.passwordlessRecoverySearchContacts,
-                      prefixIcon: const Icon(Icons.search),
+                      prefixIcon: const MyIcon(MyIcons.search),
                       onChanged: (val) => setState(() {}),
                     ),
                     const SizedBox(height: 16),

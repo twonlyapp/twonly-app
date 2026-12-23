@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/core/bridge.dart' show FlameState;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
@@ -37,6 +36,7 @@ import 'package:twonly/src/visual/components/muted_icon.comp.dart';
 import 'package:twonly/src/visual/components/story_preview.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/context_menu/group.context_menu.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/chats/chat_list_components/last_message_time.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_list_components/typing_indicator_subtitle.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/message_send_state_icon.dart';
@@ -668,10 +668,8 @@ class _UserListItem extends State<GroupListItemComp> {
                     );
                   }
                 },
-                icon: FaIcon(
-                  _hasNonOpenedMediaFile
-                      ? FontAwesomeIcons.solidComments
-                      : FontAwesomeIcons.camera,
+                icon: MyIcon(
+                  _hasNonOpenedMediaFile ? MyIcons.chatsFilled : MyIcons.camera,
                   color: context.color.outline.withAlpha(150),
                 ),
               ),

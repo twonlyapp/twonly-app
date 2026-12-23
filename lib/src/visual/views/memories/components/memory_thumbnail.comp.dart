@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_blurhash/flutter_blurhash.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/model/memory_item.model.dart';
 import 'package:twonly/src/services/memories/memories_cloud.service.dart';
@@ -11,6 +10,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/selectable_thumbnail.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/views/memories/components/memory_transition_painter.dart';
 
@@ -247,8 +247,8 @@ class _MemoriesThumbnailCompState extends State<MemoriesThumbnailComp> {
                     return ColoredBox(
                       color: context.color.surfaceContainerHigh,
                       child: Center(
-                        child: FaIcon(
-                          FontAwesomeIcons.image,
+                        child: MyIcon(
+                          MyIcons.imageOutlined,
                           color: context.color.onSurfaceVariant,
                         ),
                       ),
@@ -264,8 +264,8 @@ class _MemoriesThumbnailCompState extends State<MemoriesThumbnailComp> {
                 ColoredBox(
                   color: context.color.surfaceContainerHigh,
                   child: Center(
-                    child: FaIcon(
-                      FontAwesomeIcons.image,
+                    child: MyIcon(
+                      MyIcons.imageOutlined,
                       color: context.color.onSurfaceVariant,
                     ),
                   ),
@@ -273,8 +273,8 @@ class _MemoriesThumbnailCompState extends State<MemoriesThumbnailComp> {
               if (isVideo)
                 Positioned.fill(
                   child: Center(
-                    child: FaIcon(
-                      FontAwesomeIcons.circlePlay,
+                    child: MyIcon(
+                      MyIcons.playCircleOutline,
                       color: context.appColor(AppColor.mediaForeground),
                       size: 32,
                       shadows: [
@@ -290,8 +290,8 @@ class _MemoriesThumbnailCompState extends State<MemoriesThumbnailComp> {
                 Positioned(
                   bottom: 6,
                   left: 6,
-                  child: Icon(
-                    Icons.favorite,
+                  child: MyIcon(
+                    MyIcons.favorite,
                     color: context.color.error,
                     size: 16,
                     shadows: [
@@ -305,22 +305,22 @@ class _MemoriesThumbnailCompState extends State<MemoriesThumbnailComp> {
               Builder(
                 builder: (context) {
                   final hasStored = _hasStoredFile;
-                  final IconData iconData;
+                  final MyIcons iconData;
                   final Color color;
 
                   switch (media.mediaFile.cloudState) {
                     case CloudState.none:
-                      iconData = Icons.cloud_off_outlined;
+                      iconData = MyIcons.cloudOffOutlined;
                       color = context.appColor(AppColor.mediaForegroundMuted);
                     case CloudState.pending:
-                      iconData = Icons.cloud_upload_outlined;
+                      iconData = MyIcons.cloudUploadOutlined;
                       color = context.appColor(AppColor.mediaForegroundMuted);
                     case CloudState.uploaded:
                       if (hasStored) {
-                        iconData = Icons.cloud_done_outlined;
+                        iconData = MyIcons.cloudDoneOutlined;
                         color = context.appColor(AppColor.mediaForeground);
                       } else {
-                        iconData = Icons.cloud_outlined;
+                        iconData = MyIcons.cloudOutlined;
                         color = context.appColor(AppColor.mediaForeground);
                       }
                   }
@@ -328,7 +328,7 @@ class _MemoriesThumbnailCompState extends State<MemoriesThumbnailComp> {
                   return Positioned(
                     bottom: 6,
                     right: 6,
-                    child: Icon(
+                    child: MyIcon(
                       iconData,
                       color: color,
                       size: 16,

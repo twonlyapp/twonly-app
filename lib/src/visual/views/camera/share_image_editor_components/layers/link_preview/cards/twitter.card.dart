@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/visual/components/cached_network_image.dart';
 // Assuming the same Metadata import structure
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layers/link_preview/parser/base.dart';
 
 class TwitterPostCard extends StatelessWidget {
@@ -32,8 +32,8 @@ class TwitterPostCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const FaIcon(
-                  FontAwesomeIcons.twitter,
+                const MyIcon(
+                  MyIcons.twitter,
                   color: twitterBlue,
                   size: 22,
                 ),

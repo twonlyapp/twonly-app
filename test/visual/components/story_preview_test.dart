@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart' show FaIcon;
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/bridge/database/stories.dart' as rust_stories;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
@@ -13,7 +12,9 @@ import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/visual/components/story_preview.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
+import '../../helpers/icon_finder.dart';
 import '../../helpers/native_database.dart';
 
 void main() {
@@ -82,7 +83,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
     await tester.pump();
-    expect(find.byType(FaIcon), findsOneWidget);
+    expect(findMyIcon(MyIcons.imageOutlined), findsOneWidget);
     expect(find.text('owner'), findsOneWidget);
   });
 
@@ -126,7 +127,7 @@ void main() {
       );
       await pumpNative(
         tester,
-        until: () => find.byType(FaIcon).evaluate().isNotEmpty,
+        until: () => findMyIcon(MyIcons.imageOutlined).evaluate().isNotEmpty,
       );
       await runNative(tester, () async {
         final file = await media('img');
@@ -157,7 +158,7 @@ void main() {
             .evaluate()
             .any((element) => (element.widget as RawImage).image != null),
       );
-      expect(find.byType(FaIcon), findsNothing);
+      expect(findMyIcon(MyIcons.imageOutlined), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );

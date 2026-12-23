@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
@@ -11,6 +10,7 @@ import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/context_menu/context_menu.helper.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// Mutes or unmutes a chat. A direct chat is muted through its contact, so
 /// one without [directContactId] stays as it is.
@@ -97,13 +97,13 @@ class GroupContextMenu extends StatelessWidget {
           ContextMenuItem(
             title: context.lang.contextMenuArchiveUser,
             onTap: () => setChatArchived(group, archived: true),
-            icon: Icons.archive_outlined,
+            icon: MyIcons.archiveOutlined,
           ),
         if (group.archived)
           ContextMenuItem(
             title: context.lang.contextMenuUndoArchiveUser,
             onTap: () => setChatArchived(group, archived: false),
-            icon: Icons.unarchive_outlined,
+            icon: MyIcons.unarchiveOutlined,
           ),
         ContextMenuItem(
           title: context.lang.contextMenuOpenChat,
@@ -111,7 +111,7 @@ class GroupContextMenu extends StatelessWidget {
             Routes.chatsMessages(group.groupId),
             extra: group,
           ),
-          icon: FontAwesomeIcons.comments,
+          icon: MyIcons.chats,
         ),
         if (!group.archived)
           ContextMenuItem(
@@ -119,9 +119,7 @@ class GroupContextMenu extends StatelessWidget {
                 ? context.lang.contextMenuUnpin
                 : context.lang.contextMenuPin,
             onTap: () => setChatPinned(group, pinned: !group.pinned),
-            icon: group.pinned
-                ? FontAwesomeIcons.thumbtackSlash
-                : FontAwesomeIcons.thumbtack,
+            icon: group.pinned ? MyIcons.pinOff : MyIcons.pin,
           ),
         if (canMute)
           ContextMenuItem(
@@ -133,11 +131,13 @@ class GroupContextMenu extends StatelessWidget {
               muted: !isMuted,
               directContactId: directContactId,
             ),
-            icon: isMuted ? FontAwesomeIcons.bell : FontAwesomeIcons.bellSlash,
+            icon: isMuted
+                ? MyIcons.notifications
+                : MyIcons.notificationsOffOutlined,
           ),
         ContextMenuItem(
           title: context.lang.delete,
-          icon: FontAwesomeIcons.trashCan,
+          icon: MyIcons.deleteOutline,
           onTap: () => confirmAndClearChat(navigator.context, group),
         ),
       ],

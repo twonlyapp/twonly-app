@@ -3,11 +3,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/reactive_tap_feedback.element.dart';
 
 /// The bar at the bottom of the home view: a floating, frosted pill with one
@@ -166,17 +165,11 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
 
   /// The page the drag currently shows, in pages.
   double? _dragPage;
-  bool _dragging = false;
   double _segmentWidth = 1;
   int _pointers = 0;
 
   /// Where the finger is along the bar, in the bar's coordinates.
   double? _fingerX;
-
-  /// The entry a tap or a released drag is heading for. Until the pages get
-  /// there its label is the one shown, so the entries passed on the way do
-  /// not flash theirs.
-  int? _heading;
 
   bool get _isRtl => Directionality.of(context) == TextDirection.rtl;
 
@@ -220,16 +213,6 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
   }
 
   void _kickEdges() {
-    final heading = _heading;
-    final controller = widget.pageController;
-    // Arrived, or the user took the pages over with a swipe of their own.
-    if (heading != null &&
-        ((_page - heading).abs() < 0.01 ||
-            (controller.hasClients &&
-                controller.position.userScrollDirection !=
-                    ScrollDirection.idle))) {
-      setState(() => _heading = null);
-    }
     if (!_edgeTicker.isActive) {
       _lastTick = Duration.zero;
       _edgeTicker.start();
@@ -324,18 +307,12 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
 
   void _select(int index) {
     if (index != widget.currentIndex) HapticFeedback.selectionClick();
-    _headFor(index);
-  }
-
-  void _headFor(int index) {
-    setState(() => _heading = (_page - index).abs() < 0.01 ? null : index);
     widget.onSelect(index);
   }
 
   void _onDragStart(DragStartDetails details) {
     if (!widget.pageController.hasClients) return;
     _dragPage = _page;
-    setState(() => _dragging = true);
     HapticFeedback.lightImpact();
   }
 
@@ -363,27 +340,30 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
     final target = velocity.abs() > 2.5
         ? (velocity > 0 ? current.ceil() : current.floor())
         : current.round();
-    _headFor(target.clamp(0, _count - 1));
+    widget.onSelect(target.clamp(0, _count - 1));
   }
 
   void _onDragCancel() {
     final current = _dragPage;
     _endDrag();
-    if (current != null) _headFor(current.round());
+    if (current != null) widget.onSelect(current.round());
   }
 
   void _endDrag() {
     _dragPage = null;
-    setState(() => _dragging = false);
     _springTo(_lean, _leanSpring, 0);
   }
 
   @override
   Widget build(BuildContext context) {
     final items = [
-      (FontAwesomeIcons.solidComments, context.lang.homeNavChats),
-      (FontAwesomeIcons.camera, context.lang.homeNavCamera),
-      (FontAwesomeIcons.photoFilm, context.lang.homeNavMemories),
+      (MyIcons.chats, MyIcons.chatsFilled, context.lang.homeNavChats),
+      (MyIcons.camera, MyIcons.cameraFilled, context.lang.homeNavCamera),
+      (
+        MyIcons.mediaLibrary,
+        MyIcons.mediaLibraryFilled,
+        context.lang.homeNavMemories,
+      ),
     ];
     final drag = widget.dragEnabled;
     final trailing = widget.trailing;
@@ -477,7 +457,7 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
   Widget _buildBar(
     BuildContext context,
     double width,
-    List<(FaIconData, String)> items,
+    List<(MyIcons, MyIcons, String)> items,
   ) {
     final colors = context.color;
     final page = _page.clamp(0.0, _count - 1.0);
@@ -545,12 +525,11 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
                   for (var i = 0; i < items.length; i++)
                     Expanded(
                       child: _HomeNavigationItem(
-                        icon: items[i].$1,
-                        label: items[i].$2,
+                        icon: i == widget.currentIndex
+                            ? items[i].$2
+                            : items[i].$1,
+                        label: items[i].$3,
                         selected: i == widget.currentIndex,
-                        showLabel:
-                            i == (_heading ?? widget.currentIndex) &&
-                            !_dragging,
                         emphasis: (1 - (page - i).abs()).clamp(0.0, 1.0),
                         pop: pressed * _proximity(i, fingerX),
                         lean: lean,
@@ -657,17 +636,15 @@ class _HomeNavigationItem extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.selected,
-    required this.showLabel,
     required this.emphasis,
     required this.pop,
     required this.lean,
     required this.onTap,
   });
 
-  final FaIconData icon;
+  final MyIcons icon;
   final String label;
   final bool selected;
-  final bool showLabel;
 
   /// How far the current page is on this entry, from 0 to 1.
   final double emphasis;
@@ -678,8 +655,6 @@ class _HomeNavigationItem extends StatelessWidget {
   /// Which way and how far the icon leans, from -1 to 1.
   final double lean;
   final VoidCallback onTap;
-
-  static const Duration _labelDuration = Duration(milliseconds: 340);
 
   @override
   Widget build(BuildContext context) {
@@ -696,73 +671,19 @@ class _HomeNavigationItem extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
+      onTap: onTap,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: showLabel ? 1 : 0),
-              duration: _labelDuration,
-              curve: Curves.easeOutCubic,
-              builder: (context, reveal, _) => Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Transform.translate(
-                    offset: Offset(0, -4 * pop),
-                    child: Transform.rotate(
-                      angle: 0.35 * lean * pop,
-                      child: Transform.scale(
-                        scale: 1 + 0.3 * pop,
-                        child: FaIcon(icon, size: 19, color: iconColor),
-                      ),
-                    ),
-                  ),
-                  // The label takes its room as it appears, so the icon
-                  // glides aside, and slides and fades in without being
-                  // cut: whatever overhangs is still faint.
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    widthFactor: reveal,
-                    child: Opacity(
-                      opacity: Curves.easeIn.transform(reveal),
-                      child: Transform.translate(
-                        offset: Offset(
-                          (1 - reveal) *
-                              -10 *
-                              (Directionality.of(context) == TextDirection.rtl
-                                  ? -1
-                                  : 1),
-                          0,
-                        ),
-                        child: Transform.scale(
-                          scale: 0.85 + 0.15 * reveal,
-                          alignment: AlignmentDirectional.centerStart.resolve(
-                            Directionality.of(context),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              start: 8,
-                            ),
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              softWrap: false,
-                              style: TextStyle(
-                                color: colors.onSurface,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.1,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+          child: Transform.translate(
+            offset: Offset(0, -4 * pop),
+            child: Transform.rotate(
+              angle: 0.35 * lean * pop,
+              child: Transform.scale(
+                scale: 1 + 0.3 * pop,
+                child: MyIcon(icon, size: 24, color: iconColor),
               ),
             ),
           ),
@@ -814,7 +735,7 @@ class HomeSelectionAction {
     this.destructive = false,
   });
 
-  final IconData icon;
+  final MyIcons icon;
   final String label;
   final VoidCallback onPressed;
   final bool destructive;
@@ -882,7 +803,7 @@ class HomeSelectionBar extends StatelessWidget {
                           // Tinted like the page indicator of the navigation
                           // bar, which it replaces.
                           _SelectionBarButton(
-                            icon: Icons.arrow_back,
+                            icon: MyIcons.arrowBack,
                             label: backLabel,
                             onPressed: onBack,
                             width: height - 2 * _inset + 8,
@@ -933,7 +854,7 @@ class _SelectionBarButton extends StatelessWidget {
     this.background,
   });
 
-  final IconData icon;
+  final MyIcons icon;
   final String label;
   final VoidCallback onPressed;
   final double? width;
@@ -963,7 +884,7 @@ class _SelectionBarButton extends StatelessWidget {
                 borderRadius: BorderRadius.circular(HomeNavigationBar.height),
               ),
               child: Center(
-                child: Icon(
+                child: MyIcon(
                   icon,
                   size: 22,
                   color: color ?? colors.onSurface,
@@ -989,7 +910,7 @@ class HomeBarButton extends StatelessWidget {
     super.key,
   });
 
-  final FaIconData icon;
+  final MyIcons icon;
   final String label;
   final VoidCallback onPressed;
   final bool primary;
@@ -1026,7 +947,7 @@ class HomeBarButton extends StatelessWidget {
               else
                 FrostedBackground(radius: size / 2),
               Center(
-                child: FaIcon(
+                child: MyIcon(
                   icon,
                   size: size * 0.36,
                   color: primary ? colors.onPrimary : colors.onSurface,

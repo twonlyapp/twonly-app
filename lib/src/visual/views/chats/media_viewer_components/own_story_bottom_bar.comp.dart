@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/src/model/own_story_status.dart';
 import 'package:twonly/src/visual/components/own_story_status.comp.dart';
 import 'package:twonly/src/visual/components/reactions_builder.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_icon_button.element.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer_components/story_viewers.bottom_sheet.dart';
 
@@ -84,7 +84,7 @@ class OwnStoryBottomBar extends StatelessWidget {
                 icon: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const FaIcon(FontAwesomeIcons.eye, size: 18),
+                    const MyIcon(MyIcons.eye, size: 18),
                     const SizedBox(width: 8),
                     Text('${status.opened}'),
                   ],
@@ -135,15 +135,15 @@ class OwnStoryBottomBar extends StatelessWidget {
                     child: CircularProgressIndicator.adaptive(strokeWidth: 2),
                   )
                 : saved
-                ? const Icon(Icons.check)
-                : const FaIcon(FontAwesomeIcons.floppyDisk, size: 20),
+                ? const MyIcon(MyIcons.check)
+                : const MyIcon(MyIcons.save, size: 20),
           ),
           const SizedBox(width: 10),
         ],
         MyIconButton(
           variant: MyIconButtonVariant.secondary,
           onPressed: () => _delete(context, media),
-          icon: const FaIcon(FontAwesomeIcons.trash, size: 18),
+          icon: const MyIcon(MyIcons.delete, size: 18),
         ),
       ],
     );

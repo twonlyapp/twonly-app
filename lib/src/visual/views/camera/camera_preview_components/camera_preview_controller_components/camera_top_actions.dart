@@ -73,7 +73,10 @@ class CameraTopActions extends StatelessWidget {
                   onPressed: onToggleFlash,
                 ),
                 ActionButton(
-                  _HdBadge(on: hqImagesOn),
+                  MediaIcons.hd(on: hqImagesOn),
+                  color: hqImagesOn
+                      ? context.appColor(AppColor.mediaForeground)
+                      : context.appColor(AppColor.mediaForegroundMuted),
                   tooltipText: context.lang.toggleHqImages,
                   onPressed: onToggleHqImages,
                 ),
@@ -91,76 +94,4 @@ class CameraTopActions extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The HQ photo toggle, drawn like the text toggles of the iOS camera: a
-/// filled "HD" badge when on, an outlined and slashed one when off.
-class _HdBadge extends StatelessWidget {
-  const _HdBadge({required this.on});
-
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = on
-        ? context.appColor(AppColor.mediaForeground)
-        : context.appColor(AppColor.mediaForegroundMuted);
-    final shadow = BoxShadow(
-      color: context.appColor(AppColor.mediaScrim),
-      blurRadius: 5,
-    );
-    return SizedBox(
-      width: 30,
-      height: 30,
-      child: Center(
-        child: CustomPaint(
-          foregroundPainter: on ? null : _SlashPainter(color: color),
-          child: Container(
-            width: 28,
-            height: 19,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: on ? color : null,
-              border: Border.all(color: color, width: 1.8),
-              borderRadius: BorderRadius.circular(5),
-              boxShadow: [shadow],
-            ),
-            child: Text(
-              'HD',
-              style: TextStyle(
-                color: on ? context.appColor(AppColor.mediaBackground) : color,
-                fontSize: 11.5,
-                height: 1,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.3,
-                shadows: on ? null : [shadow],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SlashPainter extends CustomPainter {
-  _SlashPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.8
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(
-      Offset(1, size.height + 3),
-      Offset(size.width - 1, -3),
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_SlashPainter oldDelegate) => oldDelegate.color != color;
 }

@@ -4,9 +4,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/video_player_file.helper.dart';
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+
+import '../helpers/icon_finder.dart';
 
 class _Players extends VideoPlayerPlatform {
   final created = Completer<int?>();
@@ -112,7 +115,7 @@ void main() {
         PlatformException(code: 'VideoError', message: 'Cannot Open'),
       );
       await tester.pump();
-      expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+      expect(findMyIcon(MyIcons.brokenImageOutlined), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

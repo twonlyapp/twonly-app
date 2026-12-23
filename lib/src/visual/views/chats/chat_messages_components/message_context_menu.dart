@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/messages.dart' as rust_messages;
 import 'package:twonly/core/database/app/contacts/table.dart';
@@ -35,6 +34,7 @@ import 'package:twonly/src/visual/components/mention_text.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/context_menu/context_menu.helper.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layer_data.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/chat_list_entry.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer_components/emoji_reactions_row.comp.dart';
@@ -173,7 +173,7 @@ class MessageContextMenu extends StatelessWidget {
             onTap: () async {
               onResponseTriggered();
             },
-            icon: FontAwesomeIcons.reply,
+            icon: MyIcons.reply,
           ),
         if (!message.isDeletedFromSender &&
             message.senderId == null &&
@@ -185,7 +185,7 @@ class MessageContextMenu extends StatelessWidget {
             onTap: () async {
               await editTextMessage(navigator.context, message, group);
             },
-            icon: FontAwesomeIcons.pencil,
+            icon: MyIcons.editOutlined,
           ),
         if (message.content != null && !isSticker)
           ContextMenuItem(
@@ -219,14 +219,14 @@ class MessageContextMenu extends StatelessWidget {
               );
               await HapticFeedback.heavyImpact();
             },
-            icon: FontAwesomeIcons.copy,
+            icon: MyIcons.copy,
           ),
         if (!message.isWidgetMedia &&
             (mediaFileService?.canBeOpenedAgain ?? false))
           ContextMenuItem(
             title: context.lang.contextMenuViewAgain,
             onTap: () => reopenMediaFile(navigator.context),
-            icon: FontAwesomeIcons.clockRotateLeft,
+            icon: MyIcons.historyRounded,
           ),
         if (!message.isDeletedFromSender)
           ContextMenuItem(
@@ -244,7 +244,7 @@ class MessageContextMenu extends StatelessWidget {
                 ),
               );
             },
-            icon: FontAwesomeIcons.circleInfo,
+            icon: MyIcons.infoOutline,
           ),
         ContextMenuItem(
           title: context.lang.delete,
@@ -311,7 +311,7 @@ class MessageContextMenu extends StatelessWidget {
               }
             }
           },
-          icon: FontAwesomeIcons.trashCan,
+          icon: MyIcons.deleteOutline,
           destructive: true,
         ),
       ],

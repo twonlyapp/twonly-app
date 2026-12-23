@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/themes/colors.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 
@@ -43,6 +44,7 @@ ColorScheme _darkColorScheme(Color primary) {
 ThemeData getDarkTheme([Color primary = defaultPrimaryColor]) {
   final colorScheme = _darkColorScheme(primary);
   final base = ThemeData(
+    actionIconTheme: MyIcon.actionIconTheme,
     brightness: Brightness.dark,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: colorScheme.surface,

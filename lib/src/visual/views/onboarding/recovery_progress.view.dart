@@ -6,6 +6,7 @@ import 'package:twonly/src/utils/app_restart.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/onboarding/components/onboarding_brand.comp.dart';
 
 /// Runs the actual recovery and reports every step it enters.
@@ -145,8 +146,8 @@ class _RecoveryProgressViewState extends State<RecoveryProgressView> {
   Widget _buildStatusIcon(BuildContext context, _StepStatus status) {
     switch (status) {
       case _StepStatus.done:
-        return Icon(
-          Icons.check_circle_rounded,
+        return MyIcon(
+          MyIcons.checkCircleRounded,
           color: context.appColor(AppColor.success),
           size: 24,
         );
@@ -163,14 +164,14 @@ class _RecoveryProgressViewState extends State<RecoveryProgressView> {
           ),
         );
       case _StepStatus.error:
-        return Icon(
-          Icons.error_rounded,
+        return MyIcon(
+          MyIcons.errorRounded,
           color: context.color.error,
           size: 24,
         );
       case _StepStatus.pending:
-        return Icon(
-          Icons.circle_outlined,
+        return MyIcon(
+          MyIcons.circleOutlined,
           size: 24,
           color: context.color.outlineVariant,
         );
@@ -335,8 +336,8 @@ class _RecoveryProgressViewState extends State<RecoveryProgressView> {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Icon(
-                                      Icons.error_outline_rounded,
+                                    MyIcon(
+                                      MyIcons.errorOutlineRounded,
                                       color: context.color.onErrorContainer,
                                     ),
                                     const SizedBox(width: 14),

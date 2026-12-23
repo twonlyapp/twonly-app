@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/constants/keyvalue.keys.dart';
 import 'package:twonly/src/model/json/onboarding_state.model.dart';
 import 'package:twonly/src/utils/app_restart.dart';
@@ -9,6 +8,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/utils/storage.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/help/contact_us.view.dart';
 
 class CriticalErrorView extends StatefulWidget {
@@ -134,8 +134,8 @@ class _CriticalErrorViewState extends State<CriticalErrorView> {
             children: [
               const SizedBox(height: 48),
               Center(
-                child: FaIcon(
-                  FontAwesomeIcons.triangleExclamation,
+                child: MyIcon(
+                  MyIcons.warningAmberOutlined,
                   size: 80,
                   color: context.color.error,
                 ),

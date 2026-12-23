@@ -7,6 +7,7 @@ import 'package:twonly/src/providers/settings.provider.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/custom_color_picker_dialog.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/radio_button.element.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
 
@@ -183,8 +184,8 @@ class _AppearanceViewState extends State<AppearanceView> {
                         ),
                       ),
                       child: isSelected
-                          ? Icon(
-                              Icons.check,
+                          ? MyIcon(
+                              MyIcons.check,
                               color: context.appColor(AppColor.mediaForeground),
                               size: 24,
                             )
@@ -219,7 +220,7 @@ class _AppearanceViewState extends State<AppearanceView> {
                   ),
                 ),
                 title: Text(context.lang.customColor),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const MyIcon(MyIcons.chevronRight),
                 onTap: () async {
                   final pickedValue = await showDialog<int>(
                     context: context,

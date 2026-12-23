@@ -5,7 +5,6 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
@@ -20,6 +19,7 @@ import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/visual/components/story_strip.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_icon_button.element.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer.view.dart';
@@ -27,6 +27,7 @@ import 'package:twonly/src/visual/views/chats/media_viewer_components/own_story_
 import 'package:twonly/src/visual/views/chats/media_viewer_components/story_viewers.bottom_sheet.dart';
 import 'package:twonly/src/visual/views/settings/profile/own_story_strip.comp.dart';
 
+import '../../helpers/icon_finder.dart';
 import '../../helpers/native_database.dart';
 import '../../mocks/purchases.dart';
 import '../../mocks/user_config.dart';
@@ -457,7 +458,7 @@ void main() {
 
     await pump(tester, bar());
     expect(
-      find.descendant(of: save, matching: find.byType(FaIcon)),
+      find.descendant(of: save, matching: findMyIcon(MyIcons.save)),
       findsOneWidget,
     );
     await tester.tap(save);
@@ -476,7 +477,7 @@ void main() {
     expect(saves, 1);
 
     await pump(tester, bar(saved: true));
-    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(findMyIcon(MyIcons.check), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

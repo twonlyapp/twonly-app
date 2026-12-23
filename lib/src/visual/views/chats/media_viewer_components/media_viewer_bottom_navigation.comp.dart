@@ -1,10 +1,10 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/visual/components/animate_icon.comp.dart';
 import 'package:twonly/src/visual/components/reactions_builder.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_icon_button.element.dart';
 
 /// Extracted bottom navigation bar widget to provide subtree isolation.
@@ -79,8 +79,8 @@ class MediaViewerBottomNavigationBar extends StatelessWidget {
                     child: CircularProgressIndicator.adaptive(strokeWidth: 2),
                   )
                 : imageSaved
-                ? const Icon(Icons.check)
-                : const FaIcon(FontAwesomeIcons.floppyDisk, size: 20),
+                ? const MyIcon(MyIcons.check)
+                : const MyIcon(MyIcons.save, size: 20),
           ),
         const SizedBox(width: 10),
         // Shows the user's latest reaction to the item instead, so a story
@@ -116,15 +116,15 @@ class MediaViewerBottomNavigationBar extends StatelessWidget {
         MyIconButton(
           variant: MyIconButtonVariant.secondary,
           onPressed: onMessagePressed,
-          icon: const FaIcon(
-            FontAwesomeIcons.message,
+          icon: const MyIcon(
+            MyIcons.chatBubble,
             size: 20,
           ),
         ),
         const SizedBox(width: 10),
         MyIconButton(
           onPressed: onCameraPressed,
-          icon: const FaIcon(FontAwesomeIcons.camera, size: 24),
+          icon: const MyIcon(MyIcons.camera, size: 24),
         ),
       ],
     );

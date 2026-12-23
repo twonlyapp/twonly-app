@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/groups.dart' as rust_groups;
 import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/src/utils/contact_name.dart';
@@ -12,6 +11,7 @@ import 'package:twonly/src/visual/components/flame_counter.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/context_menu/user.context_menu.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 
 class GroupCreateSelectGroupNameView extends StatefulWidget {
@@ -83,7 +83,7 @@ class _GroupCreateSelectGroupNameViewState
                   ),
                 )
               else
-                const FaIcon(FontAwesomeIcons.penToSquare, size: 16),
+                const MyIcon(MyIcons.editSquare, size: 16),
               const SizedBox(width: 8),
               Text(context.lang.createGroup),
             ],

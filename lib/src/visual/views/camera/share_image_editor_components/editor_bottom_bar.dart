@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/save_to_gallery.dart';
 
@@ -56,7 +56,7 @@ class EditorBottomBar extends StatelessWidget {
             MyButton(
               variant: MyButtonVariant.secondaryMiddle,
               onPressed: onAddMoreRecipients,
-              child: const FaIcon(FontAwesomeIcons.userPlus, size: 14),
+              child: const MyIcon(MyIcons.personAddAlt1Outlined, size: 14),
             ),
           ],
           SizedBox(width: hasFixedReceiver ? 10 : 20),
@@ -80,7 +80,7 @@ class EditorBottomBar extends StatelessWidget {
                       ),
                     )
                   else
-                    const FaIcon(FontAwesomeIcons.solidPaperPlane, size: 14),
+                    const MyIcon(MyIcons.send, size: 14),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(

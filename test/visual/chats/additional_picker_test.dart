@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:image/image.dart' as img;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twonly/core/bridge.dart' show FlameState;
 import 'package:twonly/core/bridge/database.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
+import 'package:twonly/core/bridge/database/stickers.dart' as rust_stickers;
 import 'package:twonly/core/bridge/webxdc.dart' show WebxdcStoreApp;
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/frb_generated.dart';
@@ -16,11 +17,14 @@ import 'package:twonly/src/providers/settings.provider.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/visual/components/emoji_picker/emoji_picker.dart';
+import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages.view.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/bottom_sheets/share_additional.bottom_sheet.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/message_input.dart';
 import 'package:twonly/src/visual/views/shared/select_contacts.view.dart';
 
+import '../../helpers/icon_finder.dart';
 import '../../helpers/native_database.dart';
 import '../../mocks/user_config.dart';
 
@@ -130,8 +134,6 @@ void main() {
     await flush(tester);
   }
 
-  Finder icon(FaIconData icon) => find.byIcon(icon.data);
-
   Future<void> closeChat(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
     await flush(tester);
@@ -140,7 +142,7 @@ void main() {
   testWidgets('add toggles an inline panel below the composer', (tester) async {
     await openChat(tester);
     final originalInputTop = tester.getTopLeft(find.byType(TextField)).dy;
-    await tester.tap(icon(FontAwesomeIcons.plus));
+    await tester.tap(findMyIcon(MyIcons.add));
     await tester.pump();
     // Lets the panel's catalog check land and show the Apps entry, and the
     // panel finish rising.
@@ -153,9 +155,9 @@ void main() {
       find.descendant(of: find.byType(MessageInput), matching: panel),
       findsOneWidget,
     );
-    expect(icon(FontAwesomeIcons.plus), findsOneWidget);
-    expect(find.byIcon(Icons.apps_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.location_on_outlined), findsOneWidget);
+    expect(findMyIcon(MyIcons.add), findsOneWidget);
+    expect(findMyIcon(MyIcons.appsRounded), findsOneWidget);
+    expect(findMyIcon(MyIcons.locationOnOutlined), findsOneWidget);
     // As tall as the emoji picker, which takes 300 until it has seen the
     // keyboard.
     expect(tester.getSize(panel).height, 300);
@@ -182,7 +184,7 @@ void main() {
     tester.view.viewInsets = FakeViewPadding.zero;
     await tester.pump();
 
-    await tester.tap(icon(FontAwesomeIcons.plus));
+    await tester.tap(findMyIcon(MyIcons.add));
     await tester.pump();
     // Sinks back down instead of vanishing at once.
     expect(panel, findsOneWidget);
@@ -193,7 +195,125 @@ void main() {
     await closeChat(tester);
   });
 
-  testWidgets('a tap held over several frames focuses the input', (
+  testWidgets('the add menu expands by its handle and resets on close', (
+    tester,
+  ) async {
+    await openChat(tester);
+    final add = findMyIcon(MyIcons.add);
+    await tester.tap(add);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await flush(tester);
+
+    final panel = find.byType(ShareAdditionalView);
+    final handle = find.byKey(const Key('additionalPickerDragHandle'));
+    final input = find.byType(TextField);
+    final inputTop = tester.getTopLeft(input).dy;
+    expect(tester.getTopLeft(handle).dy, tester.getTopLeft(panel).dy);
+    await tester.drag(handle, const Offset(0, -250));
+    await tester.pump();
+    expect(tester.getSize(panel).height, 480);
+    expect(tester.getTopLeft(input).dy, inputTop - 180);
+    expect(find.byKey(const Key('stickerPickerAddTile')), findsOneWidget);
+
+    await tester.tap(add);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(panel, findsNothing);
+    await tester.tap(add);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.getSize(panel).height, 300);
+    await closeChat(tester);
+  });
+
+  testWidgets('add menu expands before scrolling and selects saved stickers', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      for (var i = 0; i < 24; i++) {
+        final image = img.Image(width: 2, height: 2)
+          ..setPixelRgb(0, 0, i, 0, 0);
+        await rust_stickers.saveSticker(
+          webp: img.encodePng(image),
+          width: 2,
+          height: 2,
+          transaction: currentDatabaseSession(),
+        );
+      }
+    });
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    String? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: ShareAdditionalView(
+              group: group,
+              initialHeight: 300,
+              resizeConfig: const ResizeConfig(
+                expandOnScroll: true,
+                maxHeight: 480,
+              ),
+              onStickerSelected: (sticker) =>
+                  selected = sticker.metadata.contentHash,
+              onDismiss: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await flush(tester);
+    await flush(tester);
+    final panel = find.byType(ShareAdditionalView);
+    final handle = find.byKey(const Key('additionalPickerDragHandle'));
+    final scroll = tester
+        .widget<CustomScrollView>(find.byType(CustomScrollView))
+        .controller!;
+    final lang = AppLocalizations.of(tester.element(panel))!;
+    final memories = find.text(lang.memoriesEmpty);
+    expect(
+      tester.getTopLeft(memories).dy,
+      greaterThan(tester.getBottomLeft(findMyIcon(MyIcons.accountCircle)).dy),
+    );
+    expect(find.text(lang.stickers), findsNothing);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('stickerPickerAddTile'))).dy,
+      greaterThan(tester.getBottomLeft(memories).dy),
+    );
+    final gesture = await tester.startGesture(tester.getCenter(memories));
+    await gesture.moveBy(const Offset(0, -20));
+    await gesture.moveBy(const Offset(0, -80));
+    await tester.pump();
+    expect(tester.getSize(panel).height, inExclusiveRange(300, 480));
+    expect(scroll.offset, 0);
+    await gesture.moveBy(const Offset(0, -200));
+    await tester.pump();
+    expect(tester.getSize(panel).height, 480);
+    expect(scroll.offset, greaterThan(0));
+    expect(tester.getTopLeft(handle).dy, tester.getTopLeft(panel).dy);
+    await gesture.moveBy(const Offset(0, 200));
+    await tester.pump();
+    expect(scroll.offset, 0);
+    expect(tester.getSize(panel).height, lessThan(480));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    await tester.drag(handle, const Offset(0, -240));
+    await tester.pump();
+    final sticker = find
+        .descendant(of: find.byType(SliverGrid), matching: find.byType(InkWell))
+        .at(1); // The first tile creates a sticker.
+    final key = tester.widget<InkWell>(sticker).key! as ValueKey<String>;
+    await tester.tap(sticker);
+    expect(selected, key.value);
+    await closeChat(tester);
+  });
+
+  testWidgets('a held tap focuses the input without a pointer glow', (
     tester,
   ) async {
     await openChat(tester);
@@ -205,6 +325,18 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
+    await gesture.moveBy(const Offset(4, 0));
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: find.byType(MessageInput),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is CustomPaint && widget.painter is FingerGlowPainter,
+        ),
+      ),
+      findsNothing,
+    );
     await gesture.up();
     await tester.pump(const Duration(milliseconds: 500));
     expect(
@@ -226,7 +358,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       expect(tester.takeException(), isNull);
     }
-    expect(icon(FontAwesomeIcons.solidPaperPlane), findsOneWidget);
+    expect(findMyIcon(MyIcons.send), findsOneWidget);
     await closeChat(tester);
   });
 
@@ -253,14 +385,14 @@ void main() {
     tester,
   ) async {
     await openChat(tester);
-    await tester.tap(icon(FontAwesomeIcons.plus));
+    await tester.tap(findMyIcon(MyIcons.add));
     await tester.pump();
-    await tester.tap(icon(FontAwesomeIcons.faceSmile));
+    await tester.tap(findMyIcon(MyIcons.tagFaces));
     await tester.pump();
     expect(find.byType(ShareAdditionalView), findsNothing);
     expect(find.byType(EmojiPicker), findsOneWidget);
 
-    await tester.tap(icon(FontAwesomeIcons.plus));
+    await tester.tap(findMyIcon(MyIcons.add));
     await tester.pump();
     expect(find.byType(ShareAdditionalView), findsOneWidget);
     expect(find.byType(EmojiPicker), findsNothing);
@@ -284,11 +416,11 @@ void main() {
     tester,
   ) async {
     await openChat(tester);
-    await tester.tap(icon(FontAwesomeIcons.plus));
+    await tester.tap(findMyIcon(MyIcons.add));
     await tester.pump();
     // The panel rises from the bottom before its entries can be reached.
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(icon(FontAwesomeIcons.circleUser));
+    await tester.tap(findMyIcon(MyIcons.accountCircle));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     await flush(tester);
@@ -299,7 +431,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(ChatMessagesView), findsOneWidget);
     expect(find.byType(ShareAdditionalView), findsNothing);
-    expect(icon(FontAwesomeIcons.plus), findsOneWidget);
+    expect(findMyIcon(MyIcons.add), findsOneWidget);
     expect(tester.takeException(), isNull);
     await closeChat(tester);
   });

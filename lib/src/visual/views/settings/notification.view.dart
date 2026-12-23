@@ -11,6 +11,7 @@ import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
 
 class NotificationView extends StatefulWidget {
@@ -191,10 +192,10 @@ class _NotificationViewState extends State<NotificationView>
         children: [
           if (_hasNotificationPermission == false) ...[
             ListTile(
-              leading: const Icon(Icons.notifications_off_outlined),
+              leading: const MyIcon(MyIcons.notificationsOffOutlined),
               title: Text(lang.settingsNotificationsDisabled),
               subtitle: Text(lang.settingsNotifyPermissionDesc),
-              trailing: const Icon(Icons.open_in_new),
+              trailing: const MyIcon(MyIcons.openInNew),
               onTap: openAppSettings,
             ),
             const SettingsDivider(),
@@ -238,10 +239,10 @@ class _NotificationViewState extends State<NotificationView>
             ),
             if (poll.enabled) ...[
               ListTile(
-                leading: Icon(
+                leading: MyIcon(
                   poll.ignoringBatteryOptimizations
-                      ? Icons.battery_full_outlined
-                      : Icons.battery_alert_outlined,
+                      ? MyIcons.batteryFullOutlined
+                      : MyIcons.batteryAlertOutlined,
                 ),
                 title: Text(
                   poll.ignoringBatteryOptimizations
@@ -249,15 +250,15 @@ class _NotificationViewState extends State<NotificationView>
                       : lang.settingsNotifyPollBatteryActive,
                 ),
                 subtitle: Text(lang.settingsNotifyPollBatteryHelp),
-                trailing: const Icon(Icons.open_in_new),
+                trailing: const MyIcon(MyIcons.openInNew),
                 onTap: _showBatteryHelp,
               ),
               if (poll.backgroundRestricted)
                 ListTile(
-                  leading: const Icon(Icons.warning_amber_outlined),
+                  leading: const MyIcon(MyIcons.warningAmberOutlined),
                   title: Text(lang.settingsNotifyPollRestrictedTitle),
                   subtitle: Text(lang.settingsNotifyPollRestrictedHelp),
-                  trailing: const Icon(Icons.open_in_new),
+                  trailing: const MyIcon(MyIcons.openInNew),
                   onTap: openAppSettings,
                 ),
             ],

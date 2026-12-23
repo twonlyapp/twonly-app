@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_card.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// A recovery option with a positive accent when it is set up.
 class RecoveryCard extends StatelessWidget {
@@ -12,7 +13,7 @@ class RecoveryCard extends StatelessWidget {
     super.key,
     this.isEnabled = false,
   });
-  final dynamic icon;
+  final MyIcons icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;

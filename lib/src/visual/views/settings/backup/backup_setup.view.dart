@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/backup/progress.dart';
 import 'package:twonly/core/bridge/wrapper/backup.dart';
 import 'package:twonly/locator.dart';
@@ -13,6 +12,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/backup_progress.comp.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/backup_setup.comp.dart';
 
@@ -119,7 +119,7 @@ class _SetupBackupViewState extends State<SetupBackupView> {
           actions: [
             IconButton(
               onPressed: () => showBackupExplanation(context),
-              icon: const FaIcon(FontAwesomeIcons.circleInfo),
+              icon: const MyIcon(MyIcons.infoOutline),
               iconSize: 18,
             ),
           ],
@@ -184,7 +184,7 @@ class _SetupBackupViewState extends State<SetupBackupView> {
                           ),
                         )
                       else
-                        const Icon(Icons.lock_clock_rounded),
+                        const MyIcon(MyIcons.lockClockRounded),
                       const SizedBox(width: 8),
                       Text(
                         userService.currentUser.isBackupEnabled

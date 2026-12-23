@@ -1,6 +1,5 @@
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:twonly/core/bridge/database/messages.dart' as rust_messages;
 import 'package:twonly/core/database/app/contacts/table.dart';
@@ -10,6 +9,7 @@ import 'package:twonly/src/model/message_enums.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
 
 class FriendlyMessageTime extends StatelessWidget {
@@ -39,8 +39,8 @@ class FriendlyMessageTime extends StatelessWidget {
               padding: const EdgeInsets.only(right: 5),
               child: SizedBox(
                 height: 10,
-                child: FaIcon(
-                  FontAwesomeIcons.pencil,
+                child: MyIcon(
+                  MyIcons.editOutlined,
                   color: color ?? context.appColor(AppColor.chatMessageMeta),
                   size: 10,
                 ),
@@ -82,7 +82,11 @@ class FriendlyMessageTime extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.error_outline, size: 12, color: context.color.error),
+              MyIcon(
+                MyIcons.errorOutline,
+                size: 12,
+                color: context.color.error,
+              ),
               const SizedBox(width: 2),
               Text(
                 context.lang.messageSendFailedUserInactive,
@@ -101,8 +105,8 @@ class FriendlyMessageTime extends StatelessWidget {
         padding: const EdgeInsets.only(left: 4),
         child: Tooltip(
           message: context.lang.mediaSendFailed,
-          child: Icon(
-            Icons.error_outline,
+          child: MyIcon(
+            MyIcons.errorOutline,
             size: 12,
             color: context.color.error,
           ),
@@ -124,7 +128,7 @@ class FriendlyMessageTime extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.schedule, size: 12, color: iconColor),
+              MyIcon(MyIcons.schedule, size: 12, color: iconColor),
               const SizedBox(width: 2),
               Text(
                 context.lang.messageSendDeferred,
@@ -156,8 +160,8 @@ class FriendlyMessageTime extends StatelessWidget {
     if (message.openedByAll != null || message.openedAt != null) {
       return Padding(
         padding: const EdgeInsets.only(left: 4),
-        child: FaIcon(
-          FontAwesomeIcons.solidEye,
+        child: MyIcon(
+          MyIcons.eyeFilled,
           size: 8,
           color: iconColor,
         ),
@@ -191,8 +195,8 @@ class FriendlyMessageTime extends StatelessWidget {
 
   Widget _ackIcon(Color iconColor, bool acknowledged) => Padding(
     padding: const EdgeInsets.only(left: 4),
-    child: FaIcon(
-      acknowledged ? FontAwesomeIcons.checkDouble : FontAwesomeIcons.check,
+    child: MyIcon(
+      acknowledged ? MyIcons.doubleCheck : MyIcons.check,
       size: 8,
       color: iconColor,
     ),

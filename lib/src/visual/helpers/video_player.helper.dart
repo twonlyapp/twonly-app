@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:video_player/video_player.dart';
 
 class VideoPlayerHelper extends StatefulWidget {
@@ -103,10 +104,10 @@ class _VideoPlayerHelperState extends State<VideoPlayerHelper>
                       color: context.appColor(AppColor.mediaScrim),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
+                    child: MyIcon(
                       _isPaused
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
+                          ? MyIcons.pauseRounded
+                          : MyIcons.playArrowRounded,
                       color: context.appColor(AppColor.mediaForeground),
                       size: 36,
                     ),

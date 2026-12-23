@@ -5,7 +5,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
@@ -25,6 +24,7 @@ import 'package:twonly/src/visual/components/flame_counter.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/context_menu/group.context_menu.dart';
 import 'package:twonly/src/visual/context_menu/user.context_menu.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 
 class StartNewChatView extends StatefulWidget {
@@ -206,7 +206,7 @@ class _StartNewChatView extends State<StartNewChatView> {
                   dense: true,
                   fontWeight: FontWeight.normal,
                   hintText: context.lang.startNewChatSearchHint,
-                  prefixIcon: const Icon(Icons.search, size: 20),
+                  prefixIcon: const MyIcon(MyIcons.search, size: 20),
                   onChanged: (_) => unawaited(filterUsers()),
                 ),
               ),
@@ -229,8 +229,8 @@ class _StartNewChatView extends State<StartNewChatView> {
                           leading: const SizedBox.square(
                             dimension: 26,
                             child: Center(
-                              child: FaIcon(
-                                FontAwesomeIcons.userGroup,
+                              child: MyIcon(
+                                MyIcons.groupOutlined,
                                 size: 13,
                               ),
                             ),
@@ -246,8 +246,8 @@ class _StartNewChatView extends State<StartNewChatView> {
                           leading: const SizedBox.square(
                             dimension: 26,
                             child: Center(
-                              child: FaIcon(
-                                FontAwesomeIcons.userPlus,
+                              child: MyIcon(
+                                MyIcons.personAddAlt1Outlined,
                                 size: 13,
                               ),
                             ),

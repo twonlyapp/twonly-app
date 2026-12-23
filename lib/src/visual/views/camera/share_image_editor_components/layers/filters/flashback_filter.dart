@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layers/filter.layer.dart';
 
 /// "One year ago", ... as a plain paper-like sticker, shown when a flashback
@@ -37,8 +38,8 @@ class FlashbackFilter extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
-                      Icons.history_rounded,
+                    const MyIcon(
+                      MyIcons.historyRounded,
                       color: _inkMuted,
                       size: 22,
                     ),

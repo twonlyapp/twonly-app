@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 
 class MockContactRequestActionsComp extends StatelessWidget {
@@ -30,8 +30,8 @@ class MockContactRequestActionsComp extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.person_off_rounded,
+                        MyIcon(
+                          MyIcons.personOffRounded,
                           color: context.color.error,
                           size: 12,
                         ),
@@ -56,8 +56,8 @@ class MockContactRequestActionsComp extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.check,
+                        MyIcon(
+                          MyIcons.check,
                           color: context.appColor(AppColor.success),
                           size: 12,
                         ),
@@ -78,7 +78,7 @@ class MockContactRequestActionsComp extends StatelessWidget {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               constraints: const BoxConstraints(),
-              icon: const Icon(Icons.close, size: 12),
+              icon: const MyIcon(MyIcons.close, size: 12),
               onPressed: () {},
             ),
           ],
@@ -115,8 +115,8 @@ class MockContactSuggestedActionsComp extends StatelessWidget {
                     children: [
                       const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 6),
-                        child: FaIcon(
-                          FontAwesomeIcons.circleQuestion,
+                        child: MyIcon(
+                          MyIcons.helpCircle,
                           size: 10,
                         ),
                       ),
@@ -141,7 +141,7 @@ class MockContactSuggestedActionsComp extends StatelessWidget {
                     children: [
                       const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 6),
-                        child: FaIcon(FontAwesomeIcons.userPlus, size: 10),
+                        child: MyIcon(MyIcons.personAddAlt1Outlined, size: 10),
                       ),
                       Text(
                         context.lang.friendSuggestionsRequest,
@@ -159,7 +159,7 @@ class MockContactSuggestedActionsComp extends StatelessWidget {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             constraints: const BoxConstraints(),
-            icon: const Icon(Icons.close, size: 12),
+            icon: const MyIcon(MyIcons.close, size: 12),
             onPressed: () {},
           ),
         ],

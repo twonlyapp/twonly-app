@@ -11,6 +11,7 @@ import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
 
@@ -215,7 +216,7 @@ class _CandidateCard extends StatelessWidget {
           FlameCounterWidget(groupId: candidate.groupId),
           if (available) ...[
             const SizedBox(width: 4),
-            Icon(Icons.chevron_right_rounded, color: colors.onSurfaceVariant),
+            MyIcon(MyIcons.chevronRightRounded, color: colors.onSurfaceVariant),
           ],
         ],
       ),

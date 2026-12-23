@@ -23,6 +23,7 @@ import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/hq_image.helper.dart';
 import 'package:twonly/src/visual/helpers/media_view_sizing.helper.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
@@ -1326,8 +1327,8 @@ class _DualFirstShot extends StatelessWidget {
             Positioned(
               top: 6,
               right: 6,
-              child: Icon(
-                Icons.close_rounded,
+              child: MyIcon(
+                MyIcons.closeRounded,
                 size: 20,
                 color: context.appColor(AppColor.mediaForeground),
                 shadows: const [Shadow(blurRadius: 4)],

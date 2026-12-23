@@ -22,6 +22,7 @@ import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/map_style.helper.dart';
 import 'package:twonly/src/visual/helpers/memory_map.helper.dart';
 import 'package:twonly/src/visual/helpers/memory_map_countries.helper.dart';
@@ -912,7 +913,7 @@ class _MemoriesMapViewState extends State<MemoriesMapView> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.location_off_outlined, size: 56),
+                const MyIcon(MyIcons.locationOffOutlined, size: 56),
                 const SizedBox(height: 16),
                 Text(
                   _failed
@@ -942,7 +943,7 @@ class _MemoriesMapViewState extends State<MemoriesMapView> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.settings_outlined),
+                                  const MyIcon(MyIcons.settingsOutlined),
                                   const SizedBox(width: 8),
                                   Text(context.lang.importGalleryOpenSettings),
                                 ],

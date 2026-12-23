@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:vector_graphics/vector_graphics.dart';
+import 'package:vector_graphics/vector_graphics_compat.dart';
 
 class SvgIcons {
   static const String verifiedGreen =
@@ -21,10 +21,12 @@ class SvgIcon extends StatelessWidget {
     super.key,
     this.size = 24.0,
     this.color,
+    this.renderingStrategy = RenderingStrategy.picture,
   });
   final String assetPath;
   final double? size;
   final Color? color;
+  final RenderingStrategy renderingStrategy;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +37,7 @@ class SvgIcon extends StatelessWidget {
     if (assetPath.endsWith('.vec')) {
       return SvgPicture(
         AssetBytesLoader(assetPath),
+        renderingStrategy: renderingStrategy,
         width: size,
         height: size,
         colorFilter: filter,
@@ -43,6 +46,7 @@ class SvgIcon extends StatelessWidget {
 
     return SvgPicture.asset(
       assetPath,
+      renderingStrategy: renderingStrategy,
       width: size,
       height: size,
       colorFilter: filter,

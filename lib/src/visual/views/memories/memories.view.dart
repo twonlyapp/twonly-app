@@ -22,6 +22,7 @@ import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/delete_memories_dialog.comp.dart';
 import 'package:twonly/src/visual/components/draggable_scrollbar.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/memories/components/cloud_backup_promo.comp.dart';
 import 'package:twonly/src/visual/views/memories/components/flashback_banner.comp.dart';
 import 'package:twonly/src/visual/views/memories/components/memory_thumbnail.comp.dart';
@@ -813,8 +814,8 @@ class MemoriesViewState extends State<MemoriesView>
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          Icons.photo_library_outlined,
+                        MyIcon(
+                          MyIcons.photoLibraryOutlined,
                           size: 64,
                           color: context.color.onSurfaceVariant,
                         ),
@@ -980,10 +981,10 @@ class MemoriesViewState extends State<MemoriesView>
                                               ),
                                             ),
                                           IconButton(
-                                            icon: Icon(
+                                            icon: MyIcon(
                                               _filterFavoritesOnly
-                                                  ? Icons.favorite
-                                                  : Icons.favorite_border,
+                                                  ? MyIcons.favorite
+                                                  : MyIcons.favoriteBorder,
                                               color: _filterFavoritesOnly
                                                   ? context.color.error
                                                   : null,
@@ -996,8 +997,8 @@ class MemoriesViewState extends State<MemoriesView>
                                             },
                                           ),
                                           IconButton(
-                                            icon: const Icon(
-                                              Icons.location_on_outlined,
+                                            icon: const MyIcon(
+                                              MyIcons.locationOnOutlined,
                                             ),
                                             tooltip:
                                                 context.lang.memoriesMapTitle,
@@ -1009,8 +1010,8 @@ class MemoriesViewState extends State<MemoriesView>
                                             ),
                                           ),
                                           IconButton(
-                                            icon: const Icon(
-                                              Icons.settings_outlined,
+                                            icon: const MyIcon(
+                                              MyIcons.settingsOutlined,
                                             ),
                                             tooltip:
                                                 context.lang.settingsMemories,

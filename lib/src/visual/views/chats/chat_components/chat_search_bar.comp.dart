@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/database/messages.dart' as rust_messages;
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/log.dart';
@@ -11,6 +10,7 @@ import 'package:twonly/src/visual/components/glass_circle.comp.dart';
 import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart'
     show FrostedBackground;
 import 'package:twonly/src/visual/components/spring_press.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 
 /// Takes the composer's place at the bottom of the chat while searching it,
@@ -138,8 +138,8 @@ class _ChatSearchBarState extends State<ChatSearchBar> {
                 onTap: widget.onClose,
                 child: GlassPress(
                   child: GlassCircle(
-                    icon: FaIcon(
-                      FontAwesomeIcons.xmark,
+                    icon: MyIcon(
+                      MyIcons.close,
                       size: 18,
                       color: context.color.onSurface,
                     ),
@@ -171,8 +171,8 @@ class _ChatSearchBarState extends State<ChatSearchBar> {
             child: Row(
               children: [
                 const SizedBox(width: 16),
-                FaIcon(
-                  FontAwesomeIcons.magnifyingGlass,
+                MyIcon(
+                  MyIcons.search,
                   size: 15,
                   color: colors.onSurfaceVariant,
                 ),
@@ -218,14 +218,14 @@ class _ChatSearchBarState extends State<ChatSearchBar> {
                   // The list grows upward, so up leads to older messages.
                   _buildArrow(
                     context,
-                    icon: FontAwesomeIcons.chevronUp,
+                    icon: MyIcons.chevronUp,
                     tooltip: context.lang.chatSearchPrevious,
                     enabled: _current < _results.length - 1,
                     onTap: () => _step(1),
                   ),
                   _buildArrow(
                     context,
-                    icon: FontAwesomeIcons.chevronDown,
+                    icon: MyIcons.chevronDown,
                     tooltip: context.lang.chatSearchNext,
                     enabled: _current > 0,
                     onTap: () => _step(-1),
@@ -243,7 +243,7 @@ class _ChatSearchBarState extends State<ChatSearchBar> {
 
   Widget _buildArrow(
     BuildContext context, {
-    required FaIconData icon,
+    required MyIcons icon,
     required String tooltip,
     required bool enabled,
     required VoidCallback onTap,
@@ -265,7 +265,7 @@ class _ChatSearchBarState extends State<ChatSearchBar> {
               glow: false,
               enabled: enabled,
               builder: popIcon,
-              child: FaIcon(
+              child: MyIcon(
                 icon,
                 size: 16,
                 color: enabled

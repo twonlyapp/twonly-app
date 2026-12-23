@@ -9,6 +9,7 @@ import 'package:twonly/src/services/memories/memories_cloud.service.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/viewer_photo.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/video_player_file.helper.dart';
 import 'package:twonly/src/visual/helpers/viewer_image.dart';
 
@@ -101,8 +102,8 @@ class _SynchronizedViewerItemCompState
 
   Widget _brokenImage(BuildContext context) {
     return Center(
-      child: Icon(
-        Icons.broken_image_outlined,
+      child: MyIcon(
+        MyIcons.brokenImageOutlined,
         color: context.appColor(AppColor.mediaForegroundMuted),
         size: 64,
       ),

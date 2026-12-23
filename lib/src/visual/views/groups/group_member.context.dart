@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
@@ -18,6 +17,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/context_menu/context_menu.helper.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/groups/group.view.dart';
 
 class GroupMemberContextMenu extends StatelessWidget {
@@ -151,13 +151,13 @@ class GroupMemberContextMenu extends StatelessWidget {
                 extra: directChat,
               );
             },
-            icon: FontAwesomeIcons.message,
+            icon: MyIcons.chatBubble,
           ),
         if (!contact.accepted)
           ContextMenuItem(
             title: context.lang.createContactRequest,
             onTap: () => _makeContactRequest(navigator.context),
-            icon: FontAwesomeIcons.userPlus,
+            icon: MyIcons.personAddAlt1Outlined,
           ),
         if (member.groupPublicKey != null &&
             group.isGroupAdmin &&
@@ -165,7 +165,7 @@ class GroupMemberContextMenu extends StatelessWidget {
           ContextMenuItem(
             title: context.lang.makeAdmin,
             onTap: () => _makeContactAdmin(navigator.context),
-            icon: FontAwesomeIcons.key,
+            icon: MyIcons.keyRounded,
           ),
         if (member.groupPublicKey != null &&
             group.isGroupAdmin &&
@@ -173,13 +173,13 @@ class GroupMemberContextMenu extends StatelessWidget {
           ContextMenuItem(
             title: context.lang.removeAdmin,
             onTap: () => _removeContactAsAdmin(navigator.context),
-            icon: FontAwesomeIcons.key,
+            icon: MyIcons.keyRounded,
           ),
         if (group.isGroupAdmin)
           ContextMenuItem(
             title: context.lang.removeFromGroup,
             onTap: () => _removeContactFromGroup(navigator.context),
-            icon: FontAwesomeIcons.rightFromBracket,
+            icon: MyIcons.logOut,
           ),
       ],
       child: child,

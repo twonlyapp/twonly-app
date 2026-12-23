@@ -4,7 +4,6 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
@@ -32,6 +31,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart';
 import 'package:twonly/src/visual/components/release_notes.comp.dart';
 import 'package:twonly/src/visual/components/store_review_prompt.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/release_notes/release_notices.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_view.dart';
@@ -890,7 +890,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
               )
             : const SizedBox.shrink(),
         child: HomeBarButton(
-          icon: FontAwesomeIcons.qrcode,
+          icon: MyIcons.qrCodeScannerRounded,
           label: context.lang.profileYourQrCode,
           size: size,
           onPressed: () => context.push(Routes.settingsPublicProfile),
@@ -1021,7 +1021,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                       dragEnabled: !_mainCameraController.pinchZoomActive.value,
                       trailing: hasContacts
                           ? HomeBarButton(
-                              icon: FontAwesomeIcons.penToSquare,
+                              icon: MyIcons.editSquare,
                               label: context.lang.homeNewChat,
                               primary: true,
                               onPressed: () =>

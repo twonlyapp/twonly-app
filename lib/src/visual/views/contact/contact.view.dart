@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
@@ -34,6 +33,7 @@ import 'package:twonly/src/visual/components/text_input_sheet.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_chip.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/contact/contact_components/avatar_preference.comp.dart';
 import 'package:twonly/src/visual/views/contact/contact_components/mutual_groups_expansion_tile.comp.dart';
 import 'package:twonly/src/visual/views/contact/contact_components/restore_flame.comp.dart';
@@ -306,7 +306,7 @@ class _ContactViewState extends State<ContactView> {
                           label: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const FaIcon(FontAwesomeIcons.trophy, size: 14),
+                              const MyIcon(MyIcons.trophy, size: 14),
                               const SizedBox(width: 7),
                               Text('$twonlyScore'),
                             ],
@@ -320,8 +320,8 @@ class _ContactViewState extends State<ContactView> {
                           label: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const FaIcon(
-                                FontAwesomeIcons.calendarDay,
+                              const MyIcon(
+                                MyIcons.calendarDay,
                                 size: 14,
                               ),
                               const SizedBox(width: 7),
@@ -337,7 +337,7 @@ class _ContactViewState extends State<ContactView> {
             ),
           const SizedBox(height: 50),
           BetterListTile(
-            icon: FontAwesomeIcons.solidComments,
+            icon: MyIcons.chatsFilled,
             text: context.lang.contactViewMessage,
             onTap: () async {
               final group = await rust_groups
@@ -359,7 +359,7 @@ class _ContactViewState extends State<ContactView> {
           ),
           const Divider(),
           BetterListTile(
-            icon: FontAwesomeIcons.pencil,
+            icon: MyIcons.editOutlined,
             text: context.lang.contactNickname,
             onTap: () async {
               final nickName = await showNicknameChangeDialog(context, contact);
@@ -379,8 +379,8 @@ class _ContactViewState extends State<ContactView> {
           AvatarPreferenceTile(contact: contact),
           BetterListTile(
             icon: contact.notificationsMuted
-                ? FontAwesomeIcons.bellSlash
-                : FontAwesomeIcons.bell,
+                ? MyIcons.notificationsOffOutlined
+                : MyIcons.notifications,
             text: context.lang.contactMuteNotifications,
             trailing: Switch.adaptive(
               value: contact.notificationsMuted,
@@ -399,7 +399,7 @@ class _ContactViewState extends State<ContactView> {
             userId: contact.userId,
             builder: (context, subtitleWidget) {
               return BetterListTile(
-                icon: FontAwesomeIcons.tag,
+                icon: MyIcons.tag,
                 text: context.lang.contactGroupsTitle,
                 subtitle: subtitleWidget,
                 onTap: () {
@@ -422,17 +422,17 @@ class _ContactViewState extends State<ContactView> {
           ),
           const Divider(),
           BetterListTile(
-            icon: FontAwesomeIcons.flag,
+            icon: MyIcons.flag,
             text: context.lang.reportUser,
             onTap: () => handleReportUser(contact),
           ),
           BetterListTile(
-            icon: FontAwesomeIcons.ban,
+            icon: MyIcons.blockRounded,
             text: context.lang.contactBlock,
             onTap: () => handleUserBlockRequest(contact),
           ),
           BetterListTile(
-            icon: FontAwesomeIcons.screwdriverWrench,
+            icon: MyIcons.buildRounded,
             text: context.lang.contactTroubleshoot,
             trailing: _isResettingSignalSession
                 ? const SizedBox.square(
@@ -445,7 +445,7 @@ class _ContactViewState extends State<ContactView> {
                 : () => handleResetSignalSession(contact),
           ),
           BetterListTile(
-            icon: FontAwesomeIcons.userMinus,
+            icon: MyIcons.personRemove,
             iconSize: 16,
             color: context.color.error,
             text: context.lang.contactRemove,
@@ -454,7 +454,7 @@ class _ContactViewState extends State<ContactView> {
           if (userService.currentUser.isDeveloper) ...[
             if (contact.signalVersion != SignalVersion.v2)
               BetterListTile(
-                icon: FontAwesomeIcons.arrowsRotate,
+                icon: MyIcons.syncRounded,
                 text: 'Update Connection to V2 (PQXDH)',
                 onTap: () async {
                   try {

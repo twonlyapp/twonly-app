@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// Title of a section on the add friends page, with an optional count.
 class RequestSectionHeader extends StatelessWidget {
@@ -108,7 +109,7 @@ class RequestCard extends StatelessWidget {
                   tooltip: dismissTooltip,
                   visualDensity: VisualDensity.compact,
                   color: colors.onSurfaceVariant,
-                  icon: const Icon(Icons.close_rounded, size: 20),
+                  icon: const MyIcon(MyIcons.closeRounded, size: 20),
                   onPressed: onDismiss,
                 )
               else

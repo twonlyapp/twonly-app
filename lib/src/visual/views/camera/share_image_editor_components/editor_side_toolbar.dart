@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
@@ -7,6 +6,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/emoji_picker.bottom.dart';
 import 'package:twonly/src/visual/components/notification_badge.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/camera/media_icons.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/action_button.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/editor_layer_stack.dart';
@@ -76,7 +76,7 @@ class EditorSideToolbar extends StatelessWidget {
     return (limit ~/ 1000).toString();
   }
 
-  Object get _displayTimeIcon {
+  MyIcons get _displayTimeIcon {
     if (media.type != MediaType.video) return MediaIcons.displayTime;
     return (media.displayLimitInMilliseconds == null)
         ? MediaIcons.loopVideo
@@ -207,7 +207,7 @@ class EditorSideToolbar extends StatelessWidget {
         if (!sendToWidget) ...[
           const SizedBox(height: 8),
           ActionButton(
-            FontAwesomeIcons.shieldHeart,
+            MyIcons.shieldHeart,
             tooltipText: context.lang.protectAsARealTwonly,
             color: media.requiresAuthentication
                 ? Theme.of(context).colorScheme.primary

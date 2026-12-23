@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:twonly/src/model/memory_flashbacks.model.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// "One year ago", "3 months ago", ... for a flashback group.
 String memoryFlashbackLabel(
@@ -92,8 +93,8 @@ class MemoriesFlashbackBannerComp extends StatelessWidget {
                                   AppColor.mediaBackground,
                                 ),
                                 child: Center(
-                                  child: Icon(
-                                    Icons.broken_image_outlined,
+                                  child: MyIcon(
+                                    MyIcons.brokenImageOutlined,
                                     color: context.appColor(
                                       AppColor.mediaForegroundMuted,
                                     ),

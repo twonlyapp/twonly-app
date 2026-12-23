@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/locator.dart';
@@ -15,6 +14,7 @@ import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/text_input_sheet.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/groups/group.view.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
 import 'package:twonly/src/visual/views/settings/profile/own_story_strip.comp.dart';
@@ -124,7 +124,7 @@ class _ProfileViewState extends State<ProfileView> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.edit, size: 16),
+                      const MyIcon(MyIcons.edit, size: 16),
                       const SizedBox(width: 8),
                       Text(context.lang.settingsProfileCustomizeAvatar),
                     ],
@@ -137,8 +137,8 @@ class _ProfileViewState extends State<ProfileView> {
               BetterListTile(
                 leading: const Padding(
                   padding: EdgeInsets.only(right: 5, left: 1),
-                  child: FaIcon(
-                    FontAwesomeIcons.qrcode,
+                  child: MyIcon(
+                    MyIcons.qrCodeScannerRounded,
                     size: 20,
                   ),
                 ),
@@ -148,8 +148,8 @@ class _ProfileViewState extends State<ProfileView> {
               BetterListTile(
                 leading: const Padding(
                   padding: EdgeInsets.only(right: 5, left: 1),
-                  child: FaIcon(
-                    FontAwesomeIcons.at,
+                  child: MyIcon(
+                    MyIcons.alternateEmail,
                     size: 20,
                   ),
                 ),
@@ -176,7 +176,7 @@ class _ProfileViewState extends State<ProfileView> {
                 },
               ),
               BetterListTile(
-                icon: FontAwesomeIcons.userPen,
+                icon: MyIcons.personEdit,
                 text: context.lang.settingsProfileEditDisplayName,
                 subtitle: Text(userService.currentUser.displayName),
                 onTap: () async {
@@ -199,7 +199,7 @@ class _ProfileViewState extends State<ProfileView> {
               ),
               BetterListTile(
                 text: context.lang.yourTwonlyScore,
-                icon: FontAwesomeIcons.trophy,
+                icon: MyIcons.trophy,
                 trailing: Text(
                   twonlyScore.toString(),
                   style: TextStyle(

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/floating_header.comp.dart';
@@ -11,6 +10,7 @@ import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart'
     show selectedIconColor;
 import 'package:twonly/src/visual/components/spring_press.comp.dart';
 import 'package:twonly/src/visual/context_menu/group.context_menu.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// The chat's header, floating over the messages in the glass of the menu
 /// bar and the composer: a back button and a menu with the chat's settings.
@@ -78,15 +78,15 @@ class _ChatHeaderState extends State<ChatHeader> {
     final canMute = !group.isDirectChat || widget.directContactId != null;
     return [
       _MenuEntry(
-        icon: FontAwesomeIcons.magnifyingGlass,
+        icon: MyIcons.search,
         label: lang.chatMenuSearch,
         action: () async => widget.onSearch(),
       ),
       if (canMute)
         _MenuEntry(
           icon: widget.muted
-              ? FontAwesomeIcons.bell
-              : FontAwesomeIcons.bellSlash,
+              ? MyIcons.notifications
+              : MyIcons.notificationsOffOutlined,
           label: widget.muted
               ? lang.contextMenuUnmute
               : lang.contactMuteNotifications,
@@ -98,15 +98,15 @@ class _ChatHeaderState extends State<ChatHeader> {
         ),
       _MenuEntry(
         icon: group.isDirectChat
-            ? FontAwesomeIcons.circleUser
-            : FontAwesomeIcons.users,
+            ? MyIcons.accountCircle
+            : MyIcons.peopleOutline,
         label: group.isDirectChat
             ? lang.chatMenuViewProfile
             : lang.chatMenuGroupInfo,
         action: widget.onOpenProfile,
       ),
       _MenuEntry(
-        icon: FontAwesomeIcons.trashCan,
+        icon: MyIcons.deleteOutline,
         label: lang.chatMenuClearChat,
         destructive: true,
         action: () => confirmAndClearChat(context, group),
@@ -126,8 +126,8 @@ class _ChatHeaderState extends State<ChatHeader> {
                 context,
               ).backButtonTooltip,
               onTap: () => Navigator.of(context).maybePop(),
-              icon: FaIcon(
-                FontAwesomeIcons.chevronLeft,
+              icon: MyIcon(
+                MyIcons.chevronLeft,
                 size: 18,
                 color: context.color.onSurface,
               ),
@@ -160,10 +160,8 @@ class _ChatHeaderState extends State<ChatHeader> {
                     child: child,
                   ),
                 ),
-                child: FaIcon(
-                  _menuOpen
-                      ? FontAwesomeIcons.xmark
-                      : FontAwesomeIcons.ellipsis,
+                child: MyIcon(
+                  _menuOpen ? MyIcons.close : MyIcons.moreHorizontal,
                   key: ValueKey(_menuOpen),
                   size: 18,
                   color: _menuOpen
@@ -187,7 +185,7 @@ class _MenuEntry {
     this.destructive = false,
   });
 
-  final FaIconData icon;
+  final MyIcons icon;
   final String label;
   final Future<void> Function() action;
   final bool destructive;

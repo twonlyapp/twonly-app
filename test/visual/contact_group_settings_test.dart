@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/database/contact_groups.dart'
     as rust_contact_groups;
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
@@ -24,6 +23,7 @@ import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/visual/components/custom_color_picker_dialog.comp.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/elements/my_chip.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/camera/share_image_contact_selection_components/story_target_selector.comp.dart';
@@ -32,6 +32,7 @@ import 'package:twonly/src/visual/views/groups/group_create_select_members.view.
 import 'package:twonly/src/visual/views/settings/chat/contact_groups.view.dart';
 import 'package:twonly/src/visual/views/shared/select_contacts.view.dart';
 
+import '../helpers/icon_finder.dart';
 import '../helpers/native_database.dart';
 
 class _AvatarApi extends NativeTestApi {
@@ -243,8 +244,8 @@ void main() {
       tester,
       until: () => find.text('2 members · Visible label').evaluate().isNotEmpty,
     );
-    expect(find.byIcon(Icons.people_outline), findsNothing);
-    expect(find.byIcon(Icons.chevron_right), findsNothing);
+    expect(findMyIcon(MyIcons.peopleOutline), findsNothing);
+    expect(findMyIcon(MyIcons.chevronRight), findsNothing);
 
     await runNative(
       tester,
@@ -461,7 +462,7 @@ void main() {
                       text: SelectedContactView(
                         title: 'Choose contacts',
                         submitButton: (count, _) => 'Choose $count',
-                        submitIcon: FontAwesomeIcons.check,
+                        submitIcon: MyIcons.check,
                       ),
                       alreadySelected: const [7],
                       limit: 1,

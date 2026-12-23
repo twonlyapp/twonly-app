@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/bridge/database/stories.dart' as rust_stories;
@@ -16,6 +15,7 @@ import 'package:twonly/src/providers/purchases.provider.dart';
 import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// Whether [status] is shown at all. Once the server has the item there is
 /// nothing left for the user to wait for; only developers still see how many
@@ -73,18 +73,18 @@ class OwnStoryStatusIcon extends StatelessWidget {
         dimension: size,
         child: CircularProgressIndicator(strokeWidth: 1.5, color: color),
       ),
-      OwnStoryPhase.failed => FaIcon(
-        FontAwesomeIcons.triangleExclamation,
+      OwnStoryPhase.failed => MyIcon(
+        MyIcons.warningAmberOutlined,
         size: size,
         color: context.color.error,
       ),
-      OwnStoryPhase.sent when status.received == 0 => FaIcon(
-        FontAwesomeIcons.paperPlane,
+      OwnStoryPhase.sent when status.received == 0 => MyIcon(
+        MyIcons.sendOutlined,
         size: size,
         color: color,
       ),
-      OwnStoryPhase.sent => FaIcon(
-        FontAwesomeIcons.check,
+      OwnStoryPhase.sent => MyIcon(
+        MyIcons.check,
         size: size,
         color: color,
       ),

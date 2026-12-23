@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:twonly/src/services/passwordless_recovery.service.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 
 class _FactorOption {
@@ -11,21 +12,21 @@ class _FactorOption {
   });
 
   final SecondFactorType type;
-  final IconData icon;
+  final MyIcons icon;
 }
 
 const _options = [
   _FactorOption(
     type: SecondFactorType.email,
-    icon: Icons.email_rounded,
+    icon: MyIcons.emailRounded,
   ),
   _FactorOption(
     type: SecondFactorType.pin,
-    icon: Icons.dialpad_rounded,
+    icon: MyIcons.dialpadRounded,
   ),
   _FactorOption(
     type: SecondFactorType.none,
-    icon: Icons.block_rounded,
+    icon: MyIcons.blockRounded,
   ),
 ];
 
@@ -119,7 +120,7 @@ class SecondFactorPicker extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
-                    Icon(
+                    MyIcon(
                       option.icon,
                       color: isSelected
                           ? context.color.onPrimary

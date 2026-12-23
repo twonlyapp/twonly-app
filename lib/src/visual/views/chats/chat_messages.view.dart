@@ -43,6 +43,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/mentions.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/scroll_to_item.dart';
 import 'package:twonly/src/visual/views/chats/chat_components/chat_body_safe_area.dart';
 import 'package:twonly/src/visual/views/chats/chat_components/chat_header.comp.dart';
@@ -576,7 +577,7 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
         Text(context.lang.errorInternalError),
         TextButton.icon(
           onPressed: _retryChatLoading,
-          icon: const Icon(Icons.refresh),
+          icon: const MyIcon(MyIcons.refresh),
           label: Text(context.lang.manualVerificationRetry),
         ),
       ],

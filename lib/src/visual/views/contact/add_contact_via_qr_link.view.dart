@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/src/model/protobuf/client/generated/qr.pb.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/utils/qr.utils.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class AddContactViaQrLinkView extends StatefulWidget {
   const AddContactViaQrLinkView({
@@ -71,8 +71,8 @@ class _AddContactViaQrLinkViewState extends State<AddContactViaQrLinkView> {
               CircleAvatar(
                 radius: 50,
                 backgroundColor: context.color.primaryContainer,
-                child: FaIcon(
-                  FontAwesomeIcons.user,
+                child: MyIcon(
+                  MyIcons.personOutline,
                   size: 40,
                   color: context.color.onPrimaryContainer,
                 ),

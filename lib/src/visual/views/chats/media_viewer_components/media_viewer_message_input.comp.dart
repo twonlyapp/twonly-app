@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/glass_circle.comp.dart';
@@ -10,6 +9,7 @@ import 'package:twonly/src/visual/components/mention_decoration.dart';
 import 'package:twonly/src/visual/components/mention_editing_controller.dart';
 import 'package:twonly/src/visual/components/mention_suggestions.dart';
 import 'package:twonly/src/visual/components/spring_press.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 
 /// The reply field over a photo or video: the chat composer's frosted glass
@@ -156,8 +156,8 @@ class MediaViewerMessageInput extends StatelessWidget {
       child: GlassPress(
         child: GlassCircle(
           selected: true,
-          icon: FaIcon(
-            FontAwesomeIcons.solidPaperPlane,
+          icon: MyIcon(
+            MyIcons.send,
             size: 18,
             color: selectedIconColor(context),
           ),

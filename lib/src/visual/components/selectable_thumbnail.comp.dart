@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// A grid tile that can be picked. A picked tile shrinks into a tinted frame
 /// with rounded corners and a filled check, so a selection reads at a glance
@@ -102,7 +103,7 @@ class _SelectionCheck extends StatelessWidget {
                 border: Border.all(color: foreground, width: 2),
                 boxShadow: shadow,
               ),
-              child: Icon(Icons.check, size: 14, color: colors.onPrimary),
+              child: MyIcon(MyIcons.check, size: 14, color: colors.onPrimary),
             )
           : Container(
               key: const ValueKey(false),

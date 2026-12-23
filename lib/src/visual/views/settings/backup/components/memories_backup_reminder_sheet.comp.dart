@@ -15,6 +15,7 @@ import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/prompt_sheet.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/backup/memories_backup_detail.view.dart';
 
 /// Suggests the Memories Backup a single time to users who collected enough
@@ -111,7 +112,7 @@ class MemoriesBackupReminderSheet extends StatelessWidget {
           color: accent.withValues(alpha: 0.1),
           shape: BoxShape.circle,
         ),
-        child: Icon(Icons.cloud_upload_rounded, size: 32, color: accent),
+        child: MyIcon(MyIcons.cloudUploadRounded, size: 32, color: accent),
       ),
       title: context.lang.memoriesBackupReminderTitle,
       description: isFreePlan

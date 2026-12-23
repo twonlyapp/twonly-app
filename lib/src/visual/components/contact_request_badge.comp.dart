@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
@@ -7,6 +6,7 @@ import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/notification_badge.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class ContactRequestBadgeComp extends StatelessWidget {
   const ContactRequestBadgeComp({super.key});
@@ -46,8 +46,8 @@ class ContactRequestBadgeComp extends StatelessWidget {
                 count: count.toString(),
                 child: IconButton(
                   color: context.color.onPrimary,
-                  icon: const FaIcon(
-                    FontAwesomeIcons.userPlus,
+                  icon: const MyIcon(
+                    MyIcons.personAddAlt1Outlined,
                     size: 18,
                   ),
                   onPressed: () => context.push(Routes.chatsAddNewUser),

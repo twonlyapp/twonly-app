@@ -24,11 +24,13 @@ import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/memories/components/memory_thumbnail.comp.dart';
 import 'package:twonly/src/visual/views/memories/components/selection_menu.comp.dart';
 import 'package:twonly/src/visual/views/memories/memories.view.dart';
 
+import '../../helpers/icon_finder.dart';
 import '../../helpers/native_database.dart';
 import '../../mocks/user_config.dart';
 
@@ -219,7 +221,7 @@ void main() {
         }
         await tester.longPress(target);
         await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.delete_outline));
+        await tester.tap(findMyIcon(MyIcons.deleteOutline));
         await tester.pumpAndSettle();
         expect(find.text('Are you sure?'), findsOneWidget);
         await tester.tap(
@@ -376,7 +378,7 @@ void main() {
       );
       expect(find.byType(MemoriesSelectionBar), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.tap(findMyIcon(MyIcons.arrowBack));
       await tester.pumpAndSettle();
       expect(
         tester

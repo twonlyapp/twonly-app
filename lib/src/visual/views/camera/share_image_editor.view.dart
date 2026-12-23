@@ -25,6 +25,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/keyvalue.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/media_view_sizing.helper.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview.dart';
@@ -906,7 +907,7 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.broken_image_outlined, size: 48),
+                const MyIcon(MyIcons.brokenImageOutlined, size: 48),
                 const SizedBox(height: 16),
                 Text(context.lang.imageLoadFailed),
                 TextButton(

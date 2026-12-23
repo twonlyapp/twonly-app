@@ -4,12 +4,12 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/animate_icon.comp.dart';
 import 'package:twonly/src/visual/components/emoji_picker.bottom.dart';
 import 'package:twonly/src/visual/components/reactions_builder.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layer_data.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer_components/emoji_reactions_row.comp.dart';
 
@@ -200,8 +200,8 @@ class _ReactionButtonsState extends State<ReactionButtons> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             padding: const EdgeInsets.all(8),
-                            child: FaIcon(
-                              FontAwesomeIcons.ellipsisVertical,
+                            child: MyIcon(
+                              MyIcons.moreVertical,
                               size: widget.textInputFocused ? 20 : 24,
                             ),
                           ),

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/themes/colors.dart';
 
 const defaultPrimaryColor = Color(0xFF32BE80);
@@ -48,6 +49,7 @@ ColorScheme _lightColorScheme(Color primary) {
 ThemeData getLightTheme([Color primary = defaultPrimaryColor]) {
   final colorScheme = _lightColorScheme(primary);
   final base = ThemeData(
+    actionIconTheme: MyIcon.actionIconTheme,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: colorScheme.surface,
     // Bundled rather than fetched, so no font request ever leaves the app.

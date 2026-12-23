@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:twonly/core/bridge/database/key_verifications.dart'
@@ -21,6 +20,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class VerificationExpansionTileComp extends StatefulWidget {
   const VerificationExpansionTileComp({
@@ -181,8 +181,8 @@ class _VerificationExpansionTileCompState
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                     iconSize: 8,
-                    icon: FaIcon(
-                      FontAwesomeIcons.trash,
+                    icon: MyIcon(
+                      MyIcons.delete,
                       size: 8,
                       color: context.color.onSurfaceVariant,
                     ),

@@ -2,12 +2,12 @@ import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:lottie/lottie.dart' show RenderCache;
 import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/core/database/app/reactions/table.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/animate_icon.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/bottom_sheets/all_reactions.bottom_sheet.dart';
 
 class ReactionRow extends StatelessWidget {
@@ -86,7 +86,7 @@ class ReactionRow extends StatelessWidget {
               height: 18,
               child: Transform.translate(
                 offset: const Offset(0, -3),
-                child: const FaIcon(FontAwesomeIcons.ellipsis),
+                child: const MyIcon(MyIcons.moreHorizontal),
               ),
             ),
             1,

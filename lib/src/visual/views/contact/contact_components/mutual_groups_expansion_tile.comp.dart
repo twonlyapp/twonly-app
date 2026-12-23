@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/database/app/contacts/table.dart';
@@ -11,6 +10,7 @@ import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class MutualGroupsExpansionTileComp extends StatefulWidget {
   const MutualGroupsExpansionTileComp({
@@ -80,8 +80,8 @@ class _MutualGroupsExpansionTileCompState
         child: SizedBox(
           width: 20,
           height: 20,
-          child: FaIcon(
-            FontAwesomeIcons.userGroup,
+          child: MyIcon(
+            MyIcons.groupOutlined,
             size: 16,
             color: context.color.onSurfaceVariant,
           ),

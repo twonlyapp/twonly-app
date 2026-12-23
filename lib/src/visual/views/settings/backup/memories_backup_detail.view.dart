@@ -18,6 +18,7 @@ import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/backup/backup_utils.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
 import 'package:twonly/src/visual/views/settings/data_and_storage/storage_contents.view.dart';
@@ -143,7 +144,7 @@ class _MemoriesBackupDetailViewState extends State<MemoriesBackupDetailView> {
                       ),
                     ),
                     BetterListTile(
-                      icon: Icons.sync_rounded,
+                      icon: MyIcons.syncRounded,
                       text: lang.settingsStorageSyncNow,
                       onTap: syncing ? null : _syncNow,
                       trailing: syncing
@@ -156,13 +157,13 @@ class _MemoriesBackupDetailViewState extends State<MemoriesBackupDetailView> {
                           : null,
                     ),
                     BetterListTile(
-                      icon: Icons.folder_open_rounded,
+                      icon: MyIcons.folderOpenRounded,
                       text: lang.settingsStorageContents,
                       onTap: () => context.navPush(const StorageContentsView()),
                     ),
                     const SettingsDivider(),
                     BetterListTile(
-                      icon: Icons.cloud_off_rounded,
+                      icon: MyIcons.cloudOffRounded,
                       color: context.color.error,
                       text: lang.settingsStorageDisableBackupAction,
                       subtitle: Text(
@@ -228,8 +229,8 @@ class _UsageCard extends StatelessWidget {
                     color: context.color.primary.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(
-                    Icons.cloud_done_rounded,
+                  child: MyIcon(
+                    MyIcons.cloudDoneRounded,
                     color: context.color.primary,
                   ),
                 ),
@@ -318,8 +319,8 @@ class _UploadProgress extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(
-              Icons.cloud_upload_rounded,
+            MyIcon(
+              MyIcons.cloudUploadRounded,
               size: 18,
               color: context.color.primary,
             ),

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/services/feedback.service.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/elements/my_card.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 
 class SubmitMessage extends StatefulWidget {
@@ -103,7 +103,7 @@ class _ContactUsState extends State<SubmitMessage> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             MyCard(
-              icon: FontAwesomeIcons.eye,
+              icon: MyIcons.eye,
               title: context.lang.contactUsLastWarning,
             ),
             const SizedBox(height: 20),
@@ -139,7 +139,7 @@ class _ContactUsState extends State<SubmitMessage> {
                     ),
                   )
                 else
-                  const FaIcon(FontAwesomeIcons.paperPlane, size: 16),
+                  const MyIcon(MyIcons.sendOutlined, size: 16),
               ],
             ),
           ),

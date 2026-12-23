@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:twonly/src/services/backup/native_backup_schedule.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// Developer diagnostics for the native automatic backup reservation.
 class BackupScheduleTile extends StatefulWidget {
@@ -66,7 +67,7 @@ class _BackupScheduleTileState extends State<BackupScheduleTile>
   Widget build(BuildContext context) => FutureBuilder<NativeBackupSchedule>(
     future: _schedule,
     builder: (context, snapshot) => BetterListTile(
-      icon: Icons.schedule,
+      icon: MyIcons.schedule,
       text: 'Next background backup check',
       subtitle: Text(
         snapshot.connectionState == ConnectionState.waiting
@@ -79,7 +80,7 @@ class _BackupScheduleTileState extends State<BackupScheduleTile>
               ),
       ),
       trailing: IconButton(
-        icon: const Icon(Icons.refresh),
+        icon: const MyIcon(MyIcons.refresh),
         tooltip: 'Refresh schedule',
         onPressed: _refresh,
       ),

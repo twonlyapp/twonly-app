@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/onboarding/components/link_logo_animation.dart';
 import 'package:twonly/src/visual/views/onboarding/components/onboarding_brand.comp.dart';
 
@@ -148,12 +149,12 @@ class _OnboardingViewState extends State<OnboardingView>
                             Column(
                               children: [
                                 _Feature(
-                                  icon: Icons.lock_outline_rounded,
+                                  icon: MyIcons.lockOutlineRounded,
                                   text: context.lang.onboardingFeatureE2e,
                                 ),
                                 const SizedBox(height: 14),
                                 _Feature(
-                                  icon: Icons.block_rounded,
+                                  icon: MyIcons.blockRounded,
                                   text: context.lang.onboardingFeatureNoAds,
                                 ),
                               ],
@@ -203,7 +204,7 @@ class _OnboardingViewState extends State<OnboardingView>
 class _Feature extends StatelessWidget {
   const _Feature({required this.icon, required this.text});
 
-  final IconData icon;
+  final MyIcons icon;
   final String text;
 
   @override
@@ -217,7 +218,7 @@ class _Feature extends StatelessWidget {
             color: context.color.primary.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, size: 20, color: context.color.primary),
+          child: MyIcon(icon, size: 20, color: context.color.primary),
         ),
         const SizedBox(width: 14),
         Expanded(

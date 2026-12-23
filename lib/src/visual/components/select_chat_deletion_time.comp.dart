@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/groups.dart' as rust_groups;
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
@@ -16,6 +15,7 @@ import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/chat_deletion_time_sheet.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/groups/group.view.dart';
 
 class SelectChatDeletionTimeListTitle extends StatefulWidget {
@@ -126,7 +126,7 @@ class _SelectChatDeletionTimeListTitleState
   @override
   Widget build(BuildContext context) {
     return BetterListTile(
-      icon: FontAwesomeIcons.stopwatch20,
+      icon: MyIcons.timerOutlined,
       text: context.lang.deleteChatAfter,
       trailing: Text(
         chatDeletionTimeOptions(context)

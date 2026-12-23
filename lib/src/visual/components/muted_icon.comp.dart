@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// Shown next to the name of a muted contact or group.
 class MutedIcon extends StatelessWidget {
@@ -12,8 +12,8 @@ class MutedIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       label: context.lang.contactMuteNotifications,
-      child: FaIcon(
-        FontAwesomeIcons.bellSlash,
+      child: MyIcon(
+        MyIcons.notificationsOffOutlined,
         size: size,
         color: context.color.onSurfaceVariant,
       ),

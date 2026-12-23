@@ -1,6 +1,5 @@
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/database/messages.dart' as rust_messages;
@@ -14,6 +13,7 @@ import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/story_map_preview.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// What the details sheet asks its opener to show after it closes.
 sealed class MemoryDetailsAction {
@@ -119,8 +119,8 @@ class _LocationSection extends StatelessWidget {
               dimension: 16,
               child: pending
                   ? const CircularProgressIndicator(strokeWidth: 2)
-                  : FaIcon(
-                      FontAwesomeIcons.locationDot,
+                  : MyIcon(
+                      MyIcons.locationOnRounded,
                       size: 14,
                       color: context.color.onSurfaceVariant,
                     ),
@@ -164,8 +164,8 @@ class _LocationSection extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
                 child: Row(
                   children: [
-                    FaIcon(
-                      FontAwesomeIcons.locationDot,
+                    MyIcon(
+                      MyIcons.locationOnRounded,
                       size: 16,
                       color: context.color.primary,
                     ),
@@ -190,7 +190,7 @@ class _LocationSection extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      icon: const FaIcon(FontAwesomeIcons.map, size: 18),
+                      icon: const MyIcon(MyIcons.mapOutlined, size: 18),
                       tooltip: context.lang.memoryDetailsOpenMap,
                       onPressed: openMap,
                     ),

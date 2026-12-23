@@ -14,10 +14,12 @@ import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/model/message_enums.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/friendly_message_time.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/message_send_state_icon.dart';
 
+import '../helpers/icon_finder.dart';
 import '../helpers/native_database.dart';
 
 void main() {
@@ -104,7 +106,7 @@ void main() {
     );
     await pumpNative(tester);
     expect(find.text('Send failed'), findsOneWidget);
-    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(findMyIcon(MyIcons.errorOutline), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
@@ -134,7 +136,7 @@ void main() {
       ),
     );
     await pumpNative(tester);
-    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(findMyIcon(MyIcons.errorOutline), findsOneWidget);
     expect(find.byTooltip('Send failed'), findsOneWidget);
   });
 

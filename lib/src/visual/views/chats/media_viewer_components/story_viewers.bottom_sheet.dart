@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/database/stories.dart' as rust_stories;
 import 'package:twonly/core/bridge/stories.dart' as stories;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
@@ -18,6 +17,7 @@ import 'package:twonly/src/visual/components/own_story_status.comp.dart';
 import 'package:twonly/src/visual/components/reactions_builder.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/story_preview.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// Asks, then takes one of the user's story items down for everybody.
 /// Returns whether it is gone.
@@ -229,7 +229,7 @@ class _StoryViewersBottomSheetState extends State<StoryViewersBottomSheet> {
               IconButton(
                 tooltip: context.lang.storyDelete,
                 onPressed: _delete,
-                icon: const FaIcon(FontAwesomeIcons.trash, size: 16),
+                icon: const MyIcon(MyIcons.delete, size: 16),
               ),
             ],
           ),
@@ -280,13 +280,13 @@ class _StoryViewersBottomSheetState extends State<StoryViewersBottomSheet> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 _receipt(
-                  FontAwesomeIcons.check,
+                  MyIcons.check,
                   context.lang.received,
                   viewer.receivedAt,
                 ),
                 const SizedBox(height: 2),
                 _receipt(
-                  FontAwesomeIcons.eye,
+                  MyIcons.eye,
                   context.lang.opened,
                   viewer.openedAt,
                 ),
@@ -302,10 +302,10 @@ class _StoryViewersBottomSheetState extends State<StoryViewersBottomSheet> {
     );
   }
 
-  Widget _receipt(FaIconData icon, String label, DateTime? at) => Row(
+  Widget _receipt(MyIcons icon, String label, DateTime? at) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      FaIcon(icon, size: 10, color: _secondary.color, semanticLabel: label),
+      MyIcon(icon, size: 10, color: _secondary.color, semanticLabel: label),
       const SizedBox(width: 6),
       Text(formatRelativeDateTime(context, at), style: _secondary),
     ],

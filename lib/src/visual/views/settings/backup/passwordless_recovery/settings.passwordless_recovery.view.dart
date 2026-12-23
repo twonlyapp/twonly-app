@@ -10,6 +10,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/contact_chip.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/views/settings/backup/passwordless_recovery/components/passwordless_recovery_info_sheet.comp.dart';
 import 'package:twonly/src/visual/views/settings/backup/passwordless_recovery/setup.passwordless_recovery.view.dart';
@@ -113,16 +114,16 @@ class PasswordLessRecoverySettings extends StatelessWidget {
 
         var secondFactorLabel =
             context.lang.passwordlessRecoverySecondFactorNone;
-        var secondFactorIcon = Icons.lock_outline_rounded;
+        var secondFactorIcon = MyIcons.lockOutlineRounded;
         Widget? actionButton;
 
         if (config.email != null) {
           secondFactorLabel = context.lang
               .passwordlessRecoverySecondFactorEmailLabel(config.email!);
-          secondFactorIcon = Icons.email_outlined;
+          secondFactorIcon = MyIcons.emailOutlined;
         } else if (config.serverKeyProtection != null && config.email == null) {
           secondFactorLabel = context.lang.passwordlessRecoverySecondFactorPin;
-          secondFactorIcon = Icons.pin_outlined;
+          secondFactorIcon = MyIcons.pinOutlined;
           actionButton = MyButton(
             variant: MyButtonVariant.secondaryDense,
             onPressed: () => _testPin(context),
@@ -136,7 +137,7 @@ class PasswordLessRecoverySettings extends StatelessWidget {
             actions: [
               IconButton(
                 onPressed: () => showPasswordlessRecoveryInfoSheet(context),
-                icon: const Icon(Icons.info_outline_rounded),
+                icon: const MyIcon(MyIcons.infoOutlineRounded),
               ),
             ],
           ),
@@ -158,7 +159,7 @@ class PasswordLessRecoverySettings extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.manage_accounts_rounded, size: 18),
+                        const MyIcon(MyIcons.manageAccountsRounded, size: 18),
                         const SizedBox(width: 8),
                         Text(
                           context.lang.passwordlessRecoveryModify,
@@ -278,7 +279,7 @@ class PasswordLessRecoverySettings extends StatelessWidget {
     BuildContext context, {
     required String title,
     required String value,
-    required IconData icon,
+    required MyIcons icon,
     Widget? action,
   }) {
     return Card(
@@ -291,7 +292,7 @@ class PasswordLessRecoverySettings extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            Icon(icon, color: context.color.primary),
+            MyIcon(icon, color: context.color.primary),
             const SizedBox(width: 16),
             Expanded(
               child: Column(

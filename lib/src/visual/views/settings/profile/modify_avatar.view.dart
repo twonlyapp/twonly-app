@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:avatar_maker/avatar_maker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/database/app/stickers/table.dart';
 import 'package:twonly/core/services/avatars.dart';
 import 'package:twonly/core/services/stickers.dart';
@@ -14,6 +13,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/sticker_picker.dart';
 import 'package:twonly/src/visual/components/sticker_preview.dialog.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/reactive_tap_feedback.element.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
 import 'package:twonly/src/visual/views/memories/memories_picker.view.dart';
@@ -191,7 +191,7 @@ class _ModifyAvatarViewState extends State<ModifyAvatarView> {
         const SizedBox(height: 20),
         _AvatarCircle(
           size: 150,
-          emptyIcon: FontAwesomeIcons.faceSmile,
+          emptyIcon: MyIcons.tagFaces,
           onTap: _openAvatarMaker,
           child: hasAvatar
               ? SvgPicture.string(
@@ -237,7 +237,7 @@ class _ModifyAvatarViewState extends State<ModifyAvatarView> {
         else
           _AvatarCircle(
             size: 150,
-            emptyIcon: FontAwesomeIcons.image,
+            emptyIcon: MyIcons.imageOutlined,
             onTap: busy ? null : _chooseCustomAvatar,
             child: hasPhoto
                 ? Image.memory(avatar!.webp!, fit: BoxFit.contain)
@@ -341,7 +341,7 @@ class _AvatarCircle extends StatelessWidget {
   });
 
   final double size;
-  final FaIconData emptyIcon;
+  final MyIcons emptyIcon;
   final VoidCallback? onTap;
   final Widget? child;
 
@@ -363,7 +363,7 @@ class _AvatarCircle extends StatelessWidget {
                         color: colors.outlineVariant,
                       ),
                       child: Center(
-                        child: FaIcon(
+                        child: MyIcon(
                           emptyIcon,
                           size: size * 0.26,
                           color: colors.onSurfaceVariant.withValues(
@@ -393,8 +393,8 @@ class _AvatarCircle extends StatelessWidget {
                   border: Border.all(color: colors.surface, width: 3),
                 ),
                 child: Center(
-                  child: FaIcon(
-                    empty ? FontAwesomeIcons.plus : FontAwesomeIcons.pen,
+                  child: MyIcon(
+                    empty ? MyIcons.add : MyIcons.edit,
                     size: 15,
                     color: empty ? colors.onPrimary : colors.onSurface,
                   ),
@@ -630,8 +630,8 @@ class _SvgAvatarEditorViewState extends State<SvgAvatarEditorView> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const FaIcon(
-                              FontAwesomeIcons.floppyDisk,
+                            const MyIcon(
+                              MyIcons.save,
                               size: 16,
                             ),
                             const SizedBox(width: 6),
@@ -646,7 +646,7 @@ class _SvgAvatarEditorViewState extends State<SvgAvatarEditorView> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const FaIcon(FontAwesomeIcons.shuffle, size: 16),
+                            const MyIcon(MyIcons.shuffle, size: 16),
                             const SizedBox(width: 6),
                             Text(context.lang.avatarCustomizeRandomize),
                           ],
@@ -659,8 +659,8 @@ class _SvgAvatarEditorViewState extends State<SvgAvatarEditorView> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const FaIcon(
-                              FontAwesomeIcons.rotateLeft,
+                            const MyIcon(
+                              MyIcons.undo,
                               size: 16,
                             ),
                             const SizedBox(width: 6),

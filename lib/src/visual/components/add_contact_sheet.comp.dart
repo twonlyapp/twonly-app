@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// Bottom sheet that shows a found user and asks whether a contact request
 /// should be sent. Resolves to `true` when the user confirms.
@@ -105,7 +105,7 @@ class AddContactSheet extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const FaIcon(FontAwesomeIcons.userPlus, size: 15),
+                          const MyIcon(MyIcons.personAddAlt1Outlined, size: 15),
                           const SizedBox(width: 10),
                           Text(context.lang.addContactSendRequest),
                         ],
@@ -148,8 +148,8 @@ class _JoinedChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.cake_outlined,
+          MyIcon(
+            MyIcons.cakeOutlined,
             size: 14,
             color: colors.onSurfaceVariant,
           ),

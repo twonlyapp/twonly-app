@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/onboarding/components/onboarding_brand.comp.dart';
 
 class UnlockTwonlyView extends StatefulWidget {
@@ -90,7 +91,7 @@ class _UnlockTwonlyViewState extends State<UnlockTwonlyView> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.lock_open_rounded, size: 22),
+                        const MyIcon(MyIcons.lockOpenRounded, size: 22),
                         const SizedBox(width: 10),
                         Text(context.lang.unlockTwonlyTryAgain),
                       ],
@@ -129,8 +130,8 @@ class _LockBadge extends StatelessWidget {
           shape: BoxShape.circle,
           color: primary.withValues(alpha: 0.18),
         ),
-        child: Icon(
-          Icons.lock_rounded,
+        child: MyIcon(
+          MyIcons.lockRounded,
           size: 44,
           color: primary,
         ),

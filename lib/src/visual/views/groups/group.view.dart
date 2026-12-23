@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/groups.dart' as rust_groups;
 import 'package:twonly/core/database/app/contacts/table.dart';
@@ -27,6 +26,7 @@ import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/text_input_sheet.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/contact/contact.view.dart';
 import 'package:twonly/src/visual/views/contact/select_contact_groups.view.dart';
 import 'package:twonly/src/visual/views/groups/group_create_select_members.view.dart';
@@ -256,14 +256,14 @@ class _GroupViewState extends State<GroupView> {
           const SizedBox(height: 50),
           if (_group!.isGroupAdmin && !_group!.leftGroup)
             BetterListTile(
-              icon: FontAwesomeIcons.pencil,
+              icon: MyIcons.editOutlined,
               text: context.lang.groupNameInput,
               onTap: _updateGroupName,
             ),
           BetterListTile(
             icon: _group!.notificationsMuted
-                ? FontAwesomeIcons.bellSlash
-                : FontAwesomeIcons.bell,
+                ? MyIcons.notificationsOffOutlined
+                : MyIcons.notifications,
             text: context.lang.contactMuteNotifications,
             trailing: Switch.adaptive(
               value: _group!.notificationsMuted,
@@ -277,7 +277,7 @@ class _GroupViewState extends State<GroupView> {
           ),
           if (_hasChatApps!)
             BetterListTile(
-              icon: FontAwesomeIcons.layerGroup,
+              icon: MyIcons.layers,
               text: context.lang.webxdcChatApps,
               onTap: () => context.navPush(
                 WebxdcChatAppsView(groupId: widget.groupId),
@@ -287,7 +287,7 @@ class _GroupViewState extends State<GroupView> {
             groupId: widget.groupId,
             builder: (context, subtitleWidget) {
               return BetterListTile(
-                icon: FontAwesomeIcons.tag,
+                icon: MyIcons.tag,
                 text: context.lang.contactGroupsTitle,
                 subtitle: subtitleWidget,
                 onTap: () {
@@ -313,7 +313,7 @@ class _GroupViewState extends State<GroupView> {
           ),
           if (_group!.isGroupAdmin && !_group!.leftGroup)
             BetterListTile(
-              icon: FontAwesomeIcons.plus,
+              icon: MyIcons.add,
               text: context.lang.addMember,
               onTap: _addNewGroupMembers,
             ),
@@ -383,7 +383,7 @@ class _GroupViewState extends State<GroupView> {
           const SizedBox(height: 10),
           if (!_group!.leftGroup)
             BetterListTile(
-              icon: FontAwesomeIcons.rightFromBracket,
+              icon: MyIcons.logOut,
               color: context.color.error,
               text: context.lang.leaveGroup,
               onTap: _leaveGroup,

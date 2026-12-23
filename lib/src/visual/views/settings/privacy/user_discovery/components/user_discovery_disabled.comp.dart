@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/privacy/user_discovery/components/user_discovery_setup.comp.dart';
 
 class UserDiscoveryDisabledComp extends StatefulWidget {
@@ -34,8 +35,8 @@ class _UserDiscoveryDisabledCompState extends State<UserDiscoveryDisabledComp> {
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.info_rounded,
+                MyIcon(
+                  MyIcons.infoRounded,
                   color: context.color.onSurfaceVariant,
                 ),
                 const SizedBox(width: 16),

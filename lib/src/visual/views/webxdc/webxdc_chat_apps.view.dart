@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/webxdc.dart' as rust_webxdc;
 import 'package:twonly/src/services/webxdc/webxdc.service.dart';
 import 'package:twonly/src/services/webxdc/webxdc_host.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/common.dart';
 import 'package:twonly/src/visual/views/webxdc/webxdc_app.view.dart';
 
@@ -87,7 +87,7 @@ class _WebxdcChatAppsViewState extends State<WebxdcChatAppsView> {
                     height: 44,
                     child: app.icon == null
                         ? const Center(
-                            child: FaIcon(FontAwesomeIcons.puzzlePiece),
+                            child: MyIcon(MyIcons.puzzle),
                           )
                         : ClipRRect(
                             borderRadius: BorderRadius.circular(9),
@@ -102,7 +102,7 @@ class _WebxdcChatAppsViewState extends State<WebxdcChatAppsView> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const MyIcon(MyIcons.chevronRight),
                   onTap: () => _open(app),
                 );
               },

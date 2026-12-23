@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:convert/convert.dart';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/database/stickers.dart' as rust_stickers;
 import 'package:twonly/core/services/stickers.dart';
 import 'package:twonly/locator.dart';
@@ -13,6 +12,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/sticker_eraser.view.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
 
 Future<void> showStickerPreview(
@@ -173,7 +173,7 @@ class _StickerPreviewDialogState extends State<_StickerPreviewDialog> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.rotate_right),
+                      const MyIcon(MyIcons.rotateRight),
                       const SizedBox(width: 8),
                       Text(context.lang.rotateSticker),
                     ],
@@ -353,7 +353,7 @@ class _StickerDraftDialogState<T> extends State<_StickerDraftDialog<T>> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.rotate_right),
+                            const MyIcon(MyIcons.rotateRight),
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(
@@ -375,7 +375,7 @@ class _StickerDraftDialogState<T> extends State<_StickerDraftDialog<T>> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const FaIcon(FontAwesomeIcons.eraser, size: 18),
+                            const MyIcon(MyIcons.eraser, size: 18),
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(

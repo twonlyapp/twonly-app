@@ -6,6 +6,7 @@ import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/prompt_sheet.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Asks testers for a store review once per app start, after they stayed on
@@ -97,7 +98,7 @@ class _StarArc extends StatelessWidget {
             padding: EdgeInsets.only(top: _drops[i], left: 2, right: 2),
             child: Transform.rotate(
               angle: _tilts[i],
-              child: Icon(Icons.star_rounded, size: _sizes[i], color: color),
+              child: MyIcon(MyIcons.starRounded, size: _sizes[i], color: color),
             ),
           ),
       ],

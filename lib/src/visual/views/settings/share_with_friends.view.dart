@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class ShareWithFriendsView extends StatefulWidget {
   const ShareWithFriendsView({super.key});
@@ -49,7 +49,7 @@ class _ShareWithFriendsView extends State<ShareWithFriendsView> {
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: _shareText,
-              icon: const FaIcon(FontAwesomeIcons.shareFromSquare),
+              icon: const MyIcon(MyIcons.iosShareRounded),
               label: Text(context.lang.inviteFriendsShareBtn),
             ),
           ],

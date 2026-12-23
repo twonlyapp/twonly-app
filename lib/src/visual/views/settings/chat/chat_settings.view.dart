@@ -5,6 +5,7 @@ import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/pro_badge.element.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
 
@@ -31,12 +32,12 @@ class ChatSettingsView extends StatelessWidget {
               SettingsSectionTitle(lang.settingsChatsSectionChats),
               ListTile(
                 title: Text(lang.settingsPreSelectedReactions),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const MyIcon(MyIcons.chevronRight),
                 onTap: () => context.push(Routes.settingsChatsReactions),
               ),
               ListTile(
                 title: Text(lang.contactGroupsTitle),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const MyIcon(MyIcons.chevronRight),
                 onTap: () => context.push(Routes.settingsChatsContactGroups),
               ),
               SwitchListTile.adaptive(
@@ -96,7 +97,7 @@ class ChatSettingsView extends StatelessWidget {
                       child: StreakIcon(animate: false),
                     ),
                     SizedBox(width: 8),
-                    Icon(Icons.chevron_right),
+                    MyIcon(MyIcons.chevronRight),
                   ],
                 ),
                 onTap: () => context.push(Routes.settingsChatsStreakIcon),
@@ -114,7 +115,7 @@ class ChatSettingsView extends StatelessWidget {
                   lang.settingsImportFlamesSubtitle,
                   style: subtitleStyle,
                 ),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const MyIcon(MyIcons.chevronRight),
                 onTap: () => context.push(Routes.settingsChatsImportFlames),
               ),
               ListTile(
@@ -129,7 +130,7 @@ class ChatSettingsView extends StatelessWidget {
                   lang.settingsOnVacationSubtitle,
                   style: subtitleStyle,
                 ),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const MyIcon(MyIcons.chevronRight),
                 onTap: () => context.push(Routes.settingsChatsOnVacation),
               ),
               SwitchListTile.adaptive(

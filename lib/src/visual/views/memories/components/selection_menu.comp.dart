@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// What the memories view has selected, and what can be done with it. The
 /// memories view publishes it while a selection is open, and the home view
@@ -74,7 +75,7 @@ class MemoriesSelectionBar extends StatelessWidget {
       backLabel: context.lang.back,
       actions: [
         HomeSelectionAction(
-          icon: selection.areAllSelected ? Icons.deselect : Icons.select_all,
+          icon: selection.areAllSelected ? MyIcons.deselect : MyIcons.selectAll,
           label: selection.areAllSelected
               ? context.lang.memoriesMenuDeselectAll
               : context.lang.memoriesMenuSelectAll,
@@ -82,24 +83,24 @@ class MemoriesSelectionBar extends StatelessWidget {
         ),
         HomeSelectionAction(
           icon: selection.areAllFavorite
-              ? Icons.favorite
-              : Icons.favorite_border,
+              ? MyIcons.favorite
+              : MyIcons.favoriteBorder,
           label: context.lang.memoriesMenuFavorite,
           onPressed: selection.onFavorite,
         ),
         HomeSelectionAction(
-          icon: Icons.file_download_outlined,
+          icon: MyIcons.fileDownloadOutlined,
           label: context.lang.memoriesMenuExport,
           onPressed: selection.onExport,
         ),
         if (onDeleteLocally != null)
           HomeSelectionAction(
-            icon: Icons.phonelink_erase_outlined,
+            icon: MyIcons.phonelinkEraseOutlined,
             label: context.lang.memoriesMenuDeleteLocal,
             onPressed: onDeleteLocally,
           ),
         HomeSelectionAction(
-          icon: Icons.delete_outline,
+          icon: MyIcons.deleteOutline,
           label: context.lang.delete,
           onPressed: selection.onDelete,
           destructive: true,

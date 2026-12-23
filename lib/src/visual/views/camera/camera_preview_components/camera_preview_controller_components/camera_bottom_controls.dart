@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/zoom_tutorial_overlay.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/main_camera_controller.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/zoom_selector.dart';
@@ -112,8 +112,8 @@ class CameraBottomControls extends StatelessWidget {
           width: 80,
           padding: const EdgeInsets.all(2),
           child: Center(
-            child: FaIcon(
-              FontAwesomeIcons.photoFilm,
+            child: MyIcon(
+              MyIcons.mediaLibrary,
               color: context.appColor(AppColor.mediaForeground),
               size: 25,
             ),
@@ -212,8 +212,8 @@ class _AnimatedLockButtonState extends State<_AnimatedLockButton>
         width: 80,
         padding: const EdgeInsets.all(2),
         child: Center(
-          child: FaIcon(
-            FontAwesomeIcons.lock,
+          child: MyIcon(
+            MyIcons.lockOutlineRounded,
             color: context.appColor(AppColor.mediaForeground),
             size: 25,
           ),

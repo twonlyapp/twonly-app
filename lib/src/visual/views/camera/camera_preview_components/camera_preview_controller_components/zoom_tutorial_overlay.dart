@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class ZoomTutorialOverlay extends StatefulWidget {
   const ZoomTutorialOverlay({
@@ -136,8 +136,8 @@ class _ZoomTutorialOverlayState extends State<ZoomTutorialOverlay>
                             ),
                           ),
                           child: Center(
-                            child: FaIcon(
-                              FontAwesomeIcons.handPointer,
+                            child: MyIcon(
+                              MyIcons.handPointer,
                               size: 18,
                               color: context.appColor(AppColor.mediaForeground),
                             ),

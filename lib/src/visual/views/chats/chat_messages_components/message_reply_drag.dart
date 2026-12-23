@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/database/app/messages/table.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class MessageReplyDrag extends StatefulWidget {
   const MessageReplyDrag({
@@ -93,8 +93,8 @@ class _SlidingResponseWidgetState extends State<MessageReplyDrag> {
                   child: const Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      FaIcon(
-                        FontAwesomeIcons.reply,
+                      MyIcon(
+                        MyIcons.reply,
                         size: 14,
                       ),
                     ],

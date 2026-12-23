@@ -9,6 +9,7 @@ import 'package:twonly/core/database/app/contact_groups/table.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/contact/contact_group_settings.view.dart';
 
 class ContactGroupsView extends StatefulWidget {
@@ -70,7 +71,7 @@ class _ContactGroupsViewState extends State<ContactGroupsView> {
         actions: [
           IconButton(
             tooltip: context.lang.createContactGroup,
-            icon: const Icon(Icons.add),
+            icon: const MyIcon(MyIcons.add),
             onPressed: _openSettings,
           ),
         ],
@@ -90,7 +91,7 @@ class _ContactGroupsViewState extends State<ContactGroupsView> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.add),
+                    const MyIcon(MyIcons.add),
                     const SizedBox(width: 8),
                     Text(context.lang.createContactGroup),
                   ],

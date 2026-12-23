@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 
 /// The backup password protects every key of the account and can be guessed
@@ -64,8 +64,8 @@ class _BackupPasswordTextFieldState extends State<BackupPasswordTextField> {
             _obscureText = !_obscureText;
           });
         },
-        icon: FaIcon(
-          _obscureText ? FontAwesomeIcons.eye : FontAwesomeIcons.eyeSlash,
+        icon: MyIcon(
+          _obscureText ? MyIcons.eye : MyIcons.eyeOff,
           size: 16,
         ),
       ),

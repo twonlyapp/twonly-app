@@ -7,6 +7,7 @@ import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class PermissionHandlerView extends StatefulWidget {
   const PermissionHandlerView({
@@ -159,7 +160,7 @@ class PermissionHandlerViewState extends State<PermissionHandlerView>
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.perm_camera_mic, size: 18),
+                  const MyIcon(MyIcons.permCameraMic, size: 18),
                   const SizedBox(width: 8),
                   Text(context.lang.cameraPermissionsRequestButton),
                 ],

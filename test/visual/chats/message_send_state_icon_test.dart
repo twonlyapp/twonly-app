@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
@@ -10,10 +9,12 @@ import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/providers/purchases.provider.dart';
 import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/utils/database_values.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/friendly_message_time.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/message_send_state_icon.dart';
 
+import '../../helpers/icon_finder.dart';
 import '../../mocks/purchases.dart';
 
 Group _group() => Group(
@@ -136,7 +137,7 @@ void main() {
     },
   );
 
-  final draftIcon = find.byIcon(FontAwesomeIcons.pen.data);
+  final draftIcon = findMyIcon(MyIcons.edit);
   for (final received in [true, false]) {
     testWidgets(
       '${received ? 'received' : 'sent'} opened media keeps its status with a saved draft',

@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/cached_network_image.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/reactive_tap_feedback.element.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -91,8 +92,8 @@ class _NewsViewState extends State<NewsView> {
                               errorWidget: (context, url, error) => Container(
                                 height: 180,
                                 color: context.color.surfaceContainerHighest,
-                                child: Icon(
-                                  Icons.broken_image,
+                                child: MyIcon(
+                                  MyIcons.brokenImage,
                                   size: 50,
                                   color: context.color.onSurfaceVariant,
                                 ),

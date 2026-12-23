@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/onboarding/setup/components/next_button.comp.dart';
 import 'components/mock_contact_request_actions.comp.dart';
 
@@ -72,17 +72,17 @@ class AddNewContactsPage extends StatelessWidget {
               // List of ways to add contacts
               _buildMethodItem(
                 context,
-                icon: FontAwesomeIcons.qrcode,
+                icon: MyIcons.qrCodeScannerRounded,
                 text: context.lang.onboardingAddContactsMethodScan,
               ),
               _buildMethodItem(
                 context,
-                icon: FontAwesomeIcons.magnifyingGlass,
+                icon: MyIcons.search,
                 text: context.lang.onboardingAddContactsMethodSearch,
               ),
               _buildMethodItem(
                 context,
-                icon: FontAwesomeIcons.shareNodes,
+                icon: MyIcons.shareOutlined,
                 text: context.lang.onboardingAddContactsMethodShare,
               ),
             ],
@@ -97,7 +97,7 @@ class AddNewContactsPage extends StatelessWidget {
 
   Widget _buildMethodItem(
     BuildContext context, {
-    required FaIconData icon,
+    required MyIcons icon,
     required String text,
   }) {
     return Padding(
@@ -110,7 +110,7 @@ class AddNewContactsPage extends StatelessWidget {
               color: context.color.primary.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: FaIcon(
+            child: MyIcon(
               icon,
               size: 20,
               color: context.color.primary,

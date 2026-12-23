@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/database/contact_groups.dart'
     as rust_contact_groups;
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
@@ -30,6 +29,7 @@ import 'package:twonly/src/visual/components/custom_color_picker_dialog.comp.dar
 import 'package:twonly/src/visual/components/emoji_picker.bottom.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layer_data.dart';
 import 'package:twonly/src/visual/views/shared/select_contacts.view.dart';
@@ -321,7 +321,7 @@ class _ContactGroupSettingsViewState extends State<ContactGroupSettingsView> {
             title: context.lang.selectMembers,
             submitButton: (count, _) =>
                 context.lang.contactGroupMemberCount(count),
-            submitIcon: FontAwesomeIcons.check,
+            submitIcon: MyIcons.check,
           ),
           members: _pickerMembers,
           alreadySelected: _selectedUserIds.toList(),
@@ -605,8 +605,8 @@ class _ContactGroupSettingsViewState extends State<ContactGroupSettingsView> {
             border: Border.all(color: context.color.outlineVariant),
           ),
           child: none
-              ? Icon(
-                  Icons.format_color_reset,
+              ? MyIcon(
+                  MyIcons.formatColorReset,
                   size: 16,
                   color: context.color.onSurfaceVariant,
                 )
@@ -676,7 +676,7 @@ class _ContactGroupSettingsViewState extends State<ContactGroupSettingsView> {
                   ],
                 ),
               ),
-              child: const Icon(Icons.add, size: 18, color: Colors.white),
+              child: const MyIcon(MyIcons.add, size: 18, color: Colors.white),
             ),
           ),
         ),
@@ -732,8 +732,8 @@ class _ContactGroupSettingsViewState extends State<ContactGroupSettingsView> {
                 shape: BoxShape.circle,
                 border: Border.all(color: context.color.outlineVariant),
               ),
-              child: Icon(
-                Icons.add_reaction_outlined,
+              child: MyIcon(
+                MyIcons.addReactionOutlined,
                 size: 20,
                 color: context.color.onSurfaceVariant,
               ),
@@ -903,9 +903,9 @@ class _ContactGroupSettingsViewState extends State<ContactGroupSettingsView> {
             ),
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-            leading: const Icon(Icons.person_add_alt_1_outlined),
+            leading: const MyIcon(MyIcons.personAddAlt1Outlined),
             title: Text(context.lang.selectMembers),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const MyIcon(MyIcons.chevronRight),
             enabled: _membersLoaded,
             onTap: _selectMembers,
           ),
@@ -928,8 +928,8 @@ class _ContactGroupSettingsViewState extends State<ContactGroupSettingsView> {
             IconButton(
               tooltip: context.lang.deleteContactGroup,
               onPressed: _delete,
-              icon: FaIcon(
-                FontAwesomeIcons.trashCan,
+              icon: MyIcon(
+                MyIcons.deleteOutline,
                 size: 18,
                 color: context.color.error,
               ),
@@ -951,7 +951,7 @@ class _ContactGroupSettingsViewState extends State<ContactGroupSettingsView> {
                       child: CircularProgressIndicator.adaptive(strokeWidth: 1),
                     )
                   else
-                    const FaIcon(FontAwesomeIcons.check, size: 16),
+                    const MyIcon(MyIcons.check, size: 16),
                   const SizedBox(width: 8),
                   Text(context.lang.save),
                 ],
@@ -1021,7 +1021,7 @@ class _ContactGroupSettingsViewState extends State<ContactGroupSettingsView> {
                         : context.lang.contactGroupAddWidgetSubtitle,
                   ),
                   trailing: _widgetCount == 0
-                      ? const Icon(Icons.chevron_right)
+                      ? const MyIcon(MyIcons.chevronRight)
                       : null,
                   onTap: _widgetCount == 0 ? _showWidgetTutorial : null,
                 ),

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/core/database/app/patch.dart';
@@ -11,6 +10,7 @@ import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
 
 class SaveToGalleryButton extends StatefulWidget {
@@ -135,9 +135,9 @@ class SaveToGalleryButtonState extends State<SaveToGalleryButton> {
               ),
             )
           else if (_imageSaved)
-            const Icon(Icons.check, size: 14)
+            const MyIcon(MyIcons.check, size: 14)
           else
-            const FaIcon(FontAwesomeIcons.floppyDisk, size: 14),
+            const MyIcon(MyIcons.save, size: 14),
           if (widget.displayButtonLabel) const SizedBox(width: 10),
           if (widget.displayButtonLabel)
             Text(

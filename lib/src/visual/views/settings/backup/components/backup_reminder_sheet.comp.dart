@@ -7,6 +7,7 @@ import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/recovery_options.comp.dart';
 import 'package:twonly/src/visual/views/settings/backup/passwordless_recovery/setup.passwordless_recovery.view.dart';
 
@@ -204,8 +205,8 @@ class BackupReminderSheet extends StatelessWidget {
                         color: accent.withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(
-                        Icons.shield_rounded,
+                      child: MyIcon(
+                        MyIcons.shieldRounded,
                         size: 32,
                         color: accent,
                       ),

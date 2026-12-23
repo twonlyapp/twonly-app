@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:twonly/globals.dart';
 import 'package:twonly/src/services/home_widget.service.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// Shows the files the home widget reads, from the app side of the App Group.
 ///
@@ -202,7 +203,7 @@ class _HomeWidgetDeveloperViewState extends State<HomeWidgetDeveloperView> {
         title: const Text('Home Widget'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.copy),
+            icon: const MyIcon(MyIcons.copy),
             tooltip: 'Copy report',
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: _report));
@@ -215,7 +216,7 @@ class _HomeWidgetDeveloperViewState extends State<HomeWidgetDeveloperView> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const MyIcon(MyIcons.refresh),
             tooltip: 'Reload',
             onPressed: _load,
           ),

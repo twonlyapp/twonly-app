@@ -1,106 +1,41 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
-/// The icons of the camera and the image editor, matching the platform:
-/// Cupertino (SF Symbols style) on Apple devices, Font Awesome elsewhere.
-/// Where Font Awesome has no fitting icon, the Cupertino one is used on every
-/// platform.
-///
-/// Each getter gives an [IconData] or a [FaIconData], as `ActionButton`
-/// takes them.
+/// Camera and editor actions share the same SVGs across platforms.
 abstract final class MediaIcons {
-  static bool get _isApple => switch (defaultTargetPlatform) {
-    TargetPlatform.iOS || TargetPlatform.macOS => true,
-    _ => false,
-  };
+  static MyIcons dualCamera({required bool on}) =>
+      on ? MyIcons.dualCameraFilled : MyIcons.dualCamera;
 
-  static Object _pick(IconData cupertino, [FaIconData? fontAwesome]) =>
-      fontAwesome == null || _isApple ? cupertino : fontAwesome;
+  static const MyIcons undo = MyIcons.undo;
+  static const MyIcons redo = MyIcons.redo;
+  static const MyIcons switchCamera = MyIcons.switchCamera;
+  static const MyIcons microphoneOff = MyIcons.micOffRounded;
+  static const MyIcons close = MyIcons.closeRounded;
+  static const MyIcons confirm = MyIcons.checkRounded;
+  static const MyIcons delete = MyIcons.deleteOutlineRounded;
+  static const MyIcons text = MyIcons.textFieldsRounded;
+  static const MyIcons draw = MyIcons.drawRounded;
+  static const MyIcons emoji = MyIcons.addReactionOutlined;
+  static const MyIcons eyedropper = MyIcons.colorizeRounded;
+  static const MyIcons displayTime = MyIcons.timerOutlined;
+  static const MyIcons loopVideo = MyIcons.repeatRounded;
+  static const MyIcons playVideoOnce = MyIcons.repeatOneRounded;
+  static const MyIcons trimVideo = MyIcons.contentCutRounded;
+  static const MyIcons createSticker = MyIcons.selectAllRounded;
 
-  // Camera
+  static MyIcons flash({required bool on}) =>
+      on ? MyIcons.flashOnRounded : MyIcons.flashOffRounded;
 
-  static Object get switchCamera =>
-      _pick(CupertinoIcons.camera_rotate, FontAwesomeIcons.cameraRotate);
+  static MyIcons hd({required bool on}) =>
+      on ? MyIcons.hdRounded : MyIcons.hdOutlined;
 
-  static Object dualCamera({required bool on}) => _pick(
-    on
-        ? CupertinoIcons.camera_on_rectangle_fill
-        : CupertinoIcons.camera_on_rectangle,
-    FontAwesomeIcons.pictureInPicture,
-  );
+  static MyIcons sendToWidget({required bool on}) =>
+      on ? MyIcons.widgetsRounded : MyIcons.widgetsOutlined;
 
-  // Font Awesome has no slashed bolt.
-  static Object flash({required bool on}) => on
-      ? _pick(CupertinoIcons.bolt_fill, FontAwesomeIcons.bolt)
-      : _pick(CupertinoIcons.bolt_slash_fill);
-
-  static Object get microphoneOff =>
-      _pick(CupertinoIcons.mic_slash_fill, FontAwesomeIcons.microphoneSlash);
-
-  // Image editor
-
-  static Object get close =>
-      _pick(CupertinoIcons.xmark, FontAwesomeIcons.xmark);
-
-  static Object get confirm =>
-      _pick(CupertinoIcons.checkmark, FontAwesomeIcons.check);
-
-  static Object get undo =>
-      _pick(CupertinoIcons.arrow_uturn_left, FontAwesomeIcons.rotateLeft);
-
-  static Object get redo =>
-      _pick(CupertinoIcons.arrow_uturn_right, FontAwesomeIcons.rotateRight);
-
-  static Object get delete =>
-      _pick(CupertinoIcons.trash, FontAwesomeIcons.trashCan);
-
-  static Object get text =>
-      _pick(CupertinoIcons.textformat, FontAwesomeIcons.font);
-
-  static Object get draw =>
-      _pick(CupertinoIcons.scribble, FontAwesomeIcons.paintbrush);
-
-  static Object get emoji =>
-      _pick(CupertinoIcons.smiley, FontAwesomeIcons.faceSmile);
-
-  static Object get eyedropper =>
-      _pick(CupertinoIcons.eyedropper, FontAwesomeIcons.eyeDropper);
-
-  static Object sendToWidget({required bool on}) => _pick(
-    on ? CupertinoIcons.square_grid_2x2_fill : CupertinoIcons.square_grid_2x2,
-    FontAwesomeIcons.tableCellsLarge,
-  );
-
-  static Object location({required bool on, required bool searching}) {
-    if (searching) {
-      return _pick(
-        CupertinoIcons.location_circle,
-        FontAwesomeIcons.locationCrosshairs,
-      );
-    }
-    return _pick(
-      on ? CupertinoIcons.location_fill : CupertinoIcons.location,
-      FontAwesomeIcons.locationDot,
-    );
+  static MyIcons location({required bool on, required bool searching}) {
+    if (searching) return MyIcons.locationSearchingRounded;
+    return on ? MyIcons.locationOnRounded : MyIcons.locationOnOutlined;
   }
 
-  static Object get displayTime =>
-      _pick(CupertinoIcons.timer, FontAwesomeIcons.stopwatch);
-
-  static Object get loopVideo =>
-      _pick(CupertinoIcons.repeat, FontAwesomeIcons.repeat);
-
-  // Font Awesome has no repeat-once icon.
-  static Object get playVideoOnce => _pick(CupertinoIcons.repeat_1);
-
-  static Object get trimVideo =>
-      _pick(CupertinoIcons.scissors, FontAwesomeIcons.scissors);
-
-  static Object audio({required bool on}) => on
-      ? _pick(CupertinoIcons.speaker_2_fill, FontAwesomeIcons.volumeHigh)
-      : _pick(CupertinoIcons.speaker_slash_fill, FontAwesomeIcons.volumeXmark);
-
-  // Font Awesome has no lasso.
-  static Object get createSticker => _pick(CupertinoIcons.lasso);
+  static MyIcons audio({required bool on}) =>
+      on ? MyIcons.volumeUpRounded : MyIcons.volumeOffRounded;
 }

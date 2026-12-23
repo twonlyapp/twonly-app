@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// The app's standard tappable card: a tinted circular icon, a title with
 /// supporting text, and a chevron.
@@ -20,8 +20,7 @@ class MyCard extends StatelessWidget {
     this.titleColor,
   });
 
-  /// `IconData` or `FaIconData`, matching the rest of the app's icon handling.
-  final dynamic icon;
+  final MyIcons icon;
   final String title;
   final String? subtitle;
   final VoidCallback? onTap;
@@ -52,9 +51,7 @@ class MyCard extends StatelessWidget {
               color: accent.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: icon is IconData
-                ? Icon(icon as IconData, color: accent, size: 24)
-                : FaIcon(icon as FaIconData?, color: accent, size: 24),
+            child: MyIcon(icon, color: accent, size: 24),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -85,8 +82,8 @@ class MyCard extends StatelessWidget {
             trailing,
           ] else if (onTap != null) ...[
             const SizedBox(width: 3),
-            Icon(
-              Icons.chevron_right_rounded,
+            MyIcon(
+              MyIcons.chevronRightRounded,
               color: context.color.onSurfaceVariant,
             ),
           ],
