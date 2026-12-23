@@ -5,6 +5,7 @@
 - New: Customize your chats
 - New: French, Danish, Polish, Spanish, Portuguese and Hindi
 - Improve: New icons
+- Improve: Clearer warning for insecure or leaked backup passwords
 - Fix: Multiple bug fixes
 
 ## 0.9.1
