@@ -177,6 +177,14 @@ pub async fn send_c2c_message_to_contact(
         .await?;
 
         if count > 10 {
+            // The caller is told it worked, so this is the only trace of it.
+            tracing::warn!(
+                contact_id,
+                open_receipts = count,
+                type_kind = content_type_kind(&content),
+                "not sending: too many receipts to this contact are still open"
+            );
+
             return Ok(None);
         }
     }

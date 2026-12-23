@@ -963,6 +963,19 @@ impl Tester {
         Ok(())
     }
 
+    /// How many receipts to `contact_id` are still open here: sent or queued,
+    /// but not confirmed by them. Above ten, `send_typing` sends nothing.
+    pub async fn open_receipts_to(&self, contact_id: i64) -> anyhow::Result<i64> {
+        let database = self.context.app_db.read().await.clone();
+
+        Ok(sqlx::query_scalar!(
+            "SELECT COUNT(*) FROM receipts WHERE contact_id = ?",
+            contact_id
+        )
+        .fetch_one(&database.pool)
+        .await?)
+    }
+
     /// How many typing announcements to `contact_id` are still queued here.
     pub async fn queued_typing_indicators_to(&self, contact_id: i64) -> anyhow::Result<usize> {
         use prost::Message as _;
