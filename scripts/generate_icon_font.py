@@ -206,7 +206,17 @@ def write_font(glyphs, codepoints):
         usWinAscent=UNITS_PER_EM,
         usWinDescent=0,
     )
-    builder.setupNameTable({"familyName": FAMILY, "styleName": "Regular"})
+    # App Store Connect rejects fonts without a full and PostScript name.
+    builder.setupNameTable(
+        {
+            "familyName": FAMILY,
+            "styleName": "Regular",
+            "uniqueFontIdentifier": f"{FAMILY}-Regular",
+            "fullName": f"{FAMILY} Regular",
+            "version": "Version 1.000",
+            "psName": f"{FAMILY}-Regular",
+        }
+    )
     builder.setupPost(keepGlyphNames=False)
     # Keeps the output identical when no icon changed.
     builder.updateHead(created=FIXED_DATE, modified=FIXED_DATE)
