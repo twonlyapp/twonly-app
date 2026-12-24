@@ -3638,6 +3638,21 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsAppearancePrimaryColor => 'Hauptfarbe';
 
   @override
+  String get settingsAppIcon => 'App-Icon';
+
+  @override
+  String get appIconGreen => 'Grün';
+
+  @override
+  String get appIconDark => 'Dunkel';
+
+  @override
+  String get appIconWhite => 'Weiß';
+
+  @override
+  String get appIconMint => 'Mint';
+
+  @override
   String get themeSystemDefault => 'Systemstandard';
 
   @override

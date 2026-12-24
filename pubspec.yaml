@@ -3,7 +3,7 @@ description: "Open-source, end-to-end encrypted Snapchat alternative."
 
 publish_to: 'none'
 
-version: 0.9.2+251
+version: 0.9.2+252
 
 environment:
   sdk: ^3.11.0
@@ -138,7 +138,6 @@ dev_dependencies:
   # Only the tests decode and build images in Dart; the app uses Rust.
   # Vendored like the managed dependencies (dev_only in dependencies.yaml).
   image: ^4.9.2
-  flutter_launcher_icons: ^0.14.1
   flutter_lints: ^6.0.0
   vector_graphics_compiler: ^1.2.0
   flutter_test:
@@ -153,15 +152,6 @@ dev_dependencies:
   local_auth_platform_interface: any
   video_player_platform_interface: any
   image_picker_platform_interface: any
-flutter_launcher_icons:
-  android: true
-  ios: false
-  image_path: "assets/images/logo.png"
-  adaptive_icon_foreground: "assets/images/logo.png"
-  adaptive_icon_monochrome: "assets/images/logo.png"
-  min_sdk_android: 21 # android min sdk min:16, default 21
-  remove_alpha_ios: true
-  adaptive_icon_background: "#FF57CC99"
 
 flutter:
   uses-material-design: true

@@ -18,7 +18,7 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.graphics.drawable.toBitmap
-import eu.twonly.MainActivity
+import eu.twonly.TwonlyActivity
 import eu.twonly.R
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -79,7 +79,7 @@ internal fun buildNativeChatNotification(
             .setIcon(icon).build()
     }
     val notificationId = nativeNotificationId(nativeNotificationKey(latest))
-    val intent = Intent(context, MainActivity::class.java).apply {
+    val intent = Intent(context, TwonlyActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         // Only opaque identifiers cross into the activity; Dart owns routing.
         putExtra(NotificationTapChannel.EXTRA_CONVERSATION_ID, latest.conversationId.orEmpty())

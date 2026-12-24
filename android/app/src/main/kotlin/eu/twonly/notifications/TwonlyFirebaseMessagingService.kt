@@ -12,7 +12,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import eu.twonly.MainActivity
+import eu.twonly.TwonlyActivity
 import eu.twonly.NativeErrorReporting
 import eu.twonly.R
 import eu.twonly.directmedia.DirectMediaPrepare
@@ -82,7 +82,7 @@ class TwonlyFirebaseMessagingService : FirebaseMessagingService() {
     private fun showServerNotification(title: String?, body: String?) {
         if (title.isNullOrEmpty() && body.isNullOrEmpty()) return
         ensureNotificationChannel(applicationContext)
-        val intent = Intent(applicationContext, MainActivity::class.java).apply {
+        val intent = Intent(applicationContext, TwonlyActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val pendingIntent = PendingIntent.getActivity(

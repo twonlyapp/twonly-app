@@ -11,7 +11,7 @@
         <service android:name=".location.LiveLocationService" android:exported="false"
             android:foregroundServiceType="location" android:stopWithTask="false" />
         <activity
-            android:name=".MainActivity"
+            android:name=".TwonlyActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:taskAffinity=""
@@ -28,9 +28,14 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- The launcher entries are the aliases below. `flutter run` only
+                 looks at activities to find what to start, so this one has a
+                 launcher filter too. Launchers send no data, so its scheme
+                 keeps it from showing up as a second icon. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+                <data android:scheme="flutter-run"/>
             </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -56,6 +61,66 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
+        <!-- One alias for each app icon; AppIconChannel enables the chosen one.
+             The default keeps the name of the former activity, so icons already
+             on a home screen survive the update. The theme meta-data is read
+             from the alias the app was started with, so each repeats it. -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:targetActivity=".TwonlyActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconDark"
+            android:targetActivity=".TwonlyActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dark">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconWhite"
+            android:targetActivity=".TwonlyActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_white">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconMint"
+            android:targetActivity=".TwonlyActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_mint">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
         <!-- Use HCPP for responsive embedded webxdc games on supported devices.
              Flutter 3.47.x still has the transaction-list crash tracked in
              flutter/flutter#192606; this opt-in accepts that engine limitation. -->

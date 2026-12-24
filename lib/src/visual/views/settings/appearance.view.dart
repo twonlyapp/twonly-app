@@ -4,11 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/providers/settings.provider.dart';
+import 'package:twonly/src/services/app_icon.service.dart';
 import 'package:twonly/src/services/user.service.dart';
+import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/custom_color_picker_dialog.comp.dart';
+import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/radio_button.element.dart';
+import 'package:twonly/src/visual/elements/twonly_logo.element.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
 
 /// Each language is listed in its own name, so it can be found again after
@@ -33,9 +37,41 @@ class AppearanceView extends StatefulWidget {
 }
 
 class _AppearanceViewState extends State<AppearanceView> {
+  /// Null until the system told which icon is set.
+  AppIconColor? _appIcon;
+
   @override
   void initState() {
     super.initState();
+    unawaited(_loadAppIcon());
+  }
+
+  Future<void> _loadAppIcon() async {
+    try {
+      final icon = await AppIconService.load();
+      if (mounted) setState(() => _appIcon = icon);
+    } catch (error, stackTrace) {
+      Log.warn('Could not read the app icon.', error, stackTrace);
+    }
+  }
+
+  Future<void> _showSelectAppIcon(BuildContext context) async {
+    final selected = await showModalBottomSheet<AppIconColor>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => _AppIconSheet(selected: _appIcon),
+    );
+    if (selected == null || selected == _appIcon) return;
+    try {
+      await AppIconService.change(selected);
+      if (mounted) setState(() => _appIcon = selected);
+    } catch (error, stackTrace) {
+      Log.warn('Could not change the app icon.', error, stackTrace);
+      if (context.mounted) {
+        showSnackbar(context, context.lang.recoverErrorUnknown);
+      }
+    }
   }
 
   Future<void> _showSelectThemeMode(BuildContext context) async {
@@ -321,6 +357,15 @@ class _AppearanceViewState extends State<AppearanceView> {
                   await _showSelectPrimaryColor(context);
                 },
               ),
+              ListTile(
+                title: Text(context.lang.settingsAppIcon),
+                trailing: _appIcon == null
+                    ? null
+                    : _AppIconPreview(icon: _appIcon!, size: 32),
+                onTap: () async {
+                  await _showSelectAppIcon(context);
+                },
+              ),
               SwitchListTile.adaptive(
                 title: Text(context.lang.settingsNewsShortcut),
                 value: !userService.currentUser.showNewsShortcut,
@@ -332,6 +377,114 @@ class _AppearanceViewState extends State<AppearanceView> {
           );
         },
       ),
+    );
+  }
+}
+
+class _AppIconSheet extends StatelessWidget {
+  const _AppIconSheet({required this.selected});
+
+  final AppIconColor? selected;
+
+  String _label(BuildContext context, AppIconColor icon) => switch (icon) {
+    AppIconColor.green => context.lang.appIconGreen,
+    AppIconColor.dark => context.lang.appIconDark,
+    AppIconColor.white => context.lang.appIconWhite,
+    AppIconColor.mint => context.lang.appIconMint,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                context.lang.settingsAppIcon,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final icon in AppIconColor.values)
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: icon == selected,
+                      child: InkWell(
+                        key: ValueKey(icon),
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => Navigator.of(context).pop(icon),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Column(
+                            children: [
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    width: 3,
+                                    color: icon == selected
+                                        ? context.color.primary
+                                        : Colors.transparent,
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(6),
+                                  child: _AppIconPreview(icon: icon, size: 56),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                _label(context, icon),
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AppIconPreview extends StatelessWidget {
+  const _AppIconPreview({required this.icon, required this.size});
+
+  final AppIconColor icon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * 0.225),
+        border: Border.all(color: context.color.outlineVariant),
+      ),
+      decoration: BoxDecoration(
+        color: icon.background,
+        borderRadius: BorderRadius.circular(size * 0.225),
+      ),
+      child: TwonlyLogo(color: icon.links, size: size * 0.79),
     );
   }
 }

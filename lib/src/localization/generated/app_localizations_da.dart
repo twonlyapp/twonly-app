@@ -3612,6 +3612,21 @@ class AppLocalizationsDa extends AppLocalizations {
   String get settingsAppearancePrimaryColor => 'Primær farve';
 
   @override
+  String get settingsAppIcon => 'Appikon';
+
+  @override
+  String get appIconGreen => 'Grøn';
+
+  @override
+  String get appIconDark => 'Mørk';
+
+  @override
+  String get appIconWhite => 'Hvid';
+
+  @override
+  String get appIconMint => 'Mint';
+
+  @override
   String get themeSystemDefault => 'Systemstandard';
 
   @override

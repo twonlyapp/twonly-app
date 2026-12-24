@@ -19,7 +19,7 @@ import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import eu.twonly.MainActivity
+import eu.twonly.TwonlyActivity
 import eu.twonly.R
 import org.json.JSONObject
 import org.json.JSONArray
@@ -112,7 +112,7 @@ class LiveLocationService : Service(), LocationListener {
         notifications.createNotificationChannel(NotificationChannel(CHANNEL, title, NotificationManager.IMPORTANCE_LOW))
         val stopIntent = Intent(this, LiveLocationService::class.java).setAction(STOP).putExtra("session_id", id)
         val stopAction = PendingIntent.getService(this, 7301, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val open = PendingIntent.getActivity(this, 7302, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(this, 7302, Intent(this, TwonlyActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_foreground).setContentTitle(title).setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body)).setOngoing(true).setOnlyAlertOnce(true)

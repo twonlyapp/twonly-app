@@ -4,6 +4,7 @@
 
 - New: Customize your chats
 - New: French, Danish, Polish, Spanish, Portuguese and Hindi
+- New: New logo, and app icon colors to choose from
 - Improve: New icons
 - Improve: Clearer warning for insecure or leaked backup passwords
 - Fix: Multiple bug fixes

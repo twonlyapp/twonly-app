@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#FF57CC99</color>
-
     <!-- Material 3 primary roles. colorPrimary is twonly's primary color as
          defined in lib/src/visual/themes/light.dart; the container tones are
          derived from it. -->

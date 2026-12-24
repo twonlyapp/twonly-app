@@ -29,7 +29,7 @@ import eu.twonly.location.LiveLocationService
 import android.Manifest
 import android.content.pm.PackageManager
 
-class MainActivity : FlutterFragmentActivity() {
+class TwonlyActivity : FlutterFragmentActivity() {
     private var detachNotificationChannel: (() -> Unit)? = null
     override fun onStart() {
         super.onStart()
@@ -41,6 +41,7 @@ class MainActivity : FlutterFragmentActivity() {
         NotificationTapChannel.setApplicationActive(false)
         NativeNotificationBridge.setApplicationActive(false)
         super.onStop()
+        AppIconChannel.applyPending(this)
     }
 
     private val CHANNEL = "eu.twonly/photo_picker"
@@ -113,6 +114,10 @@ class MainActivity : FlutterFragmentActivity() {
 
         if (!flutterEngine.plugins.has(eu.twonly.backup.BackupScheduleChannel::class.java)) {
             flutterEngine.plugins.add(eu.twonly.backup.BackupScheduleChannel())
+        }
+
+        if (!flutterEngine.plugins.has(AppIconChannel::class.java)) {
+            flutterEngine.plugins.add(AppIconChannel())
         }
 
         if (!flutterEngine.plugins.has(ErrorReportingChannel::class.java)) {

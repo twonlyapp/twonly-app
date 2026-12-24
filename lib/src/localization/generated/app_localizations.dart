@@ -6067,6 +6067,36 @@ abstract class AppLocalizations {
   /// **'Primary Color'**
   String get settingsAppearancePrimaryColor;
 
+  /// No description provided for @settingsAppIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'App icon'**
+  String get settingsAppIcon;
+
+  /// No description provided for @appIconGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Green'**
+  String get appIconGreen;
+
+  /// No description provided for @appIconDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get appIconDark;
+
+  /// No description provided for @appIconWhite.
+  ///
+  /// In en, this message translates to:
+  /// **'White'**
+  String get appIconWhite;
+
+  /// No description provided for @appIconMint.
+  ///
+  /// In en, this message translates to:
+  /// **'Mint'**
+  String get appIconMint;
+
   /// No description provided for @themeSystemDefault.
   ///
   /// In en, this message translates to:

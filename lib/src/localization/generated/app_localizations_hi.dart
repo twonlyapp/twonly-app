@@ -3614,6 +3614,21 @@ class AppLocalizationsHi extends AppLocalizations {
   String get settingsAppearancePrimaryColor => 'मुख्य रंग';
 
   @override
+  String get settingsAppIcon => 'ऐप आइकन';
+
+  @override
+  String get appIconGreen => 'हरा';
+
+  @override
+  String get appIconDark => 'गहरा';
+
+  @override
+  String get appIconWhite => 'सफ़ेद';
+
+  @override
+  String get appIconMint => 'मिंट';
+
+  @override
   String get themeSystemDefault => 'सिस्टम डिफ़ॉल्ट';
 
   @override

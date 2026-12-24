@@ -3675,6 +3675,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsAppearancePrimaryColor => 'اللون الأساسي';
 
   @override
+  String get settingsAppIcon => 'أيقونة التطبيق';
+
+  @override
+  String get appIconGreen => 'أخضر';
+
+  @override
+  String get appIconDark => 'داكن';
+
+  @override
+  String get appIconWhite => 'أبيض';
+
+  @override
+  String get appIconMint => 'نعناعي';
+
+  @override
   String get themeSystemDefault => 'الافتراضي للنظام';
 
   @override

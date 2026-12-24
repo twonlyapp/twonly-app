@@ -73,6 +73,7 @@ import flutter_sharing_intent
     ScreenProtectionChannel.register(with: engineBridge.pluginRegistry)
     AppRestartChannel.register(with: engineBridge.pluginRegistry)
     AppInfoChannel.register(with: engineBridge.pluginRegistry)
+    AppIconChannel.register(with: engineBridge.pluginRegistry)
   }
 
   override func userNotificationCenter(
