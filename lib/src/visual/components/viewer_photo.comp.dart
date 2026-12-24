@@ -1,11 +1,17 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/visual/helpers/viewer_image.dart';
 
 /// A full screen image, decoded at screen size, that zooms with two fingers.
+///
+/// The second finger always starts a pinch, even when a swipe of the viewer
+/// around it already took the first one: fingers rarely land together, and
+/// the first has often moved a little by then.
 ///
 /// Without [onTap] it reacts to no taps, so a tap reaches the viewer around
 /// it at once. With [onTap], a double tap zooms in at the tapped point or
@@ -30,6 +36,10 @@ class ViewerPhotoComp extends StatefulWidget {
   final File file;
   final Widget? placeholder;
   final WidgetBuilder errorBuilder;
+
+  /// Called with true once the photo needs all drags for itself: from the
+  /// moment a second finger touches it, and for as long as it is zoomed in.
+  /// The viewer around it must turn off its own swipes meanwhile.
   final ValueChanged<bool>? onZoomChanged;
 
   /// Turns on double tap to zoom and is called for single taps.
@@ -52,6 +62,20 @@ class _ViewerPhotoCompState extends State<ViewerPhotoComp>
   bool _failed = false;
   bool _showDetail = false;
   bool _zoomed = false;
+  bool _pinching = false;
+  bool _touched = false;
+
+  /// What [ViewerPhotoComp.onZoomChanged] was last told.
+  bool _reportedZoom = false;
+
+  /// Where the fingers were at the last pinch update. Null right after a
+  /// finger came or went, so that the image does not jump.
+  ({Offset focalPoint, double span})? _lastPinch;
+
+  /// Changes with every pinch. A new [InteractiveViewer] drops the pan or
+  /// fling of the old one, which would otherwise fight with the pinch.
+  int _panGeneration = 0;
+  final GlobalKey _imageKey = GlobalKey();
   final _transformation = TransformationController();
   late final AnimationController _zoomAnimation = AnimationController(
     vsync: this,
@@ -79,6 +103,9 @@ class _ViewerPhotoCompState extends State<ViewerPhotoComp>
       // The listener stays quiet: the parent resets its own state with a new
       // file and must not be told during this build.
       _zoomed = false;
+      _pinching = false;
+      _reportedZoom = false;
+      _lastPinch = null;
       _zoomAnimation.stop();
       _transformation.value = Matrix4.identity();
       _resolve();
@@ -146,7 +173,67 @@ class _ViewerPhotoCompState extends State<ViewerPhotoComp>
       _zoomed = zoomed;
       if (zoomed) _showDetail = true;
     });
+    _reportZoom();
+  }
+
+  void _reportZoom() {
+    final zoomed = _zoomed || _pinching;
+    if (zoomed == _reportedZoom) return;
+    _reportedZoom = zoomed;
     widget.onZoomChanged?.call(zoomed);
+  }
+
+  void _onPinchStart() {
+    _zoomAnimation.stop();
+    setState(() {
+      _pinching = true;
+      _panGeneration++;
+    });
+    _reportZoom();
+  }
+
+  /// Zooms and moves the image with the fingers. After a pinch, the last
+  /// finger left on the screen still moves it.
+  void _onPinchUpdate(Iterable<Offset> globalPositions) {
+    if (!_pinching) return;
+    final box = context.findRenderObject()! as RenderBox;
+    // Converted anew each time: the viewer around the image may still be
+    // springing back from a swipe.
+    final positions = globalPositions.map(box.globalToLocal).toList();
+    final focalPoint =
+        positions.reduce((a, b) => a + b) / positions.length.toDouble();
+    final span =
+        positions.fold<double>(0, (sum, p) => sum + (p - focalPoint).distance) /
+        positions.length;
+    final last = _lastPinch;
+    _lastPinch = (focalPoint: focalPoint, span: span);
+    if (last == null) return;
+
+    final matrix = _transformation.value;
+    final oldScale = matrix.getMaxScaleOnAxis();
+    final factor = last.span > 0 && span > 0 ? span / last.span : 1.0;
+    final scale = (oldScale * factor).clamp(1.0, widget.maxScale);
+    final translation = matrix.getTranslation();
+    // Keeps the point between the fingers there, but no edge of the image
+    // area comes inside the screen.
+    final moved =
+        focalPoint -
+        (last.focalPoint - Offset(translation.x, translation.y)) *
+            (scale / oldScale);
+    _transformation.value = Matrix4.diagonal3Values(scale, scale, 1)
+      ..setTranslationRaw(
+        moved.dx.clamp(min(0, box.size.width * (1 - scale)), 0),
+        moved.dy.clamp(min(0, box.size.height * (1 - scale)), 0),
+        0,
+      );
+  }
+
+  void _onPinchEnd() {
+    if (!_pinching) return;
+    _lastPinch = null;
+    setState(() => _pinching = false);
+    if (!_zoomed) _transformation.value = Matrix4.identity();
+    _reportZoom();
   }
 
   void _onZoomAnimationTick() {
@@ -183,15 +270,19 @@ class _ViewerPhotoCompState extends State<ViewerPhotoComp>
       return SizedBox.expand(child: widget.placeholder);
     }
     final viewer = InteractiveViewer(
+      key: ValueKey(_panGeneration),
       transformationController: _transformation,
       maxScale: widget.maxScale,
       // Unzoomed, one finger drags belong to the viewer around it, such as
       // swiping to the next memory. Zoomed in, they move the image.
       panEnabled: _zoomed,
-      // A pinch takes over from a running double tap zoom.
+      // Fingers are left to the pinch below. This is for trackpad and mouse.
+      scaleEnabled: !_touched,
+      // Moving the image takes over from a running double tap zoom.
       onInteractionStart: (_) => _zoomAnimation.stop(),
       child: SizedBox.expand(
         child: Image(
+          key: _imageKey,
           image: _showDetail
               ? viewerDetailImageProvider(widget.file)
               : viewerImageProvider(widget.file),
@@ -202,14 +293,123 @@ class _ViewerPhotoCompState extends State<ViewerPhotoComp>
         ),
       ),
     );
+    final pinchable = RawGestureDetector(
+      gestures: {
+        _PinchRecognizer:
+            GestureRecognizerFactoryWithHandlers<_PinchRecognizer>(
+              () => _PinchRecognizer(debugOwner: this),
+              (recognizer) => recognizer
+                ..onTouchChanged = ((touched) {
+                  setState(() => _touched = touched);
+                })
+                ..onStart = _onPinchStart
+                ..onUpdate = _onPinchUpdate
+                ..onFingersChanged = (() => _lastPinch = null)
+                ..onEnd = _onPinchEnd,
+            ),
+      },
+      child: viewer,
+    );
     final onTap = widget.onTap;
-    if (onTap == null) return viewer;
+    if (onTap == null) return pinchable;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       onDoubleTapDown: (details) => _doubleTapPosition = details.localPosition,
       onDoubleTap: _onDoubleTap,
-      child: viewer,
+      child: pinchable,
     );
   }
+}
+
+/// Reports a pinch from the second finger on until all fingers are gone.
+///
+/// Unlike [ScaleGestureRecognizer] it keeps following a finger that another
+/// recognizer has won, so a swipe that started first cannot prevent a pinch.
+/// It never claims a single finger.
+///
+/// While a page view is being swiped, it hides its content from new touches.
+/// So after the first finger, this looks for the next ones on the whole
+/// screen instead of waiting for them to reach the image.
+class _PinchRecognizer extends OneSequenceGestureRecognizer {
+  _PinchRecognizer({super.debugOwner});
+
+  /// Whether any finger is on the screen.
+  ValueChanged<bool>? onTouchChanged;
+  VoidCallback? onStart;
+
+  /// Gets the global positions of all fingers.
+  ValueChanged<Iterable<Offset>>? onUpdate;
+  VoidCallback? onFingersChanged;
+  VoidCallback? onEnd;
+
+  final _fingers = <int, Offset>{};
+  bool _pinching = false;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    if (_fingers.isEmpty) {
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_onAnyPointer);
+      invokeCallback<void>('onTouchChanged', () => onTouchChanged?.call(true));
+    }
+    _fingers[event.pointer] = event.position;
+    if (_fingers.length < 2) return;
+    // Also keeps the fingers from counting as a tap.
+    resolve(GestureDisposition.accepted);
+    if (!_pinching) {
+      _pinching = true;
+      invokeCallback<void>('onStart', () => onStart?.call());
+    }
+    _restart();
+  }
+
+  void _onAnyPointer(PointerEvent event) {
+    if (event is PointerDownEvent && !_fingers.containsKey(event.pointer)) {
+      addPointer(event);
+    }
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) {
+      _fingers[event.pointer] = event.position;
+      if (_pinching) _update();
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _fingers.remove(event.pointer);
+      if (_pinching && _fingers.isNotEmpty) _restart();
+    }
+    stopTrackingIfPointerNoLongerDown(event);
+  }
+
+  void _restart() {
+    invokeCallback<void>('onFingersChanged', () => onFingersChanged?.call());
+    _update();
+  }
+
+  void _update() {
+    invokeCallback<void>('onUpdate', () => onUpdate?.call(_fingers.values));
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _fingers.clear();
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onAnyPointer);
+    invokeCallback<void>('onTouchChanged', () => onTouchChanged?.call(false));
+    // Leaves a single finger to the other recognizers, such as a tap.
+    if (!_pinching) return resolve(GestureDisposition.rejected);
+    _pinching = false;
+    invokeCallback<void>('onEnd', () => onEnd?.call());
+  }
+
+  @override
+  void dispose() {
+    if (_fingers.isNotEmpty) {
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(_onAnyPointer);
+    }
+    super.dispose();
+  }
+
+  @override
+  String get debugDescription => 'pinch';
 }
