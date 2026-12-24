@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.3
+
+- Fix: Multiple bug fixes
+
 ## 0.9.2
 
 - New: Customize your chats
