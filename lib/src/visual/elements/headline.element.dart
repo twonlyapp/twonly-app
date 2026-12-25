@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class HeadLineComp extends StatelessWidget {
   const HeadLineComp(this.text, {super.key});

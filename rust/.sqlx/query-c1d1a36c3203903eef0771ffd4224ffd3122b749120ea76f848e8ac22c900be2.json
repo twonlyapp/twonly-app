@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT share AS \"share!\" FROM user_discovery_shares\n               GROUP BY share ORDER BY COUNT(*), MIN(share_id) LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "share!",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "user_discovery_shares",
+            "name": "share"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "c1d1a36c3203903eef0771ffd4224ffd3122b749120ea76f848e8ac22c900be2"
+}

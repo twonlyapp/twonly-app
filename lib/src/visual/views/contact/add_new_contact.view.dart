@@ -3,12 +3,11 @@ import 'dart:convert';
 
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/key_verifications.dart'
@@ -33,6 +32,7 @@ import 'package:twonly/src/visual/components/add_contact_sheet.comp.dart';
 import 'package:twonly/src/visual/components/link_trust_dialog.comp.dart';
 import 'package:twonly/src/visual/components/profile_qr_code.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/views/contact/add_new_contact_components/friend_suggestions.comp.dart';
 import 'package:twonly/src/visual/views/contact/add_new_contact_components/open_requests_list.comp.dart';
@@ -318,7 +318,7 @@ class _SearchUsernameView extends State<AddNewUserView> {
             padding: EdgeInsets.zero,
           ),
           iconSize: 18,
-          icon: const Icon(Icons.close_rounded),
+          icon: const MyIcon(MyIcons.closeRounded),
           onPressed: () {
             _usernameController.clear();
             setState(() {
@@ -349,7 +349,7 @@ class _SearchUsernameView extends State<AddNewUserView> {
                       shape: const CircleBorder(),
                     ),
                     iconSize: 20,
-                    icon: const Icon(Icons.arrow_forward_rounded),
+                    icon: const MyIcon(MyIcons.arrowForwardRounded),
                     onPressed: () => _requestNewUserByUsername(
                       _usernameController.text,
                     ),
@@ -375,7 +375,7 @@ class _SearchUsernameView extends State<AddNewUserView> {
             MyInput(
               controller: _usernameController,
               hintText: context.lang.searchUsernameInput,
-              prefixIcon: const Icon(Icons.search, size: 20),
+              prefixIcon: const MyIcon(MyIcons.search, size: 20),
               errorText: _searchError,
               onChanged: (value) {
                 _usernameController.text = value.toLowerCase();
@@ -395,7 +395,7 @@ class _SearchUsernameView extends State<AddNewUserView> {
               children: [
                 Expanded(
                   child: _AddFriendActionTile(
-                    icon: FontAwesomeIcons.shareNodes,
+                    icon: MyIcons.shareOutlined,
                     label: context.lang.addFriendActionShare,
                     highlighted: true,
                     onTap: _shareProfile,
@@ -404,7 +404,7 @@ class _SearchUsernameView extends State<AddNewUserView> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _AddFriendActionTile(
-                    icon: FontAwesomeIcons.qrcode,
+                    icon: MyIcons.qrCodeScannerRounded,
                     label: context.lang.addFriendActionMyQr,
                     onTap: () => ProfileQrCodeComp.showSheet(context),
                   ),
@@ -412,7 +412,7 @@ class _SearchUsernameView extends State<AddNewUserView> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _AddFriendActionTile(
-                    icon: FontAwesomeIcons.camera,
+                    icon: MyIcons.camera,
                     label: context.lang.addFriendActionScan,
                     onTap: () => context.push(Routes.cameraQRScanner),
                   ),
@@ -441,7 +441,7 @@ class _AddFriendActionTile extends StatelessWidget {
     this.highlighted = false,
   });
 
-  final FaIconData icon;
+  final MyIcons icon;
   final String label;
   final VoidCallback onTap;
   final bool highlighted;
@@ -475,7 +475,7 @@ class _AddFriendActionTile extends StatelessWidget {
                   color: iconBackground,
                   shape: BoxShape.circle,
                 ),
-                child: FaIcon(icon, size: 17, color: iconColor),
+                child: MyIcon(icon, size: 17, color: iconColor),
               ),
               const SizedBox(height: 10),
               Text(
@@ -515,8 +515,8 @@ class _AddFriendEmptyState extends StatelessWidget {
               color: colors.surfaceContainerLow,
               shape: BoxShape.circle,
             ),
-            child: FaIcon(
-              FontAwesomeIcons.userGroup,
+            child: MyIcon(
+              MyIcons.groupOutlined,
               size: 26,
               color: colors.onSurfaceVariant,
             ),

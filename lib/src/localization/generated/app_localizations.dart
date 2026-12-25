@@ -2,12 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_ar.dart';
+import 'app_localizations_da.dart';
 import 'app_localizations_de.dart';
 import 'app_localizations_en.dart';
+import 'app_localizations_es.dart';
+import 'app_localizations_fr.dart';
+import 'app_localizations_hi.dart';
+import 'app_localizations_pl.dart';
+import 'app_localizations_pt.dart';
 
 // ignore_for_file: type=lint
 
@@ -79,8 +85,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -88,16 +93,20 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('ar'),
+    Locale('da'),
     Locale('de'),
     Locale('en'),
+    Locale('es'),
+    Locale('fr'),
+    Locale('hi'),
+    Locale('pl'),
+    Locale('pt'),
   ];
 
   /// No description provided for @subscriptionAllApps.
@@ -105,6 +114,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Access to all apps'**
   String get subscriptionAllApps;
+
+  /// No description provided for @subscriptionHqImages.
+  ///
+  /// In en, this message translates to:
+  /// **'HQ photos straight from the camera'**
+  String get subscriptionHqImages;
 
   /// No description provided for @onboardingHeadline.
   ///
@@ -406,6 +421,12 @@ abstract class AppLocalizations {
   /// **'Unpin'**
   String get contextMenuUnpin;
 
+  /// No description provided for @contextMenuUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get contextMenuUnmute;
+
   /// No description provided for @contextMenuViewAgain.
   ///
   /// In en, this message translates to:
@@ -493,7 +514,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsChats.
   ///
   /// In en, this message translates to:
-  /// **'Chats & camera'**
+  /// **'Chats, flames & camera'**
   String get settingsChats;
 
   /// No description provided for @settingsPreSelectedReactions.
@@ -609,6 +630,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Memories'**
   String get memoriesMenu;
+
+  /// No description provided for @homeNavChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get homeNavChats;
+
+  /// No description provided for @homeNavCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get homeNavCamera;
+
+  /// No description provided for @homeNavMemories.
+  ///
+  /// In en, this message translates to:
+  /// **'Memories'**
+  String get homeNavMemories;
+
+  /// No description provided for @homeNewChat.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get homeNewChat;
 
   /// No description provided for @memoriesLoadFailed.
   ///
@@ -1023,6 +1068,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The twonly Score reflects a person\'s activity on twonly. It is calculated from several factors, such as how many photos and videos they send and receive.'**
   String get contactTwonlyScoreDescription;
+
+  /// No description provided for @twonlyScoreRankLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'among your contacts'**
+  String get twonlyScoreRankLabel;
+
+  /// No description provided for @twonlyScoreRankHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The rank compares this score with your other contacts.'**
+  String get twonlyScoreRankHint;
 
   /// No description provided for @contactJoinedToday.
   ///
@@ -1462,6 +1519,12 @@ abstract class AppLocalizations {
   /// **'Block'**
   String get contactBlock;
 
+  /// No description provided for @contactMuteNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get contactMuteNotifications;
+
   /// No description provided for @contactTroubleshoot.
   ///
   /// In en, this message translates to:
@@ -1714,6 +1777,24 @@ abstract class AppLocalizations {
   /// **'Toggle the flash light'**
   String get toggleFlashLight;
 
+  /// No description provided for @toggleHqImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle HQ photos'**
+  String get toggleHqImages;
+
+  /// No description provided for @toggleDualCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle dual camera'**
+  String get toggleDualCamera;
+
+  /// No description provided for @dualCameraFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The dual camera could not start, so one camera is used.'**
+  String get dualCameraFailed;
+
   /// No description provided for @userFoundBody.
   ///
   /// In en, this message translates to:
@@ -1858,12 +1939,6 @@ abstract class AppLocalizations {
   /// **'The plan upgrade must be paid for annually, as the current plan is also billed annually.'**
   String get errorPlanUpgradeNotYearly;
 
-  /// No description provided for @upgradeToPaidPlanButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Upgrade to {planId}{sufix}'**
-  String upgradeToPaidPlanButton(Object planId, Object sufix);
-
   /// No description provided for @partOfPaidPlanFrom.
   ///
   /// In en, this message translates to:
@@ -1899,48 +1974,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Monthly'**
   String get monthly;
-
-  /// No description provided for @proFeature2.
-  ///
-  /// In en, this message translates to:
-  /// **'1 additional Plus user'**
-  String get proFeature2;
-
-  /// No description provided for @proFeature3.
-  ///
-  /// In en, this message translates to:
-  /// **'25GB Memories storage'**
-  String get proFeature3;
-
-  /// No description provided for @proFeature4.
-  ///
-  /// In en, this message translates to:
-  /// **'Restore flames'**
-  String get proFeature4;
-
-  /// No description provided for @familyFeature2.
-  ///
-  /// In en, this message translates to:
-  /// **'4 additional Plus user'**
-  String get familyFeature2;
-
-  /// No description provided for @familyFeature3.
-  ///
-  /// In en, this message translates to:
-  /// **'50GB Memories storage'**
-  String get familyFeature3;
-
-  /// No description provided for @familyFeature4.
-  ///
-  /// In en, this message translates to:
-  /// **'Restore flames'**
-  String get familyFeature4;
-
-  /// No description provided for @freeFeature1.
-  ///
-  /// In en, this message translates to:
-  /// **'10 Media file uploads per day'**
-  String get freeFeature1;
 
   /// No description provided for @manageAdditionalUsers.
   ///
@@ -2019,6 +2052,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete only for me'**
   String get deleteOnlyForMe;
+
+  /// No description provided for @messageDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The message could not be deleted. Please try again.'**
+  String get messageDeleteFailed;
 
   /// No description provided for @deleteImageTitle.
   ///
@@ -2157,6 +2196,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Password must be at least 10 characters long.'**
   String get backupPasswordRequirement;
+
+  /// No description provided for @backupPasswordBreachCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for known data breaches'**
+  String get backupPasswordBreachCheck;
+
+  /// No description provided for @backupPasswordBreachCheckInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'About the data breach check'**
+  String get backupPasswordBreachCheckInfo;
+
+  /// No description provided for @backupPasswordBreachCheckDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'twonly checks whether your password appears in known data breaches. Attackers try leaked passwords first.\n\nThe check uses the service Have I Been Pwned. Your password never leaves your device: only the first 5 characters of its SHA-1 hash are sent, and the comparison happens on your device. The service also sees your IP address.\n\nThe check is optional. Uncheck the box if you do not want to use it.'**
+  String get backupPasswordBreachCheckDesc;
+
+  /// No description provided for @backupPasswordBreached.
+  ///
+  /// In en, this message translates to:
+  /// **'Password found in a data breach'**
+  String get backupPasswordBreached;
+
+  /// No description provided for @backupPasswordBreachedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'This password appears in a known data breach and is therefore easy for attackers to guess. Please choose a different password.'**
+  String get backupPasswordBreachedDesc;
+
+  /// No description provided for @backupPasswordBreachCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Data breach check failed'**
+  String get backupPasswordBreachCheckFailed;
+
+  /// No description provided for @backupPasswordBreachCheckFailedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password could not be checked for known data breaches. Check your internet connection and try again, or continue without the check.'**
+  String get backupPasswordBreachCheckFailedDesc;
 
   /// No description provided for @backupEnableBackup.
   ///
@@ -2332,6 +2413,12 @@ abstract class AppLocalizations {
   /// **'The upload limit has\nbeen reached. Upgrade to Pro\nor wait until tomorrow.'**
   String get uploadLimitReached;
 
+  /// No description provided for @uploadStorageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload storage full.\nFrees up once friends\nreceive your media.'**
+  String get uploadStorageFull;
+
   /// No description provided for @fileLimitReached.
   ///
   /// In en, this message translates to:
@@ -2361,6 +2448,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Report contact'**
   String get reportUser;
+
+  /// No description provided for @reportUserConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get reportUserConfirm;
 
   /// No description provided for @newDeviceRegistered.
   ///
@@ -2944,6 +3037,18 @@ abstract class AppLocalizations {
   /// **'Chats will now be deleted after {time}.'**
   String youChangedDisplayMaxTime(Object time);
 
+  /// No description provided for @changeDisplayMaxTimeNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats will no longer be deleted automatically ({username}).'**
+  String changeDisplayMaxTimeNever(Object username);
+
+  /// No description provided for @youChangedDisplayMaxTimeNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats will no longer be deleted automatically.'**
+  String get youChangedDisplayMaxTimeNever;
+
   /// No description provided for @userGotReported.
   ///
   /// In en, this message translates to:
@@ -2979,6 +3084,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'1 year'**
   String get chatDeletionPresetYear;
+
+  /// No description provided for @chatDeletionPresetNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get chatDeletionPresetNever;
 
   /// No description provided for @chatDeletionCustomChoice.
   ///
@@ -3135,6 +3246,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Customize'**
   String get customAvatarCustomize;
+
+  /// No description provided for @customAvatarSvgExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone on twonly sees this avatar.'**
+  String get customAvatarSvgExplanation;
+
+  /// No description provided for @customAvatarCreateSvg.
+  ///
+  /// In en, this message translates to:
+  /// **'Create avatar'**
+  String get customAvatarCreateSvg;
 
   /// No description provided for @customAvatarPhotoTab.
   ///
@@ -3832,11 +3955,83 @@ abstract class AppLocalizations {
   /// **'{username} has scanned your QR code and is now verified.'**
   String secretQrTokenVerifiedSnackbar(Object username);
 
-  /// No description provided for @askForFriendPromotionsPrompt.
+  /// No description provided for @askForFriendPromotionsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Help {username} find familiar faces on twonly by sharing mutual friends.'**
-  String askForFriendPromotionsPrompt(Object username);
+  /// **'Help {username} get started'**
+  String askForFriendPromotionsTitle(Object username);
+
+  /// No description provided for @askForFriendPromotionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share friends you both know.'**
+  String get askForFriendPromotionsSubtitle;
+
+  /// No description provided for @askForFriendPromotionsButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Share friends'**
+  String get askForFriendPromotionsButton;
+
+  /// No description provided for @chatMenuViewProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'View profile'**
+  String get chatMenuViewProfile;
+
+  /// No description provided for @chatMenuGroupInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Group info'**
+  String get chatMenuGroupInfo;
+
+  /// No description provided for @chatMenuClearChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear chat'**
+  String get chatMenuClearChat;
+
+  /// No description provided for @chatMenuSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get chatMenuSearch;
+
+  /// No description provided for @chatSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search messages'**
+  String get chatSearchHint;
+
+  /// No description provided for @chatSearchNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results'**
+  String get chatSearchNoResults;
+
+  /// No description provided for @chatSearchResultCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} of {total}'**
+  String chatSearchResultCount(int current, int total);
+
+  /// No description provided for @chatSearchPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous result'**
+  String get chatSearchPrevious;
+
+  /// No description provided for @chatSearchNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next result'**
+  String get chatSearchNext;
+
+  /// No description provided for @chatSearchClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close search'**
+  String get chatSearchClose;
 
   /// No description provided for @mutualGroupsTitle.
   ///
@@ -4255,8 +4450,14 @@ abstract class AppLocalizations {
   /// No description provided for @recoverErrorUsernameNotValid.
   ///
   /// In en, this message translates to:
-  /// **'The username provided is not valid or does not exist.'**
+  /// **'There is no account with this username. Check the spelling. The account may also have been deleted.'**
   String get recoverErrorUsernameNotValid;
+
+  /// No description provided for @recoverErrorAccountDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This account no longer exists on the server, so its backup can\'t be restored. Please register a new account.'**
+  String get recoverErrorAccountDeleted;
 
   /// No description provided for @recoverErrorPasswordInvalid.
   ///
@@ -4372,41 +4573,47 @@ abstract class AppLocalizations {
   /// **'Registering new account'**
   String get registeringNewAccount;
 
+  /// No description provided for @reregistrationRequiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Please register again'**
+  String get reregistrationRequiredTitle;
+
+  /// No description provided for @reregistrationRequiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The twonly server no longer accepts this account, so you can\'t send or receive messages anymore. Your chats, photos and videos are still on this device. Save the ones you want to keep, then register a new account. Registering again deletes everything on this device.'**
+  String get reregistrationRequiredBody;
+
+  /// No description provided for @reregistrationRequiredBar.
+  ///
+  /// In en, this message translates to:
+  /// **'This account no longer works. Save your media, then register again.'**
+  String get reregistrationRequiredBar;
+
+  /// No description provided for @reregistrationRequiredButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Register again'**
+  String get reregistrationRequiredButton;
+
+  /// No description provided for @reregistrationRequiredConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this account on this device?'**
+  String get reregistrationRequiredConfirmTitle;
+
+  /// No description provided for @reregistrationRequiredConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All chats, photos and videos on this device will be deleted. Save everything you want to keep before you continue.'**
+  String get reregistrationRequiredConfirmBody;
+
   /// No description provided for @selectEmoji.
   ///
   /// In en, this message translates to:
   /// **'Select Emoji'**
   String get selectEmoji;
-
-  /// No description provided for @subscriptionPledgeSecureTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Secure by Design'**
-  String get subscriptionPledgeSecureTitle;
-
-  /// No description provided for @subscriptionPledgeSecureDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Your messages and shared moments are fully end-to-end encrypted.'**
-  String get subscriptionPledgeSecureDesc;
-
-  /// No description provided for @subscriptionPledgeNoAdsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No Ads or Data selling'**
-  String get subscriptionPledgeNoAdsTitle;
-
-  /// No description provided for @subscriptionPledgeNoAdsDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'twonly will never show advertisements or sell your private data.'**
-  String get subscriptionPledgeNoAdsDesc;
-
-  /// No description provided for @subscriptionPledgeSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Zero ads. Total privacy.'**
-  String get subscriptionPledgeSubtitle;
 
   /// No description provided for @subscriptionManage.
   ///
@@ -4419,6 +4626,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This plan is currently not available in your App Store or Play Store country.'**
   String get subscriptionPlanUnavailable;
+
+  /// No description provided for @subscriptionBenefitsTitleUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Get more out of twonly'**
+  String get subscriptionBenefitsTitleUpgrade;
+
+  /// No description provided for @subscriptionBenefitsTitleCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything in your plan'**
+  String get subscriptionBenefitsTitleCurrent;
+
+  /// No description provided for @subscriptionPlanMemories.
+  ///
+  /// In en, this message translates to:
+  /// **'Memories storage'**
+  String get subscriptionPlanMemories;
+
+  /// No description provided for @subscriptionPlanPlusUsers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{friend gets Plus} other{friends get Plus}}'**
+  String subscriptionPlanPlusUsers(int count);
+
+  /// No description provided for @subscriptionBenefitMemoriesBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted Memories backup'**
+  String get subscriptionBenefitMemoriesBackup;
+
+  /// No description provided for @subscriptionBenefitRestoreFlames.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore lost flames'**
+  String get subscriptionBenefitRestoreFlames;
+
+  /// No description provided for @subscriptionBenefitOnVacation.
+  ///
+  /// In en, this message translates to:
+  /// **'Vacation mode for your flames'**
+  String get subscriptionBenefitOnVacation;
+
+  /// No description provided for @subscriptionBenefitStreakIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own streak icon'**
+  String get subscriptionBenefitStreakIcon;
+
+  /// No description provided for @subscriptionBenefitChatDesign.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own design for every chat'**
+  String get subscriptionBenefitChatDesign;
+
+  /// No description provided for @subscriptionBenefitSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Support twonly'**
+  String get subscriptionBenefitSupport;
+
+  /// No description provided for @subscriptionCompareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pro or Family?'**
+  String get subscriptionCompareTitle;
+
+  /// No description provided for @subscriptionPlusNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Plus users get everything above, but only {size} of Memories storage.'**
+  String subscriptionPlusNote(String size);
+
+  /// No description provided for @subscriptionPlanForFriends.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{For you and 1 friend} other{For you and {count} friends}}'**
+  String subscriptionPlanForFriends(int count);
+
+  /// No description provided for @subscriptionHeroSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'No ads, and your data is never sold. Subscriptions are what keep twonly running and independent.'**
+  String get subscriptionHeroSupport;
+
+  /// No description provided for @subscriptionHeroThanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you! Your plan keeps twonly free of ads and independent.'**
+  String get subscriptionHeroThanks;
+
+  /// No description provided for @subscriptionCompareSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Every plan includes Plus spots: friends you add get everything above too, at no cost to them.'**
+  String get subscriptionCompareSubtitle;
+
+  /// No description provided for @subscriptionOwnPlanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get your own plan'**
+  String get subscriptionOwnPlanTitle;
+
+  /// No description provided for @subscriptionOwnPlanSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'With your own plan you get more Memories storage and can give Plus to your friends yourself.'**
+  String get subscriptionOwnPlanSubtitle;
+
+  /// No description provided for @subscriptionBestValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Best value'**
+  String get subscriptionBestValue;
+
+  /// No description provided for @subscriptionPricePerMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} / month'**
+  String subscriptionPricePerMonth(String price);
+
+  /// No description provided for @subscriptionPricePerPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} per person / month'**
+  String subscriptionPricePerPerson(String price);
+
+  /// No description provided for @subscriptionYearlySave.
+  ///
+  /// In en, this message translates to:
+  /// **'save {percent}%'**
+  String subscriptionYearlySave(int percent);
+
+  /// No description provided for @subscriptionLimitFileSize.
+  ///
+  /// In en, this message translates to:
+  /// **'File size'**
+  String get subscriptionLimitFileSize;
+
+  /// No description provided for @subscriptionBenefitFileSizeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The largest single photo or video you can send. A higher limit lets you record longer videos.'**
+  String get subscriptionBenefitFileSizeDesc;
+
+  /// No description provided for @subscriptionBenefitInTransitDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Media you send stays on the server until every recipient has downloaded it, and counts toward this limit until then.'**
+  String get subscriptionBenefitInTransitDesc;
+
+  /// No description provided for @subscriptionLimitInTransit.
+  ///
+  /// In en, this message translates to:
+  /// **'Media in transit'**
+  String get subscriptionLimitInTransit;
+
+  /// No description provided for @subscriptionPlusSpotsFree.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 Plus spot free} other{{count} Plus spots free}}'**
+  String subscriptionPlusSpotsFree(int count);
+
+  /// No description provided for @subscriptionPlusSpotsFull.
+  ///
+  /// In en, this message translates to:
+  /// **'All Plus spots in use'**
+  String get subscriptionPlusSpotsFull;
 
   /// No description provided for @dragToZoom.
   ///
@@ -5440,6 +5815,96 @@ abstract class AppLocalizations {
   /// **'Offer restore'**
   String get settingsShowRestoreFlameTitle;
 
+  /// No description provided for @settingsStreakIconTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Streak icon'**
+  String get settingsStreakIconTitle;
+
+  /// No description provided for @settingsAnimateStreakIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Animate streak icon'**
+  String get settingsAnimateStreakIcon;
+
+  /// No description provided for @streakIconExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown next to your streaks. Only you see it. Best friends, milestones and vacations keep their own icons.'**
+  String get streakIconExplanation;
+
+  /// No description provided for @streakIconMoreEmoji.
+  ///
+  /// In en, this message translates to:
+  /// **'More emoji'**
+  String get streakIconMoreEmoji;
+
+  /// No description provided for @streakIconNoAnimation.
+  ///
+  /// In en, this message translates to:
+  /// **'This emoji has no animation.'**
+  String get streakIconNoAnimation;
+
+  /// No description provided for @chatDesignTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat design'**
+  String get chatDesignTitle;
+
+  /// No description provided for @chatDesignSentBubbles.
+  ///
+  /// In en, this message translates to:
+  /// **'Your bubbles'**
+  String get chatDesignSentBubbles;
+
+  /// No description provided for @chatDesignReceivedBubbles.
+  ///
+  /// In en, this message translates to:
+  /// **'Their bubbles'**
+  String get chatDesignReceivedBubbles;
+
+  /// No description provided for @chatDesignBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get chatDesignBackground;
+
+  /// No description provided for @chatDesignDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get chatDesignDefault;
+
+  /// No description provided for @chatDesignImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an image'**
+  String get chatDesignImage;
+
+  /// No description provided for @chatDesignBlurImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Blur image'**
+  String get chatDesignBlurImage;
+
+  /// No description provided for @chatDesignApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to this chat'**
+  String get chatDesignApply;
+
+  /// No description provided for @chatDesignPreviewReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a color you like. Nothing changes until you apply it.'**
+  String get chatDesignPreviewReceived;
+
+  /// No description provided for @chatDesignPreviewSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you will see this design.'**
+  String get chatDesignPreviewSent;
+
   /// No description provided for @contactGroupsTitle.
   ///
   /// In en, this message translates to:
@@ -5601,6 +6066,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Primary Color'**
   String get settingsAppearancePrimaryColor;
+
+  /// No description provided for @settingsAppIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'App icon'**
+  String get settingsAppIcon;
+
+  /// No description provided for @appIconGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Green'**
+  String get appIconGreen;
+
+  /// No description provided for @appIconDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get appIconDark;
+
+  /// No description provided for @appIconWhite.
+  ///
+  /// In en, this message translates to:
+  /// **'White'**
+  String get appIconWhite;
+
+  /// No description provided for @appIconMint.
+  ///
+  /// In en, this message translates to:
+  /// **'Mint'**
+  String get appIconMint;
 
   /// No description provided for @themeSystemDefault.
   ///
@@ -5914,6 +6409,48 @@ abstract class AppLocalizations {
   /// **'Be notified of the first story of the day from contacts you\'ve written with in the last two weeks.'**
   String get settingsNotifyStoriesSubtitle;
 
+  /// No description provided for @settingsNotifyEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Show notifications'**
+  String get settingsNotifyEnabled;
+
+  /// No description provided for @settingsNotifyReactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Reaction notifications'**
+  String get settingsNotifyReactions;
+
+  /// No description provided for @settingsNotifyReactionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Be notified when someone reacts to your messages or stories.'**
+  String get settingsNotifyReactionsSubtitle;
+
+  /// No description provided for @settingsNotifySounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Sounds'**
+  String get settingsNotifySounds;
+
+  /// No description provided for @settingsNotifySoundsChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change sound and vibration'**
+  String get settingsNotifySoundsChange;
+
+  /// No description provided for @settingsNotifySoundsChangeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens your phone’s notification settings.'**
+  String get settingsNotifySoundsChangeSubtitle;
+
+  /// No description provided for @settingsNotifyTroubleshooting.
+  ///
+  /// In en, this message translates to:
+  /// **'Troubleshooting'**
+  String get settingsNotifyTroubleshooting;
+
   /// No description provided for @contactGroupShareStories.
   ///
   /// In en, this message translates to:
@@ -6051,6 +6588,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Upload limit reached'**
   String get storyStatusUploadLimit;
+
+  /// No description provided for @storyStatusStorageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload storage full'**
+  String get storyStatusStorageFull;
 
   /// No description provided for @storyStatusFileLimit.
   ///
@@ -6493,7 +7036,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsNotificationsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Story alerts & notification problems'**
+  /// **'Reactions, stories, sounds & problems'**
   String get settingsNotificationsSubtitle;
 
   /// No description provided for @settingsAppearanceSubtitle.
@@ -7263,8 +7806,17 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['ar', 'de', 'en'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>[
+    'ar',
+    'da',
+    'de',
+    'en',
+    'es',
+    'fr',
+    'hi',
+    'pl',
+    'pt',
+  ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -7275,10 +7827,22 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   switch (locale.languageCode) {
     case 'ar':
       return AppLocalizationsAr();
+    case 'da':
+      return AppLocalizationsDa();
     case 'de':
       return AppLocalizationsDe();
     case 'en':
       return AppLocalizationsEn();
+    case 'es':
+      return AppLocalizationsEs();
+    case 'fr':
+      return AppLocalizationsFr();
+    case 'hi':
+      return AppLocalizationsHi();
+    case 'pl':
+      return AppLocalizationsPl();
+    case 'pt':
+      return AppLocalizationsPt();
   }
 
   throw FlutterError(

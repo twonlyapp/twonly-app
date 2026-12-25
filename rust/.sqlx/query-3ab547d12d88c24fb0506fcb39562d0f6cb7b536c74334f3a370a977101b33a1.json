@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE contacts SET user_discovery_version = NULL WHERE user_id = ? AND user_discovery_version IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "3ab547d12d88c24fb0506fcb39562d0f6cb7b536c74334f3a370a977101b33a1"
+}

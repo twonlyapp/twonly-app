@@ -24,7 +24,6 @@ use crate::api::messages::incoming::messages::{
     SessionRepair,
 };
 use crate::api::messages::{content_type_kind, mailbox_sync};
-use crate::api::proto::server_to_client::NewMessage;
 use crate::api::proto::{client as proto, client_to_server, server_to_client};
 use crate::context::Context;
 use crate::database::app::contacts::table::Contact;
@@ -115,23 +114,6 @@ pub(crate) async fn handle_server_message(
                 ok::Ok::None(true)
             }
         },
-        Kind::NewMessage(message) => {
-            if let Err(error) = handle_new_server_message(ctx, message).await {
-                tracing::warn!("failed to process client message: {error}");
-            }
-
-            ok::Ok::None(true)
-        }
-        Kind::NewMessages(messages) => {
-            for message in messages.new_messages {
-                if let Err(error) = handle_new_server_message(ctx, message).await {
-                    // One bad item must not block the rest of a server batch.
-                    tracing::warn!("failed to process client message in batch: {error}");
-                }
-            }
-
-            ok::Ok::None(true)
-        }
         Kind::PendingMessagesV2(batch) => {
             return Ok(acknowledge_pending_messages(ctx, batch).await);
         }
@@ -200,14 +182,7 @@ async fn acknowledge_pending_messages(
 
         let from_user_id = message.from_user_id;
 
-        let result = handle_new_server_message(
-            ctx,
-            NewMessage {
-                from_user_id: message.from_user_id,
-                body: message.body,
-            },
-        )
-        .await;
+        let result = handle_new_server_message(ctx, from_user_id, &message.body).await;
 
         match result {
             // Committed, or recognised as a duplicate. Either way it is durable.
@@ -263,11 +238,11 @@ async fn acknowledge_pending_messages(
 }
 
 pub(crate) async fn handle_new_server_message(
-    ctx: &Arc<Context>, server_message: NewMessage,
+    ctx: &Arc<Context>, from_user_id: i64, body: &[u8],
 ) -> Result<()> {
-    let message = proto::Message::decode(server_message.body.as_slice())?;
+    let message = proto::Message::decode(body)?;
 
-    handle_decoded_server_message(ctx, server_message.from_user_id, message).await
+    handle_decoded_server_message(ctx, from_user_id, message).await
 }
 
 pub(crate) async fn handle_request_new_pqc_prekeys(
@@ -899,7 +874,7 @@ async fn handle_message(
                     // them would keep fetching a bundle the server does not have.
                     sqlx::query!(
                         "UPDATE contacts SET signal_version = 'v2' WHERE user_id = ? AND \
-                     signal_version != 'v2'",
+                         signal_version != 'v2'",
                         from_user_id,
                     )
                     .execute(&mut *t)
@@ -910,7 +885,7 @@ async fn handle_message(
                     // from being queued.
                     sqlx::query!(
                         "UPDATE contacts SET account_deleted = 0 WHERE user_id = ? AND \
-                     account_deleted = 1",
+                         account_deleted = 1",
                         from_user_id,
                     )
                     .execute(&mut *t)
@@ -918,7 +893,7 @@ async fn handle_message(
 
                     sqlx::query!(
                         "UPDATE user_discovery_announced_users SET account_deleted = 0 WHERE \
-                     announced_user_id = ? AND account_deleted = 1",
+                         announced_user_id = ? AND account_deleted = 1",
                         from_user_id,
                     )
                     .execute(&mut *t)
@@ -928,7 +903,7 @@ async fn handle_message(
                     // for want of one can go out again.
                     sqlx::query!(
                         "UPDATE receipts SET deferred_until_session = NULL WHERE contact_id = ? \
-                     AND deferred_until_session IS NOT NULL",
+                         AND deferred_until_session IS NOT NULL",
                         from_user_id,
                     )
                     .execute(&mut *t)
@@ -944,7 +919,7 @@ async fn handle_message(
                     .await?;
                     withhold_delivery_receipt = delivery != Delivery::Ack;
                     defer_until_accepted = delivery == Delivery::Deferred;
-                    handled = delivery == Delivery::Ack;
+                    handled = matches!(delivery, Delivery::Ack | Delivery::HandledWithoutReceipt);
                 }
                 // The ratchet has already consumed this message, so it was
                 // handled and the peer is only missing the answer. Falling
@@ -958,6 +933,19 @@ async fn handle_message(
                     );
                 }
                 Err(error @ TwonlyError::SignalStorage(_)) => return Err(error),
+                // The content of a handled message is already ours, so a copy
+                // that no longer opens costs nothing: the session may have
+                // moved on or been restored from a backup since. Resetting over
+                // it would archive a session that may still work and spend the
+                // reset budget a message that is not handled yet may need.
+                // Acknowledge it like any other handled redelivery; if the
+                // session is really broken, the next new message resets it.
+                Err(error) if already_handled => {
+                    tracing::info!(
+                        receipt_id = message.receipt_id,
+                        "acknowledging a handled message that no longer decrypts: {error}"
+                    );
+                }
                 Err(error) => {
                     tracing::warn!(
                         receipt_id = message.receipt_id,
@@ -1096,6 +1084,29 @@ async fn rebuild_session(
     // The same budget the receiving side spends, so a pair of clients that
     // cannot agree on a session stops trading rebuilds instead of looping.
     if !SessionResetLimiter::claim(&rust_database.pool, &name, 1).await? {
+        // A refused claim mostly means a rebuild just ran. A message the
+        // server took before it was encrypted on the session it replaced, and
+        // its error can arrive after the rebuild already freed the others:
+        // two messages in flight on a broken session fail one after the
+        // other. Holding that one back as suspect would delay it for the whole
+        // resend suppression window, though the new session can carry it now.
+        // One that failed on the new session keeps its hold.
+        if let Some(last_reset_at) =
+            SessionResetLimiter::last_reset_at(&rust_database.pool, &name, 1).await?
+        {
+            let database = ctx.app_db.read().await.clone();
+
+            sqlx::query!(
+                "UPDATE receipts SET ack_by_server_at = NULL, last_retry = NULL, \
+                 deferred_until_session = NULL WHERE contact_id = ? AND decryption_failures > 0 \
+                 AND ack_by_server_at <= ?",
+                from_user_id,
+                last_reset_at,
+            )
+            .execute(&database.pool)
+            .await?;
+        }
+
         return Ok(());
     }
 
@@ -1142,6 +1153,9 @@ pub(crate) enum Delivery {
     Withhold,
     /// Keep decrypted content and retry it after the friendship is accepted.
     Deferred,
+    /// Handled, but the sender expects no delivery receipt: it sent the
+    /// content online-only and kept no copy to stop retrying.
+    HandledWithoutReceipt,
 }
 
 /// Dispatches already-decrypted client-to-client content to its concrete
@@ -1166,6 +1180,11 @@ pub(crate) async fn handle_encrypted(
     // mailbox drain of the message that is still waiting for acceptance.
     let terminal_error = content.error_messages.is_some();
 
+    // Sent online-only: the sender kept no copy, so a delivery receipt would
+    // find nothing to stop, and content kept back for later would be stale by
+    // then.
+    let online_only = content.sent_online_only == Some(true);
+
     // A peer that sends a message again -- after a session reset it resends
     // its queue under new receipt IDs -- finds the chat row already there, and
     // the chat shows nothing new. Alerting for it would announce a message the
@@ -1173,6 +1192,9 @@ pub(crate) async fn handle_encrypted(
     let already_held = already_held(t, from_user_id, &content).await?;
 
     match handle_encrypted_inner(ctx, t, from_user_id, receipt_id, content).await {
+        Err(TwonlyError::ContactAcceptancePending) if online_only => {
+            return Ok(Delivery::Withhold);
+        }
         Err(TwonlyError::ContactAcceptancePending) => return Ok(Delivery::Deferred),
         result => result?,
     }
@@ -1192,6 +1214,8 @@ pub(crate) async fn handle_encrypted(
 
     Ok(if terminal_error {
         Delivery::Withhold
+    } else if online_only {
+        Delivery::HandledWithoutReceipt
     } else {
         Delivery::Ack
     })
@@ -1516,8 +1540,14 @@ async fn handle_encrypted_inner(
     }
 
     if let Some(indicator) = content.typing_indicator {
-        return typing_indicator::handle_typing_indicator(t, from_user_id, &group_id, indicator)
-            .await;
+        return typing_indicator::handle_typing_indicator(
+            t,
+            from_user_id,
+            &group_id,
+            indicator,
+            content.sent_online_only == Some(true),
+        )
+        .await;
     }
 
     Err(TwonlyError::UnprocessableContent(format!(
@@ -1530,8 +1560,8 @@ async fn handle_encrypted_inner(
 /// lists the other members.
 async fn is_joined_group(t: &mut Transaction<'_, Sqlite>, group_id: &str) -> Result<bool> {
     Ok(sqlx::query_scalar::<_, i64>(
-        "SELECT EXISTS(SELECT 1 FROM groups \
-         WHERE group_id = ? AND is_direct_chat = 0 AND left_group = 0)",
+        "SELECT EXISTS(SELECT 1 FROM groups WHERE group_id = ? AND is_direct_chat = 0 AND \
+         left_group = 0)",
     )
     .bind(group_id)
     .fetch_one(&mut **t)
@@ -1582,7 +1612,8 @@ mod tests {
         ctx.key_manager.lock().await.user_id = Some(42);
         let database = ctx.app_db.read().await.clone();
         for statement in [
-            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (9, 'bob', 1)",
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (9, 'bob', \
+             1)",
             "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES ('new', 'New', 0)",
             "INSERT INTO group_members(group_id, contact_id) VALUES ('new', 7)",
         ] {
@@ -1648,7 +1679,8 @@ mod tests {
         // Bob is not accepted yet, so his message that waits for that stays
         // waiting whatever its retry time says.
         sqlx::query(
-            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (9, 'bob', 0)",
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (9, 'bob', \
+             0)",
         )
         .execute(&database.pool)
         .await?;
@@ -1887,7 +1919,8 @@ mod tests {
                 .await?;
             assert_eq!(count, 0);
             let notices: i64 = sqlx::query_scalar(
-                "SELECT COUNT(*) FROM receipts WHERE contact_id = 7 AND contact_will_sends_receipt = 0",
+                "SELECT COUNT(*) FROM receipts WHERE contact_id = 7 AND \
+                 contact_will_sends_receipt = 0",
             )
             .fetch_one(&database.pool)
             .await?;
@@ -2139,17 +2172,18 @@ mod tests {
         let database = ctx.app_db.read().await.clone();
         let direct = Group::direct_chat_id(42, 7);
         for statement in [
-            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (9, 'bob', 1)",
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (9, 'bob', \
+             1)",
             "INSERT INTO contacts(user_id, username, deleted_by_user) VALUES (8, 'mallory', 1)",
             "INSERT INTO groups(group_id, group_name, is_direct_chat, joined_group) VALUES (?1, \
              'Alice', 1, 1), ('g', 'G', 0, 1)",
             "INSERT INTO group_members(group_id, contact_id) VALUES (?1, 7), ('g', 7), ('g', 9)",
             "INSERT INTO media_files(media_id, type, download_state) VALUES ('alice-file', \
              'image', 'ready'), ('my-file', 'image', NULL), ('group-file', 'image', 'ready')",
-            "INSERT INTO messages(message_id, group_id, sender_id, type, media_id, content) VALUES \
-             ('alice-media', ?1, 7, 'media', 'alice-file', NULL), ('my-text', ?1, NULL, 'text', \
-             NULL, 'hi'), ('my-media', ?1, NULL, 'media', 'my-file', NULL), ('group-media', 'g', \
-             7, 'media', 'group-file', NULL)",
+            "INSERT INTO messages(message_id, group_id, sender_id, type, media_id, content) \
+             VALUES ('alice-media', ?1, 7, 'media', 'alice-file', NULL), ('my-text', ?1, NULL, \
+             'text', NULL, 'hi'), ('my-media', ?1, NULL, 'media', 'my-file', NULL), \
+             ('group-media', 'g', 7, 'media', 'group-file', NULL)",
             "INSERT INTO receipts(receipt_id, contact_id, message, message_id) VALUES \
              ('my-text-receipt', 7, x'00', 'my-text')",
         ] {
@@ -2462,8 +2496,8 @@ mod tests {
 
         // A refresh finds that our record was stale, and the retry delivers.
         sqlx::query(
-            "UPDATE group_members SET member_state = 'normal' WHERE group_id = 'g' AND \
-             contact_id = 9",
+            "UPDATE group_members SET member_state = 'normal' WHERE group_id = 'g' AND contact_id \
+             = 9",
         )
         .execute(&database.pool)
         .await?;
@@ -2523,8 +2557,8 @@ mod tests {
         .await?;
 
         let messages: Vec<(String, String)> = sqlx::query_as(
-            "SELECT message_id, content FROM messages WHERE sender_id = 7 AND type = 'text' \
-             ORDER BY message_id",
+            "SELECT message_id, content FROM messages WHERE sender_id = 7 AND type = 'text' ORDER \
+             BY message_id",
         )
         .fetch_all(&database.pool)
         .await?;
@@ -3511,8 +3545,8 @@ mod tests {
         let chat = Group::direct_chat_id(42, 7);
 
         sqlx::query(
-            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'friend', 1), \
-             (99, 'stranger', 0)",
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'friend', 1), (99, \
+             'stranger', 0)",
         )
         .execute(&database.pool)
         .await?;

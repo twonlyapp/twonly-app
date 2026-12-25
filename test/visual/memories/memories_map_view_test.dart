@@ -6,9 +6,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
@@ -52,7 +52,6 @@ class _MapPlatform extends MapLibrePlatform {
   final renderingPaused = <bool>[];
   Map<String, dynamic>? creationParams;
   Size viewportSize = Size.zero;
-  double projectionScale = 1;
   double west = 12;
   double east = 14;
   double north = 54;
@@ -138,6 +137,7 @@ class _MapPlatform extends MapLibrePlatform {
     String? sourceLayer,
     double? minzoom,
     double? maxzoom,
+    dynamic filter,
   }) async {
     layers.add(layerId);
   }
@@ -147,6 +147,7 @@ class _MapPlatform extends MapLibrePlatform {
     String name,
     Uint8List bytes, [
     bool sdf = false,
+    double? pixelRatio,
   ]) async {
     images.add(name);
     imageBytes[name] = bytes;
@@ -154,6 +155,19 @@ class _MapPlatform extends MapLibrePlatform {
 
   @override
   Future<void> addCircleLayer(
+    String sourceId,
+    String layerId,
+    Map<String, dynamic> properties, {
+    required bool enableInteraction,
+    String? belowLayerId,
+    String? sourceLayer,
+    double? minzoom,
+    double? maxzoom,
+    dynamic filter,
+  }) async => layers.add(layerId);
+
+  @override
+  Future<void> addLineLayer(
     String sourceId,
     String layerId,
     Map<String, dynamic> properties, {
@@ -221,8 +235,8 @@ class _MapPlatform extends MapLibrePlatform {
   @override
   Future<LatLng> toLatLng(math.Point screenLocation) async {
     projectedPoints.add(screenLocation);
-    final x = screenLocation.x / (viewportSize.width * projectionScale);
-    final y = screenLocation.y / (viewportSize.height * projectionScale);
+    final x = screenLocation.x / viewportSize.width;
+    final y = screenLocation.y / viewportSize.height;
     final coordinates = LatLng(
       north - (north - south) * y,
       west + (east - west) * x,
@@ -313,7 +327,11 @@ void main() {
     await finishLoading(tester);
   }
 
-  MemoryItem storyItem(MediaFile file, int senderId) => MemoryItem(
+  MemoryItem storyItem(
+    MediaFile file,
+    int senderId, {
+    double longitude = 13,
+  }) => MemoryItem(
     mediaService: MediaFileService(file),
     messages: [
       StoredMessage(
@@ -323,7 +341,7 @@ void main() {
         type: 'media',
         mediaId: file.mediaId,
         additionalMessageData: AdditionalMessageData(
-          photoLocation: PhotoLocationData(latitude: 52, longitude: 13),
+          photoLocation: PhotoLocationData(latitude: 52, longitude: longitude),
         ).writeToBuffer(),
         mediaStored: false,
         mediaReopened: false,
@@ -374,15 +392,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(platform.layers, isNot(contains('memory-heatmap')));
       expect(platform.layers, isNot(contains('memory-cluster-counts')));
-      expect(platform.symbols[markerLayer]!['icon-size'], 0.55);
+      expect(platform.symbols[markerLayer]!['icon-size'], 56 / 68);
       expect(platform.symbols[clusterLayer]!['icon-size'], [
         'interpolate',
         ['linear'],
         ['get', 'point_count'],
         2,
-        0.6,
+        60 / 68,
         20,
-        0.65,
+        1,
       ]);
       for (final layer in [markerLayer, clusterLayer]) {
         expect(
@@ -403,6 +421,9 @@ void main() {
         );
         final frame = await codec.getNextFrame();
         codec.dispose();
+        // 68 logical pixels at the test's device pixel ratio of 3.
+        expect(frame.image.width, 204);
+        expect(frame.image.height, 204);
         final data = await frame.image.toByteData();
         frame.image.dispose();
         return data!.buffer.asUint8List();
@@ -419,9 +440,9 @@ void main() {
       }
       expect(hasAvatar, isTrue);
       expect(
-        pixels[(2 * 96 + 48) * 4 + 3],
+        pixels[3],
         0,
-        reason: 'Avatar markers have no painted background or border.',
+        reason: 'Avatar markers are round, without a painted background.',
       );
       for (final layer in [markerLayer, clusterLayer]) {
         expect(platform.symbols[layer]!['icon-image'], avatarKey);
@@ -589,6 +610,32 @@ void main() {
       );
       expect(platform.layers.contains('memory-markers-8'), isFalse);
       expect(platform.layers.contains('memory-cluster-circles-8'), isFalse);
+
+      // A second place turns the author's stories into a route.
+      expect(features('story-routes'), isEmpty);
+      stream.add([storyItem(files[0]!, 7, longitude: 14), items.last]);
+      await pumpNative(
+        tester,
+        until: () => features('story-routes').isNotEmpty,
+      );
+      expect(
+        (features('story-routes').single['geometry'] as Map)['coordinates'],
+        [
+          [13, 52],
+          [14, 52],
+        ],
+      );
+      final layers = platform.layers.toList();
+      expect(
+        layers.indexOf('story-route-lines'),
+        lessThan(layers.indexOf('memory-markers-7')),
+        reason: 'Routes run below the avatars.',
+      );
+      stream.add([items.last]);
+      await pumpNative(
+        tester,
+        until: () => features('story-routes').isEmpty,
+      );
 
       await tester.pumpWidget(app(mode: ThemeMode.dark, home: home));
       await pumpNative(
@@ -792,7 +839,6 @@ void main() {
           ..devicePixelRatio = 3;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        platform.projectionScale = target == TargetPlatform.android ? 3 : 1;
 
         await load(tester);
 
@@ -806,14 +852,12 @@ void main() {
         final bottomRight = platform.projectedPoints.last;
         expect(
           bottomRight.x,
-          platform.viewportSize.width * platform.projectionScale,
+          platform.viewportSize.width,
         );
         expect(
           bottomRight.y,
           closeTo(
-            platform.viewportSize.height *
-                (1 - MemoriesMapGallery.initialSize) *
-                platform.projectionScale,
+            platform.viewportSize.height * (1 - MemoriesMapGallery.initialSize),
             0.001,
           ),
         );
@@ -873,7 +917,7 @@ void main() {
         expect(
           platform.projectedPoints.last.y,
           closeTo(
-            platform.viewportSize.height * 0.50 * platform.projectionScale,
+            platform.viewportSize.height * 0.50,
             0.001,
           ),
         );

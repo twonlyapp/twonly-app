@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE signal_pre_keys SET retired_at = ? WHERE retired_at IS NULL AND pre_key_id NOT IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "65b3fa7f96f1297f0ff1730fe6aec458cf436c1a8ebd4ac3d16ef24ec1385e5e"
+}

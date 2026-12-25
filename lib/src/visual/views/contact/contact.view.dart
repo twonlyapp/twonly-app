@@ -1,10 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/groups.dart' as rust_groups;
@@ -24,16 +23,23 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
+import 'package:twonly/src/visual/components/confirm_sheet.comp.dart';
 import 'package:twonly/src/visual/components/contact_groups.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
+import 'package:twonly/src/visual/components/muted_icon.comp.dart';
 import 'package:twonly/src/visual/components/select_chat_deletion_time.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/components/text_input_sheet.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_chip.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
+import 'package:twonly/src/visual/elements/pro_badge.element.dart';
+import 'package:twonly/src/visual/views/chats/chat_design.view.dart';
 import 'package:twonly/src/visual/views/contact/contact_components/avatar_preference.comp.dart';
 import 'package:twonly/src/visual/views/contact/contact_components/mutual_groups_expansion_tile.comp.dart';
 import 'package:twonly/src/visual/views/contact/contact_components/restore_flame.comp.dart';
+import 'package:twonly/src/visual/views/contact/contact_components/twonly_score_sheet.comp.dart';
 import 'package:twonly/src/visual/views/contact/contact_components/verification_expansion_tile.comp.dart';
 import 'package:twonly/src/visual/views/contact/select_contact_groups.view.dart';
 import 'package:twonly/src/visual/views/groups/group.view.dart';
@@ -141,11 +147,22 @@ class _ContactViewState extends State<ContactView> {
     }
   }
 
+  Future<void> setNotificationsMuted(Contact contact, bool muted) async {
+    await rust_contacts.updateContact(
+      id: contact.userId,
+      patch: ContactPatch(notificationsMuted: muted),
+      transaction: currentDatabaseSession(),
+    );
+  }
+
   Future<void> handleUserBlockRequest(Contact contact) async {
-    final block = await showAlertDialog(
+    final block = await showConfirmSheet(
       context,
-      context.lang.contactBlockTitle(getContactDisplayName(contact)),
-      context.lang.contactBlockBody,
+      leading: AvatarIcon(contactId: contact.userId, fontSize: 32),
+      title: context.lang.contactBlockTitle(getContactDisplayName(contact)),
+      description: context.lang.contactBlockBody,
+      confirmLabel: context.lang.contactBlock,
+      destructive: true,
     );
     if (block) {
       const update = ContactPatch(blocked: true);
@@ -208,6 +225,17 @@ class _ContactViewState extends State<ContactView> {
     );
   }
 
+  Future<Group?> _directChat(Contact contact) async {
+    final rows = await rust_groups.listGroups(
+      input: db_groups.GroupQuery(
+        filter: db_groups.GroupFilter.directContact,
+        contactId: contact.userId,
+      ),
+      transaction: currentDatabaseSession(),
+    );
+    return rows.isEmpty ? null : rows.single;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_contact == null) return Container();
@@ -263,6 +291,11 @@ class _ContactViewState extends State<ContactView> {
                   contact: contact,
                 ),
               ),
+              if (contact.notificationsMuted)
+                const Padding(
+                  padding: EdgeInsets.only(right: 8),
+                  child: MutedIcon(),
+                ),
               FlameCounterWidget(
                 contactId: contact.userId,
               ),
@@ -286,28 +319,12 @@ class _ContactViewState extends State<ContactView> {
                           label: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const FaIcon(FontAwesomeIcons.trophy, size: 14),
+                              const MyIcon(MyIcons.trophy, size: 14),
                               const SizedBox(width: 7),
                               Text('$twonlyScore'),
                             ],
                           ),
-                          onTap: () => showDialog<void>(
-                            context: context,
-                            builder: (context) => AlertDialog(
-                              title: Text(
-                                context.lang.publicProfileTwonlyScore,
-                              ),
-                              content: Text(
-                                context.lang.contactTwonlyScoreDescription,
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  child: Text(context.lang.ok),
-                                ),
-                              ],
-                            ),
-                          ),
+                          onTap: () => showTwonlyScoreSheet(context, contact),
                         ),
                       ),
                     if (contact.joinedAt != null && !contact.accountDeleted)
@@ -316,8 +333,8 @@ class _ContactViewState extends State<ContactView> {
                           label: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const FaIcon(
-                                FontAwesomeIcons.calendarDay,
+                              const MyIcon(
+                                MyIcons.calendarDay,
                                 size: 14,
                               ),
                               const SizedBox(width: 7),
@@ -333,18 +350,10 @@ class _ContactViewState extends State<ContactView> {
             ),
           const SizedBox(height: 50),
           BetterListTile(
-            icon: FontAwesomeIcons.solidComments,
+            icon: MyIcons.chatsFilled,
             text: context.lang.contactViewMessage,
             onTap: () async {
-              final group = await rust_groups
-                  .listGroups(
-                    input: db_groups.GroupQuery(
-                      filter: db_groups.GroupFilter.directContact,
-                      contactId: contact.userId,
-                    ),
-                    transaction: currentDatabaseSession(),
-                  )
-                  .then((rows) => rows.isEmpty ? null : rows.single);
+              final group = await _directChat(contact);
               if (group != null && context.mounted) {
                 await context.push(
                   Routes.chatsMessages(group.groupId),
@@ -355,7 +364,7 @@ class _ContactViewState extends State<ContactView> {
           ),
           const Divider(),
           BetterListTile(
-            icon: FontAwesomeIcons.pencil,
+            icon: MyIcons.editOutlined,
             text: context.lang.contactNickname,
             onTap: () async {
               final nickName = await showNicknameChangeDialog(context, contact);
@@ -373,17 +382,40 @@ class _ContactViewState extends State<ContactView> {
             },
           ),
           AvatarPreferenceTile(contact: contact),
+          BetterListTile(
+            icon: contact.notificationsMuted
+                ? MyIcons.notificationsOffOutlined
+                : MyIcons.notifications,
+            text: context.lang.contactMuteNotifications,
+            trailing: Switch.adaptive(
+              value: contact.notificationsMuted,
+              onChanged: (muted) => setNotificationsMuted(contact, muted),
+            ),
+            onTap: () =>
+                setNotificationsMuted(contact, !contact.notificationsMuted),
+          ),
           SelectChatDeletionTimeListTitle(
             groupId: rust_groups.directChatId(
               userId: widget.userId,
               otherUserId: userService.currentUser.userId,
             ),
           ),
+          BetterListTile(
+            icon: MyIcons.paletteOutlined,
+            text: context.lang.chatDesignTitle,
+            trailing: const ProBadge(),
+            onTap: () async {
+              final group = await _directChat(contact);
+              if (group != null && context.mounted) {
+                await context.navPush(ChatDesignView(group: group));
+              }
+            },
+          ),
           ContactGroupsSubtitleBuilder(
             userId: contact.userId,
             builder: (context, subtitleWidget) {
               return BetterListTile(
-                icon: FontAwesomeIcons.tag,
+                icon: MyIcons.tag,
                 text: context.lang.contactGroupsTitle,
                 subtitle: subtitleWidget,
                 onTap: () {
@@ -406,17 +438,17 @@ class _ContactViewState extends State<ContactView> {
           ),
           const Divider(),
           BetterListTile(
-            icon: FontAwesomeIcons.flag,
+            icon: MyIcons.flag,
             text: context.lang.reportUser,
             onTap: () => handleReportUser(contact),
           ),
           BetterListTile(
-            icon: FontAwesomeIcons.ban,
+            icon: MyIcons.blockRounded,
             text: context.lang.contactBlock,
             onTap: () => handleUserBlockRequest(contact),
           ),
           BetterListTile(
-            icon: FontAwesomeIcons.screwdriverWrench,
+            icon: MyIcons.buildRounded,
             text: context.lang.contactTroubleshoot,
             trailing: _isResettingSignalSession
                 ? const SizedBox.square(
@@ -429,8 +461,7 @@ class _ContactViewState extends State<ContactView> {
                 : () => handleResetSignalSession(contact),
           ),
           BetterListTile(
-            icon: FontAwesomeIcons.userMinus,
-            iconSize: 16,
+            icon: MyIcons.personRemove,
             color: context.color.error,
             text: context.lang.contactRemove,
             onTap: () => handleUserRemoveRequest(contact),
@@ -438,7 +469,7 @@ class _ContactViewState extends State<ContactView> {
           if (userService.currentUser.isDeveloper) ...[
             if (contact.signalVersion != SignalVersion.v2)
               BetterListTile(
-                icon: FontAwesomeIcons.arrowsRotate,
+                icon: MyIcons.syncRounded,
                 text: 'Update Connection to V2 (PQXDH)',
                 onTap: () async {
                   try {
@@ -510,41 +541,14 @@ Future<String?> showNicknameChangeDialog(
   BuildContext context,
   Contact contact,
 ) {
-  final controller = TextEditingController(
-    text: getContactDisplayName(contact),
-  );
-
-  return showDialog<String>(
-    context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: Text(context.lang.contactNickname),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: InputDecoration(
-            hintText: context.lang.contactNicknameNew,
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            child: Text(context.lang.cancel),
-            onPressed: () {
-              Navigator.of(context).pop(); // Close the dialog
-            },
-          ),
-          TextButton(
-            child: Text(context.lang.ok),
-            onPressed: () {
-              Navigator.of(
-                context,
-              ).pop(controller.text); // Return the input text
-            },
-          ),
-        ],
-      );
-    },
+  return showTextInputSheet(
+    context,
+    leading: AvatarIcon(contactId: contact.userId, fontSize: 32),
+    title: context.lang.contactNickname,
+    confirmLabel: context.lang.save,
+    initialText: getContactDisplayName(contact),
+    hintText: context.lang.contactNicknameNew,
+    textCapitalization: TextCapitalization.words,
   );
 }
 
@@ -552,36 +556,13 @@ Future<String?> showReportDialog(
   BuildContext context,
   Contact contact,
 ) {
-  final controller = TextEditingController();
-
-  return showDialog<String>(
-    context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: Text(
-          context.lang.reportUserTitle(getContactDisplayName(contact)),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(hintText: context.lang.reportUserReason),
-        ),
-        actions: <Widget>[
-          TextButton(
-            child: Text(context.lang.cancel),
-            onPressed: () {
-              Navigator.of(context).pop();
-            },
-          ),
-          TextButton(
-            child: Text(context.lang.ok),
-            onPressed: () {
-              Navigator.of(context).pop(controller.text);
-            },
-          ),
-        ],
-      );
-    },
+  return showTextInputSheet(
+    context,
+    leading: AvatarIcon(contactId: contact.userId, fontSize: 32),
+    title: context.lang.reportUserTitle(getContactDisplayName(contact)),
+    confirmLabel: context.lang.reportUserConfirm,
+    hintText: context.lang.reportUserReason,
+    textCapitalization: TextCapitalization.sentences,
+    maxLines: 5,
   );
 }

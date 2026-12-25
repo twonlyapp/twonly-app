@@ -31,6 +31,9 @@ pub enum TwonlyError {
     #[error("global twonly is not initialized")]
     Initialization,
 
+    #[error("the server no longer accepts this account, it has to be registered again")]
+    ReregistrationRequired,
+
     #[error("Tried to access the wrong context")]
     WrongContext,
 

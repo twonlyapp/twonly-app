@@ -1,8 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 enum _ChangeKind { added, improved, fixed, security, other }
 
@@ -180,27 +181,27 @@ class _ChangeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final (icon, background, foreground) = switch (change.kind) {
       _ChangeKind.added => (
-        Icons.auto_awesome_rounded,
+        MyIcons.autoAwesomeRounded,
         context.color.primaryContainer,
         context.color.onPrimaryContainer,
       ),
       _ChangeKind.improved => (
-        Icons.trending_up_rounded,
+        MyIcons.trendingUpRounded,
         context.color.tertiaryContainer,
         context.color.onTertiaryContainer,
       ),
       _ChangeKind.fixed => (
-        Icons.build_rounded,
+        MyIcons.buildRounded,
         context.color.secondaryContainer,
         context.color.onSecondaryContainer,
       ),
       _ChangeKind.security => (
-        Icons.shield_rounded,
+        MyIcons.shieldRounded,
         context.color.errorContainer,
         context.color.onErrorContainer,
       ),
       _ChangeKind.other => (
-        Icons.circle,
+        MyIcons.circle,
         context.color.surfaceContainerHighest,
         context.color.onSurfaceVariant,
       ),
@@ -221,7 +222,7 @@ class _ChangeRow extends StatelessWidget {
               color: background,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(
+            child: MyIcon(
               icon,
               size: change.kind == _ChangeKind.other ? 6 : 15,
               color: foreground,

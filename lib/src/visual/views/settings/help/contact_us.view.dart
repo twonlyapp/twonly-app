@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/services/feedback.service.dart';
 import 'package:twonly/src/utils/app_info.dart';
@@ -10,6 +9,7 @@ import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/elements/my_card.element.dart';
 import 'package:twonly/src/visual/elements/my_chip.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/views/settings/help/contact_us/submit_message.view.dart';
 import 'package:twonly/src/visual/views/settings/help/faq.view.dart';
@@ -109,7 +109,7 @@ $debugLogToken
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             MyCard(
-              icon: FontAwesomeIcons.circleQuestion,
+              icon: MyIcons.helpCircle,
               title: context.lang.contactUsFaq,
               onTap: () => context.push(Routes.settingsHelpFaq),
             ),
@@ -137,8 +137,8 @@ $debugLogToken
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: FaIcon(
-                      FontAwesomeIcons.circleInfo,
+                    child: MyIcon(
+                      MyIcons.infoOutline,
                       size: 12,
                       color: context.color.onSurfaceVariant,
                     ),
@@ -203,7 +203,7 @@ $debugLogToken
                     ),
                   )
                 else
-                  const FaIcon(FontAwesomeIcons.arrowRight, size: 16),
+                  const MyIcon(MyIcons.arrowForwardRounded, size: 16),
               ],
             ),
           ),
@@ -294,7 +294,7 @@ class IncludeDebugLog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MyCard(
-      icon: FontAwesomeIcons.bug,
+      icon: MyIcons.bug,
       title: context.lang.contactUsIncludeLog,
       onTap: () => onChanged(!isChecked),
       trailing: Row(
@@ -304,7 +304,7 @@ class IncludeDebugLog extends StatelessWidget {
             tooltip: context.lang.contactUsWhatsThat,
             visualDensity: VisualDensity.compact,
             color: context.color.onSurfaceVariant,
-            icon: const FaIcon(FontAwesomeIcons.circleQuestion, size: 18),
+            icon: const MyIcon(MyIcons.helpCircle, size: 18),
             onPressed: () => context.navPush(
               const FaqView(
                 questionId: 'debug-log',

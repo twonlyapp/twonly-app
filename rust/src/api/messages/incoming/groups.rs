@@ -101,8 +101,8 @@ async fn store_group_invitation(
     }
 
     let existing = sqlx::query!(
-        "SELECT state_encryption_key, my_group_private_key, left_group FROM groups WHERE \
-         group_id = ?",
+        "SELECT state_encryption_key, my_group_private_key, left_group FROM groups WHERE group_id \
+         = ?",
         group_id,
     )
     .fetch_optional(&mut **t)

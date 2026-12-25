@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
 
 /// App bar action that selects every listed contact, or clears them all once

@@ -52,6 +52,7 @@ pub(crate) fn request_error(error: reqwest::Error) -> crate::error::TwonlyError 
 pub(crate) async fn authentication_headers(
     ctx: &crate::context::Context,
 ) -> crate::error::Result<std::collections::HashMap<String, String>> {
+    crate::api::runtime::reregistration::ensure_login_accepted()?;
     let user = crate::user_config::UserConfig::load_required_from(ctx)?;
     let mut headers = std::collections::HashMap::new();
     // The login token is the only credential left, as on the websocket.
@@ -148,7 +149,10 @@ mod tests {
         let provider = rustls::crypto::CryptoProvider::get_default().expect("installed");
         // aws-lc-rs would add the post-quantum X25519MLKEM768 group.
         let names = |p: &rustls::crypto::CryptoProvider| format!("{:?}", p.kx_groups);
-        assert_eq!(names(provider), names(&rustls::crypto::ring::default_provider()));
+        assert_eq!(
+            names(provider),
+            names(&rustls::crypto::ring::default_provider())
+        );
         let _ = rustls::ClientConfig::builder();
     }
 }

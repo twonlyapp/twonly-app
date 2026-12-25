@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
@@ -164,6 +164,9 @@ class _MediaViewerViewState extends State<MediaViewerView>
   StreamSubscription<List<StoredMessage>>? _subscription;
   final textMessageController = MentionEditingController();
   final _textMessageFocus = FocusNode();
+
+  /// The reply input's height, so the reactions can sit on top of it.
+  double _replyInputHeight = 0;
 
   final HashSet<String> _alreadyOpenedMediaIds = HashSet();
   final Set<String> _preloadingStoryMediaIds = {};
@@ -1352,6 +1355,9 @@ class _MediaViewerViewState extends State<MediaViewerView>
                     safeAreaBottomPadding: MediaQuery.viewPaddingOf(
                       context,
                     ).bottom,
+                    onHeight: (height) {
+                      if (mounted) setState(() => _replyInputHeight = height);
+                    },
                     onSubmitted: (value) => _sendTextMessage(),
                     onSendPressed: _sendTextMessage,
                   ),
@@ -1361,6 +1367,12 @@ class _MediaViewerViewState extends State<MediaViewerView>
                   ReactionButtons(
                     show: showShortReactions,
                     textInputFocused: showSendTextMessageInput,
+                    textInputTop:
+                        MediaViewerMessageInput.bottomOffsetOf(
+                          context,
+                          MediaQuery.viewPaddingOf(context).bottom,
+                        ) +
+                        _replyInputHeight,
                     mediaViewerDistanceFromBottom:
                         mediaViewerDistanceFromBottom,
                     groupId: currentMessage!.groupId,

@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/frb_generated.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/localization/generated/app_localizations.dart';
+import 'package:twonly/src/model/group_enums.dart';
 import 'package:twonly/src/model/protobuf/client/generated/messages.pb.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/visual/components/chat_deletion_time_sheet.comp.dart';
@@ -294,6 +295,87 @@ void main() {
       expect(find.byType(ChatDeletionTimeSheet), findsNothing);
     },
   );
+  testWidgets('never turns automatic deletion off and can be changed back', (
+    tester,
+  ) async {
+    await pumpSelector(tester);
+    await tester.tap(find.text('Delete chat after...'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.ancestor(of: find.text('Never'), matching: find.byType(MyChip)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.ancestor(of: find.text('Save'), matching: find.byType(MyButton)),
+    );
+    await pumpNative(tester, until: () => api.sentUpdates.isNotEmpty);
+    await tester.pumpAndSettle();
+
+    expect(await savedTime(tester), unlimitedDeleteMessagesAfterMilliseconds);
+    expect(
+      api.sentUpdates.single.groupUpdate.newDeleteMessagesAfterMilliseconds
+          .toInt(),
+      unlimitedDeleteMessagesAfterMilliseconds,
+    );
+    expect(find.text('Never'), findsOneWidget);
+
+    // The custom field offers the default rather than 100 years.
+    await tester.tap(find.text('Delete chat after...'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(
+      find.ancestor(of: find.text('Custom'), matching: find.byType(MyChip)),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '1',
+    );
+    expect(
+      tester
+          .widget<MyChip>(
+            find.ancestor(of: find.text('Days'), matching: find.byType(MyChip)),
+          )
+          .selected,
+      isTrue,
+    );
+    await tester.tap(
+      find.ancestor(of: find.text('Save'), matching: find.byType(MyButton)),
+    );
+    await pumpNative(tester, until: () => api.sentUpdates.length == 2);
+    await tester.pumpAndSettle();
+    expect(await savedTime(tester), const Duration(days: 1).inMilliseconds);
+  });
+
+  testWidgets('history says when automatic deletion was turned off', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(
+          body: ChatGroupAction(
+            contactsById: {},
+            action: GroupHistory(
+              groupHistoryId: 'history',
+              groupId: 'chat',
+              typeName: 'changeDisplayMaxTime',
+              actionAtSeconds: 0,
+              newDeleteMessagesAfterMilliseconds:
+                  unlimitedDeleteMessagesAfterMilliseconds,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.text('Chats will no longer be deleted automatically.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('history shows exact custom durations without rounding', (
     tester,
   ) async {

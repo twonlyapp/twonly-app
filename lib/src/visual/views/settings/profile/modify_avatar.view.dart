@@ -1,9 +1,8 @@
 import 'dart:math';
 
 import 'package:avatar_maker/avatar_maker.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/database/app/stickers/table.dart';
 import 'package:twonly/core/services/avatars.dart';
 import 'package:twonly/core/services/stickers.dart';
@@ -14,6 +13,8 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/sticker_picker.dart';
 import 'package:twonly/src/visual/components/sticker_preview.dialog.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
+import 'package:twonly/src/visual/elements/reactive_tap_feedback.element.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
 import 'package:twonly/src/visual/views/memories/memories_picker.view.dart';
 import 'package:vector_graphics/vector_graphics_compat.dart'
@@ -156,12 +157,14 @@ class _ModifyAvatarViewState extends State<ModifyAvatarView> {
       body: Stack(
         children: [
           ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
             children: [
-              _buildAvatarMakerCard(context),
-              const SizedBox(height: 16),
-              _buildPhotoAvatarCard(context),
-              const SizedBox(height: 30),
+              _buildPublicSection(context),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 28),
+                child: Divider(height: 1),
+              ),
+              _buildPersonalSection(context),
             ],
           ),
           if (_processingCustomAvatar)
@@ -176,45 +179,226 @@ class _ModifyAvatarViewState extends State<ModifyAvatarView> {
     );
   }
 
-  Widget _buildAvatarMakerCard(BuildContext context) {
+  Widget _buildPublicSection(BuildContext context) {
     final svg = userService.currentUser.avatarSvg;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    final hasAvatar = svg != null && svg.isNotEmpty;
+    return Column(
+      children: [
+        _SectionHeader(
+          title: context.lang.customAvatarSvgTab,
+          description: context.lang.customAvatarSvgExplanation,
+        ),
+        const SizedBox(height: 20),
+        _AvatarCircle(
+          size: 150,
+          emptyIcon: MyIcons.tagFaces,
+          onTap: _openAvatarMaker,
+          child: hasAvatar
+              ? SvgPicture.string(
+                  svg,
+                  width: 150,
+                  height: 150,
+                  renderingStrategy: RenderingStrategy.raster,
+                )
+              : null,
+        ),
+        const SizedBox(height: 20),
+        MyButton(
+          variant: hasAvatar
+              ? MyButtonVariant.secondaryMiddle
+              : MyButtonVariant.primaryMiddle,
+          onPressed: _openAvatarMaker,
+          child: Text(
+            hasAvatar
+                ? context.lang.customAvatarCustomize
+                : context.lang.customAvatarCreateSvg,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPersonalSection(BuildContext context) {
+    final avatar = _customAvatar;
+    final hasPhoto = avatar?.webp != null;
+    final busy = _processingCustomAvatar;
+    return Column(
+      children: [
+        _SectionHeader(
+          title: context.lang.customAvatarPhotoTab,
+          description: context.lang.customAvatarExplanation,
+        ),
+        const SizedBox(height: 20),
+        if (_loadingCustomAvatar)
+          const SizedBox.square(
+            dimension: 150,
+            child: Center(child: ThreeRotatingDots(size: 32)),
+          )
+        else
+          _AvatarCircle(
+            size: 150,
+            emptyIcon: MyIcons.imageOutlined,
+            onTap: busy ? null : _chooseCustomAvatar,
+            child: hasPhoto
+                ? Image.memory(avatar!.webp!, fit: BoxFit.contain)
+                : null,
+          ),
+        const SizedBox(height: 20),
+        Row(
           children: [
-            Text(
-              context.lang.customAvatarSvgTab,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge,
+            Expanded(
+              child: MyButton(
+                variant: MyButtonVariant.secondaryMiddle,
+                onPressed: busy ? null : _chooseStickerAvatar,
+                child: Text(context.lang.stickers),
+              ),
             ),
-            const SizedBox(height: 16),
-            Center(
-              child: ClipOval(
-                child: SizedBox.square(
-                  dimension: 150,
-                  child: ColoredBox(
-                    color: context.color.surfaceContainerHigh,
-                    child: svg != null && svg.isNotEmpty
-                        ? SvgPicture.string(
-                            svg,
-                            width: 150,
-                            height: 150,
-                            renderingStrategy: RenderingStrategy.raster,
-                          )
-                        : const Icon(Icons.person_outline, size: 72),
-                  ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: MyButton(
+                variant: hasPhoto
+                    ? MyButtonVariant.secondaryMiddle
+                    : MyButtonVariant.primaryMiddle,
+                onPressed: busy ? null : _chooseCustomAvatar,
+                child: Text(
+                  hasPhoto
+                      ? context.lang.customAvatarReplace
+                      : context.lang.customAvatarCreate,
+                  textAlign: TextAlign.center,
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            Center(
-              child: MyButton(
-                variant: MyButtonVariant.secondaryMiddle,
-                onPressed: _openAvatarMaker,
-                child: Text(context.lang.customAvatarCustomize),
+          ],
+        ),
+        if (hasPhoto) ...[
+          const SizedBox(height: 4),
+          MyButton(
+            variant: MyButtonVariant.text,
+            onPressed: busy ? null : _removeCustomAvatar,
+            child: Text(context.lang.customAvatarRemove),
+          ),
+        ],
+        const SizedBox(height: 24),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            context.lang.customAvatarAudience,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: context.color.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _AudienceToggle(
+          acceptedContactsOnly: avatar?.acceptedContactsOnly ?? true,
+          onChanged: _updatingAudience || _loadingCustomAvatar
+              ? null
+              : _setCustomAvatarAudience,
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title, required this.description});
+
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      children: [
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          description,
+          textAlign: TextAlign.center,
+          style: textTheme.bodyMedium?.copyWith(
+            color: context.color.onSurfaceVariant,
+            height: 1.35,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// An avatar in its circle with a small badge to edit it. Without [child] it
+/// shows an inviting empty state: a dashed outline to fill and a plus.
+class _AvatarCircle extends StatelessWidget {
+  const _AvatarCircle({
+    required this.size,
+    required this.emptyIcon,
+    required this.onTap,
+    required this.child,
+  });
+
+  final double size;
+  final MyIcons emptyIcon;
+  final VoidCallback? onTap;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.color;
+    final empty = child == null;
+    return ReactiveTapFeedback(
+      onTap: onTap,
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: empty
+                  ? CustomPaint(
+                      painter: _DashedCirclePainter(
+                        color: colors.outlineVariant,
+                      ),
+                      child: Center(
+                        child: MyIcon(
+                          emptyIcon,
+                          size: size * 0.26,
+                          color: colors.onSurfaceVariant.withValues(
+                            alpha: 0.6,
+                          ),
+                        ),
+                      ),
+                    )
+                  : ClipOval(
+                      child: ColoredBox(
+                        color: colors.surfaceContainerHigh,
+                        child: child,
+                      ),
+                    ),
+            ),
+            PositionedDirectional(
+              end: size * 0.02,
+              bottom: size * 0.02,
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: empty
+                      ? colors.primary
+                      : colors.surfaceContainerHighest,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: colors.surface, width: 3),
+                ),
+                child: Center(
+                  child: MyIcon(
+                    empty ? MyIcons.add : MyIcons.edit,
+                    size: 15,
+                    color: empty ? colors.onPrimary : colors.onSurface,
+                  ),
+                ),
               ),
             ),
           ],
@@ -222,134 +406,91 @@ class _ModifyAvatarViewState extends State<ModifyAvatarView> {
       ),
     );
   }
+}
 
-  Widget _buildPhotoAvatarCard(BuildContext context) {
-    if (_loadingCustomAvatar) {
-      return const Card(
-        margin: EdgeInsets.zero,
-        child: SizedBox(
-          height: 220,
-          child: Center(child: ThreeRotatingDots(size: 32)),
-        ),
-      );
+class _DashedCirclePainter extends CustomPainter {
+  const _DashedCirclePainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const strokeWidth = 2.0;
+    const dashes = 36;
+    final rect = (Offset.zero & size).deflate(strokeWidth / 2);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+    const sweep = 2 * pi / dashes;
+    for (var i = 0; i < dashes; i++) {
+      canvas.drawArc(rect, i * sweep, sweep * 0.55, false, paint);
     }
-    final avatar = _customAvatar;
-    final hasPhoto = avatar?.webp != null;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              context.lang.customAvatarPhotoTab,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              context.lang.customAvatarExplanation,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: context.color.onSurfaceVariant),
-            ),
-            const SizedBox(height: 16),
-            Center(
-              child: ClipOval(
-                child: SizedBox.square(
-                  dimension: 220,
-                  child: ColoredBox(
-                    color: context.color.surfaceContainerHigh,
-                    child: hasPhoto
-                        ? Image.memory(avatar!.webp!, fit: BoxFit.contain)
-                        : const Icon(Icons.person_outline, size: 100),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              context.lang.customAvatarAudience,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 8),
-            Center(
-              child: DropdownButton<bool>(
-                value: avatar?.acceptedContactsOnly ?? true,
-                alignment: AlignmentDirectional.center,
-                items: [
-                  DropdownMenuItem(
-                    value: true,
-                    child: Center(
-                      child: Text(
-                        context.lang.customAvatarAcceptedOnly,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                  DropdownMenuItem(
-                    value: false,
-                    child: Center(
-                      child: Text(
-                        context.lang.customAvatarEveryone,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                ],
-                onChanged: _updatingAudience
+  }
+
+  @override
+  bool shouldRepaint(_DashedCirclePainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+/// Two options side by side; the chosen one is raised.
+class _AudienceToggle extends StatelessWidget {
+  const _AudienceToggle({
+    required this.acceptedContactsOnly,
+    required this.onChanged,
+  });
+
+  final bool acceptedContactsOnly;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.color;
+    final options = [
+      (true, context.lang.customAvatarAcceptedOnly),
+      (false, context.lang.customAvatarEveryone),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          for (final (value, label) in options)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onChanged == null || value == acceptedContactsOnly
                     ? null
-                    : (acceptedContactsOnly) {
-                        if (acceptedContactsOnly != null) {
-                          _setCustomAvatarAudience(acceptedContactsOnly);
-                        }
-                      },
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: MyButton(
-                    variant: MyButtonVariant.secondaryDense,
-                    onPressed: _processingCustomAvatar
-                        ? null
-                        : _chooseStickerAvatar,
-                    child: Text(context.lang.stickers),
+                    : () => onChanged!(value),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: value == acceptedContactsOnly
+                        ? colors.surfaceContainerHighest
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: MyButton(
-                    variant: MyButtonVariant.secondaryDense,
-                    onPressed: _processingCustomAvatar
-                        ? null
-                        : _chooseCustomAvatar,
-                    child: Text(
-                      hasPhoto
-                          ? context.lang.customAvatarReplace
-                          : context.lang.customAvatarCreate,
-                      textAlign: TextAlign.center,
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontWeight: value == acceptedContactsOnly
+                          ? FontWeight.bold
+                          : FontWeight.w500,
+                      color: value == acceptedContactsOnly
+                          ? colors.onSurface
+                          : colors.onSurfaceVariant,
                     ),
                   ),
                 ),
-              ],
-            ),
-            if (hasPhoto) ...[
-              const SizedBox(height: 12),
-              Center(
-                child: MyButton(
-                  variant: MyButtonVariant.errorMiddle,
-                  onPressed: _processingCustomAvatar
-                      ? null
-                      : _removeCustomAvatar,
-                  child: Text(context.lang.customAvatarRemove),
-                ),
               ),
-            ],
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -489,8 +630,8 @@ class _SvgAvatarEditorViewState extends State<SvgAvatarEditorView> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const FaIcon(
-                              FontAwesomeIcons.floppyDisk,
+                            const MyIcon(
+                              MyIcons.save,
                               size: 16,
                             ),
                             const SizedBox(width: 6),
@@ -505,7 +646,7 @@ class _SvgAvatarEditorViewState extends State<SvgAvatarEditorView> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const FaIcon(FontAwesomeIcons.shuffle, size: 16),
+                            const MyIcon(MyIcons.shuffle, size: 16),
                             const SizedBox(width: 6),
                             Text(context.lang.avatarCustomizeRandomize),
                           ],
@@ -518,8 +659,8 @@ class _SvgAvatarEditorViewState extends State<SvgAvatarEditorView> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const FaIcon(
-                              FontAwesomeIcons.rotateLeft,
+                            const MyIcon(
+                              MyIcons.undo,
                               size: 16,
                             ),
                             const SizedBox(width: 6),

@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/model/protobuf/client/generated/data.pb.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/viewer_photo.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer_components/photo_location_overlay.comp.dart';
 import 'package:video_player/video_player.dart';
@@ -114,7 +115,7 @@ class _MediaContentRendererState extends State<MediaContentRenderer> {
       children: [
         if (widget.videoFailed)
           const Positioned.fill(
-            child: Center(child: Icon(Icons.broken_image_outlined, size: 64)),
+            child: Center(child: MyIcon(MyIcons.brokenImageOutlined, size: 64)),
           )
         else if (videoReady)
           Positioned.fill(
@@ -137,8 +138,8 @@ class _MediaContentRendererState extends State<MediaContentRenderer> {
                 widget.onZoomChanged?.call(zoomed);
               },
               errorBuilder: (context) => Center(
-                child: Icon(
-                  Icons.broken_image_outlined,
+                child: MyIcon(
+                  MyIcons.brokenImageOutlined,
                   color: context.appColor(AppColor.mediaForegroundMuted),
                   size: 64,
                 ),

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
@@ -14,11 +14,15 @@ class TypingIndicatorSubtitleComp extends StatefulWidget {
   const TypingIndicatorSubtitleComp({
     required this.groupId,
     this.isTyping,
+    this.isRecordingAudio,
     super.key,
   });
 
   final String groupId;
   final bool? isTyping;
+
+  /// Given together with [isTyping]; null makes this watch the members itself.
+  final bool? isRecordingAudio;
 
   @override
   State<TypingIndicatorSubtitleComp> createState() =>
@@ -93,8 +97,11 @@ class _TypingIndicatorSubtitleCompState
           ),
           child: Transform.scale(
             scale: 0.6,
-            child: const AnimatedTypingDots(
+            child: AnimatedTypingDots(
               isTyping: true,
+              isRecordingAudio:
+                  widget.isRecordingAudio ??
+                  _groupMembers.any(isRecordingAudio),
             ),
           ),
         ),

@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
@@ -25,6 +25,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/delete_memories_dialog.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/sticker_preview.dialog.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor.view.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/action_button.dart';
@@ -559,7 +560,7 @@ class _SynchronizedImageViewerScreenState
                           child: IgnorePointer(
                             ignoring: !_showControls,
                             child: ActionButton(
-                              Icons.info_outline,
+                              MyIcons.infoOutline,
                               tooltipText: context.lang.memoryDetailsTitle,
                               onPressed: _showDetails,
                             ),

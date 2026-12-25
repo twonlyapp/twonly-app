@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge.dart' show VacationWindow;
 import 'package:twonly/core/bridge/groups.dart' show VacationOptions;
 import 'package:twonly/core/frb_generated.dart';

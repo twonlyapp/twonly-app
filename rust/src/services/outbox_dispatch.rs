@@ -91,6 +91,11 @@ impl OutboxDispatchService {
     pub async fn hand_pending_to_os(&self) -> Result<usize> {
         self.purge_expired().await?;
 
+        // The server no longer accepts this account; nothing is sent anymore.
+        if crate::api::runtime::reregistration::is_required() {
+            return Ok(0);
+        }
+
         let database = self.ctx.app_db.read().await.clone();
 
         // A contact the server is refusing envelopes for would only refuse
@@ -100,6 +105,7 @@ impl OutboxDispatchService {
         let receipt_ids = sqlx::query_scalar!(
             r#"SELECT receipt_id FROM receipts
                WHERE will_be_retried_by_media_upload = 0
+                 AND online_only = 0
                  AND deferred_until_session IS NULL
                  AND ack_by_server_at IS NULL
                  AND receipt_id NOT IN (SELECT receipt_id FROM outbox_dispatch_jobs)
@@ -143,11 +149,21 @@ impl OutboxDispatchService {
     /// Returns whether anything was scheduled: a receipt that has meanwhile
     /// been sent, or one whose contact deleted their account, is not an error.
     pub async fn hand_to_os(&self, receipt_id: &str) -> Result<bool> {
+        if crate::api::runtime::reregistration::is_required() {
+            return Ok(false);
+        }
+
         let Some(prepared) =
             messages::prepare_queued_receipt_details(&self.ctx, receipt_id).await?
         else {
             return Ok(false);
         };
+
+        // A background transfer delivers when the OS gets round to it, which
+        // is exactly the delay an online-only envelope must not have.
+        if prepared.online_only {
+            return Ok(false);
+        }
 
         let dispatch_id = new_uuid_v7();
 

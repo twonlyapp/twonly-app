@@ -33,6 +33,10 @@ analyzer:
     - macos/**
     - linux/**
 
+# very_good_analysis 11 switched to "automate", which reformats the whole code base.
+formatter:
+  trailing_commas: preserve
+
 linter:
   rules:
     public_member_api_docs: false

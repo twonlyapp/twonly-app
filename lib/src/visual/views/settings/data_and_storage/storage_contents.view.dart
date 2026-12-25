@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_blurhash/flutter_blurhash.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
@@ -15,6 +15,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/delete_memories_dialog.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 enum StorageSortOption {
   size,
@@ -118,7 +119,7 @@ class _StorageContentsViewState extends State<StorageContentsView> {
           appBar: AppBar(
             leading: isSelecting
                 ? IconButton(
-                    icon: const Icon(Icons.close),
+                    icon: const MyIcon(MyIcons.close),
                     onPressed: () => setState(_selectedMediaIds.clear),
                   )
                 : null,
@@ -136,8 +137,8 @@ class _StorageContentsViewState extends State<StorageContentsView> {
                   tooltip: allSelected
                       ? context.lang.memoriesMenuDeselectAll
                       : context.lang.memoriesMenuSelectAll,
-                  icon: Icon(
-                    allSelected ? Icons.deselect_rounded : Icons.select_all,
+                  icon: MyIcon(
+                    allSelected ? MyIcons.deselectRounded : MyIcons.selectAll,
                   ),
                   onPressed: () => setState(() {
                     if (allSelected) {
@@ -224,7 +225,7 @@ class _StorageContentsViewState extends State<StorageContentsView> {
       StorageFilterOption.cloudOnly: context.lang.settingsStorageCloudOnly,
     };
     return _buildChipRow(
-      icon: Icons.filter_list_rounded,
+      icon: MyIcons.filterListRounded,
       options: options,
       selected: _filterOption,
       onSelected: (option) => setState(() {
@@ -242,7 +243,7 @@ class _StorageContentsViewState extends State<StorageContentsView> {
       StorageSortOption.oldest: context.lang.settingsStorageSortOldest,
     };
     return _buildChipRow(
-      icon: Icons.sort_rounded,
+      icon: MyIcons.sortRounded,
       options: options,
       selected: _sortOption,
       onSelected: (option) => setState(() => _sortOption = option),
@@ -250,7 +251,7 @@ class _StorageContentsViewState extends State<StorageContentsView> {
   }
 
   Widget _buildChipRow<T>({
-    required IconData icon,
+    required MyIcons icon,
     required Map<T, String> options,
     required T selected,
     required ValueChanged<T> onSelected,
@@ -262,7 +263,11 @@ class _StorageContentsViewState extends State<StorageContentsView> {
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 10),
-            child: Icon(icon, size: 20, color: context.color.onSurfaceVariant),
+            child: MyIcon(
+              icon,
+              size: 20,
+              color: context.color.onSurfaceVariant,
+            ),
           ),
           for (final MapEntry(key: option, value: label) in options.entries)
             Padding(
@@ -342,8 +347,8 @@ class _StorageContentsViewState extends State<StorageContentsView> {
                 if (!isSelecting)
                   IconButton(
                     tooltip: context.lang.delete,
-                    icon: Icon(
-                      Icons.delete_outline_rounded,
+                    icon: MyIcon(
+                      MyIcons.deleteOutlineRounded,
                       color: context.color.onSurfaceVariant,
                     ),
                     onPressed: () => _deleteMemory(context, file),
@@ -394,8 +399,8 @@ class _StorageContentsViewState extends State<StorageContentsView> {
                         imgFile,
                         fit: BoxFit.cover,
                         cacheWidth: 192,
-                        errorBuilder: (context, error, stackTrace) => Icon(
-                          Icons.broken_image_outlined,
+                        errorBuilder: (context, error, stackTrace) => MyIcon(
+                          MyIcons.brokenImageOutlined,
                           size: 24,
                           color: context.color.onSurfaceVariant,
                         ),
@@ -406,8 +411,8 @@ class _StorageContentsViewState extends State<StorageContentsView> {
                         optimizationMode:
                             BlurHashOptimizationMode.approximation,
                       )
-                    : Icon(
-                        Icons.image_outlined,
+                    : MyIcon(
+                        MyIcons.imageOutlined,
                         size: 24,
                         color: context.color.onSurfaceVariant,
                       ),
@@ -419,8 +424,8 @@ class _StorageContentsViewState extends State<StorageContentsView> {
                     shape: BoxShape.circle,
                   ),
                   padding: const EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.play_arrow_rounded,
+                  child: MyIcon(
+                    MyIcons.playArrowRounded,
                     size: 16,
                     color: context.appColor(AppColor.mediaForeground),
                   ),
@@ -567,8 +572,8 @@ class _SummaryCard extends StatelessWidget {
                 color: context.color.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                Icons.photo_library_rounded,
+              child: MyIcon(
+                MyIcons.photoLibraryRounded,
                 color: context.color.primary,
               ),
             ),
@@ -611,24 +616,24 @@ class _StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final isLocal = _hasLocalFile(file);
 
-    final (IconData icon, String text, Color color) = switch (file.cloudState) {
+    final (MyIcons icon, String text, Color color) = switch (file.cloudState) {
       CloudState.none => (
-        Icons.smartphone_rounded,
+        MyIcons.smartphoneRounded,
         context.lang.settingsStorageLocalOnly,
         context.color.onSurfaceVariant,
       ),
       CloudState.pending => (
-        Icons.cloud_upload_rounded,
+        MyIcons.cloudUploadRounded,
         context.lang.settingsStorageLocalOnly,
         context.color.onSurfaceVariant,
       ),
       CloudState.uploaded when isLocal => (
-        Icons.cloud_done_rounded,
+        MyIcons.cloudDoneRounded,
         context.lang.settingsStorageLocalAndCloud,
         context.appColor(AppColor.success),
       ),
       CloudState.uploaded => (
-        Icons.cloud_rounded,
+        MyIcons.cloudRounded,
         context.lang.settingsStorageCloudOnly,
         context.color.primary,
       ),
@@ -643,7 +648,7 @@ class _StatusPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: color),
+          MyIcon(icon, size: 13, color: color),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
@@ -682,7 +687,11 @@ class _SelectionDot extends StatelessWidget {
         border: Border.all(color: Colors.white, width: 2),
       ),
       child: selected
-          ? Icon(Icons.check_rounded, size: 14, color: context.color.onPrimary)
+          ? MyIcon(
+              MyIcons.checkRounded,
+              size: 14,
+              color: context.color.onPrimary,
+            )
           : null,
     );
   }
@@ -755,8 +764,8 @@ class _EmptyState extends StatelessWidget {
                 color: context.color.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                Icons.check_rounded,
+              child: MyIcon(
+                MyIcons.checkRounded,
                 size: 36,
                 color: context.color.primary,
               ),

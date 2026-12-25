@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/onboarding/setup.view.dart';
 
 class FinishSetupComp extends StatefulWidget {
@@ -135,8 +136,8 @@ class _FinishSetupCompState extends State<FinishSetupComp> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
-                                  Icons.arrow_forward_rounded,
+                                const MyIcon(
+                                  MyIcons.arrowForwardRounded,
                                   size: 18,
                                 ),
                                 const SizedBox(width: 8),

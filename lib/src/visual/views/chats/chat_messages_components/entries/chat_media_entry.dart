@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/messages.dart' as rust_messages;
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/messages/table.dart';
@@ -155,6 +155,30 @@ class _ChatMediaEntryState extends State<ChatMediaEntry> {
     }
   }
 
+  /// ChatMediaEntry is only used for non-audio media. Reserve the final
+  /// preview extent for a stored item, even while its thumbnail metadata is
+  /// still catching up, so the row cannot grow underneath the scroll
+  /// position. Widget media deliberately remains the compact status bubble.
+  ///
+  /// `mediaStored` stays set after the memory is deleted: the media row is
+  /// kept as expired media without its files, so no preview will ever come.
+  /// Such a message shows the compact status bubble. A save that has not
+  /// finished yet still has the download or the bytes Rust stores it from.
+  bool get _reservesStoredPreviewSpace {
+    if (!widget.message.mediaStored || widget.message.isWidgetMedia) {
+      return false;
+    }
+    final media = widget.mediaService.mediaFile;
+    if (media.stored || media.hasThumbnail) return true;
+    final downloadState = media.downloadState;
+    if (downloadState != null && downloadState != DownloadState.ready) {
+      return true;
+    }
+    // Only reached for a save in flight or a deleted memory, both rare.
+    return widget.mediaService.tempPath.existsSync() ||
+        widget.mediaService.originalPath.existsSync();
+  }
+
   /// Decodes unopened media as the finger goes down, before the tap is
   /// decided and the viewer has read the message from the database.
   void _precacheForViewer() {
@@ -200,12 +224,7 @@ class _ChatMediaEntryState extends State<ChatMediaEntry> {
     );
 
     var imageBorderRadius = widget.borderRadius;
-    // ChatMediaEntry is only used for non-audio media. Reserve the final
-    // preview extent for every stored item, even while its thumbnail metadata
-    // is still catching up, so the row cannot grow underneath the scroll
-    // position. Widget media deliberately remains the compact status bubble.
-    final reservesStoredPreviewSpace =
-        widget.message.mediaStored && !widget.message.isWidgetMedia;
+    final reservesStoredPreviewSpace = _reservesStoredPreviewSpace;
 
     Widget additionalMessageData = Container();
 
@@ -268,6 +287,7 @@ class _ChatMediaEntryState extends State<ChatMediaEntry> {
                     color: color,
                     galleryItems: widget.galleryItems,
                     canBeReopened: _canBeReopened,
+                    reservesStoredPreviewSpace: reservesStoredPreviewSpace,
                     borderRadius: imageBorderRadius,
                     info: widget.info,
                     useSharedData: widget.useSharedData,

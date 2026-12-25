@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/user_config.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class SafetyProfileCard extends StatelessWidget {
   const SafetyProfileCard({
@@ -29,7 +30,7 @@ class SafetyProfileCard extends StatelessWidget {
 
     final String title;
     final Widget subtitle;
-    final IconData icon;
+    final MyIcons icon;
     final String? badgeText;
 
     switch (profile) {
@@ -39,7 +40,7 @@ class SafetyProfileCard extends StatelessWidget {
           context.lang.onboardingProfileSelectionDefaultDesc,
           style: bodyMediumStyle,
         );
-        icon = Icons.bolt_rounded;
+        icon = MyIcons.boltRounded;
         badgeText = context.lang.onboardingProfileSelectionDefaultBadge;
       case SetupProfile.customized:
         title = context.lang.onboardingProfileSelectionCustomizeTitle;
@@ -47,7 +48,7 @@ class SafetyProfileCard extends StatelessWidget {
           context.lang.onboardingProfileSelectionCustomizeDesc,
           style: bodyMediumStyle,
         );
-        icon = Icons.tune_rounded;
+        icon = MyIcons.tuneRounded;
         badgeText = null;
     }
 
@@ -93,7 +94,7 @@ class SafetyProfileCard extends StatelessWidget {
                       : context.color.surfaceContainerHigh,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
+                child: MyIcon(
                   icon,
                   color: isSelected
                       ? context.color.primary

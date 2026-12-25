@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:twonly/core/bridge/memory_importer.dart';
 import 'package:twonly/locator.dart';
@@ -12,6 +12,7 @@ import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/elements/my_card.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/backup/memories_backup_detail.view.dart';
 
 /// Shown after the in-app camera or the system camera opened a memories
@@ -198,8 +199,8 @@ class _ConnectImporterViewState extends State<ConnectImporterView>
               MyCard(
                 key: const Key('importer-missing'),
                 icon: missing == _Missing.plan
-                    ? Icons.workspace_premium_rounded
-                    : Icons.cloud_off_rounded,
+                    ? MyIcons.workspacePremiumRounded
+                    : MyIcons.cloudOffRounded,
                 accentColor: theme.colorScheme.error,
                 title: missing == _Missing.plan
                     ? context.lang.memoryImporterRequiresPlanTitle

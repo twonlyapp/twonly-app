@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'package:app_links/app_links.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
@@ -30,8 +29,10 @@ import 'package:twonly/src/utils/pow.dart';
 import 'package:twonly/src/utils/storage.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/app_outdated.comp.dart';
+import 'package:twonly/src/visual/components/back_gesture_guard.comp.dart';
 import 'package:twonly/src/visual/components/mailbox_sync.comp.dart';
 import 'package:twonly/src/visual/components/memory_import_progress.comp.dart';
+import 'package:twonly/src/visual/components/reregistration_required.comp.dart';
 import 'package:twonly/src/visual/themes/dark.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/critical_error.view.dart';
@@ -122,9 +123,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
       builder: (context, child) {
         const localizationsDelegates = [
           AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
         ];
 
         final settings = context.watch<SettingsChangeProvider>();
@@ -167,13 +166,18 @@ class _AppState extends State<App> with WidgetsBindingObserver {
           theme: getLightTheme(settings.primaryColor),
           darkTheme: getDarkTheme(settings.primaryColor),
           themeMode: settings.themeMode,
-          // Above the navigator, so a catch-up covers whichever screen is open
-          // and the import bar sits above every screen.
-          builder: (context, child) => Stack(
-            children: [
-              MemoryImportProgressBar(child: child),
-              const MailboxSyncOverlay(),
-            ],
+          // Above the navigator, so a catch-up covers whichever screen is open,
+          // the import bar sits above every screen and the re-registration
+          // bar below every screen.
+          builder: (context, child) => BackGestureGuard(
+            child: Stack(
+              children: [
+                ReregistrationRequiredBar(
+                  child: MemoryImportProgressBar(child: child),
+                ),
+                const MailboxSyncOverlay(),
+              ],
+            ),
           ),
         );
       },

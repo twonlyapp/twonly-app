@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.9.3
+
+- Fix: Multiple bug fixes
+
+## 0.9.2
+
+- New: Customize your chats
+- New: French, Danish, Polish, Spanish, Portuguese and Hindi
+- New: New logo, and app icon colors to choose from
+- Improve: New icons
+- Improve: Clearer warning for insecure or leaked backup passwords
+- Fix: Multiple bug fixes
+
+## 0.9.1
+
+- Fix: Multiple bug fixes
+
+## 0.9.0
+
+- New: Chats can be kept without a deletion timer
+- New: Choose your own streak icon
+- New: Mute chats, and turn off notifications for reactions or altogether
+- New: Dual camera for photos
+- New: HQ photos straight from the camera
+- Improve: Reworked user interface
+
 ## 0.8.4
 
 - New: Import your flames from Snapchat
@@ -72,7 +98,7 @@
 - Improve: UI layout for stories
 - Fix: Recurring message loop
 - Fix: Multiple smaller issues
-- Security Fix: A malicious user could craft a self-attestation to get a verification badge (thx @PatrickBidinger)
+- Security Fix: A malicious user could craft a self-attestation to get a verification badge (thanks to @PatrickBidinger)
 
 ## 0.6.5
 
@@ -109,7 +135,7 @@
 - New: Memory locations and map view
 - New: Arabic language (Experimental)
 - Improve: Message delivery and push notification reliability
-- Improve: Many smaller new changes
+- Improve: Many smaller changes
 - Fix: Many small issues
 
 ## 0.5.4
@@ -186,7 +212,7 @@
 - Improve: Design of some UI components
 - Improve: Memories viewer shows state for batch operations and has improved performance
 - Fix: Issue with background notifications on Android
-- Fix: Changed minimum threshold for the user discovery to 3
+- Fix: Changed minimum threshold for user discovery to 3
 - Fix: Multiple UI issues
 - Fix: Auto-detect if FCM token does not work and trigger a reset
 
@@ -197,22 +223,22 @@
 - Improve: UI components adapt to native styling (iOS/Android)
 - Fix: Migration issue that resulted in a corrupted backup mechanism
 - Fix: Database issues causing messages to be lost or the database to be corrupted
-- Fix: Permission view did not disappear after they were granted
+- Fix: Permission view did not disappear after permissions were granted
 
 ## 0.2.23
 
 - Improve: Smaller UI changes
-- Fix: Some messages were not marked as opened.
+- Fix: Some messages were not marked as opened
 
 ## 0.2.20
 
-- New: Adds an "Ask a Friend" button to new contact suggestions.
-- New: Adds security profiles.
-- Improve: Onboarding flow for new users.
-- Improve: Flame restore experience.
-- Improve: The blue verification checkmark now displays the total number of verifications.
+- New: Adds an "Ask a Friend" button to new contact suggestions
+- New: Adds security profiles
+- Improve: Onboarding flow for new users
+- Improve: Flame restore experience
+- Improve: The blue verification checkmark now displays the total number of verifications
 - Fix: Issue with receiving messages when user closed app while decrypting
-- Fix: Background message fetching reliability.
+- Fix: Background message fetching reliability
 - Fix: Issue with focus changing when taking a picture
 - Fix: Issues with the camera initialization
 
@@ -227,16 +253,16 @@
 
 ## 0.2.13
 
-- New: Tutorial on how to use zoom.
-- New: Manage storage view.
-- Improve: Media thumbnails for faster loading.
-- Fix: Some messages were not marked as opened.
+- New: Tutorial on how to use zoom
+- New: Manage storage view
+- Improve: Media thumbnails for faster loading
+- Fix: Some messages were not marked as opened
 
 ## 0.2.12
 
-- New: Automatically mark identical media as opened across all chats (Settings > Chats).
-- Improve: Memories viewer redesigned with smoother animations and new quick-action controls.
-- Fix: Reliability of receiving media files.
+- New: Automatically mark identical media as opened across all chats (Settings > Chats)
+- Improve: Memories viewer redesigned with smoother animations and new quick-action controls
+- Fix: Reliability of receiving media files
 
 ## 0.2.11
 
@@ -266,7 +292,7 @@
 
 - New: Feature to find friends without a phone number
 - New: The verification state is now transferred to the scanned user
-- New: Registration setup to configure the most important configurations
+- New: Registration setup to configure the most important settings
 - Improve: Show ⌛ instead of the flame icon when it is about to expire
 - Improve: FAQ is now in the app rather than opening in the browser
 - Improve: Videos can now be paused
@@ -276,7 +302,7 @@
 ## 0.1.8
 
 - Improve: Typos and grammar issues thanks to @AlbertUnruh
-- Fix: App becomes unresponsive when clicking notifications.
+- Fix: App becomes unresponsive when clicking notifications
 
 ## 0.1.7
 
@@ -289,14 +315,14 @@
 ## 0.1.5
 
 - Fix: Reupload of media files was not working properly
-- Fix: Chats were sometimes ordered wrongly
+- Fix: Chats were sometimes in the wrong order
 - Fix: Typing indicator was not always shown
 - Fix: Multiple smaller issues
 
 ## 0.1.4
 
 - New: Typing and chat open indicator
-- New: Screen lock for twonly (Can be enabled in the settings.)
+- New: Screen lock for twonly (can be enabled in the settings)
 - Improve: Visual indication when connected to the server
 - Improve: Several minor issues with the user interface
 - Fix: Poor audio quality and edge distortions in videos sent from Android
@@ -304,14 +330,14 @@
 ## 0.1.3
 
 - New: Video stabilization
-- New: Crop or rotate images before sharing them.
+- New: Crop or rotate images before sharing them
 - New: Clicking on “Text Notifications” will now open the chat directly (Android only)
 - New: Developer settings to reduce flames
-- Improve: Improved troubleshooting for issues with push notifications
-- Improve: A message appears if someone has deleted their account.
-- Improve: Make the verification badge more visible.
+- Improve: Troubleshooting for issues with push notifications
+- Improve: A message appears if someone has deleted their account
+- Improve: Make the verification badge more visible
 - Fix: Flash not activated when starting a video recording
-- Fix: Problem sending media when a recipient has deleted their account.
+- Fix: Problem sending media when a recipient has deleted their account
 - Fix: Receive push notifications without receiving an in-app message (Android)
 - Fix: Issue with sending GIFs from Memories
 - Fix: Incorrect processing of messages that have already been fetched from the server causes the UI to freeze
@@ -324,8 +350,8 @@
 - Improve: Video compression with progress updates
 - Improve: Show message "Flames restored"
 - Improve: Show toast message if user was added via QR
-- Fix: Media file appears as a white square and is not listed.
-- Fix: Issue with media files required to be reuploaded
+- Fix: Media file appears as a white square and is not listed
+- Fix: Issue with media files that needed to be reuploaded
 - Fix: Problem during contact requests
 - Fix: Problem with deleting a contact
 - Fix: Problem with restoring from backup
@@ -337,12 +363,12 @@
 - Improve: Verification badge for groups
 - Improve: Huge reduction in app size
 - Fix: Crash on older devices when compressing a video
-- Fix: Problem with decrypting messages fixed
+- Fix: Problem with decrypting messages
 
 ## 0.0.93
 
 - New: Verification checkmark for friends
-- Fix: Added contacts in contact sharing that were not clickable.
+- Fix: Added contacts were not clickable in contact sharing
 - Fix: Open chat after the image expires in case a draft message exists
 - Fix: Restore flames as a plus user
 - Fix: Route not found when sharing image
@@ -366,20 +392,20 @@
 
 ## 0.0.90
 
-- Fix: Issue that media files were not reuploaded
-- Fix: iOS zooming issue when switching between .5 and x1
-- Fix: Biometric auth bypass when opening a twonly/reopen sent image
-- Fix: That media files could not be downloaded in case the contact deleted his account
+- Fix: Media files were not reuploaded
+- Fix: iOS zooming issue when switching between 0.5x and 1x
+- Fix: Biometric auth bypass when opening a twonly or reopening a sent image
+- Fix: Media files could not be downloaded if the contact had deleted their account
 - Fix: Database issue in case twonly is opened multiple times
 - Fix: Typos in translation
 
 ## 0.0.87
 
-- New: Link preview to shared links
+- New: Link preview for shared links
 - New: Option to manually focus in the camera
-- New: Support to switch between front and back cameras during video recording
+- New: Support for switching between front and back cameras during video recording
 - New: Basic face filters
-- Improve: Image editor, like emojis or text under a drawing can be moved
+- Improve: Image editor, e.g. emojis or text under a drawing can be moved
 - Improve: Speed after taking a picture
 - Fix: Issue with emojis disappearing in the image editor
 
@@ -397,7 +423,7 @@
 ## 0.0.82
 
 - New: An option in the settings to automatically save all sent images
-- New: Hides duplicate images in the memory
+- New: Hides duplicate images in Memories
 - Improve: Several other minor improvements
 - Fix: A bug where messages were not being received
 
@@ -416,7 +442,7 @@
 
 ## 0.0.74
 
-- Improve: Uploading speed
+- Improve: Upload speed
 - Fix: Issue with ffmpeg for Android
 
 ## 0.0.73
@@ -430,15 +456,15 @@
 
 - New: Option to export and import memories
 - New: iOS support for ultra-wide-angle camera
-- New: Support Android Monochrome Icon
-- Fix: Multiple layout issues fixed
+- New: Support for Android monochrome icon
+- Fix: Multiple layout issues
 - Fix: Multiple bug fixes
 
 ## 0.0.67
 
 - New: Crash reports (optional). Please consider enabling this under Settings > Help > “Share errors and crashes with us.”
 - Fix: Bug when saving images to the gallery
-- Fix: Multiple layout issues fixed
+- Fix: Multiple layout issues
 - Fix: Multiple bug fixes
 
 ## 0.0.62
@@ -448,7 +474,7 @@
 - New: Create images using volume buttons
 - New: Removing audio after recording is possible
 - New: Edited image is now embedded into the video
-- New: Video max length increased to 60 seconds
+- New: Maximum video length increased to 60 seconds
 - New: Context menu and other UI enhancements
 - New: Client-to-client protocol migrated to Protocol Buffers (Protobuf)
 - New: Database identifiers converted to UUIDs and the database schema completely redesigned
@@ -467,12 +493,12 @@
 
 ## 0.0.60
 
-- New: Display your own avatar in the title bar of the chat list.
-- New: Created a default avatar image in case none was set.
-- New: Flutter SDK and dependencies upgraded.
-- Improve: Logging to debug the 'Tap to load' issue.
-- Improve: UI handling when requesting microphone access for the first time.
-- Fix: Multiple bug fixes.
+- New: Display your own avatar in the title bar of the chat list
+- New: Created a default avatar image in case none was set
+- New: Flutter SDK and dependencies upgraded
+- Improve: Logging to debug the 'Tap to load' issue
+- Improve: UI handling when requesting microphone access for the first time
+- Fix: Multiple bug fixes
 
 ## 0.0.59
 

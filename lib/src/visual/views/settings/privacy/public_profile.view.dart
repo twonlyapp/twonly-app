@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/services/avatars.dart';
 import 'package:twonly/core/user_config.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/radio_button.element.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
 
@@ -156,7 +157,7 @@ class _PublicProfilePrivacyViewState extends State<PublicProfilePrivacyView> {
               _visibilityLabel(userService.currentUser.twonlyScoreVisibility),
               style: subtitleStyle,
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const MyIcon(MyIcons.chevronRight),
             onTap: _selectTwonlyScoreVisibility,
           ),
           ListTile(
@@ -166,7 +167,7 @@ class _PublicProfilePrivacyViewState extends State<PublicProfilePrivacyView> {
               _avatarAudienceLabel(_customAvatar?.acceptedContactsOnly ?? true),
               style: subtitleStyle,
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const MyIcon(MyIcons.chevronRight),
             onTap: _selectCustomAvatarVisibility,
           ),
         ],

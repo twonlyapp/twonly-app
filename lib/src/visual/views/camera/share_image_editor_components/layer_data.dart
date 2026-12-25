@@ -1,9 +1,10 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:hand_signature/signature.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/api.dart';
+import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/image_item.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layers/link_preview/parser/base.dart';
 
@@ -117,6 +118,12 @@ class FilterLayerData extends Layer {
   /// False while the editor captures the media. The location card never ends
   /// up in the pixels; the receiver draws the map from the sent coordinates.
   final showLocationCard = ValueNotifier<bool>(true);
+
+  /// Where the user moved the date and time clock, relative to its default
+  /// spot, and how they scaled and rotated it.
+  Offset clockOffset = Offset.zero;
+  double clockScale = 1;
+  double clockRotation = 0;
 }
 
 class EmojiLayerData extends Layer {
@@ -167,6 +174,40 @@ class StickerLayerData extends TransformableStickerLayerData {
   final String contentHash;
   final int width;
   final int height;
+}
+
+/// The dual camera's second picture, shown small on top of the photo. It is
+/// moved, scaled, rotated and deleted like a sticker; a tap swaps it with the
+/// photo.
+class DualCameraInsetLayerData extends TransformableStickerLayerData {
+  DualCameraInsetLayerData({
+    required super.key,
+    required this.picture,
+    required this.widthFactor,
+  });
+
+  /// Holds a decoded image.
+  ScreenshotImageHelper picture;
+
+  /// Share of the editor's width the inset starts with, as in the camera.
+  final double widthFactor;
+
+  /// Whether [place] set the starting size and position.
+  bool placed = false;
+
+  /// Puts the inset where the camera showed it: in the top left corner, at
+  /// the same share of the width.
+  void place(double editorWidth) {
+    // The sticker layer keeps this much room around the picture to grab it.
+    const grabPadding = 36.0;
+    const margin = 12.0;
+    size = editorWidth * widthFactor * 16 / 9;
+    offset = const Offset(margin - grabPadding, margin - grabPadding);
+    placed = true;
+  }
+
+  /// Set by the editor: swaps the inset with the photo.
+  VoidCallback? onTap;
 }
 
 class TextLayerData extends Layer {

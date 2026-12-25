@@ -4,12 +4,14 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/visual/components/animate_icon.comp.dart';
+import 'package:twonly/src/visual/components/glass_menu.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// Quick reactions shown in a bar above a lifted context menu.
 class ContextMenuReactions {
@@ -183,7 +185,12 @@ class _ContextMenuState extends State<ContextMenu>
         onItemSelected: (item) async {
           // The overlay can outlive its row. Only run the action while the
           // row's context and the contexts captured by it are still valid.
-          if (!mounted) return;
+          if (!mounted) {
+            // The tap is dropped. Say so, or a menu item that did nothing
+            // cannot be told apart from one that failed.
+            Log.warn('Context menu item ignored: its row left the screen');
+            return;
+          }
           await item.onTap();
         },
         onReaction: (emoji) async {
@@ -286,7 +293,7 @@ class ContextMenuItem {
   });
   final String title;
   final Future<void> Function() onTap;
-  final dynamic icon;
+  final MyIcons icon;
 
   /// Drawn in the error color, for deleting and the like.
   final bool destructive;
@@ -294,8 +301,6 @@ class ContextMenuItem {
 
 const double _screenMargin = 12;
 const double _gap = 8;
-const double _itemHeight = 48;
-const double _menuPadding = 6;
 const double _menuWidth = 236;
 const double _barPadding = 6;
 const double _maxSlot = 38;
@@ -502,8 +507,7 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay>
     await widget.onItemSelected(item);
   }
 
-  double get _menuHeight =>
-      widget.items.length * _itemHeight + 2 * _menuPadding;
+  double get _menuHeight => GlassMenu.heightOf(_menuEntries(widget.items));
 
   @override
   Widget build(BuildContext context) {
@@ -672,6 +676,7 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay>
                   child: _MenuCard(
                     items: widget.items,
                     onSelect: _selectItem,
+                    appear: _anim,
                   ),
                 ),
               ),
@@ -836,8 +841,8 @@ class _ReactionBar extends StatelessWidget {
                               shape: BoxShape.circle,
                             ),
                             child: Center(
-                              child: FaIcon(
-                                FontAwesomeIcons.ellipsis,
+                              child: MyIcon(
+                                MyIcons.moreHorizontal,
                                 size: slotSize * 0.4,
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -924,84 +929,31 @@ class _EmojiFace extends StatelessWidget {
 }
 
 class _MenuCard extends StatelessWidget {
-  const _MenuCard({required this.items, required this.onSelect});
+  const _MenuCard({
+    required this.items,
+    required this.onSelect,
+    required this.appear,
+  });
 
   final List<ContextMenuItem> items;
   final Future<void> Function(ContextMenuItem item) onSelect;
-
-  Widget _icon(dynamic icon, Color color) {
-    return icon is IconData
-        ? Icon(icon, size: 18, color: color)
-        : FaIcon(icon as FaIconData?, size: 18, color: color);
-  }
+  final Animation<double> appear;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Material(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: _menuPadding),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final item in items)
-                InkWell(
-                  onTap: () => onSelect(item),
-                  child: SizedBox(
-                    height: _itemHeight,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 22,
-                            child: Center(
-                              child: _icon(
-                                item.icon,
-                                item.destructive
-                                    ? scheme.error
-                                    : scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Text(
-                              item.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w500,
-                                color: item.destructive
-                                    ? scheme.error
-                                    : scheme.onSurface,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
+    return GlassMenu(
+      appear: appear,
+      entries: _menuEntries(items),
+      onSelected: (index) => onSelect(items[index]),
     );
   }
 }
+
+List<GlassMenuEntry> _menuEntries(List<ContextMenuItem> items) => [
+  for (final item in items)
+    GlassMenuEntry(
+      icon: item.icon,
+      label: item.title,
+      destructive: item.destructive,
+    ),
+];

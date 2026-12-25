@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
@@ -35,12 +35,16 @@ StoredMessage buildStoredMessage({bool stored = true, int? sender}) =>
       createdAtSeconds: databaseSeconds(DateTime(2026)),
     );
 
-MediaFile buildStoredVideoWithoutThumbnail() => MediaFile(
+MediaFile buildStoredVideoWithoutThumbnail({
+  bool stored = true,
+  DownloadState? downloadState,
+}) => MediaFile(
   mediaId: 'media-1',
   typeName: MediaType.video.name,
   cloudStateName: CloudState.none.name,
+  downloadStateName: downloadState?.name,
   requiresAuthentication: false,
-  stored: true,
+  stored: stored,
   isDraftMedia: false,
   isWidgetMedia: false,
   isFavorite: false,
@@ -68,6 +72,7 @@ Group buildGroup() => Group(
   flameCounter: 0,
   maxFlameCounter: 0,
   lastMessageExchangeSeconds: databaseSeconds(DateTime(2026)),
+  notificationsMuted: false,
 );
 
 BubbleInfo buildInfo() => BubbleInfo()
@@ -129,6 +134,22 @@ class _ReopenApi implements RustLibApi {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// What a deleted memory leaves behind when a message still points at it:
+/// the row stays as expired media without its flags or files.
+class _DeletedMemoryMedia extends MediaFileService {
+  _DeletedMemoryMedia()
+    : super(
+        buildStoredVideoWithoutThumbnail(
+          stored: false,
+          downloadState: DownloadState.ready,
+        ),
+      );
+  @override
+  File get tempPath => File('/missing-temp.mp4');
+  @override
+  File get originalPath => File('/missing-original.mp4');
 }
 
 class _ReopenMedia extends MediaFileService {
@@ -214,6 +235,41 @@ void main() {
       );
       expect(frame, findsOneWidget);
       expect(tester.getSize(frame), const Size(150, 271));
+    },
+  );
+
+  testWidgets(
+    'a saved message whose memory was deleted shrinks to the status bubble',
+    (tester) async {
+      final message = buildStoredMessage(sender: 7);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: lightTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: ChatMediaEntry(
+                message: message,
+                group: buildGroup(),
+                galleryItems: const [],
+                mediaService: _DeletedMemoryMedia(),
+                borderRadius: BorderRadius.circular(12),
+                info: buildInfo(),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final frame = find.byKey(
+        ValueKey('chat_media_frame_${message.messageId}'),
+      );
+      expect(frame, findsOneWidget);
+      expect(tester.getSize(frame).height, lessThan(100));
+      expect(tester.takeException(), isNull);
     },
   );
 }

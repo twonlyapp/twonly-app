@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class SynchronizedViewerActionsToolbarComp extends StatelessWidget {
   const SynchronizedViewerActionsToolbarComp({
@@ -56,8 +56,8 @@ class SynchronizedViewerActionsToolbarComp extends StatelessWidget {
                           ),
                         ),
                       )
-                    : FaIcon(
-                        FontAwesomeIcons.floppyDisk,
+                    : MyIcon(
+                        MyIcons.save,
                         color: context.appColor(AppColor.mediaForeground),
                         size: 18,
                       ),
@@ -65,8 +65,8 @@ class SynchronizedViewerActionsToolbarComp extends StatelessWidget {
                 onTap: isImageSaving ? null : onStore,
               ),
             _ToolbarAction(
-              icon: FaIcon(
-                FontAwesomeIcons.download,
+              icon: MyIcon(
+                MyIcons.fileDownloadOutlined,
                 color: context.appColor(AppColor.mediaForeground),
                 size: 19,
               ),
@@ -74,8 +74,8 @@ class SynchronizedViewerActionsToolbarComp extends StatelessWidget {
               onTap: onExport,
             ),
             _ToolbarAction(
-              icon: Icon(
-                isFavorite ? Icons.favorite : Icons.favorite_border,
+              icon: MyIcon(
+                isFavorite ? MyIcons.favorite : MyIcons.favoriteBorder,
                 color: isFavorite
                     ? context.color.error
                     : context.appColor(AppColor.mediaForeground),
@@ -99,8 +99,8 @@ class SynchronizedViewerActionsToolbarComp extends StatelessWidget {
                           ),
                         ),
                       )
-                    : FaIcon(
-                        FontAwesomeIcons.wandMagicSparkles,
+                    : MyIcon(
+                        MyIcons.autoAwesomeRounded,
                         color: context.appColor(AppColor.mediaForeground),
                         size: 18,
                       ),
@@ -108,8 +108,8 @@ class SynchronizedViewerActionsToolbarComp extends StatelessWidget {
                 onTap: isCreatingSticker ? null : onCreateSticker,
               ),
             _ToolbarAction(
-              icon: Icon(
-                Icons.delete,
+              icon: MyIcon(
+                MyIcons.delete,
                 color: context.appColor(AppColor.mediaForeground),
                 size: 22,
               ),
@@ -117,8 +117,8 @@ class SynchronizedViewerActionsToolbarComp extends StatelessWidget {
               onTap: onDelete,
             ),
             _ToolbarAction(
-              icon: FaIcon(
-                FontAwesomeIcons.paperPlane,
+              icon: MyIcon(
+                MyIcons.sendOutlined,
                 color: context.appColor(AppColor.mediaForeground),
                 size: 19,
               ),

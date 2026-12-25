@@ -275,7 +275,10 @@ class BackupService {
             downloadToken,
             recoveryData.userId,
           );
-          final backupArchive = await _downloadBackup(backupServerUrl);
+          final backupArchive = await _downloadBackup(
+            backupServerUrl,
+            accountId: recoveryData.userId,
+          );
           if (backupArchive.$2 != null || backupArchive.$1 == null) {
             return backupArchive.$2;
           }
@@ -391,9 +394,26 @@ class BackupService {
   static bool _requiresAppUpdate(Object error) =>
       error.toString().contains('written by a newer app version');
 
+  /// The archive download answers 401 for a deleted account as well as for a
+  /// missing or different backup, so ask the server which one it is.
+  static Future<bool> _isAccountGone(int userId) async {
+    try {
+      await RustApi.verifyRecoveredIdentity(
+        userId: userId,
+        serializedKeyManager: await RustKeyManager.serialize(),
+      );
+      return false;
+    } catch (error) {
+      if (apiErrorCodeOf(error) == ErrorCode.UserIdNotFound.value) return true;
+      Log.warn('Could not check whether the account still exists', error);
+      return false;
+    }
+  }
+
   static Future<(Uint8List?, RecoveryError?)> _downloadBackup(
-    String backupServerUrl,
-  ) async {
+    String backupServerUrl, {
+    int? accountId,
+  }) async {
     late http.Response response;
 
     try {
@@ -418,6 +438,8 @@ class BackupService {
         return (response.bodyBytes, null);
       case 404:
         return (null, RecoveryError.passwordInvalid);
+      case 401 when accountId != null && await _isAccountGone(accountId):
+        return (null, RecoveryError.accountDeleted);
       default:
         return (null, RecoveryError.tryAgainLater);
     }
@@ -426,6 +448,9 @@ class BackupService {
 
 enum RecoveryError {
   usernameNotValid,
+
+  /// The server no longer has the account the backup belongs to.
+  accountDeleted,
   passwordInvalid,
   tryAgainLater,
   noInternet,

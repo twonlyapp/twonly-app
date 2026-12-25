@@ -5,7 +5,8 @@
 //! timeout, and every other database user waits with it. The failure only
 //! reads `pool timed out`, wherever the clock ran out. Each writer records the
 //! acquiring task to flag this possibility. The timed-out pool is unknown to
-//! SQLx's generic error conversion, so holding a writer is not proof of a cycle.
+//! SQLx's generic error conversion, so holding a writer is not proof of a
+//! cycle.
 //!
 //! The check runs on the timeout, not on the request: SQLx returns released
 //! connections from a spawned task, so right after a commit the writer can

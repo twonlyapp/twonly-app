@@ -301,6 +301,11 @@ pub struct UserConfig {
     #[serde(default)]
     #[frb(non_final)]
     pub location_filter: bool,
+    /// Takes the camera's own photo in place of a screenshot of the preview.
+    /// Switched on in the camera; used only while the plan includes it.
+    #[serde(default)]
+    #[frb(non_final)]
+    pub hq_images: bool,
     #[serde(default)]
     #[frb(non_final)]
     pub auto_store_all_send_unlimited_media_files: bool,
@@ -312,6 +317,16 @@ pub struct UserConfig {
     #[serde(default = "defaults::true_value")]
     #[frb(non_final)]
     pub story_notifications: bool,
+    /// Turns off every notification twonly would raise on this device.
+    /// Messages still arrive; only the alerts are dropped. Named so that the
+    /// derived `Default` keeps notifications on.
+    #[serde(default)]
+    #[frb(non_final)]
+    pub notifications_disabled: bool,
+    /// Turns off alerts for reactions to the user's messages and stories.
+    #[serde(default)]
+    #[frb(non_final)]
+    pub reaction_notifications_disabled: bool,
     /// Keeps a contact's story above the chats after all of it was seen.
     /// Enabled by default.
     #[serde(default = "defaults::true_value")]
@@ -320,6 +335,15 @@ pub struct UserConfig {
     #[serde(default = "defaults::true_value")]
     #[frb(non_final)]
     pub show_restore_flame: bool,
+    /// Emoji shown with every streak counter in place of the default flame.
+    /// `None` shows 🔥. Only this device sees it.
+    #[serde(default)]
+    #[frb(non_final)]
+    pub streak_emoji: Option<String>,
+    /// Plays the streak icons' animations; off shows them still.
+    #[serde(default = "defaults::true_value")]
+    #[frb(non_final)]
+    pub animate_streak_icon: bool,
     /// Unused: the best friend is derived from `total_media_counter` whenever
     /// it is needed (`Group::best_friend_group_id`). Kept so configurations
     /// written by older versions still deserialize.
@@ -443,6 +467,13 @@ pub struct UserConfig {
 }
 
 impl UserConfig {
+    /// Whether the user wants to be alerted about an outbox event of `kind`.
+    pub(crate) fn allows_notification(&self, kind: &str) -> bool {
+        !self.notifications_disabled
+            && !(self.reaction_notifications_disabled
+                && matches!(kind, "reaction" | "story_reaction"))
+    }
+
     fn normalize(&mut self) {
         if self.subscription_plan.trim().eq_ignore_ascii_case("tester") {
             self.allow_error_tracking_via_sentry = true;
@@ -654,6 +685,11 @@ mod tests {
         assert_eq!(config.last_server_message_at, None);
 
         assert_eq!(config.last_release_notes_version, None);
+
+        // Streaks keep the animated flame until the user picks otherwise.
+        assert_eq!(config.streak_emoji, None);
+
+        assert!(config.animate_streak_icon);
 
         assert!(serde_json::to_value(&config)
             .unwrap()

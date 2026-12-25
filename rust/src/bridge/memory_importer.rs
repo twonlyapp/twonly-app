@@ -11,8 +11,7 @@ use crate::bridge::api::ServerResult;
 use crate::context::Context;
 use crate::error::{Result, TwonlyError};
 use crate::frb_generated::StreamSink;
-use crate::services::memory_import_progress;
-use crate::services::memory_importer as service;
+use crate::services::{memory_import_progress, memory_importer as service};
 use flutter_rust_bridge::frb;
 
 pub struct RustMemoryImporter();

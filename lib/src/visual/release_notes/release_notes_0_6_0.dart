@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/release_notes.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 const releaseNotes060Version = '0.6.0';
 
@@ -15,27 +15,27 @@ ReleaseNotesData releaseNotes060(BuildContext context) {
     closeLabel: lang.close,
     features: [
       ReleaseNoteFeature(
-        icon: const FaIcon(FontAwesomeIcons.noteSticky),
+        icon: const MyIcon(MyIcons.stickyNote),
         title: lang.releaseNotesStickers,
         description: lang.releaseNotesStickersDescription,
       ),
       ReleaseNoteFeature(
-        icon: const FaIcon(FontAwesomeIcons.tableCellsLarge),
+        icon: const MyIcon(MyIcons.gridViewRounded),
         title: lang.releaseNotesWidgets,
         description: lang.releaseNotesWidgetsDescription,
       ),
       ReleaseNoteFeature(
-        icon: const FaIcon(FontAwesomeIcons.circlePlay),
+        icon: const MyIcon(MyIcons.playCircleOutline),
         title: lang.releaseNotesStories,
         description: lang.releaseNotesStoriesDescription,
       ),
       ReleaseNoteFeature(
-        icon: const FaIcon(FontAwesomeIcons.gamepad),
+        icon: const MyIcon(MyIcons.gamepad),
         title: lang.releaseNotesMiniGames,
         description: lang.releaseNotesMiniGamesDescription,
       ),
       ReleaseNoteFeature(
-        icon: const FaIcon(FontAwesomeIcons.mapLocationDot),
+        icon: const MyIcon(MyIcons.mapPin),
         title: lang.releaseNotesMemoriesMap,
         description: lang.releaseNotesMemoriesMapDescription,
       ),

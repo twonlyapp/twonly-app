@@ -37,6 +37,10 @@ pub struct Group {
     pub max_flame_counter_from: Option<i64>,
     #[frb(name = "lastMessageExchangeSeconds")]
     pub last_message_exchange: i64,
+    /// Nothing posted in this group raises a notification on this device.
+    pub notifications_muted: bool,
+    /// The look the user gave this chat, as JSON, see `ChatDesign` in Dart.
+    pub chat_design: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -67,6 +71,8 @@ pub struct GroupPatch {
     pub max_flame_counter: Option<i64>,
     pub max_flame_counter_from: Option<NullableInt>,
     pub last_message_exchange: Option<i64>,
+    pub notifications_muted: Option<bool>,
+    pub chat_design: Option<NullableText>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
@@ -82,6 +88,8 @@ pub struct GroupMember {
     pub last_chat_opened: Option<i64>,
     #[frb(name = "lastTypeIndicatorSeconds")]
     pub last_type_indicator: Option<i64>,
+    /// The live `last_type_indicator` is a voice message being recorded.
+    pub recording_audio: bool,
     #[frb(name = "lastMessageSeconds")]
     pub last_message: Option<i64>,
     #[frb(name = "createdAtSeconds")]
@@ -191,4 +199,7 @@ pub struct ChatListContact {
     pub sender_profile_counter: i64,
     pub prefer_photo_avatar: Option<bool>,
     pub account_deleted: bool,
+    /// The contact is muted, shown next to a direct chat's name.
+    #[frb(default = false)]
+    pub notifications_muted: bool,
 }

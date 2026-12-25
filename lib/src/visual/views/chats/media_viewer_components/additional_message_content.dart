@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/src/model/protobuf/client/generated/data.pb.dart';
 import 'package:twonly/src/utils/contact_name.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class AdditionalMessageContent extends StatelessWidget {
@@ -32,7 +32,7 @@ class AdditionalMessageContent extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 FilledButton.icon(
-                  icon: const FaIcon(FontAwesomeIcons.shareFromSquare),
+                  icon: const MyIcon(MyIcons.iosShareRounded),
                   onPressed: () => launchUrl(
                     Uri.parse(data.link),
                     mode: LaunchMode.externalApplication,

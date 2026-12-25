@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/visual/context_menu/context_menu.helper.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 
 void main() {
@@ -32,12 +32,12 @@ void main() {
                 items: () => [
                   ContextMenuItem(
                     title: 'Reply',
-                    icon: FontAwesomeIcons.reply,
+                    icon: MyIcons.reply,
                     onTap: () async => itemsTapped?.add('Reply'),
                   ),
                   ContextMenuItem(
                     title: 'Delete',
-                    icon: FontAwesomeIcons.trash,
+                    icon: MyIcons.delete,
                     destructive: true,
                     onTap: () async => itemsTapped?.add('Delete'),
                   ),
@@ -399,7 +399,7 @@ void main() {
               items: () => [
                 ContextMenuItem(
                   title: 'Archive',
-                  icon: Icons.archive_outlined,
+                  icon: MyIcons.archiveOutlined,
                   onTap: () async {},
                 ),
               ],

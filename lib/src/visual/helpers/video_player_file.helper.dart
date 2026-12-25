@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/log.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/video_player.helper.dart';
 import 'package:video_player/video_player.dart';
 
@@ -84,7 +85,7 @@ class _VideoPlayerFileHelperState extends State<VideoPlayerFileHelper> {
   Widget build(BuildContext context) {
     return Center(
       child: _failed
-          ? const Icon(Icons.broken_image_outlined)
+          ? const MyIcon(MyIcons.brokenImageOutlined)
           : _controller.value.isInitialized
           ? AspectRatio(
               aspectRatio: _controller.value.aspectRatio,

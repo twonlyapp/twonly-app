@@ -214,8 +214,8 @@ mod tests {
         let database = ctx.app_db.read().await.clone();
 
         let rows: Vec<Vec<u8>> = sqlx::query_scalar(
-            "SELECT additional_message_data FROM messages WHERE group_id = ? AND type = ? \
-             ORDER BY rowid",
+            "SELECT additional_message_data FROM messages WHERE group_id = ? AND type = ? ORDER \
+             BY rowid",
         )
         .bind(group_id)
         .bind(VACATION_MESSAGE_TYPE)
@@ -351,8 +351,8 @@ mod tests {
 
         // The announcement is queued for the peer like any chat message.
         let queued: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM receipts r JOIN messages m ON m.message_id = r.message_id \
-             WHERE m.type = ? AND r.contact_id = 7",
+            "SELECT COUNT(*) FROM receipts r JOIN messages m ON m.message_id = r.message_id WHERE \
+             m.type = ? AND r.contact_id = 7",
         )
         .bind(VACATION_MESSAGE_TYPE)
         .fetch_one(&database.pool)

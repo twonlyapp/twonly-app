@@ -1,9 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
@@ -12,8 +11,10 @@ import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/components/text_input_sheet.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/groups/group.view.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
 import 'package:twonly/src/visual/views/settings/profile/own_story_strip.comp.dart';
@@ -123,7 +124,7 @@ class _ProfileViewState extends State<ProfileView> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.edit, size: 16),
+                      const MyIcon(MyIcons.edit, size: 16),
                       const SizedBox(width: 8),
                       Text(context.lang.settingsProfileCustomizeAvatar),
                     ],
@@ -134,33 +135,22 @@ class _ProfileViewState extends State<ProfileView> {
               const OwnStoryStrip(),
               const SettingsDivider(),
               BetterListTile(
-                leading: const Padding(
-                  padding: EdgeInsets.only(right: 5, left: 1),
-                  child: FaIcon(
-                    FontAwesomeIcons.qrcode,
-                    size: 20,
-                  ),
-                ),
+                icon: MyIcons.qrCodeScannerRounded,
                 onTap: () => context.push(Routes.settingsPublicProfile),
                 text: context.lang.profileYourQrCode,
               ),
               BetterListTile(
-                leading: const Padding(
-                  padding: EdgeInsets.only(right: 5, left: 1),
-                  child: FaIcon(
-                    FontAwesomeIcons.at,
-                    size: 20,
-                  ),
-                ),
+                icon: MyIcons.alternateEmail,
                 text: context.lang.registerUsernameDecoration,
                 subtitle: Text(userService.currentUser.username),
                 onTap: () async {
-                  final username = await showDisplayNameChangeDialog(
+                  final username = await showTextInputSheet(
                     context,
-                    userService.currentUser.username,
-                    context.lang.registerUsernameDecoration,
-                    context.lang.registerUsernameDecoration,
-                    maxLength: 12,
+                    leading: const AvatarIcon(myAvatar: true, fontSize: 32),
+                    title: context.lang.registerUsernameDecoration,
+                    confirmLabel: context.lang.save,
+                    initialText: userService.currentUser.username,
+                    hintText: context.lang.registerUsernameDecoration,
                     inputFormatters: [
                       LengthLimitingTextInputFormatter(12),
                       FilteringTextInputFormatter.allow(
@@ -174,16 +164,18 @@ class _ProfileViewState extends State<ProfileView> {
                 },
               ),
               BetterListTile(
-                icon: FontAwesomeIcons.userPen,
+                icon: MyIcons.personEdit,
                 text: context.lang.settingsProfileEditDisplayName,
                 subtitle: Text(userService.currentUser.displayName),
                 onTap: () async {
-                  final displayName = await showDisplayNameChangeDialog(
+                  final displayName = await showTextInputSheet(
                     context,
-                    userService.currentUser.displayName,
-                    context.lang.settingsProfileEditDisplayName,
-                    context.lang.settingsProfileEditDisplayNameNew,
-                    maxLength: 30,
+                    leading: const AvatarIcon(myAvatar: true, fontSize: 32),
+                    title: context.lang.settingsProfileEditDisplayName,
+                    confirmLabel: context.lang.save,
+                    initialText: userService.currentUser.displayName,
+                    hintText: context.lang.settingsProfileEditDisplayNameNew,
+                    inputFormatters: [LengthLimitingTextInputFormatter(30)],
                     textCapitalization: TextCapitalization.words,
                   );
                   if (context.mounted &&
@@ -195,7 +187,7 @@ class _ProfileViewState extends State<ProfileView> {
               ),
               BetterListTile(
                 text: context.lang.yourTwonlyScore,
-                icon: FontAwesomeIcons.trophy,
+                icon: MyIcons.trophy,
                 trailing: Text(
                   twonlyScore.toString(),
                   style: TextStyle(
@@ -210,49 +202,4 @@ class _ProfileViewState extends State<ProfileView> {
       ),
     );
   }
-}
-
-Future<String?> showDisplayNameChangeDialog(
-  BuildContext context,
-  String currentName,
-  String title,
-  String hintText, {
-  List<TextInputFormatter>? inputFormatters,
-  int? maxLength,
-  TextCapitalization textCapitalization = TextCapitalization.none,
-}) {
-  final controller = TextEditingController(text: currentName);
-
-  return showDialog<String>(
-    context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          inputFormatters: inputFormatters,
-          maxLength: maxLength,
-          textCapitalization: textCapitalization,
-          decoration: InputDecoration(
-            hintText: hintText,
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            child: Text(context.lang.cancel),
-            onPressed: () {
-              Navigator.of(context).pop();
-            },
-          ),
-          TextButton(
-            child: Text(context.lang.ok),
-            onPressed: () {
-              Navigator.of(context).pop(controller.text);
-            },
-          ),
-        ],
-      );
-    },
-  );
 }

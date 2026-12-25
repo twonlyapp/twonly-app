@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/reactive_tap_feedback.element.dart';
 import 'package:twonly/src/visual/views/contact/contact.view.dart';
 
@@ -68,8 +68,8 @@ class ContactChip extends StatelessWidget {
             ],
             if (onTap != null && contact != null) ...[
               const SizedBox(width: 15),
-              FaIcon(
-                FontAwesomeIcons.xmark,
+              MyIcon(
+                MyIcons.close,
                 color: context.color.onSurfaceVariant,
                 size: 12,
               ),

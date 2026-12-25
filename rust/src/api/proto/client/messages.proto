@@ -17,6 +17,11 @@ message EncryptedContent {
   // the payload only when this advances; the image is never broadcast.
   optional int64 sender_custom_avatar_counter   = 32;
   optional uint32 custom_avatar_protocol_version = 33;
+  // Sent online-only: the server only delivered it to a connected receiver,
+  // within seconds, and the sender kept no copy. The receiver takes its
+  // arrival as the time it was sent, rather than the sender's clock, and sends
+  // no delivery receipt for it. Older clients ignore this and acknowledge it.
+  optional bool sent_online_only = 34;
 
   optional MessageUpdate                 message_update                  = 5;
   optional Media                         media                           = 6;
@@ -218,6 +223,9 @@ message EncryptedContent {
     // The sender left the chat. Older clients read this as a plain chat-open
     // ping, which expires on its own.
     bool  chat_closed = 3;
+    // The sender is recording a voice message rather than typing. Only
+    // meaningful together with is_typing; older clients show plain typing.
+    bool  is_recording_audio = 4;
   }
 
   message UserDiscoveryRequest  {

@@ -21,7 +21,9 @@ use crate::database::signal::Database;
 use crate::keys::KeyManager;
 use crate::error::{Result, TwonlyError};
 use crate::user_config::MIN_USER_DISCOVERY_THRESHOLD;
-use crate::user_discovery::user_discovery_message::{UserDiscoveryAnnouncement, UserDiscoveryPromotion};
+use crate::user_discovery::user_discovery_message::{
+    UserDiscoveryAnnouncement, UserDiscoveryPromotion, UserDiscoveryRecall,
+};
 use crate::user_discovery::user_discovery_message::user_discovery_promotion::AnnouncementShareDecrypted;
 use crate::user_discovery::user_discovery_message::user_discovery_promotion::announcement_share_decrypted::SignedData;
 
@@ -35,7 +37,157 @@ fn is_supported_threshold(threshold: u32) -> bool {
 
 const CONFIG_KEY: &str = "user_discovery_config";
 
+/// Share sets tried before giving up on rebuilding an announcement. Bounds the
+/// work a contact sending bad shares can cause; with a few bad shares among
+/// many, random sets still find a good one almost surely.
+const MAX_REBUILD_ATTEMPTS: usize = 64;
+
 include!(concat!(env!("OUT_DIR"), "/user_discovery.rs"));
+
+use crate::user_discovery::user_discovery_message::VerifiedAnnouncementShares;
+
+fn signature_valid(data: &[u8], public_key: &[u8], signature: &[u8]) -> bool {
+    IdentityKey::decode(public_key)
+        .is_ok_and(|key| key.public_key().verify_signature(data, signature))
+}
+
+/// The signed announcement a rebuilt secret holds, if its signature is valid
+/// and `expect` accepts it.
+fn signed_announcement(secret: &[u8], expect: &dyn Fn(&SignedData) -> bool) -> Option<SignedData> {
+    let announcement = AnnouncementShareDecrypted::decode(secret).ok()?;
+    let data = announcement.signed_data?;
+    (expect(&data)
+        && signature_valid(
+            &data.encode_to_vec(),
+            &data.public_key,
+            &announcement.signature,
+        ))
+    .then_some(data)
+}
+
+/// Interpolates exactly the given shares. `blahaj` interpolates every share
+/// it is handed, so one bad or duplicate point among more than `threshold`
+/// spoils the result: callers pass exactly `threshold` distinct points.
+fn interpolate(threshold: u8, shares: &[&[u8]]) -> Option<Vec<u8>> {
+    let points: Vec<Share> = shares
+        .iter()
+        .map(|bytes| Share::try_from(*bytes).ok())
+        .collect::<Option<_>>()?;
+    let coordinates: HashSet<u8> = shares.iter().map(|bytes| bytes[0]).collect();
+    if points.len() != usize::from(threshold) || coordinates.len() != points.len() {
+        return None;
+    }
+    Sharks(threshold).recover(&points).ok()
+}
+
+/// An announcement's polynomial, known from `threshold` shares that rebuild
+/// it. Stored with the announced user to check later promotions.
+#[derive(Debug, Clone, PartialEq)]
+struct KnownShares {
+    threshold: u8,
+    secret: Vec<u8>,
+    shares: Vec<Vec<u8>>,
+    verification_shares: Vec<Vec<u8>>,
+}
+
+impl KnownShares {
+    fn new(threshold: u8, shares: Vec<Vec<u8>>, verification_shares: Vec<Vec<u8>>) -> Option<Self> {
+        let points: Vec<&[u8]> = shares.iter().map(Vec::as_slice).collect();
+        let secret = interpolate(threshold, &points)?;
+        Some(Self {
+            threshold,
+            secret,
+            shares,
+            verification_shares,
+        })
+    }
+
+    fn decode(bytes: &[u8]) -> Option<Self> {
+        let stored = VerifiedAnnouncementShares::decode(bytes).ok()?;
+        let threshold = u8::try_from(stored.threshold)
+            .ok()
+            .filter(|threshold| is_supported_threshold(u32::from(*threshold)))?;
+        Self::new(threshold, stored.shares, stored.verification_shares)
+    }
+
+    fn encode(&self) -> Vec<u8> {
+        VerifiedAnnouncementShares {
+            threshold: u32::from(self.threshold),
+            shares: self.shares.clone(),
+            verification_shares: self.verification_shares.clone(),
+        }
+        .encode_to_vec()
+    }
+
+    /// Whether a promoted share was given to its promoter: it lies on this
+    /// polynomial and is not one that every contact received.
+    fn admits(&self, candidate: &[u8]) -> bool {
+        if candidate.len() < 2
+            || self
+                .verification_shares
+                .iter()
+                .any(|share| share == candidate)
+        {
+            return false;
+        }
+        if self.shares.iter().any(|share| share == candidate) {
+            return true;
+        }
+        let mut points: Vec<&[u8]> = self
+            .shares
+            .iter()
+            .map(Vec::as_slice)
+            .filter(|share| share[0] != candidate[0])
+            .take(usize::from(self.threshold) - 1)
+            .collect();
+        points.push(candidate);
+        interpolate(self.threshold, &points).as_deref() == Some(self.secret.as_slice())
+    }
+
+    /// Rebuilds an announcement from shares of unknown quality, some possibly
+    /// bad: tries sets of `threshold` until one yields a validly signed
+    /// announcement that `expect` accepts.
+    fn rebuild(
+        threshold: u8, candidates: &[Vec<u8>], expect: &dyn Fn(&SignedData) -> bool,
+    ) -> Option<(SignedData, Self)> {
+        let mut unique: Vec<&[u8]> = Vec::new();
+        for candidate in candidates {
+            if candidate.len() >= 2 && !unique.contains(&candidate.as_slice()) {
+                unique.push(candidate);
+            }
+        }
+        let size = usize::from(threshold);
+        if unique.len() < size {
+            return None;
+        }
+        let mut rng = rand::rng();
+        for attempt in 0..MAX_REBUILD_ATTEMPTS {
+            // Most of the time every share is good: try the plain set first.
+            let picked: Vec<usize> = if attempt == 0 {
+                (0..size).collect()
+            } else {
+                rand::seq::index::sample(&mut rng, unique.len(), size).into_vec()
+            };
+            let points: Vec<&[u8]> = picked.iter().map(|index| unique[*index]).collect();
+            if let Some(secret) = interpolate(threshold, &points) {
+                if let Some(data) = signed_announcement(&secret, expect) {
+                    let known = Self {
+                        threshold,
+                        secret,
+                        shares: points.iter().map(|share| share.to_vec()).collect(),
+                        verification_shares: vec![],
+                    };
+                    return Some((data, known));
+                }
+            }
+            // With exactly `threshold` candidates there is no other set.
+            if unique.len() == size {
+                break;
+            }
+        }
+        None
+    }
+}
 
 #[derive(Clone, sqlx::FromRow)]
 
@@ -56,7 +208,7 @@ pub struct AnnouncedUser {
     pub public_id: i64,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 
 struct UserDiscoveryConfig {
     /// The number of required shares to get the secret
@@ -75,6 +227,30 @@ struct UserDiscoveryConfig {
     user_id: UserID,
     // If others user should promote the promotion to other users
     share_promotion: bool,
+    /// Promotions withdrawn from receivers, served like promotions. Kept here
+    /// rather than in `user_discovery_own_promotions` because deleting a
+    /// contact cascades its rows away, and the recall must outlive it.
+    #[serde(default)]
+    recalls: Vec<OwnRecall>,
+    /// Discovery was turned off: every promotion is recalled, friends were
+    /// asked to stop promoting us, and only contacts that already hold a
+    /// share are answered, so the retraction reaches them.
+    #[serde(default)]
+    retired: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+
+struct OwnRecall {
+    /// Promotion version the recall was issued at.
+    version: u32,
+    /// The withdrawn announcement.
+    public_id: i64,
+    /// First version that could have carried the promotion. Receivers still
+    /// behind it never got it, and a recall would only tell them whom we
+    /// knew.
+    #[serde(default)]
+    promoted_since: u32,
 }
 
 pub struct UserDiscovery {
@@ -83,6 +259,10 @@ pub struct UserDiscovery {
     key_manager: Arc<Mutex<KeyManager>>,
     rust_db: Arc<RwLock<Arc<Database>>>,
     app_db: Arc<RwLock<Arc<AppDatabase>>>,
+    /// Fingerprint of the last generation `generation_is_consistent` fully
+    /// checked. Rebuilding every share costs hundreds of interpolations, and
+    /// the check runs before every send; unchanged data needs it only once.
+    checked_generation: std::sync::Mutex<Option<u64>>,
 }
 
 impl UserDiscovery {
@@ -162,16 +342,27 @@ impl UserDiscovery {
             key_manager,
             rust_db,
             app_db,
+            checked_generation: std::sync::Mutex::new(None),
         })
     }
 
+    /// At startup, after a restore and before every persisted send.
+    ///
+    /// Refreshes the session identity snapshot of every announced user: an
+    /// identity can change on our side too, when a send sets up a session.
+    /// Then brings the announcement and promotions in line with the settings,
+    /// so the version sent along is current. Runs with discovery off too, to
+    /// retract what was shared before.
     pub async fn initialize_from_config(&self, ctx: &Context) -> Result<()> {
         self.refresh_session_identities(ctx).await?;
+        self.prepare(ctx).await
+    }
 
+    async fn prepare(&self, ctx: &Context) -> Result<()> {
         let config = crate::user_config::UserConfig::load_required_from(ctx)?;
 
         if !config.is_user_discovery_enabled {
-            return Ok(());
+            return self.retire(ctx).await;
         }
 
         let key_manager = ctx.key_manager.lock().await;
@@ -225,6 +416,7 @@ impl UserDiscovery {
             })?;
         }
         let current = stored.is_some()
+            && !previous.retired
             && previous.threshold == config.user_discovery_threshold
             && previous.share_promotion == config.user_discovery_share_promotion
             && self
@@ -242,10 +434,85 @@ impl UserDiscovery {
             .await?;
         }
         self.retire_unsupported_promotions(&mut transaction).await?;
+        Self::revoke_unshared_promotions(&config, &mut transaction).await?;
 
         transaction.commit().await?;
 
         self.refresh_verification_policy(ctx).await
+    }
+
+    /// Discovery was turned off. Turning it off must not leave behind what
+    /// was shared while it was on, so once:
+    /// - every promotion we passed on is recalled,
+    /// - the announcement is re-sent with `share_promotion` off, which makes
+    ///   our friends recall their promotions of us,
+    /// - and from then on only contacts holding a share are answered, with
+    ///   exactly that (see [`Self::retirement_version_for`]).
+    ///
+    /// Turning discovery on again starts a new generation.
+    async fn retire(&self, ctx: &Context) -> Result<()> {
+        let database = ctx.app_db.read().await.clone();
+        let mut transaction = database.pool.begin().await?;
+
+        let Some(stored) = Self::read_config(&mut transaction).await? else {
+            return Ok(());
+        };
+        if stored.retired {
+            return Ok(());
+        }
+
+        let promoted: Vec<i64> = sqlx::query_scalar(
+            "SELECT DISTINCT contact_id FROM user_discovery_own_promotions WHERE promotion != X''",
+        )
+        .fetch_all(&mut *transaction)
+        .await?;
+        for contact_id in promoted {
+            Self::revoke_promotions_of(contact_id, &mut transaction).await?;
+        }
+
+        let mut config = Self::read_config(&mut transaction)
+            .await?
+            .ok_or(TwonlyError::UserDiscoveryNotInitialized)?;
+        config.retired = true;
+        config.share_promotion = false;
+        config.announcement_version =
+            config.announcement_version.checked_add(1).ok_or_else(|| {
+                TwonlyError::UserDiscoveryStore("announcement version exhausted".into())
+            })?;
+        Self::write_config(&config, &mut transaction).await?;
+
+        transaction.commit().await?;
+
+        tracing::info!("User discovery turned off: retracting what was shared.");
+
+        Ok(())
+    }
+
+    /// The discovery version to send `contact_id` while discovery is off, if
+    /// they are owed the retraction: they hold a share of our announcement,
+    /// so they may hold, and pass on, what we shared.
+    pub(crate) async fn retirement_version_for(
+        connection: &mut sqlx::SqliteConnection, contact_id: UserID,
+    ) -> Result<Option<Vec<u8>>> {
+        let Some(config) = Self::read_config(connection).await? else {
+            return Ok(None);
+        };
+        if !config.retired {
+            return Ok(None);
+        }
+        let holds_share: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM user_discovery_shares WHERE contact_id = ?)",
+        )
+        .bind(contact_id)
+        .fetch_one(&mut *connection)
+        .await?;
+        Ok(holds_share.then(|| {
+            UserDiscoveryVersion {
+                announcement: config.announcement_version,
+                promotion: config.promotion_version,
+            }
+            .encode_to_vec()
+        }))
     }
 
     /// Publish corrections for personal claims emitted by older versions.
@@ -263,7 +530,8 @@ impl UserDiscovery {
 
         if pending {
             let contacts = sqlx::query_scalar!(
-                "SELECT DISTINCT contact_id FROM user_discovery_own_promotions WHERE promotion != X''",
+                "SELECT DISTINCT contact_id FROM user_discovery_own_promotions WHERE promotion != \
+                 X''",
             )
             .fetch_all(&mut *transaction)
             .await?;
@@ -303,19 +571,6 @@ impl UserDiscovery {
             .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))
     }
 
-    async fn verify_signature(
-        &self, input_data: &[u8], public_key: &[u8], signature: &[u8],
-    ) -> Result<bool> {
-        let identity = match IdentityKey::decode(public_key) {
-            Ok(identity) => identity,
-            Err(_) => return Ok(false),
-        };
-
-        Ok(identity
-            .public_key()
-            .verify_signature(input_data, signature))
-    }
-
     async fn verify_stored_pubkey(&self, contact_id: UserID, public_key: &[u8]) -> Result<bool> {
         let database = self.rust_db.read().await.clone();
 
@@ -337,7 +592,8 @@ impl UserDiscovery {
         &self, contact_id: UserID, t: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     ) -> Result<()> {
         let announced: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM user_discovery_announced_users WHERE announced_user_id = ?)",
+            "SELECT EXISTS(SELECT 1 FROM user_discovery_announced_users WHERE announced_user_id = \
+             ?)",
         )
         .bind(contact_id)
         .fetch_one(&mut **t)
@@ -366,16 +622,42 @@ impl UserDiscovery {
         Ok(())
     }
 
+    /// [`Self::refresh_session_identity`] for every announced user, in two
+    /// reads: this runs before every send.
     async fn refresh_session_identities(&self, ctx: &Context) -> Result<()> {
         let database = ctx.app_db.read().await.clone();
         let mut transaction = database.pool.begin().await?;
-        let contacts: Vec<i64> =
-            sqlx::query_scalar("SELECT announced_user_id FROM user_discovery_announced_users")
-                .fetch_all(&mut *transaction)
+        let snapshots: Vec<(i64, Option<Vec<u8>>)> = sqlx::query_as(
+            "SELECT announced_user_id, session_identity_key FROM user_discovery_announced_users",
+        )
+        .fetch_all(&mut *transaction)
+        .await?;
+        if snapshots.is_empty() {
+            return Ok(());
+        }
+
+        let signal = self.rust_db.read().await.clone();
+        let identities: std::collections::HashMap<String, Vec<u8>> =
+            sqlx::query_as::<_, (String, Vec<u8>)>(
+                "SELECT name, identity_key FROM signal_identities",
+            )
+            .fetch_all(&signal.pool)
+            .await?
+            .into_iter()
+            .collect();
+
+        for (contact_id, snapshot) in snapshots {
+            let current = identities.get(&contact_id.to_string());
+            if current != snapshot.as_ref() {
+                sqlx::query(
+                    "UPDATE user_discovery_announced_users SET session_identity_key = ? WHERE \
+                     announced_user_id = ?",
+                )
+                .bind(current)
+                .bind(contact_id)
+                .execute(&mut *transaction)
                 .await?;
-        for contact_id in contacts {
-            self.refresh_session_identity(contact_id, &mut transaction)
-                .await?;
+            }
         }
         transaction.commit().await?;
         Ok(())
@@ -442,6 +724,7 @@ impl UserDiscovery {
         config.announcement_version += 1;
         config.verification_shares = verification_shares;
         config.share_promotion = share_promotion;
+        config.retired = false;
         Self::write_config(&config, t).await?;
 
         tracing::info!("Protocols: initialize_or_update finished");
@@ -512,38 +795,13 @@ impl UserDiscovery {
             promotion: config.promotion_version,
         });
 
-        if received_version.announcement < config.announcement_version {
-            let announcement_share = if let Some(share) = sqlx::query_scalar!(
-                "SELECT share FROM user_discovery_shares WHERE contact_id = ? LIMIT 1",
-                contact_id,
-            )
-            .fetch_optional(&mut **t)
-            .await
-            .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?
-            {
-                share
-            } else {
-                let row = sqlx::query!(
-                    "SELECT share_id, share FROM user_discovery_shares WHERE contact_id IS NULL \
-                     LIMIT 1"
-                )
-                .fetch_optional(&mut **t)
-                .await
-                .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?
-                .ok_or(TwonlyError::NoSharesLeft)?;
+        let announcement_share = if received_version.announcement < config.announcement_version {
+            Self::share_for(contact_id, config.retired, t).await?
+        } else {
+            None
+        };
 
-                sqlx::query!(
-                    "UPDATE user_discovery_shares SET contact_id = ? WHERE share_id = ?",
-                    contact_id,
-                    row.share_id,
-                )
-                .execute(&mut **t)
-                .await
-                .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?;
-
-                row.share
-            };
-
+        if let Some(announcement_share) = announcement_share {
             messages.push(
                 UserDiscoveryMessage {
                     user_discovery_announcement: Some(UserDiscoveryAnnouncement {
@@ -562,22 +820,63 @@ impl UserDiscovery {
 
         if received_version.promotion < config.promotion_version {
             let promoting_messages = sqlx::query!(
-                "SELECT contact_id, promotion FROM user_discovery_own_promotions WHERE version_id > ?",
+                "SELECT version_id, contact_id, promotion FROM user_discovery_own_promotions \
+                 WHERE version_id > ? ORDER BY version_id",
                 received_version.promotion,
             )
             .fetch_all(&mut **t)
             .await
             .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?;
 
-            let size = promoting_messages.len();
+            // Only to receivers that may hold the promotion. Anyone still
+            // behind it never got it, and the recall would only tell them
+            // whose announcement we passed on.
+            let recalls: Vec<&OwnRecall> = config
+                .recalls
+                .iter()
+                .filter(|recall| {
+                    recall.version > received_version.promotion
+                        && received_version.promotion >= recall.promoted_since
+                })
+                .collect();
 
-            let mut filtered = Vec::new();
+            let size = promoting_messages.len() + recalls.len();
+
+            // (version, message): receivers apply them in order, so a recall
+            // must not overtake a promotion it withdraws, nor the reverse.
+            let mut filtered: Vec<(i64, Vec<u8>)> = Vec::new();
+
+            for recall in recalls {
+                // Sent however the named contact stands now: withdrawing is
+                // exactly for contacts no longer shared.
+                filtered.push((
+                    i64::from(recall.version),
+                    UserDiscoveryMessage {
+                        version: Some(UserDiscoveryVersion {
+                            announcement: config.announcement_version,
+                            promotion: recall.version,
+                        }),
+                        user_discovery_recall: Some(UserDiscoveryRecall {
+                            promotion_id: 0,
+                            public_id: recall.public_id,
+                        }),
+                        ..Default::default()
+                    }
+                    .encode_to_vec(),
+                ));
+            }
+
+            // Read once: the file is parsed on every load.
+            let settings = crate::user_config::UserConfig::load_required_from(ctx)?;
 
             for row in promoting_messages {
                 // A promotion vouches for the contact it names. One blocked,
-                // removed or excluded since it was made is not passed on.
+                // removed or excluded since it was made is not passed on, and
+                // none at all once discovery is off.
                 if row.promotion.is_empty()
-                    || !Contact::is_user_discovery_allowed(ctx, t, row.contact_id).await?
+                    || config.retired
+                    || !Contact::is_user_discovery_allowed_with(&settings, t, row.contact_id)
+                        .await?
                 {
                     continue;
                 }
@@ -601,8 +900,11 @@ impl UserDiscovery {
                         .await?;
                 }
 
-                filtered.push(message.encode_to_vec());
+                filtered.push((row.version_id, message.encode_to_vec()));
             }
+
+            filtered.sort_by_key(|(version, _)| *version);
+            let mut filtered: Vec<Vec<u8>> = filtered.into_iter().map(|(_, bytes)| bytes).collect();
 
             let last_version = filtered
                 .last()
@@ -622,6 +924,70 @@ impl UserDiscovery {
         }
 
         Ok(messages)
+    }
+
+    /// The share of our announcement `contact_id` gets. Once given, a share
+    /// stays theirs. A new contact takes an unused one; when none is left,
+    /// one already given out is shared again, the least shared first. That
+    /// is safe: a point counted twice is still one point, so a receiver gets
+    /// no closer to the threshold; the two holders just reach fewer people.
+    /// Nothing new is given out once discovery is off.
+    async fn share_for(
+        contact_id: UserID, retired: bool, t: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    ) -> Result<Option<Vec<u8>>> {
+        if let Some(share) = sqlx::query_scalar!(
+            "SELECT share FROM user_discovery_shares WHERE contact_id = ? LIMIT 1",
+            contact_id,
+        )
+        .fetch_optional(&mut **t)
+        .await
+        .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?
+        {
+            return Ok(Some(share));
+        }
+
+        if retired {
+            return Ok(None);
+        }
+
+        if let Some(row) = sqlx::query!(
+            "SELECT share_id, share FROM user_discovery_shares WHERE contact_id IS NULL LIMIT 1"
+        )
+        .fetch_optional(&mut **t)
+        .await
+        .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?
+        {
+            sqlx::query!(
+                "UPDATE user_discovery_shares SET contact_id = ? WHERE share_id = ?",
+                contact_id,
+                row.share_id,
+            )
+            .execute(&mut **t)
+            .await
+            .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?;
+
+            return Ok(Some(row.share));
+        }
+
+        let share = sqlx::query_scalar!(
+            r#"SELECT share AS "share!" FROM user_discovery_shares
+               GROUP BY share ORDER BY COUNT(*), MIN(share_id) LIMIT 1"#
+        )
+        .fetch_optional(&mut **t)
+        .await
+        .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?
+        .ok_or(TwonlyError::NoSharesLeft)?;
+
+        sqlx::query!(
+            "INSERT INTO user_discovery_shares (share, contact_id) VALUES (?, ?)",
+            share,
+            contact_id,
+        )
+        .execute(&mut **t)
+        .await
+        .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?;
+
+        Ok(Some(share))
     }
 
     /// Returns the latest version for this discovery.
@@ -679,6 +1045,12 @@ impl UserDiscovery {
                     promotion_failed = true;
                     tracing::warn!("Ignoring: {error}");
                 }
+            } else if let Some(recall) = message.user_discovery_recall {
+                if let Err(error) = Self::handle_user_discovery_recall(contact_id, recall, t).await
+                {
+                    promotion_failed = true;
+                    tracing::warn!("Ignoring: {error}");
+                }
             }
             received.announcement = if announcement_failed {
                 initial.announcement
@@ -720,9 +1092,12 @@ impl UserDiscovery {
             crate::database::app::key_verifications::queries::direct_verified_at(t, contact_id)
                 .await?;
 
+        // A blanked row is a superseded or revoked promotion. Re-issuing it
+        // would put a revoked contact back into circulation.
         let current_promotion = sqlx::query_scalar!(
             r#"SELECT promotion FROM user_discovery_own_promotions
-               WHERE contact_id = ? ORDER BY version_id DESC LIMIT 1"#,
+               WHERE contact_id = ? AND promotion != X''
+               ORDER BY version_id DESC LIMIT 1"#,
             contact_id,
         )
         .fetch_optional(&mut **t)
@@ -730,7 +1105,7 @@ impl UserDiscovery {
         .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?;
 
         let Some(current_promotion) = current_promotion else {
-            // User does not participate...
+            // User does not participate, or was revoked.
             return Ok(());
         };
 
@@ -747,44 +1122,174 @@ impl UserDiscovery {
             return Ok(());
         }
 
-        let config = Self::advance_promotion_version(t).await?;
-        let new_promotion_version = config.promotion_version;
-        let announcement_version = config.announcement_version;
-
-        let message = UserDiscoveryMessage {
-            version: Some(UserDiscoveryVersion {
-                announcement: announcement_version,
-                promotion: new_promotion_version,
-            }),
-            user_discovery_promotion: Some(UserDiscoveryPromotion {
+        Self::issue_promotion(
+            contact_id,
+            UserDiscoveryPromotion {
                 promotion_id: rand::random(),
                 public_id: old_promotion.public_id,
                 threshold: old_promotion.threshold,
                 announcement_share: old_promotion.announcement_share,
                 public_key_verified_timestamp,
-            }),
-            ..Default::default()
-        };
+            },
+            t,
+        )
+        .await
+    }
 
-        let promotion = message.encode_to_vec();
+    /// Makes `promotion` the contact's current promotion at a new version,
+    /// superseding its earlier ones. A pending recall of the same
+    /// announcement is dropped: every receiver that has not seen the recall
+    /// is behind this version too, so it gets the promotion instead.
+    async fn issue_promotion(
+        contact_id: UserID, promotion: UserDiscoveryPromotion,
+        connection: &mut sqlx::SqliteConnection,
+    ) -> Result<()> {
+        let mut config = Self::advance_promotion_version(connection).await?;
+        let public_id = promotion.public_id;
+
+        let message = UserDiscoveryMessage {
+            version: Some(UserDiscoveryVersion {
+                announcement: config.announcement_version,
+                promotion: config.promotion_version,
+            }),
+            user_discovery_promotion: Some(promotion),
+            ..Default::default()
+        }
+        .encode_to_vec();
 
         sqlx::query!(
             "UPDATE user_discovery_own_promotions SET promotion = X'' WHERE contact_id = ?",
             contact_id,
         )
-        .execute(&mut **t)
+        .execute(&mut *connection)
         .await
         .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?;
 
         sqlx::query!(
-            "INSERT INTO user_discovery_own_promotions(version_id, contact_id, promotion) VALUES (?, ?, ?)",
-            new_promotion_version,
+            "INSERT INTO user_discovery_own_promotions(version_id, contact_id, promotion) VALUES \
+             (?, ?, ?)",
+            config.promotion_version,
             contact_id,
-            promotion,
+            message,
         )
-        .execute(&mut **t)
+        .execute(&mut *connection)
         .await
         .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?;
+
+        let before = config.recalls.len();
+        config
+            .recalls
+            .retain(|recall| recall.public_id != public_id);
+        if config.recalls.len() != before {
+            Self::write_config(&config, connection).await?;
+        }
+
+        Ok(())
+    }
+
+    /// Withdraws every live promotion of `contact_id` from the receivers that
+    /// got it. Call it whenever the contact stops being shared: excluded,
+    /// blocked, deleted, unapproved. Returns whether anything was revoked.
+    ///
+    /// The contact's received version is forgotten too, so if they are
+    /// shared again their announcement is requested anew and re-promoted.
+    pub(crate) async fn revoke_promotions_of(
+        contact_id: UserID, connection: &mut sqlx::SqliteConnection,
+    ) -> Result<bool> {
+        let live: Vec<Vec<u8>> = sqlx::query_scalar(
+            "SELECT promotion FROM user_discovery_own_promotions WHERE contact_id = ? AND \
+             promotion != X''",
+        )
+        .bind(contact_id)
+        .fetch_all(&mut *connection)
+        .await?;
+
+        sqlx::query("UPDATE contacts SET user_discovery_version = NULL WHERE user_id = ?")
+            .bind(contact_id)
+            .execute(&mut *connection)
+            .await?;
+
+        if live.is_empty() {
+            return Ok(false);
+        }
+
+        sqlx::query(
+            "UPDATE user_discovery_own_promotions SET promotion = X'' WHERE contact_id = ?",
+        )
+        .bind(contact_id)
+        .execute(&mut *connection)
+        .await?;
+
+        let mut public_ids: Vec<i64> = live
+            .iter()
+            .filter_map(|bytes| UserDiscoveryMessage::decode(bytes.as_slice()).ok())
+            .filter_map(|message| message.user_discovery_promotion)
+            .map(|promotion| promotion.public_id)
+            .collect();
+        public_ids.sort_unstable();
+        public_ids.dedup();
+
+        // Without a configuration nothing was ever served, so there is no
+        // receiver to tell.
+        if public_ids.is_empty() || Self::read_config(connection).await?.is_none() {
+            return Ok(true);
+        }
+
+        let promoted_since: i64 = sqlx::query_scalar(
+            "SELECT COALESCE(MIN(version_id), 0) FROM user_discovery_own_promotions WHERE \
+             contact_id = ?",
+        )
+        .bind(contact_id)
+        .fetch_one(&mut *connection)
+        .await?;
+        let promoted_since = u32::try_from(promoted_since)
+            .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?;
+
+        let mut config = Self::advance_promotion_version(connection).await?;
+        for public_id in public_ids {
+            config
+                .recalls
+                .retain(|recall| recall.public_id != public_id);
+            config.recalls.push(OwnRecall {
+                version: config.promotion_version,
+                public_id,
+                promoted_since,
+            });
+        }
+        Self::write_config(&config, connection).await?;
+
+        tracing::info!("Revoked the user discovery promotion of {contact_id}.");
+
+        Ok(true)
+    }
+
+    /// Revokes the promotions of every contact that is no longer shared.
+    /// Eligibility changes along many paths (blocking, manual approval, the
+    /// send threshold, ...); checking the outcome here, before each send,
+    /// covers them all instead of each path having to remember.
+    async fn revoke_unshared_promotions(
+        config: &crate::user_config::UserConfig, connection: &mut sqlx::SqliteConnection,
+    ) -> Result<()> {
+        // Mirrors `Contact::is_user_discovery_allowed`.
+        let unshared: Vec<i64> = sqlx::query_scalar(
+            r#"SELECT DISTINCT p.contact_id
+               FROM user_discovery_own_promotions p
+               JOIN contacts c ON c.user_id = p.contact_id
+               WHERE p.promotion != X''
+                 AND NOT (c.accepted != 0
+                          AND c.blocked = 0
+                          AND c.media_send_counter >= ?
+                          AND c.user_discovery_excluded = 0
+                          AND (? = 0 OR COALESCE(c.user_discovery_manual_approved, 0) != 0))"#,
+        )
+        .bind(config.required_send_images)
+        .bind(config.user_discovery_requires_manual_approval)
+        .fetch_all(&mut *connection)
+        .await?;
+
+        for contact_id in unshared {
+            Self::revoke_promotions_of(contact_id, connection).await?;
+        }
 
         Ok(())
     }
@@ -893,7 +1398,8 @@ impl UserDiscovery {
         config: &UserDiscoveryConfig, connection: &mut sqlx::SqliteConnection,
     ) -> Result<()> {
         sqlx::query(
-            "INSERT INTO app_metadata(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            "INSERT INTO app_metadata(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET \
+             value = excluded.value",
         )
         .bind(CONFIG_KEY)
         .bind(serde_json::to_string(config)?)
@@ -924,8 +1430,12 @@ impl UserDiscovery {
         Ok(config)
     }
 
-    /// Every assigned share must reconstruct the same signed announcement.
-    /// Checking existence or length alone cannot detect mixed generations.
+    /// Every share must reconstruct the same signed announcement. Checking
+    /// existence or length alone cannot detect mixed generations.
+    ///
+    /// Rows may be missing (deleting a contact deletes the share it held)
+    /// or repeated (a share handed out again, see [`Self::share_for`]):
+    /// neither makes a generation inconsistent, so neither forces a new one.
     async fn generation_is_consistent(
         &self, config: &UserDiscoveryConfig, user_id: UserID, public_key: &[u8],
         connection: &mut sqlx::SqliteConnection,
@@ -936,39 +1446,60 @@ impl UserDiscovery {
         {
             return Ok(false);
         }
-        let shares: Vec<Vec<u8>> = sqlx::query_scalar("SELECT share FROM user_discovery_shares")
-            .fetch_all(connection)
-            .await?;
+        let shares: std::collections::BTreeSet<Vec<u8>> =
+            sqlx::query_scalar("SELECT share FROM user_discovery_shares")
+                .fetch_all(connection)
+                .await?
+                .into_iter()
+                .collect();
         if shares.is_empty()
             || shares.len() + config.verification_shares.len()
-                != usize::from(config.total_number_of_shares)
+                > usize::from(config.total_number_of_shares)
         {
             return Ok(false);
         }
-        let mut verification = Vec::new();
-        let mut coordinates = HashSet::new();
-        for bytes in &config.verification_shares {
-            if !coordinates.insert(bytes.first().copied()) {
-                return Ok(false);
-            }
-            let Ok(share) = Share::try_from(bytes.as_slice()) else {
-                return Ok(false);
-            };
-            verification.push(share);
+
+        let fingerprint = {
+            use std::hash::{Hash, Hasher};
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            (
+                config.threshold,
+                config.total_number_of_shares,
+                config.public_id,
+                &config.verification_shares,
+                user_id,
+                public_key,
+                &shares,
+            )
+                .hash(&mut hasher);
+            hasher.finish()
+        };
+        if *self
+            .checked_generation
+            .lock()
+            .map_err(|_| TwonlyError::Generic("discovery check cache was poisoned".into()))?
+            == Some(fingerprint)
+        {
+            return Ok(true);
         }
-        let mut expected = None;
-        let sharks = Sharks(config.threshold);
-        for bytes in &shares {
-            if !coordinates.insert(bytes.first().copied()) {
+
+        let mut coordinates = HashSet::new();
+        for bytes in config.verification_shares.iter().chain(&shares) {
+            if bytes.len() < 2 || !coordinates.insert(bytes[0]) {
                 return Ok(false);
             }
-            let Ok(share) = Share::try_from(bytes.as_slice()) else {
-                return Ok(false);
-            };
-            verification.push(share);
-            let recovered = sharks.recover(&verification);
-            verification.pop();
-            let Ok(secret) = recovered else {
+        }
+        let mut points: Vec<&[u8]> = config
+            .verification_shares
+            .iter()
+            .map(Vec::as_slice)
+            .collect();
+        let mut expected = None;
+        for share in &shares {
+            points.push(share);
+            let recovered = interpolate(config.threshold, &points);
+            points.pop();
+            let Some(secret) = recovered else {
                 return Ok(false);
             };
             if let Some(expected) = &expected {
@@ -976,28 +1507,24 @@ impl UserDiscovery {
                     return Ok(false);
                 }
             } else {
-                let Ok(announcement) = AnnouncementShareDecrypted::decode(secret.as_slice()) else {
-                    return Ok(false);
-                };
-                let Some(data) = announcement.signed_data else {
-                    return Ok(false);
-                };
-                if data.public_id != config.public_id
-                    || data.user_id != user_id
-                    || data.public_key != public_key
-                    || !self
-                        .verify_signature(
-                            &data.encode_to_vec(),
-                            public_key,
-                            &announcement.signature,
-                        )
-                        .await?
-                {
+                let matches = signed_announcement(&secret, &|data| {
+                    data.public_id == config.public_id
+                        && data.user_id == user_id
+                        && data.public_key == public_key
+                });
+                if matches.is_none() {
                     return Ok(false);
                 }
                 expected = Some(secret);
             }
         }
+
+        *self
+            .checked_generation
+            .lock()
+            .map_err(|_| TwonlyError::Generic("discovery check cache was poisoned".into()))? =
+            Some(fingerprint);
+
         Ok(true)
     }
 
@@ -1007,8 +1534,11 @@ impl UserDiscovery {
         &self, connection: &mut sqlx::SqliteConnection,
     ) -> Result<()> {
         let cached: Vec<(i64, i64, Vec<u8>)> = sqlx::query_as(
-            "SELECT version_id, contact_id, promotion FROM user_discovery_own_promotions WHERE promotion != X''",
-        ).fetch_all(&mut *connection).await?;
+            "SELECT version_id, contact_id, promotion FROM user_discovery_own_promotions WHERE \
+             promotion != X''",
+        )
+        .fetch_all(&mut *connection)
+        .await?;
         let mut changed = false;
         for (version, contact, bytes) in cached {
             let supported = UserDiscoveryMessage::decode(bytes.as_slice())
@@ -1075,147 +1605,144 @@ impl UserDiscovery {
             ));
         }
 
-        let sharks = Sharks(uda.threshold as u8);
-
-        let mut all_shares = uda.verification_shares.clone();
-
-        all_shares.push(uda.announcement_share.clone());
-
-        let shares: Vec<_> = all_shares
-            .iter()
-            .filter_map(|x| Share::try_from(x.as_slice()).ok())
-            .collect();
-
-        match sharks.recover(&shares) {
-            Ok(secret) => {
-                let asd = AnnouncementShareDecrypted::decode(secret.as_slice())?;
-
-                let Some(signed_data) = asd.signed_data else {
-                    return Err(TwonlyError::MaliciousAnnouncementData(
-                        "missing signed data".into(),
-                    ));
-                };
-
-                if uda.public_id != signed_data.public_id {
-                    return Err(TwonlyError::MaliciousAnnouncementData(
-                        "announcement public ID does not match its signed data".into(),
-                    ));
-                }
-
-                if contact_id != signed_data.user_id {
-                    return Err(TwonlyError::MaliciousAnnouncementData(format!(
-                        "contact_id ({contact_id}) != signed_data.user_id ({})",
-                        signed_data.user_id
-                    )));
-                }
-
-                if !self
-                    .verify_stored_pubkey(contact_id, &signed_data.public_key)
-                    .await?
-                {
-                    return Err(TwonlyError::MaliciousAnnouncementData(
-                        "public key does not match with stored one".to_string(),
-                    ));
-                }
-
-                if !self
-                    .verify_signature(
-                        &signed_data.encode_to_vec(),
-                        &signed_data.public_key,
-                        &asd.signature,
-                    )
-                    .await?
-                {
-                    return Err(TwonlyError::MaliciousAnnouncementData(
-                        "signature invalid".to_string(),
-                    ));
-                }
-
-                // Only add this user to the promotions if the users enabled this feature
-                if uda.share_promotion {
-                    let config = Self::advance_promotion_version(t).await?;
-                    let new_promotion_version = config.promotion_version;
-                    let announcement_version = config.announcement_version;
-
-                    let message = UserDiscoveryMessage {
-                        version: Some(UserDiscoveryVersion {
-                            announcement: announcement_version,
-                            promotion: new_promotion_version,
-                        }),
-                        user_discovery_promotion: Some(UserDiscoveryPromotion {
-                            promotion_id: rand::random(),
-                            public_id: signed_data.public_id,
-                            threshold: uda.threshold,
-                            announcement_share: uda.announcement_share,
-                            public_key_verified_timestamp,
-                        }),
-                        ..Default::default()
-                    };
-
-                    let promotion = message.encode_to_vec();
-
-                    sqlx::query!(
-                        "UPDATE user_discovery_own_promotions SET promotion = X'' WHERE \
-                         contact_id = ?",
-                        contact_id,
-                    )
-                    .execute(&mut **t)
-                    .await
-                    .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?;
-
-                    sqlx::query!(
-                        "INSERT INTO user_discovery_own_promotions(version_id, contact_id, promotion) VALUES \
-                         (?, ?, ?)",
-                        new_promotion_version,
-                        contact_id,
-                        promotion,
-                    )
-                    .execute(&mut **t)
-                    .await
-                    .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?;
-                }
-
-                let announced_user = AnnouncedUser {
-                    user_id: signed_data.user_id,
-                    public_key: signed_data.public_key,
-                    public_id: uda.public_id,
-                };
-
-                tracing::debug!(
-                    "NEW PROMOTION 3: {} knows {}",
-                    contact_id,
-                    announced_user.user_id
-                );
-
-                // User is known, so add him to thr users relations
-                self.push_new_user_relation(
-                    contact_id,
-                    announced_user.clone(),
-                    public_key_verified_timestamp,
-                    t,
-                )
-                .await?;
-
-                // As we no now the public_id from the user, all promotions up to this point are
-                // also known, so add these to the relations database as well
-                let promotions = self
-                    .get_other_promotions_by_public_id(uda.public_id, t)
-                    .await?;
-
-                for promotion in promotions {
-                    self.push_new_user_relation(
-                        promotion.from_contact_id,
-                        announced_user.clone(),
-                        promotion.public_key_verified_timestamp,
-                        t,
-                    )
-                    .await?;
-                }
-
-                Ok(())
-            }
-            Err(err) => Err(TwonlyError::ShamirsSecret(err.to_string())),
+        if uda.verification_shares.contains(&uda.announcement_share) {
+            return Err(TwonlyError::MaliciousAnnouncementData(
+                "announcement share repeats a verification share".into(),
+            ));
         }
+
+        let mut shares = uda.verification_shares.clone();
+        shares.push(uda.announcement_share.clone());
+
+        let known = KnownShares::new(uda.threshold as u8, shares, uda.verification_shares.clone())
+            .ok_or_else(|| {
+                TwonlyError::ShamirsSecret("announcement shares do not interpolate".into())
+            })?;
+
+        let asd = AnnouncementShareDecrypted::decode(known.secret.as_slice())?;
+
+        let Some(signed_data) = asd.signed_data else {
+            return Err(TwonlyError::MaliciousAnnouncementData(
+                "missing signed data".into(),
+            ));
+        };
+
+        if uda.public_id != signed_data.public_id {
+            return Err(TwonlyError::MaliciousAnnouncementData(
+                "announcement public ID does not match its signed data".into(),
+            ));
+        }
+
+        if contact_id != signed_data.user_id {
+            return Err(TwonlyError::MaliciousAnnouncementData(format!(
+                "contact_id ({contact_id}) != signed_data.user_id ({})",
+                signed_data.user_id
+            )));
+        }
+
+        if !self
+            .verify_stored_pubkey(contact_id, &signed_data.public_key)
+            .await?
+        {
+            return Err(TwonlyError::MaliciousAnnouncementData(
+                "public key does not match with stored one".to_string(),
+            ));
+        }
+
+        if !signature_valid(
+            &signed_data.encode_to_vec(),
+            &signed_data.public_key,
+            &asd.signature,
+        ) {
+            return Err(TwonlyError::MaliciousAnnouncementData(
+                "signature invalid".to_string(),
+            ));
+        }
+
+        // Only add this user to the promotions if the users enabled this feature
+        if uda.share_promotion {
+            Self::issue_promotion(
+                contact_id,
+                UserDiscoveryPromotion {
+                    promotion_id: rand::random(),
+                    public_id: signed_data.public_id,
+                    threshold: uda.threshold,
+                    announcement_share: uda.announcement_share,
+                    public_key_verified_timestamp,
+                },
+                t,
+            )
+            .await?;
+        } else {
+            // They stopped asking to be promoted: take back what we
+            // passed on for an earlier announcement.
+            Self::revoke_promotions_of(contact_id, t).await?;
+        }
+
+        let announced_user = AnnouncedUser {
+            user_id: signed_data.user_id,
+            public_key: signed_data.public_key,
+            public_id: uda.public_id,
+        };
+
+        // User is known, so add him to thr users relations
+        self.push_new_user_relation(
+            contact_id,
+            announced_user.clone(),
+            public_key_verified_timestamp,
+            t,
+        )
+        .await?;
+
+        Self::store_known_shares(announced_user.user_id, &known, t).await?;
+
+        // Promotions of this announcement that arrived before we could read
+        // it: each promoter knows the user only if its share fits.
+        self.settle_promotions(&announced_user, &known, t).await?;
+
+        Ok(())
+    }
+
+    /// Relates every held promotion of `announced`'s announcement whose share
+    /// fits `known`, and discards the others. Returns whether any fits.
+    async fn settle_promotions(
+        &self, announced: &AnnouncedUser, known: &KnownShares,
+        t: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    ) -> Result<bool> {
+        let mut related = false;
+
+        for promotion in self
+            .get_other_promotions_by_public_id(announced.public_id, t)
+            .await?
+        {
+            // The announced user does not vouch for themselves.
+            if promotion.from_contact_id == announced.user_id {
+                continue;
+            }
+
+            if !known.admits(&promotion.announcement_share) {
+                tracing::warn!(
+                    "Discarding a promotion from {} whose share does not belong to the \
+                     announcement.",
+                    promotion.from_contact_id
+                );
+                Self::discard_other_promotion(promotion.from_contact_id, announced.public_id, t)
+                    .await?;
+                continue;
+            }
+
+            self.push_new_user_relation(
+                promotion.from_contact_id,
+                announced.clone(),
+                promotion.public_key_verified_timestamp,
+                t,
+            )
+            .await?;
+
+            related = true;
+        }
+
+        Ok(related)
     }
 
     async fn handle_user_discovery_promotion(
@@ -1236,40 +1763,77 @@ impl UserDiscovery {
             return Ok(());
         }
 
-        if udp.announcement_share.is_empty() {
+        if udp.announcement_share.len() < 2 {
             tracing::info!("Got empty announcement share. Ignoring it..");
 
             return Ok(());
         }
 
-        self.store_other_promotion(
-            OtherPromotion {
-                from_contact_id,
-                promotion_id: udp.promotion_id,
-                threshold: udp.threshold as u8,
-                public_id: udp.public_id,
-                announcement_share: udp.announcement_share,
-                public_key_verified_timestamp: udp.public_key_verified_timestamp,
-            },
-            t,
-        )
-        .await?;
-
-        if let Some(contact) = self
-            .get_announced_user_by_public_id(udp.public_id, t)
+        let own = Self::read_config(t)
             .await?
-        {
-            tracing::debug!(
-                "NEW PROMOTION 2: {} knows {}",
-                from_contact_id,
-                contact.user_id
-            );
+            .map(|config| (config.user_id, config.public_id));
 
-            // The user is already known, just propagate the relation ship
+        // Our own announcement, passed around by our friends: nothing to learn.
+        if own.is_some_and(|(_, own_public_id)| own_public_id == udp.public_id) {
+            return Ok(());
+        }
+
+        let threshold = udp.threshold as u8;
+        let public_id = udp.public_id;
+        let promotion = OtherPromotion {
+            from_contact_id,
+            promotion_id: udp.promotion_id,
+            threshold,
+            public_id,
+            announcement_share: udp.announcement_share,
+            public_key_verified_timestamp: udp.public_key_verified_timestamp,
+        };
+
+        if let Some(announced) = self.get_announced_user_by_public_id(public_id, t).await? {
+            if announced.user_id == from_contact_id {
+                return Ok(());
+            }
+
+            let Some(known) = Self::known_shares(announced.user_id, t).await? else {
+                // Learned before shares were kept. Hold the promotion: it
+                // is settled with all others held once the announcement can
+                // be rebuilt, here from what was promoted, or from their own
+                // announcement, asked for anew when they are a contact.
+                self.store_other_promotion(promotion.clone(), t).await?;
+
+                if let Some(known) = Self::rebuild_known(&announced, threshold, t).await? {
+                    Self::store_known_shares(announced.user_id, &known, t).await?;
+                    self.settle_promotions(&announced, &known, t).await?;
+                } else {
+                    tracing::info!("Holding a promotion of a known user until it can be checked.");
+                    sqlx::query!(
+                        "UPDATE contacts SET user_discovery_version = NULL WHERE user_id = ? AND \
+                         user_discovery_version IS NOT NULL",
+                        announced.user_id,
+                    )
+                    .execute(&mut **t)
+                    .await?;
+                }
+
+                return Ok(());
+            };
+
+            // Knowing the public id is not knowing the user: anyone who was
+            // passed it could claim that. The share must belong to it.
+            if !known.admits(&promotion.announcement_share) {
+                tracing::warn!(
+                    "Ignoring a promotion from {from_contact_id} whose share does not belong to \
+                     the announcement."
+                );
+                return Ok(());
+            }
+
+            self.store_other_promotion(promotion.clone(), t).await?;
+
             self.push_new_user_relation(
                 from_contact_id,
-                contact,
-                udp.public_key_verified_timestamp,
+                announced,
+                promotion.public_key_verified_timestamp,
                 t,
             )
             .await?;
@@ -1277,114 +1841,180 @@ impl UserDiscovery {
             return Ok(());
         }
 
-        let promotions = self
-            .get_other_promotions_by_public_id(udp.public_id, t)
-            .await?;
+        self.store_other_promotion(promotion, t).await?;
 
-        // Deduplicate shares by their raw bytes to prevent invalid Shamir's Secret
-        // Sharing recoveries. Multiple identical shares (e.g. due to contact
-        // resending promotions, or DB duplicate writes) will cause `recover` to
-        // interpolate incorrectly and return garbage bytes.
-        let mut unique_shares_set = HashSet::new();
+        let promotions = self.get_other_promotions_by_public_id(public_id, t).await?;
 
-        let mut unique_promotions = Vec::new();
+        let distinct: HashSet<&[u8]> = promotions
+            .iter()
+            .map(|promotion| promotion.announcement_share.as_slice())
+            .collect();
 
-        for p in promotions {
-            if unique_shares_set.insert(p.announcement_share.clone()) {
-                unique_promotions.push(p);
-            }
-        }
-
-        if unique_promotions.len() < udp.threshold as usize {
+        if distinct.len() < usize::from(threshold) {
             tracing::debug!(
-                "Not enough unique shares ({} < {}) to decrypt announcement. Waiting for next \
-                 share.",
-                unique_promotions.len(),
-                udp.threshold
+                "Not enough unique shares ({} < {threshold}) to decrypt announcement. Waiting \
+                 for next share.",
+                distinct.len(),
             );
 
             return Ok(());
         }
 
-        tracing::debug!("Enough shares decrypting announcement.");
-
-        let shares: Vec<_> = unique_promotions
+        let candidates: Vec<Vec<u8>> = promotions
             .iter()
-            .map(|x| x.announcement_share.to_owned())
-            .filter_map(|x| Share::try_from(x.as_slice()).ok())
+            .map(|promotion| promotion.announcement_share.clone())
             .collect();
 
-        match Sharks(udp.threshold as u8).recover(&shares) {
-            Ok(secret) => {
-                tracing::debug!("Could decrypt announcement.");
+        // One bad share must not block everyone else's: look for a set of
+        // shares that rebuilds a validly signed announcement.
+        let Some((signed_data, known)) =
+            KnownShares::rebuild(threshold, &candidates, &|data| data.public_id == public_id)
+        else {
+            tracing::debug!("No set of the promoted shares rebuilds the announcement yet.");
 
-                let asd = AnnouncementShareDecrypted::decode(secret.as_slice())?;
+            return Ok(());
+        };
 
-                if let Some(signed_data) = asd.signed_data {
-                    if udp.public_id != signed_data.public_id {
-                        tracing::warn!(
-                            "Mismatch of the announced public id and the signed public id "
-                        );
-
-                        return Ok(());
-                    }
-
-                    if !self
-                        .verify_signature(
-                            &signed_data.encode_to_vec(),
-                            &signed_data.public_key,
-                            &asd.signature,
-                        )
-                        .await?
-                    {
-                        return Err(TwonlyError::MaliciousAnnouncementData(
-                            "signature is invalid".to_string(),
-                        ));
-                    }
-
-                    tracing::debug!("Announcement valid.");
-
-                    let announced_user = AnnouncedUser {
-                        user_id: signed_data.user_id,
-                        public_key: signed_data.public_key,
-                        public_id: udp.public_id,
-                    };
-
-                    let config = Self::read_config(t)
-                        .await?
-                        .ok_or(TwonlyError::UserDiscoveryNotInitialized)?;
-
-                    let user_id = config.user_id;
-
-                    for promotion in unique_promotions {
-                        // Do not store the announcement of the users itself.
-                        // Or in case the promotion promotes myself
-                        if promotion.from_contact_id == announced_user.user_id
-                            || announced_user.user_id == user_id
-                        {
-                            continue;
-                        }
-
-                        tracing::debug!(
-                            "NEW PROMOTION: {:x} knows {:x}",
-                            promotion.from_contact_id,
-                            announced_user.user_id
-                        );
-
-                        self.push_new_user_relation(
-                            promotion.from_contact_id,
-                            announced_user.clone(),
-                            promotion.public_key_verified_timestamp,
-                            t,
-                        )
-                        .await?;
-                    }
-                }
-
-                Ok(())
-            }
-            Err(err) => Err(TwonlyError::ShamirsSecret(err.to_string())),
+        if own.is_some_and(|(own_user_id, _)| own_user_id == signed_data.user_id) {
+            return Ok(());
         }
+
+        let announced_user = AnnouncedUser {
+            user_id: signed_data.user_id,
+            public_key: signed_data.public_key,
+            public_id,
+        };
+
+        let related = self.settle_promotions(&announced_user, &known, t).await?;
+
+        if related {
+            Self::store_known_shares(announced_user.user_id, &known, t).await?;
+        }
+
+        Ok(())
+    }
+
+    async fn known_shares(
+        announced_user_id: UserID, t: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    ) -> Result<Option<KnownShares>> {
+        let stored: Option<Option<Vec<u8>>> = sqlx::query_scalar!(
+            "SELECT verified_shares FROM user_discovery_announced_users WHERE announced_user_id \
+             = ?",
+            announced_user_id,
+        )
+        .fetch_optional(&mut **t)
+        .await?;
+
+        Ok(stored
+            .flatten()
+            .and_then(|bytes| KnownShares::decode(&bytes)))
+    }
+
+    async fn store_known_shares(
+        announced_user_id: UserID, known: &KnownShares, t: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    ) -> Result<()> {
+        let encoded = known.encode();
+
+        sqlx::query!(
+            "UPDATE user_discovery_announced_users SET verified_shares = ? WHERE \
+             announced_user_id = ?",
+            encoded,
+            announced_user_id,
+        )
+        .execute(&mut **t)
+        .await?;
+
+        Ok(())
+    }
+
+    /// For users learned before shares were kept: rebuilds their announcement
+    /// from the promoted shares held for it. `None` if they do not suffice.
+    async fn rebuild_known(
+        announced: &AnnouncedUser, threshold: u8, t: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    ) -> Result<Option<KnownShares>> {
+        let candidates: Vec<Vec<u8>> = sqlx::query_scalar!(
+            "SELECT announcement_share FROM user_discovery_other_promotions WHERE public_id = ? \
+             AND from_contact_id != ?",
+            announced.public_id,
+            announced.user_id,
+        )
+        .fetch_all(&mut **t)
+        .await?;
+
+        Ok(KnownShares::rebuild(threshold, &candidates, &|data| {
+            data.public_id == announced.public_id
+                && data.user_id == announced.user_id
+                && data.public_key == announced.public_key
+        })
+        .map(|(_, known)| known))
+    }
+
+    async fn discard_other_promotion(
+        from_contact_id: UserID, public_id: i64, t: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    ) -> Result<()> {
+        sqlx::query!(
+            "DELETE FROM user_discovery_other_promotions WHERE from_contact_id = ? AND public_id \
+             = ?",
+            from_contact_id,
+            public_id,
+        )
+        .execute(&mut **t)
+        .await?;
+
+        Ok(())
+    }
+
+    /// A contact withdrew its promotion of an announcement. Everything we
+    /// hold because of that promotion goes: its share, and the relation
+    /// saying the contact knows the announced user. A recall only touches
+    /// what its sender contributed, so nobody can retract another's word.
+    async fn handle_user_discovery_recall(
+        from_contact_id: UserID, recall: UserDiscoveryRecall,
+        t: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    ) -> Result<()> {
+        tracing::debug!(
+            "Received a recall for public_id = {} from {from_contact_id}.",
+            recall.public_id
+        );
+
+        Self::discard_other_promotion(from_contact_id, recall.public_id, t).await?;
+
+        let announced: Option<i64> = sqlx::query_scalar!(
+            "SELECT announced_user_id FROM user_discovery_announced_users WHERE public_id = ?",
+            recall.public_id,
+        )
+        .fetch_optional(&mut **t)
+        .await?;
+
+        // The contact's own announcement is not a promotion and cannot be
+        // recalled as one.
+        let Some(announced) = announced.filter(|id| *id != from_contact_id) else {
+            return Ok(());
+        };
+
+        sqlx::query!(
+            "DELETE FROM user_discovery_user_relations WHERE announced_user_id = ? AND \
+             from_contact_id = ?",
+            announced,
+            from_contact_id,
+        )
+        .execute(&mut **t)
+        .await?;
+
+        // Nobody vouches for the user any more: forget them. Fewer than the
+        // threshold already hides them from suggestions.
+        sqlx::query!(
+            r#"DELETE FROM user_discovery_announced_users
+               WHERE announced_user_id = ?
+                 AND NOT EXISTS (SELECT 1 FROM user_discovery_user_relations
+                                 WHERE announced_user_id = ?)"#,
+            announced,
+            announced,
+        )
+        .execute(&mut **t)
+        .await?;
+
+        Ok(())
     }
 
     async fn store_other_promotion(
@@ -1526,6 +2156,8 @@ impl Default for UserDiscoveryConfig {
             public_id: 0,
             share_promotion: true,
             user_id: 0,
+            recalls: vec![],
+            retired: false,
         }
     }
 }
@@ -1556,8 +2188,12 @@ mod tests {
     async fn outgoing_discovery_version_uses_the_envelope_transaction() -> Result<()> {
         let (_directory, ctx) = initialized_discovery().await?;
         let database = ctx.app_db.read().await.clone();
-        sqlx::query("INSERT INTO contacts(user_id, username, accepted, media_send_counter) VALUES (7, 'peer', 1, 4)")
-            .execute(&database.pool).await?;
+        sqlx::query(
+            "INSERT INTO contacts(user_id, username, accepted, media_send_counter) VALUES (7, \
+             'peer', 1, 4)",
+        )
+        .execute(&database.pool)
+        .await?;
         let mut tx = database.pool.begin().await?;
         let mut content = crate::api::proto::client::EncryptedContent::default();
         tokio::time::timeout(
@@ -1773,8 +2409,13 @@ mod tests {
                 .fetch_one(&mut *tx)
                 .await?;
         tx.rollback().await?;
-        sqlx::query("UPDATE user_discovery_shares SET share = ? WHERE share_id = (SELECT MAX(share_id) FROM user_discovery_shares)")
-            .bind(foreign).execute(&database.pool).await?;
+        sqlx::query(
+            "UPDATE user_discovery_shares SET share = ? WHERE share_id = (SELECT MAX(share_id) \
+             FROM user_discovery_shares)",
+        )
+        .bind(foreign)
+        .execute(&database.pool)
+        .await?;
         discovery.initialize_from_config(&ctx).await?;
         let current = discovery.get_config_snapshot().await?;
         assert_eq!(current.threshold, 4);
@@ -1795,8 +2436,12 @@ mod tests {
         let (_directory, ctx) = initialized_discovery().await?;
         let discovery = ctx.user_discovery.get().await;
         let database = ctx.app_db.read().await.clone();
-        sqlx::query("INSERT INTO contacts(user_id, username, accepted, media_send_counter, user_discovery_version) VALUES (7, 'old', 1, 4, X'0801'), (8, 'current', 1, 4, NULL)")
-            .execute(&database.pool).await?;
+        sqlx::query(
+            "INSERT INTO contacts(user_id, username, accepted, media_send_counter, \
+             user_discovery_version) VALUES (7, 'old', 1, 4, X'0801'), (8, 'current', 1, 4, NULL)",
+        )
+        .execute(&database.pool)
+        .await?;
         for (contact, threshold) in [(7, 2), (8, 3)] {
             let bytes = UserDiscoveryMessage {
                 version: Some(UserDiscoveryVersion {
@@ -1820,8 +2465,13 @@ mod tests {
             .execute(&database.pool)
             .await?;
         }
-        sqlx::query("INSERT INTO user_discovery_other_promotions(from_contact_id,promotion_id,public_id,threshold,announcement_share) VALUES (7,1,70,2,X'0102')")
-            .execute(&database.pool).await?;
+        sqlx::query(
+            "INSERT INTO \
+             user_discovery_other_promotions(from_contact_id,promotion_id,public_id,threshold,\
+             announcement_share) VALUES (7,1,70,2,X'0102')",
+        )
+        .execute(&database.pool)
+        .await?;
         // Sending must filter legacy caches even before startup cleanup runs.
         let mut tx = database.pool.begin().await?;
         let mut config = UserDiscovery::read_config(&mut tx).await?.unwrap();
@@ -2028,7 +2678,8 @@ mod tests {
             1
         );
         let timestamp: Option<i64> = sqlx::query_scalar(
-            "SELECT public_key_verified_timestamp FROM user_discovery_user_relations WHERE announced_user_id = 7",
+            "SELECT public_key_verified_timestamp FROM user_discovery_user_relations WHERE \
+             announced_user_id = 7",
         )
         .fetch_one(&mut *tx)
         .await?;
@@ -2101,7 +2752,8 @@ mod tests {
             .initialize_from_config(&ctx)
             .await?;
         let identities: Vec<Option<Vec<u8>>> = sqlx::query_scalar(
-            "SELECT session_identity_key FROM user_discovery_announced_users ORDER BY announced_user_id",
+            "SELECT session_identity_key FROM user_discovery_announced_users ORDER BY \
+             announced_user_id",
         )
         .fetch_all(&database.pool)
         .await?;
@@ -2203,8 +2855,11 @@ mod tests {
             .update_verification_state_for_user(2, Some(999), &mut tx)
             .await?;
         let promotion: Vec<u8> = sqlx::query_scalar(
-            "SELECT promotion FROM user_discovery_own_promotions WHERE contact_id = 2 ORDER BY version_id DESC LIMIT 1",
-        ).fetch_one(&mut *tx).await?;
+            "SELECT promotion FROM user_discovery_own_promotions WHERE contact_id = 2 ORDER BY \
+             version_id DESC LIMIT 1",
+        )
+        .fetch_one(&mut *tx)
+        .await?;
         assert!(UserDiscoveryMessage::decode(promotion.as_slice())?
             .user_discovery_promotion
             .unwrap()
@@ -2297,6 +2952,955 @@ mod tests {
         // The friend's promotion, then the bare version that moves the
         // receiver past the two left out.
         assert_eq!(promoted, vec![Some(1), None]);
+        Ok(())
+    }
+
+    fn promotion_of(public_id: i64) -> UserDiscoveryPromotion {
+        UserDiscoveryPromotion {
+            promotion_id: rand::random(),
+            public_id,
+            threshold: 3,
+            announcement_share: vec![1, 2],
+            public_key_verified_timestamp: None,
+        }
+    }
+
+    fn request(config: &UserDiscoveryConfig, promotion: u32) -> Vec<u8> {
+        UserDiscoveryVersion {
+            announcement: config.announcement_version,
+            promotion,
+        }
+        .encode_to_vec()
+    }
+
+    /// (promoted public_ids, recalled public_ids), in the order served.
+    fn served(messages: &[Vec<u8>]) -> (Vec<i64>, Vec<i64>) {
+        let mut promoted = vec![];
+        let mut recalled = vec![];
+        for bytes in messages {
+            let message = UserDiscoveryMessage::decode(bytes.as_slice()).unwrap();
+            if let Some(promotion) = message.user_discovery_promotion {
+                promoted.push(promotion.public_id);
+            }
+            if let Some(recall) = message.user_discovery_recall {
+                recalled.push(recall.public_id);
+            }
+        }
+        (promoted, recalled)
+    }
+
+    #[tokio::test]
+    async fn unshared_contacts_are_recalled_from_receivers() -> Result<()> {
+        let (_directory, ctx) = initialized_discovery().await?;
+        let discovery = ctx.user_discovery.get().await;
+        let database = ctx.app_db.read().await.clone();
+        sqlx::query(
+            "INSERT INTO contacts(user_id, username, accepted, media_send_counter) VALUES (7, \
+             'promoted', 1, 4), (8, 'receiver', 1, 4)",
+        )
+        .execute(&database.pool)
+        .await?;
+        let mut tx = database.pool.begin().await?;
+        UserDiscovery::issue_promotion(7, promotion_of(70), &mut tx).await?;
+        tx.commit().await?;
+        let promoted = discovery.get_config_snapshot().await?;
+
+        let mut tx = database.pool.begin().await?;
+        let messages = discovery
+            .get_new_messages(&ctx, 8, &request(&promoted, 0), &mut tx)
+            .await?;
+        assert_eq!(served(&messages), (vec![70], vec![]));
+        tx.commit().await?;
+
+        // Blocking goes through a plain contact update, not a discovery
+        // call: the check before the next send must still notice.
+        sqlx::query(
+            "UPDATE contacts SET blocked = 1, user_discovery_version = X'08' WHERE user_id = 7",
+        )
+        .execute(&database.pool)
+        .await?;
+        discovery.initialize_from_config(&ctx).await?;
+        let revoked = discovery.get_config_snapshot().await?;
+        assert!(revoked.promotion_version > promoted.promotion_version);
+        assert_eq!(
+            revoked.recalls,
+            vec![OwnRecall {
+                version: revoked.promotion_version,
+                public_id: 70,
+                promoted_since: promoted.promotion_version,
+            }]
+        );
+        // Their announcement is asked for again once they are shared again.
+        assert!(sqlx::query_scalar::<_, Option<Vec<u8>>>(
+            "SELECT user_discovery_version FROM contacts WHERE user_id = 7"
+        )
+        .fetch_one(&database.pool)
+        .await?
+        .is_none());
+
+        // Checking again changes nothing.
+        discovery.initialize_from_config(&ctx).await?;
+        assert_eq!(discovery.get_config_snapshot().await?, revoked);
+
+        let mut tx = database.pool.begin().await?;
+        // A receiver holding the promotion is told to drop it...
+        let messages = discovery
+            .get_new_messages(
+                &ctx,
+                8,
+                &request(&revoked, promoted.promotion_version),
+                &mut tx,
+            )
+            .await?;
+        assert_eq!(served(&messages), (vec![], vec![70]));
+        assert_eq!(
+            UserDiscoveryMessage::decode(messages.last().unwrap().as_slice())?.version,
+            Some(UserDiscoveryVersion {
+                announcement: revoked.announcement_version,
+                promotion: revoked.promotion_version,
+            })
+        );
+        // ...and one that never had it neither gets it nor learns of it.
+        let messages = discovery
+            .get_new_messages(&ctx, 8, &request(&revoked, 0), &mut tx)
+            .await?;
+        assert_eq!(served(&messages), (vec![], vec![]));
+        // Re-verifying a revoked contact must not put them back into
+        // circulation.
+        discovery
+            .update_verification_state_for_user(7, None, &mut tx)
+            .await?;
+        tx.commit().await?;
+        assert_eq!(discovery.get_config_snapshot().await?, revoked);
+
+        // Shared again: their re-sent announcement promotes them afresh and
+        // supersedes the recall, for every receiver however far behind.
+        sqlx::query("UPDATE contacts SET blocked = 0 WHERE user_id = 7")
+            .execute(&database.pool)
+            .await?;
+        let mut tx = database.pool.begin().await?;
+        UserDiscovery::issue_promotion(7, promotion_of(70), &mut tx).await?;
+        let restored = UserDiscovery::read_config(&mut tx).await?.unwrap();
+        assert!(restored.recalls.is_empty());
+        for since in [0, promoted.promotion_version, revoked.promotion_version] {
+            let messages = discovery
+                .get_new_messages(&ctx, 8, &request(&restored, since), &mut tx)
+                .await?;
+            assert_eq!(served(&messages), (vec![70], vec![]));
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn recalls_are_served_in_version_order() -> Result<()> {
+        let (_directory, ctx) = initialized_discovery().await?;
+        let discovery = ctx.user_discovery.get().await;
+        let database = ctx.app_db.read().await.clone();
+        sqlx::query(
+            "INSERT INTO contacts(user_id, username, accepted, media_send_counter) VALUES (6, \
+             'early', 1, 4), (7, 'late', 1, 4), (8, 'receiver', 1, 4)",
+        )
+        .execute(&database.pool)
+        .await?;
+        let mut tx = database.pool.begin().await?;
+        UserDiscovery::issue_promotion(6, promotion_of(60), &mut tx).await?;
+        UserDiscovery::revoke_promotions_of(6, &mut tx).await?;
+        UserDiscovery::issue_promotion(7, promotion_of(70), &mut tx).await?;
+        let config = UserDiscovery::read_config(&mut tx).await?.unwrap();
+        let versions: Vec<u32> = discovery
+            .get_new_messages(&ctx, 8, &request(&config, 0), &mut tx)
+            .await?
+            .iter()
+            .map(|bytes| {
+                UserDiscoveryMessage::decode(bytes.as_slice())
+                    .unwrap()
+                    .version
+                    .unwrap()
+                    .promotion
+            })
+            .collect();
+        let mut sorted = versions.clone();
+        sorted.sort_unstable();
+        assert_eq!(versions, sorted);
+        tx.rollback().await?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn deleting_a_contact_recalls_its_promotion() -> Result<()> {
+        let (_directory, ctx) = initialized_discovery().await?;
+        let discovery = ctx.user_discovery.get().await;
+        let database = ctx.app_db.read().await.clone();
+        sqlx::query(
+            "INSERT INTO contacts(user_id, username, accepted, media_send_counter) VALUES (7, \
+             'promoted', 1, 4), (8, 'receiver', 1, 4)",
+        )
+        .execute(&database.pool)
+        .await?;
+        let mut tx = database.pool.begin().await?;
+        UserDiscovery::issue_promotion(7, promotion_of(70), &mut tx).await?;
+        let promoted = UserDiscovery::read_config(&mut tx).await?.unwrap();
+        crate::database::app::contacts::writes::delete(&mut tx, 7).await?;
+        let rows: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM user_discovery_own_promotions WHERE contact_id = 7",
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        assert_eq!(rows, 0);
+        let config = UserDiscovery::read_config(&mut tx).await?.unwrap();
+        let messages = discovery
+            .get_new_messages(
+                &ctx,
+                8,
+                &request(&config, promoted.promotion_version),
+                &mut tx,
+            )
+            .await?;
+        assert_eq!(served(&messages), (vec![], vec![70]));
+        tx.commit().await?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_recall_only_retracts_what_its_sender_contributed() -> Result<()> {
+        let (_directory, ctx) = initialized_discovery().await?;
+        let discovery = ctx.user_discovery.get().await;
+        let database = ctx.app_db.read().await.clone();
+        sqlx::raw_sql(
+            "INSERT INTO contacts(user_id,username,accepted,media_send_counter)
+                 VALUES (1,'bob',1,4),(2,'dave',1,4),(9,'x',1,4);
+             INSERT INTO user_discovery_announced_users(announced_user_id,announced_public_key,public_id)
+                 VALUES (9,X'09',90);
+             INSERT INTO user_discovery_user_relations(announced_user_id,from_contact_id)
+                 VALUES (9,1),(9,2),(9,9);
+             INSERT INTO user_discovery_other_promotions
+                 (from_contact_id,promotion_id,public_id,threshold,announcement_share)
+                 VALUES (1,1,90,3,X'01'),(2,2,90,3,X'02'),(1,3,91,3,X'03');",
+        )
+        .execute(&database.pool)
+        .await?;
+        let recall = |public_id| {
+            UserDiscoveryMessage {
+                version: Some(UserDiscoveryVersion {
+                    announcement: 0,
+                    promotion: 5,
+                }),
+                user_discovery_recall: Some(UserDiscoveryRecall {
+                    promotion_id: 0,
+                    public_id,
+                }),
+                ..Default::default()
+            }
+            .encode_to_vec()
+        };
+
+        let mut tx = database.pool.begin().await?;
+        discovery
+            .handle_new_messages(1, None, vec![recall(90)], &mut tx)
+            .await?;
+        let shares: Vec<(i64, i64)> = sqlx::query_as(
+            "SELECT from_contact_id, public_id FROM user_discovery_other_promotions ORDER BY 1, 2",
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        assert_eq!(shares, vec![(1, 91), (2, 90)]);
+        let relations: Vec<i64> = sqlx::query_scalar(
+            "SELECT from_contact_id FROM user_discovery_user_relations ORDER BY 1",
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        assert_eq!(relations, vec![2, 9]);
+        let received: Vec<u8> =
+            sqlx::query_scalar("SELECT user_discovery_version FROM contacts WHERE user_id = 1")
+                .fetch_one(&mut *tx)
+                .await?;
+        assert_eq!(
+            UserDiscoveryVersion::decode(received.as_slice())?.promotion,
+            5
+        );
+
+        // The announced user's own announcement is not a promotion.
+        discovery
+            .handle_new_messages(9, None, vec![recall(90)], &mut tx)
+            .await?;
+        // The last promoter withdrawing leaves only the direct relation.
+        discovery
+            .handle_new_messages(2, None, vec![recall(90)], &mut tx)
+            .await?;
+        let relations: Vec<i64> =
+            sqlx::query_scalar("SELECT from_contact_id FROM user_discovery_user_relations")
+                .fetch_all(&mut *tx)
+                .await?;
+        assert_eq!(relations, vec![9]);
+        assert!(discovery
+            .get_announced_user_by_public_id(90, &mut tx)
+            .await?
+            .is_some());
+
+        // Without anyone vouching, the announced user is forgotten.
+        sqlx::query("DELETE FROM user_discovery_user_relations WHERE from_contact_id = 9")
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query(
+            "INSERT INTO user_discovery_user_relations(announced_user_id,from_contact_id) VALUES \
+             (9,1)",
+        )
+        .execute(&mut *tx)
+        .await?;
+        discovery
+            .handle_new_messages(1, None, vec![recall(90)], &mut tx)
+            .await?;
+        assert!(discovery
+            .get_announced_user_by_public_id(90, &mut tx)
+            .await?
+            .is_none());
+        tx.commit().await?;
+        Ok(())
+    }
+
+    /// Two devices: the promoter excludes a contact, and the receiver that
+    /// learned of them through it forgets them.
+    #[tokio::test]
+    async fn exclusion_reaches_the_receiver_over_the_wire() -> Result<()> {
+        let (_sender_directory, sender) = initialized_discovery().await?;
+        let (_receiver_directory, receiver) = initialized_discovery().await?;
+        let sender_db = sender.app_db.read().await.clone();
+        let receiver_db = receiver.app_db.read().await.clone();
+        // On the sender, 7 is promoted to receiver 8. The receiver knows the
+        // sender as 1 and already reconstructed 7's announcement.
+        let seven = TestAnnouncement::new(7, 3);
+        sqlx::query(
+            "INSERT INTO contacts(user_id, username, accepted, media_send_counter) VALUES (7, \
+             'promoted', 1, 4), (8, 'receiver', 1, 4)",
+        )
+        .execute(&sender_db.pool)
+        .await?;
+        sqlx::query(
+            "INSERT INTO contacts(user_id,username,accepted,media_send_counter) VALUES \
+             (1,'sender',1,4)",
+        )
+        .execute(&receiver_db.pool)
+        .await?;
+        seven.store_known(&receiver_db, 0).await?;
+
+        let exchange = |since: Vec<u8>| {
+            let sender = sender.clone();
+            let receiver = receiver.clone();
+            let sender_db = sender_db.clone();
+            let receiver_db = receiver_db.clone();
+            async move {
+                let mut tx = sender_db.pool.begin().await?;
+                let messages = sender
+                    .user_discovery
+                    .get()
+                    .await
+                    .get_new_messages(&sender, 8, &since, &mut tx)
+                    .await?;
+                tx.commit().await?;
+                let mut tx = receiver_db.pool.begin().await?;
+                receiver
+                    .user_discovery
+                    .get()
+                    .await
+                    .handle_new_messages(1, None, messages, &mut tx)
+                    .await?;
+                let version: Vec<u8> = sqlx::query_scalar(
+                    "SELECT user_discovery_version FROM contacts WHERE user_id = 1",
+                )
+                .fetch_one(&mut *tx)
+                .await?;
+                tx.commit().await?;
+                Result::<Vec<u8>>::Ok(version)
+            }
+        };
+        let relations = || {
+            let receiver_db = receiver_db.clone();
+            async move {
+                Result::<Vec<(i64, i64)>>::Ok(
+                    sqlx::query_as(
+                        "SELECT announced_user_id, from_contact_id FROM \
+                         user_discovery_user_relations",
+                    )
+                    .fetch_all(&receiver_db.pool)
+                    .await?,
+                )
+            }
+        };
+
+        let mut tx = sender_db.pool.begin().await?;
+        UserDiscovery::issue_promotion(7, seven.promotion(1), &mut tx).await?;
+        tx.commit().await?;
+        let start = request(
+            &sender
+                .user_discovery
+                .get()
+                .await
+                .get_config_snapshot()
+                .await?,
+            0,
+        );
+        let since = exchange(start).await?;
+        assert_eq!(relations().await?, vec![(7, 1)]);
+
+        let mut tx = sender_db.pool.begin().await?;
+        sqlx::query("UPDATE contacts SET user_discovery_excluded = 1 WHERE user_id = 7")
+            .execute(&mut *tx)
+            .await?;
+        UserDiscovery::revoke_promotions_of(7, &mut tx).await?;
+        tx.commit().await?;
+        exchange(since).await?;
+        assert!(relations().await?.is_empty());
+        let shares: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM user_discovery_other_promotions")
+                .fetch_one(&receiver_db.pool)
+                .await?;
+        assert_eq!(shares, 0);
+        assert!(sqlx::query_scalar::<_, i64>(
+            "SELECT announced_user_id FROM user_discovery_announced_users"
+        )
+        .fetch_optional(&receiver_db.pool)
+        .await?
+        .is_none());
+        crate::api::ApiRuntime::close(&sender).await?;
+        crate::api::ApiRuntime::close(&receiver).await?;
+        Ok(())
+    }
+
+    /// A real signed announcement and its shares, as its owner would deal it.
+    struct TestAnnouncement {
+        user_id: UserID,
+        public_id: i64,
+        public_key: Vec<u8>,
+        threshold: u8,
+        verification: Vec<Vec<u8>>,
+        shares: Vec<Vec<u8>>,
+    }
+
+    impl TestAnnouncement {
+        fn new(user_id: UserID, threshold: u8) -> Self {
+            let mut rng = rand::rngs::StdRng::from_os_rng();
+            let pair = IdentityKeyPair::generate(&mut rng);
+            let data = SignedData {
+                public_id: rand::random(),
+                user_id,
+                public_key: pair.identity_key().serialize().to_vec(),
+            };
+            let signature = pair
+                .private_key()
+                .calculate_signature_for_multipart_message(&[&data.encode_to_vec()], &mut rng)
+                .unwrap()
+                .to_vec();
+            let secret = AnnouncementShareDecrypted {
+                signed_data: Some(data.clone()),
+                signature,
+            }
+            .encode_to_vec();
+            let mut shares: Vec<Vec<u8>> = Sharks(threshold)
+                .dealer(&secret)
+                .take(20)
+                .map(|share| Vec::from(&share))
+                .collect();
+            let verification = shares.split_off(20 - (usize::from(threshold) - 1));
+            Self {
+                user_id,
+                public_id: data.public_id,
+                public_key: data.public_key,
+                threshold,
+                verification,
+                shares,
+            }
+        }
+
+        fn promotion(&self, share: usize) -> UserDiscoveryPromotion {
+            UserDiscoveryPromotion {
+                promotion_id: rand::random(),
+                public_id: self.public_id,
+                threshold: u32::from(self.threshold),
+                announcement_share: self.shares[share].clone(),
+                public_key_verified_timestamp: None,
+            }
+        }
+
+        fn promotion_message(&self, share: usize, version: u32) -> Vec<u8> {
+            UserDiscoveryMessage {
+                version: Some(UserDiscoveryVersion {
+                    announcement: 0,
+                    promotion: version,
+                }),
+                user_discovery_promotion: Some(self.promotion(share)),
+                ..Default::default()
+            }
+            .encode_to_vec()
+        }
+
+        fn forged_promotion_message(&self, version: u32) -> Vec<u8> {
+            let mut share = self.shares[19 - usize::from(self.threshold)].clone();
+            share[1] ^= 0xff;
+            UserDiscoveryMessage {
+                version: Some(UserDiscoveryVersion {
+                    announcement: 0,
+                    promotion: version,
+                }),
+                user_discovery_promotion: Some(UserDiscoveryPromotion {
+                    announcement_share: share,
+                    ..self.promotion(0)
+                }),
+                ..Default::default()
+            }
+            .encode_to_vec()
+        }
+
+        /// The receiver learned the user directly, holding `share`.
+        async fn store_known(&self, database: &AppDatabase, share: usize) -> Result<()> {
+            let mut shares = self.verification.clone();
+            shares.push(self.shares[share].clone());
+            let known =
+                KnownShares::new(self.threshold, shares, self.verification.clone()).unwrap();
+            sqlx::query(
+                "INSERT INTO user_discovery_announced_users(announced_user_id, \
+                 announced_public_key, public_id, verified_shares) VALUES (?, ?, ?, ?)",
+            )
+            .bind(self.user_id)
+            .bind(&self.public_key)
+            .bind(self.public_id)
+            .bind(known.encode())
+            .execute(&database.pool)
+            .await?;
+            Ok(())
+        }
+    }
+
+    /// A receiver that has nothing of ours yet.
+    fn from_scratch() -> Vec<u8> {
+        UserDiscoveryVersion::default().encode_to_vec()
+    }
+
+    async fn relations_of(database: &AppDatabase, announced: UserID) -> Result<Vec<i64>> {
+        Ok(sqlx::query_scalar(
+            "SELECT from_contact_id FROM user_discovery_user_relations WHERE announced_user_id = \
+             ? ORDER BY from_contact_id",
+        )
+        .bind(announced)
+        .fetch_all(&database.pool)
+        .await?)
+    }
+
+    async fn receive(ctx: &Context, from: UserID, messages: Vec<Vec<u8>>) -> Result<()> {
+        let database = ctx.app_db.read().await.clone();
+        let mut tx = database.pool.begin().await?;
+        ctx.user_discovery
+            .get()
+            .await
+            .handle_new_messages(from, None, messages, &mut tx)
+            .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    async fn contacts(database: &AppDatabase, ids: &[i64]) -> Result<()> {
+        for id in ids {
+            sqlx::query(
+                "INSERT INTO contacts(user_id, username, accepted, media_send_counter) VALUES (?, \
+                 ?, 1, 4)",
+            )
+            .bind(id)
+            .bind(format!("contact{id}"))
+            .execute(&database.pool)
+            .await?;
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn knowing_a_public_id_is_not_enough_to_claim_a_known_user() -> Result<()> {
+        let (_directory, ctx) = initialized_discovery().await?;
+        let database = ctx.app_db.read().await.clone();
+        let x = TestAnnouncement::new(9, 3);
+        contacts(&database, &[1, 2, 3, 9]).await?;
+        x.store_known(&database, 0).await?;
+
+        // A share that is not on the announcement's polynomial.
+        receive(&ctx, 1, vec![x.forged_promotion_message(1)]).await?;
+        // A verification share: every contact of 9 has it, so it proves
+        // nothing about the promoter.
+        let mut copied = x.promotion(0);
+        copied.announcement_share = x.verification[0].clone();
+        receive(
+            &ctx,
+            2,
+            vec![UserDiscoveryMessage {
+                version: Some(UserDiscoveryVersion {
+                    announcement: 0,
+                    promotion: 1,
+                }),
+                user_discovery_promotion: Some(copied),
+                ..Default::default()
+            }
+            .encode_to_vec()],
+        )
+        .await?;
+        assert!(relations_of(&database, 9).await?.is_empty());
+        let stored: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM user_discovery_other_promotions")
+                .fetch_one(&database.pool)
+                .await?;
+        assert_eq!(stored, 0);
+
+        // A share 9 really gave out is believed.
+        receive(&ctx, 3, vec![x.promotion_message(1, 1)]).await?;
+        assert_eq!(relations_of(&database, 9).await?, vec![3]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn one_bad_share_does_not_block_rebuilding_an_announcement() -> Result<()> {
+        let (_directory, ctx) = initialized_discovery().await?;
+        let database = ctx.app_db.read().await.clone();
+        let x = TestAnnouncement::new(9, 3);
+        contacts(&database, &[1, 2, 3, 4]).await?;
+
+        // The bad share arrives first, so every set built in arrival order
+        // contains it.
+        receive(&ctx, 3, vec![x.forged_promotion_message(1)]).await?;
+        receive(&ctx, 1, vec![x.promotion_message(1, 1)]).await?;
+        receive(&ctx, 2, vec![x.promotion_message(2, 1)]).await?;
+        receive(&ctx, 4, vec![x.promotion_message(3, 1)]).await?;
+
+        assert_eq!(relations_of(&database, 9).await?, vec![1, 2, 4]);
+        let promoters: Vec<i64> = sqlx::query_scalar(
+            "SELECT from_contact_id FROM user_discovery_other_promotions ORDER BY 1",
+        )
+        .fetch_all(&database.pool)
+        .await?;
+        assert_eq!(promoters, vec![1, 2, 4]);
+        let discovery = ctx.user_discovery.get().await;
+        let mut tx = database.pool.begin().await?;
+        let known = UserDiscovery::known_shares(9, &mut tx).await?.unwrap();
+        assert!(known.admits(&x.shares[5]));
+        tx.rollback().await?;
+
+        // Later promoters are checked against what was learned.
+        contacts(&database, &[5, 6]).await?;
+        receive(&ctx, 5, vec![x.forged_promotion_message(2)]).await?;
+        receive(&ctx, 6, vec![x.promotion_message(6, 2)]).await?;
+        assert_eq!(relations_of(&database, 9).await?, vec![1, 2, 4, 6]);
+        drop(discovery);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn users_learned_before_shares_were_kept_are_checked_too() -> Result<()> {
+        let (_directory, ctx) = initialized_discovery().await?;
+        let database = ctx.app_db.read().await.clone();
+        let x = TestAnnouncement::new(9, 3);
+        contacts(&database, &[1, 2, 3, 4]).await?;
+        // As an older build left it: the user and two promotions, no shares
+        // kept.
+        sqlx::query(
+            "INSERT INTO user_discovery_announced_users(announced_user_id, announced_public_key, \
+             public_id) VALUES (9, ?, ?)",
+        )
+        .bind(&x.public_key)
+        .bind(x.public_id)
+        .execute(&database.pool)
+        .await?;
+        for (contact, share) in [(1, 1), (2, 2)] {
+            sqlx::query(
+                "INSERT INTO user_discovery_other_promotions(from_contact_id, promotion_id, \
+                 public_id, threshold, announcement_share) VALUES (?, 1, ?, 3, ?)",
+            )
+            .bind(contact)
+            .bind(x.public_id)
+            .bind(&x.shares[share])
+            .execute(&database.pool)
+            .await?;
+        }
+
+        // Too few shares to tell good from bad: held, not believed.
+        receive(&ctx, 4, vec![x.forged_promotion_message(1)]).await?;
+        assert!(relations_of(&database, 9).await?.is_empty());
+        // Enough now: every held promotion is settled, the bad one dropped.
+        receive(&ctx, 3, vec![x.promotion_message(3, 1)]).await?;
+        assert_eq!(relations_of(&database, 9).await?, vec![1, 2, 3]);
+        let promoters: Vec<i64> = sqlx::query_scalar(
+            "SELECT from_contact_id FROM user_discovery_other_promotions ORDER BY 1",
+        )
+        .fetch_all(&database.pool)
+        .await?;
+        assert_eq!(promoters, vec![1, 2, 3]);
+        let kept: Option<Vec<u8>> = sqlx::query_scalar(
+            "SELECT verified_shares FROM user_discovery_announced_users WHERE announced_user_id = 9",
+        )
+        .fetch_one(&database.pool)
+        .await?;
+        assert!(kept.is_some());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn held_promotions_are_settled_by_the_announcement() -> Result<()> {
+        let (_directory, ctx) = initialized_discovery().await?;
+        let database = ctx.app_db.read().await.clone();
+        let friend = TestAnnouncement::new(7, 3);
+        contacts(&database, &[1, 7]).await?;
+        sqlx::query("UPDATE contacts SET user_discovery_version = X'0801' WHERE user_id = 7")
+            .execute(&database.pool)
+            .await?;
+        sqlx::query(
+            "INSERT INTO signal_identities(name, identity_key, timestamp) VALUES ('7', ?, 0)",
+        )
+        .bind(&friend.public_key)
+        .execute(&ctx.rust_db.read().await.pool)
+        .await?;
+        // Learned by an older build: no shares kept.
+        sqlx::query(
+            "INSERT INTO user_discovery_announced_users(announced_user_id, announced_public_key, \
+             public_id) VALUES (7, ?, ?)",
+        )
+        .bind(&friend.public_key)
+        .bind(friend.public_id)
+        .execute(&database.pool)
+        .await?;
+
+        receive(&ctx, 1, vec![friend.promotion_message(1, 1)]).await?;
+        assert!(relations_of(&database, 7).await?.is_empty());
+        // 7 is a contact: their announcement is asked for anew.
+        assert!(sqlx::query_scalar::<_, Option<Vec<u8>>>(
+            "SELECT user_discovery_version FROM contacts WHERE user_id = 7"
+        )
+        .fetch_one(&database.pool)
+        .await?
+        .is_none());
+
+        receive(
+            &ctx,
+            7,
+            vec![UserDiscoveryMessage {
+                version: Some(UserDiscoveryVersion {
+                    announcement: 1,
+                    promotion: 0,
+                }),
+                user_discovery_announcement: Some(UserDiscoveryAnnouncement {
+                    public_id: friend.public_id,
+                    threshold: 3,
+                    announcement_share: friend.shares[0].clone(),
+                    verification_shares: friend.verification.clone(),
+                    share_promotion: true,
+                }),
+                ..Default::default()
+            }
+            .encode_to_vec()],
+        )
+        .await?;
+        assert_eq!(relations_of(&database, 7).await?, vec![1, 7]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn deleting_a_share_holder_keeps_the_generation() -> Result<()> {
+        let (_directory, ctx) = initialized_discovery().await?;
+        let discovery = ctx.user_discovery.get().await;
+        let database = ctx.app_db.read().await.clone();
+        contacts(&database, &[7, 8]).await?;
+        let before = discovery.get_config_snapshot().await?;
+        let mut tx = database.pool.begin().await?;
+        for contact in [7, 8] {
+            discovery
+                .get_new_messages(&ctx, contact, &from_scratch(), &mut tx)
+                .await?;
+        }
+        crate::database::app::contacts::writes::delete(&mut tx, 7).await?;
+        tx.commit().await?;
+
+        discovery.prepare(&ctx).await?;
+        let after = discovery.get_config_snapshot().await?;
+        assert_eq!(after.public_id, before.public_id);
+        assert_eq!(after.announcement_version, before.announcement_version);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn shares_are_handed_out_again_once_all_are_given() -> Result<()> {
+        let (_directory, ctx) = initialized_discovery().await?;
+        let discovery = ctx.user_discovery.get().await;
+        let database = ctx.app_db.read().await.clone();
+        contacts(&database, &[5, 6, 7, 8]).await?;
+        let config = discovery.get_config_snapshot().await?;
+        // Leave two shares, both already given.
+        sqlx::raw_sql(
+            "DELETE FROM user_discovery_shares WHERE share_id NOT IN
+                 (SELECT share_id FROM user_discovery_shares ORDER BY share_id LIMIT 2);
+             UPDATE user_discovery_shares SET contact_id = 5
+                 WHERE share_id = (SELECT MIN(share_id) FROM user_discovery_shares);
+             UPDATE user_discovery_shares SET contact_id = 6
+                 WHERE share_id = (SELECT MAX(share_id) FROM user_discovery_shares);",
+        )
+        .execute(&database.pool)
+        .await?;
+        let given: Vec<Vec<u8>> =
+            sqlx::query_scalar("SELECT share FROM user_discovery_shares ORDER BY share_id")
+                .fetch_all(&database.pool)
+                .await?;
+
+        let mut tx = database.pool.begin().await?;
+        let mut handed = vec![];
+        for contact in [7, 8] {
+            let messages = discovery
+                .get_new_messages(&ctx, contact, &from_scratch(), &mut tx)
+                .await?;
+            handed.push(
+                UserDiscoveryMessage::decode(messages[0].as_slice())?
+                    .user_discovery_announcement
+                    .unwrap()
+                    .announcement_share,
+            );
+        }
+        tx.commit().await?;
+        // Each existing share once more, never a new point.
+        handed.sort();
+        let mut expected = given.clone();
+        expected.sort();
+        assert_eq!(handed, expected);
+
+        discovery.prepare(&ctx).await?;
+        assert_eq!(
+            discovery.get_config_snapshot().await?.public_id,
+            config.public_id
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn turning_discovery_off_retracts_what_was_shared() -> Result<()> {
+        let (_directory, ctx) = initialized_discovery().await?;
+        let discovery = ctx.user_discovery.get().await;
+        let database = ctx.app_db.read().await.clone();
+        contacts(&database, &[7, 8, 9]).await?;
+        let mut tx = database.pool.begin().await?;
+        UserDiscovery::issue_promotion(7, promotion_of(70), &mut tx).await?;
+        let on = UserDiscovery::read_config(&mut tx).await?.unwrap();
+        // 8 got our announcement and the promotion; 9 never asked.
+        discovery
+            .get_new_messages(&ctx, 8, &from_scratch(), &mut tx)
+            .await?;
+        tx.commit().await?;
+
+        crate::user_config::UserConfig::update(&ctx, |config| {
+            config.is_user_discovery_enabled = false
+        })?;
+        discovery.prepare(&ctx).await?;
+        let off = discovery.get_config_snapshot().await?;
+        assert!(off.retired);
+        assert!(!off.share_promotion);
+        assert!(off.announcement_version > on.announcement_version);
+        assert_eq!(off.public_id, on.public_id);
+        assert_eq!(off.recalls.len(), 1);
+        // Once only.
+        discovery.prepare(&ctx).await?;
+        assert_eq!(discovery.get_config_snapshot().await?, off);
+
+        let mut tx = database.pool.begin().await?;
+        assert!(UserDiscovery::retirement_version_for(&mut tx, 8)
+            .await?
+            .is_some());
+        assert!(UserDiscovery::retirement_version_for(&mut tx, 9)
+            .await?
+            .is_none());
+        let messages = discovery
+            .get_new_messages(
+                &ctx,
+                8,
+                &UserDiscoveryVersion {
+                    announcement: on.announcement_version,
+                    promotion: on.promotion_version,
+                }
+                .encode_to_vec(),
+                &mut tx,
+            )
+            .await?;
+        let announcement = UserDiscoveryMessage::decode(messages[0].as_slice())?
+            .user_discovery_announcement
+            .unwrap();
+        // The same share as before, now asking not to be passed on.
+        assert!(!announcement.share_promotion);
+        assert_eq!(served(&messages), (vec![], vec![70]));
+        // Nobody new gets a share.
+        let messages = discovery
+            .get_new_messages(&ctx, 9, &from_scratch(), &mut tx)
+            .await?;
+        assert!(messages.iter().all(|bytes| {
+            UserDiscoveryMessage::decode(bytes.as_slice())
+                .unwrap()
+                .user_discovery_announcement
+                .is_none()
+        }));
+        tx.commit().await?;
+
+        crate::user_config::UserConfig::update(&ctx, |config| {
+            config.is_user_discovery_enabled = true
+        })?;
+        discovery.prepare(&ctx).await?;
+        let again = discovery.get_config_snapshot().await?;
+        assert!(!again.retired);
+        assert!(again.share_promotion);
+        assert_ne!(again.public_id, on.public_id);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_friend_asking_not_to_be_promoted_is_recalled() -> Result<()> {
+        let (_directory, ctx) = initialized_discovery().await?;
+        let discovery = ctx.user_discovery.get().await;
+        let database = ctx.app_db.read().await.clone();
+        let friend = TestAnnouncement::new(7, 3);
+        contacts(&database, &[7]).await?;
+        sqlx::query(
+            "INSERT INTO signal_identities(name, identity_key, timestamp) VALUES ('7', ?, 0)",
+        )
+        .bind(&friend.public_key)
+        .execute(&ctx.rust_db.read().await.pool)
+        .await?;
+        let announcement = |share_promotion, version| {
+            UserDiscoveryMessage {
+                version: Some(UserDiscoveryVersion {
+                    announcement: version,
+                    promotion: 0,
+                }),
+                user_discovery_announcement: Some(UserDiscoveryAnnouncement {
+                    public_id: friend.public_id,
+                    threshold: 3,
+                    announcement_share: friend.shares[0].clone(),
+                    verification_shares: friend.verification.clone(),
+                    share_promotion,
+                }),
+                ..Default::default()
+            }
+            .encode_to_vec()
+        };
+
+        receive(&ctx, 7, vec![announcement(true, 1)]).await?;
+        let promoting = discovery.get_config_snapshot().await?;
+        assert!(promoting.recalls.is_empty());
+
+        // Their discovery was turned off: they re-announce, asking not to be
+        // passed on, and our promotion of them is withdrawn.
+        receive(&ctx, 7, vec![announcement(false, 2)]).await?;
+        let recalled = discovery.get_config_snapshot().await?;
+        assert_eq!(
+            recalled
+                .recalls
+                .iter()
+                .map(|recall| recall.public_id)
+                .collect::<Vec<_>>(),
+            vec![friend.public_id]
+        );
+        let live: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM user_discovery_own_promotions WHERE promotion != X''",
+        )
+        .fetch_one(&database.pool)
+        .await?;
+        assert_eq!(live, 0);
         Ok(())
     }
 }

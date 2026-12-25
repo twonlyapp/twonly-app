@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:twonly/core/bridge/user_config.dart';
 import 'package:twonly/core/frb_generated.dart';
@@ -255,26 +255,45 @@ void main() {
     expect(chats, lessThan(camera));
     expect(camera, lessThan(flames));
 
-    final chatEntries = [
-      'Schnellreaktionen',
-      'Kontaktgruppen',
-      'Im Urlaub',
-      'Stories immer anzeigen',
-      'Duplikate als geöffnet markieren',
-    ];
-    for (final (index, entry) in chatEntries.indexed) {
-      expect(top(entry), inExclusiveRange(chats, camera), reason: entry);
-      if (index > 0) {
-        expect(top(entry), greaterThan(top(chatEntries[index - 1])));
+    void expectInOrder(List<String> entries, double from, double to) {
+      for (final (index, entry) in entries.indexed) {
+        expect(top(entry), inExclusiveRange(from, to), reason: entry);
+        if (index > 0) {
+          expect(top(entry), greaterThan(top(entries[index - 1])));
+        }
       }
     }
-    for (final entry in [
-      'Mit geöffneter Kamera starten',
-      'Bildvorschau bei der Auswahl von Empfängern anzeigen',
-    ]) {
-      expect(top(entry), inExclusiveRange(camera, flames), reason: entry);
-    }
-    expect(top('Wiederherstellung anbieten'), greaterThan(flames));
+
+    expectInOrder(
+      [
+        'Schnellreaktionen',
+        'Kontaktgruppen',
+        'Stories immer anzeigen',
+        'Duplikate als geöffnet markieren',
+      ],
+      chats,
+      camera,
+    );
+    expectInOrder(
+      [
+        'Mit geöffneter Kamera starten',
+        'Bildvorschau bei der Auswahl von Empfängern anzeigen',
+      ],
+      camera,
+      flames,
+    );
+    // Everything about flames is in their own section.
+    expectInOrder(
+      [
+        'Streak-Symbol',
+        'Streak-Symbol animieren',
+        'Flammen importieren',
+        'Im Urlaub',
+        'Wiederherstellung anbieten',
+      ],
+      flames,
+      double.infinity,
+    );
 
     // On Vacation is a Pro feature and says so.
     expect(
@@ -322,6 +341,45 @@ void main() {
   );
 
   testWidgets(
+    'turning notifications off persists and locks the kinds below it',
+    (tester) async {
+      await pumpSettings(
+        tester,
+        location: Routes.settingsNotification,
+        locale: 'en',
+      );
+      SwitchListTile tile(String title) => tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, title),
+      );
+
+      expect(tile('Show notifications').value, isTrue);
+      expect(tile('Reaction notifications').value, isTrue);
+
+      await tester.tap(find.text('Reaction notifications'));
+      await pumpNative(
+        tester,
+        until: () => userService.currentUser.reactionNotificationsDisabled,
+      );
+      expect(tile('Reaction notifications').value, isFalse);
+
+      await tester.tap(find.text('Show notifications'));
+      await pumpNative(
+        tester,
+        until: () => userService.currentUser.notificationsDisabled,
+      );
+      expect(tile('Show notifications').value, isFalse);
+      expect(tile('Reaction notifications').onChanged, isNull);
+      expect(tile('Story notifications').onChanged, isNull);
+
+      final saved = await runNative(tester, UserConfigApi.load);
+      expect(saved!.notificationsDisabled, isTrue);
+      expect(saved.reactionNotificationsDisabled, isTrue);
+      expect(find.text('Change sound and vibration'), findsOneWidget);
+      expect(find.text('Troubleshooting'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'notification permission refreshes after returning from system settings',
     (tester) async {
       notificationPermission = 0;
@@ -356,6 +414,8 @@ void main() {
       expect(toggle, findsOneWidget);
       expect(find.text('Reset notification tokens'), findsNothing);
       expect(find.textContaining('every 15 minutes'), findsOneWidget);
+      // The switch sits in the troubleshooting section at the end.
+      await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(find.textContaining('several hours'), findsOneWidget);
@@ -363,6 +423,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(pollChanges, isEmpty);
 
+      await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Enable'));
@@ -416,6 +477,7 @@ void main() {
         'Check for new messages periodically',
       );
       expect(toggle, findsOneWidget);
+      await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(pollChanges, [false]);
@@ -446,7 +508,7 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
-  for (final locale in ['de', 'ar']) {
+  for (final locale in ['de', 'ar', 'fr', 'da', 'pl', 'es', 'pt', 'hi']) {
     testWidgets(
       'periodic check dialogs fit with large $locale text',
       (tester) async {
@@ -625,9 +687,9 @@ void main() {
   );
 
   testWidgets(
-    'main settings fit on a phone with large German and Arabic text',
+    'main settings fit on a phone with large translated text',
     (tester) async {
-      for (final locale in ['de', 'ar']) {
+      for (final locale in ['de', 'ar', 'fr', 'da', 'pl', 'es', 'pt', 'hi']) {
         await pumpSettings(tester, textScale: 2, locale: locale);
         expect(tester.takeException(), isNull);
         await tester.drag(find.byType(ListView), const Offset(0, -1800));

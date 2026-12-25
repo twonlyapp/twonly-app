@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class MediaViewSizingHelper extends StatefulWidget {
   const MediaViewSizingHelper({
@@ -12,8 +12,9 @@ class MediaViewSizingHelper extends StatefulWidget {
   const MediaViewSizingHelper.cameraEditor({
     required this.child,
     required this.bottomNavigation,
+    double bottomNavigationHeight = 59,
     super.key,
-  }) : requiredHeight = 59,
+  }) : requiredHeight = bottomNavigationHeight,
        additionalPadding = null;
 
   final double? requiredHeight;

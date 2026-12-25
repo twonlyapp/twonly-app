@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/locator.dart';
@@ -14,6 +13,7 @@ import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/subscription/select_additional_users.view.dart';
 
 class AdditionalUsersView extends StatefulWidget {
@@ -29,20 +29,14 @@ class _AdditionalUsersViewState extends State<AdditionalUsersView> {
   FrbPlanBalance? ballance;
 
   late int _unusedAdditionalAccounts;
-  int _planLimit = 0;
+  late int _planLimit;
 
   @override
   void initState() {
     super.initState();
     ballance = widget.ballance;
 
-    final currentPlan = context.read<PurchasesProvider>().plan;
-    if (currentPlan == SubscriptionPlan.Pro ||
-        currentPlan == SubscriptionPlan.Tester) {
-      _planLimit = 1;
-    } else if (currentPlan == SubscriptionPlan.Family) {
-      _planLimit = 4;
-    }
+    _planLimit = plusSpotsFor(context.read<PurchasesProvider>().plan);
     _unusedAdditionalAccounts =
         _planLimit - (ballance?.additionalAccounts.length ?? _planLimit);
     unawaited(initAsync(force: false));
@@ -231,8 +225,8 @@ class _AdditionalAccountState extends State<AdditionalAccount> {
                 ),
               ),
               IconButton(
-                icon: FaIcon(
-                  FontAwesomeIcons.userXmark,
+                icon: MyIcon(
+                  MyIcons.personOffRounded,
                   size: 16,
                   color: context.color.onSurfaceVariant,
                 ),

@@ -1,13 +1,14 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
+import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
@@ -22,17 +23,21 @@ import 'package:twonly/src/services/intent/share_intent.service.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/notifications/native.notifications.dart';
 import 'package:twonly/src/services/notifications/setup.notifications.dart';
+import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart';
 import 'package:twonly/src/visual/components/release_notes.comp.dart';
 import 'package:twonly/src/visual/components/store_review_prompt.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/release_notes/release_notices.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_view.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/main_camera_controller.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor.view.dart';
 import 'package:twonly/src/visual/views/chats/chat_list.view.dart';
+import 'package:twonly/src/visual/views/memories/components/selection_menu.comp.dart';
 import 'package:twonly/src/visual/views/memories/memories.view.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/backup_reminder_sheet.comp.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/memories_backup_reminder_sheet.comp.dart';
@@ -56,7 +61,22 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   /// [_offsetRatio] for the fades, which follow the swipe without rebuilding
   /// this view on every frame.
   final ValueNotifier<double> _offsetRatioNotifier = ValueNotifier(0);
+
+  /// How much of the chat list shows, 1 on it and 0 from the camera on: the
+  /// chat buttons by the bottom bar fade with it.
+  final ValueNotifier<double> _chatsShownNotifier = ValueNotifier(0);
+
+  /// The chat buttons are only offered once there is someone to write to.
+  final ValueNotifier<bool> _hasContacts = ValueNotifier(false);
+  StreamSubscription<int>? _contactsCountSub;
   bool _isBottomNavVisible = true;
+
+  /// How far the memories have scrolled down without a scroll back up. The
+  /// navigation bar only gives way once this passes
+  /// [_bottomNavHideScrollDistance], so a small nudge or a jump of the list
+  /// as it loads does not take it away.
+  double _bottomNavScrolledDown = 0;
+  static const double _bottomNavHideScrollDistance = 200;
   Timer? _disableCameraTimer;
 
   /// How many editors [_openEditor] has open over this view. A count, not a
@@ -75,7 +95,29 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
 
   /// Reused across rebuilds of this view, which the camera and the bottom
   /// bar trigger too; a new instance would rebuild every chat row with it.
-  ChatListView? _chatListView;
+  /// Tells the chat list where the pages are without rebuilding it.
+  final ValueNotifier<ChatListPresence> _chatListPresence = ValueNotifier(
+    ChatListPresence.hidden,
+  );
+  late final ChatListView _chatListView = ChatListView(
+    presence: _chatListPresence,
+  );
+
+  /// The selection open in the memories, shown in place of the navigation
+  /// bar.
+  final ValueNotifier<MemoriesSelection?> _memoriesSelection = ValueNotifier(
+    null,
+  );
+  late final MemoriesView _memoriesView = MemoriesView(
+    selection: _memoriesSelection,
+  );
+
+  /// Whether a selection is open in the memories. The pages hold still
+  /// meanwhile, as the bar that switches them is replaced.
+  bool _memoriesSelecting = false;
+
+  /// The last selection shown, kept for the selection bar to fade out with.
+  MemoriesSelection? _lastMemoriesSelection;
 
   final MainCameraController _mainCameraController = MainCameraController();
   late final PageController _homeViewPageController;
@@ -103,16 +145,31 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         !userService.currentUser.startWithCameraOpen) {
       initialPage = 0;
     }
+    // A camera opened during startup is only for an app opening on it.
+    if (initialPage != 1) unawaited(MainCameraController.dropPrewarmedCamera());
     _activePageIdx = initialPage;
     _offsetFromOne = 1.0 - initialPage;
     _offsetRatio = _offsetFromOne.abs();
     _offsetRatioNotifier.value = _offsetRatio;
+    _chatsShownNotifier.value = _offsetFromOne.clamp(0.0, 1.0);
+    _chatListPresence.value = _presenceFor(_offsetFromOne);
     _mainCameraController.qrScanningPaused = _offsetRatio != 0;
     _homeViewPageController = PageController(initialPage: initialPage);
+
+    _contactsCountSub =
+        watchRustDatabase(
+          (control) => rust_contacts.watchContactsCount(
+            metric: db_contacts.ContactCount.accepted,
+            control: control,
+          ),
+        ).listen((count) {
+          if (mounted) _hasContacts.value = count > 0;
+        });
 
     _mainCameraController.setState = () {
       if (mounted) setState(() {});
     };
+    _memoriesSelection.addListener(_onMemoriesSelectionChanged);
     _mainCameraController.pinchZoomActive.addListener(_onCameraPinchChanged);
 
     _homeViewPageIndexSub = streamHomeViewPageIndex.stream.listen((index) {
@@ -121,7 +178,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       }
       _applyPageOffset(index.toDouble());
       if (index != 1) {
-        unawaited(_mainCameraController.closeCamera());
+        unawaited(_mainCameraController.suspendCamera());
       }
       _scheduleReleaseNotesIfNeeded();
       _syncStoreReviewTimer();
@@ -387,7 +444,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     if (!mounted) return;
     _disableCameraTimer?.cancel();
     setState(() => _openEditors++);
-    await _mainCameraController.closeCamera();
+    await _mainCameraController.suspendCamera();
     if (!mounted) return;
     try {
       await context.navPush(
@@ -414,12 +471,32 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     _disableCameraTimer?.cancel();
     _storeReviewTimer?.cancel();
     _offsetRatioNotifier.dispose();
+    _contactsCountSub?.cancel();
+    _chatsShownNotifier.dispose();
+    _chatListPresence.dispose();
+    _hasContacts.dispose();
+    _memoriesSelection
+      ..removeListener(_onMemoriesSelectionChanged)
+      ..dispose();
     _mainCameraController.pinchZoomActive.removeListener(
       _onCameraPinchChanged,
     );
     _mainCameraController.setState = null;
     _mainCameraController.closeCamera();
     super.dispose();
+  }
+
+  void _onMemoriesSelectionChanged() {
+    final selection = _memoriesSelection.value;
+    if (selection != null) _lastMemoriesSelection = selection;
+    final selecting = selection != null;
+    if (selecting == _memoriesSelecting || !mounted) return;
+    setState(() {
+      _memoriesSelecting = selecting;
+      // The navigation bar comes back with the selection's end, even if the
+      // memories were scrolled down when it began.
+      if (!selecting) _isBottomNavVisible = true;
+    });
   }
 
   /// Locks the page swipe while two fingers pinch the camera, see the
@@ -530,7 +607,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           _offsetRatio < 1 &&
           !_mainCameraController.isSharePreviewIsShown &&
           _isViewActive() &&
-          _mainCameraController.cameraController == null &&
+          !_mainCameraController.cameraRunning &&
           !_mainCameraController.initCameraStarted) {
         unawaited(
           _mainCameraController.selectCamera(
@@ -541,43 +618,36 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       }
     } else if (state == AppLifecycleState.paused) {
       _syncStoreReviewTimer();
-      unawaited(_mainCameraController.closeCamera());
+      unawaited(_mainCameraController.suspendCamera());
     }
   }
 
   bool _onPageView(ScrollNotification notification) {
     _disableCameraTimer?.cancel();
 
-    if (notification.depth > 0 && notification.metrics.axis == Axis.vertical) {
+    // Only the memories hide the bar: scrolling the chat list must not leave
+    // it hidden for when the memories open.
+    if (notification.depth > 0 &&
+        notification.metrics.axis == Axis.vertical &&
+        _activePageIdx == 2) {
       final canScroll =
           notification.metrics.maxScrollExtent >
           notification.metrics.minScrollExtent;
-      if (!canScroll) {
-        if (!_isBottomNavVisible) {
-          setState(() {
-            _isBottomNavVisible = true;
-          });
-        }
-      } else {
-        if (_activePageIdx == 2 &&
-            notification.metrics.pixels < 100 &&
-            !_isBottomNavVisible) {
-          setState(() {
-            _isBottomNavVisible = true;
-          });
-        } else if (notification is ScrollUpdateNotification) {
-          final delta = notification.scrollDelta ?? 0;
-          if (delta > 5 &&
-              _isBottomNavVisible &&
-              (_activePageIdx != 2 || notification.metrics.pixels >= 100)) {
+      if (!canScroll || notification.metrics.pixels < 100) {
+        _showBottomNav();
+      } else if (notification is ScrollUpdateNotification) {
+        final delta = notification.scrollDelta ?? 0;
+        if (delta > 0) {
+          _bottomNavScrolledDown += delta;
+          if (_bottomNavScrolledDown >= _bottomNavHideScrollDistance &&
+              _isBottomNavVisible) {
             setState(() {
               _isBottomNavVisible = false;
             });
-          } else if (delta < -5 && !_isBottomNavVisible) {
-            setState(() {
-              _isBottomNavVisible = true;
-            });
           }
+        } else if (delta < 0) {
+          _bottomNavScrolledDown = 0;
+          if (delta < -5) _showBottomNav();
         }
       }
     }
@@ -591,7 +661,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     }
 
     if (AppState.hasCameraPermissions &&
-        _mainCameraController.cameraController == null &&
+        !_mainCameraController.cameraRunning &&
         !_mainCameraController.initCameraStarted &&
         _offsetRatio < 1 &&
         _isViewActive()) {
@@ -605,7 +675,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
 
     if (_offsetRatio == 1) {
       _disableCameraTimer = Timer(const Duration(milliseconds: 500), () async {
-        await _mainCameraController.closeCamera();
+        await _mainCameraController.suspendCamera();
         _mainCameraController.sharedLinkForPreview = null;
         _disableCameraTimer = null;
       });
@@ -613,11 +683,20 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     return false;
   }
 
+  /// Brings the navigation bar back and starts the distance it takes to
+  /// hide it again over.
+  void _showBottomNav() {
+    _bottomNavScrolledDown = 0;
+    if (_isBottomNavVisible) return;
+    setState(() {
+      _isBottomNavVisible = true;
+    });
+  }
+
   /// What the pages show apart from the fades. Only a change here rebuilds
   /// this view during a swipe.
   Object get _layoutState => (
     _activePageIdx,
-    _offsetFromOne > 0,
     _offsetFromOne == 1,
     _offsetRatio == 0,
     _offsetRatio > 0.25,
@@ -628,150 +707,324 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     final before = _layoutState;
     _offsetFromOne = 1.0 - page;
     _offsetRatio = _offsetFromOne.abs();
+    _chatsShownNotifier.value = _offsetFromOne.clamp(0.0, 1.0);
     _offsetRatioNotifier.value = _offsetRatio;
+    _chatListPresence.value = _presenceFor(_offsetFromOne);
     _mainCameraController.qrScanningPaused = _offsetRatio != 0;
-    _activePageIdx = page.round();
+    final pageIdx = page.round();
+    // The memories always open with the bar shown, however they were left.
+    if (pageIdx != _activePageIdx) {
+      _isBottomNavVisible = true;
+      _bottomNavScrolledDown = 0;
+    }
+    _activePageIdx = pageIdx;
     if (_layoutState != before) setState(() {});
   }
 
-  ChatListView _chatList() {
-    final active = _offsetFromOne > 0;
-    final settled = _offsetFromOne == 1;
-    final current = _chatListView;
-    if (current != null &&
-        current.active == active &&
-        current.settled == settled) {
-      return current;
+  static ChatListPresence _presenceFor(double offsetFromOne) =>
+      offsetFromOne == 1
+      ? ChatListPresence.settled
+      : offsetFromOne > 0
+      ? ChatListPresence.sliding
+      : ChatListPresence.hidden;
+
+  /// The camera keeps out of the space of the bottom bar, as it did before
+  /// the bar floated over the pages: its preview, its tap area and its
+  /// controls end where the bar starts. [context] is the scaffold body's,
+  /// whose bottom padding is the height of the bar.
+  Widget _cameraLayer(BuildContext context, Widget child, {double? bottom}) {
+    // The bar's height, less its empty top margin: the camera ends at the
+    // pill. See HomeNavigationBar.occupiedHeight, which the editor keeps
+    // free below the picture to match.
+    final inset = MediaQuery.paddingOf(context).bottom;
+    final barTop = inset > HomeNavigationBar.topPadding
+        ? inset - HomeNavigationBar.topPadding
+        : inset;
+    return Positioned(
+      left: 0,
+      top: 0,
+      right: 0,
+      bottom: bottom ?? barTop,
+      child: MediaQuery.removePadding(
+        context: context,
+        removeBottom: true,
+        child: child,
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    return Stack(
+      children: <Widget>[
+        _cameraLayer(
+          context,
+          Stack(
+            children: [
+              MainCameraPreview(mainCameraController: _mainCameraController),
+            ],
+          ),
+        ),
+        // Opacity only updates its layer while the swipe moves; a changing
+        // color would repaint this whole stack on every frame instead.
+        Positioned.fill(
+          child: ValueListenableBuilder<double>(
+            valueListenable: _offsetRatioNotifier,
+            builder: (context, ratio, surface) => Opacity(
+              opacity: ratio.clamp(0.0, 1.0),
+              child: surface,
+            ),
+            child: ColoredBox(color: context.color.surface),
+          ),
+        ),
+        NotificationListener<ScrollNotification>(
+          onNotification: _onPageView,
+          child: Positioned.fill(
+            child: CustomScrollView(
+              scrollDirection: Axis.horizontal,
+              // Dropping the drag ability also ends a swipe already under
+              // way, so the pinch's fingers no longer move the pages.
+              physics:
+                  _mainCameraController.pinchZoomActive.value ||
+                      _memoriesSelecting
+                  ? const NeverScrollableScrollPhysics()
+                  : const PageScrollPhysics(),
+              controller: _homeViewPageController,
+              scrollCacheExtent: _startPreloading
+                  ? const ScrollCacheExtent.viewport(1)
+                  : null,
+              slivers: [
+                SliverFillViewport(
+                  delegate: SliverChildListDelegate([
+                    // The emoji animations pause while the list slides.
+                    TickerMode(
+                      enabled: _offsetFromOne == 1,
+                      child: _chatListView,
+                    ),
+                    Container(),
+                    _memoriesView,
+                  ]),
+                ),
+              ],
+            ),
+          ),
+        ),
+        _cameraLayer(
+          context,
+          _offsetRatio == 0
+              ? GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onDoubleTap: _mainCameraController.onDoubleTap,
+                  onTapDown: _mainCameraController.onTapDown,
+                )
+              : const SizedBox.shrink(),
+        ),
+        _cameraLayer(
+          context,
+          ValueListenableBuilder<double>(
+            valueListenable: _offsetRatioNotifier,
+            builder: (context, ratio, controls) =>
+                Opacity(opacity: 1 - (ratio * 4) % 1, child: controls),
+            child: CameraPreviewControllerView(
+              key: const ValueKey('camera_controls'),
+              mainController: _mainCameraController,
+              // The camera preview ends at the navigation bar's pill.
+              editorBottomBarHeight: HomeNavigationBar.occupiedHeight,
+              isVisible:
+                  ((1 - (_offsetRatio * 4) % 1) == 1) &&
+                  _activePageIdx == 1 &&
+                  !_editorOpen,
+            ),
+          ),
+          bottom: (_offsetRatio > 0.25)
+              ? MediaQuery.sizeOf(context).height * 2
+              : null,
+        ),
+        _qrCodeButton(),
+      ],
+    );
+  }
+
+  /// The QR code button floats centered above the new chat button at the
+  /// end of the bottom bar, and comes and goes with it.
+  Widget _qrCodeButton() {
+    const size = 44.0;
+    final screen = MediaQuery.of(context);
+    return PositionedDirectional(
+      end:
+          HomeNavigationBar.trailingCenterFromEnd(
+            screen.size.width,
+            screen.padding,
+          ) -
+          size / 2,
+      bottom: HomeNavigationBar.topFromBottom(screen.padding) + 12,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _hasContacts,
+        builder: (context, hasContacts, button) => hasContacts
+            ? ValueListenableBuilder<double>(
+                valueListenable: _chatsShownNotifier,
+                builder: (context, shown, button) {
+                  final t = Curves.easeOut.transform(shown);
+                  return IgnorePointer(
+                    ignoring: t < 0.5,
+                    child: Opacity(
+                      opacity: t,
+                      child: Transform.scale(
+                        scale: 0.6 + 0.4 * t,
+                        child: button,
+                      ),
+                    ),
+                  );
+                },
+                child: button,
+              )
+            : const SizedBox.shrink(),
+        child: HomeBarButton(
+          icon: MyIcons.qrCodeScannerRounded,
+          label: context.lang.profileYourQrCode,
+          size: size,
+          iconSize: 22,
+          onPressed: () => context.push(Routes.settingsPublicProfile),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _selectPage(int index) async {
+    _activePageIdx = index;
+    await _homeViewPageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
+    if (mounted) {
+      setState(() {});
+      _scheduleReleaseNotesIfNeeded();
+      _syncStoreReviewTimer();
     }
-    return _chatListView = ChatListView(active: active, settled: settled);
+  }
+
+  /// Cross-fades from the [navigationBar] to the memories' selection bar
+  /// while [selecting], the one sinking and shrinking a little as the other
+  /// rises into its place. The navigation bar stays built underneath, so its
+  /// indicator is where it was when the selection ends.
+  Widget _withSelectionBar({
+    required bool selecting,
+    required Widget navigationBar,
+  }) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: selecting ? 1 : 0),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      child: navigationBar,
+      builder: (context, t, navigationBar) {
+        final lastSelection = _lastMemoriesSelection;
+        final navShown = (1 - t * 1.4).clamp(0.0, 1.0);
+        final selectionShown = ((t - 0.15) / 0.85).clamp(0.0, 1.0);
+        return Stack(
+          children: [
+            IgnorePointer(
+              ignoring: t > 0.5,
+              child: Opacity(
+                opacity: navShown,
+                child: Transform.translate(
+                  offset: Offset(0, 12 * t),
+                  child: Transform.scale(
+                    scale: 1 - 0.06 * t,
+                    child: navigationBar,
+                  ),
+                ),
+              ),
+            ),
+            if (lastSelection != null && t > 0)
+              Positioned.fill(
+                child: IgnorePointer(
+                  ignoring: t < 0.5,
+                  child: Opacity(
+                    opacity: selectionShown,
+                    child: Transform.translate(
+                      offset: Offset(0, 12 * (1 - t)),
+                      child: Transform.scale(
+                        scale: 0.94 + 0.06 * t,
+                        // Rebuilt as the selection changes, which does not
+                        // rebuild this view.
+                        child: ValueListenableBuilder<MemoriesSelection?>(
+                          valueListenable: _memoriesSelection,
+                          builder: (context, selection, _) =>
+                              MemoriesSelectionBar(
+                                selection: selection ?? lastSelection,
+                              ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final chatList = _chatList();
-    return Scaffold(
-      body: Stack(
-        children: <Widget>[
-          MainCameraPreview(mainCameraController: _mainCameraController),
-          // Opacity only updates its layer while the swipe moves; a changing
-          // color would repaint this whole stack on every frame instead.
-          Positioned.fill(
-            child: ValueListenableBuilder<double>(
-              valueListenable: _offsetRatioNotifier,
-              builder: (context, ratio, surface) => Opacity(
-                opacity: ratio.clamp(0.0, 1.0),
-                child: surface,
-              ),
-              child: ColoredBox(color: context.color.surface),
-            ),
-          ),
-          NotificationListener<ScrollNotification>(
-            onNotification: _onPageView,
-            child: Positioned.fill(
-              child: CustomScrollView(
-                scrollDirection: Axis.horizontal,
-                // Dropping the drag ability also ends a swipe already under
-                // way, so the pinch's fingers no longer move the pages.
-                physics: _mainCameraController.pinchZoomActive.value
-                    ? const NeverScrollableScrollPhysics()
-                    : const PageScrollPhysics(),
-                controller: _homeViewPageController,
-                scrollCacheExtent: _startPreloading
-                    ? const ScrollCacheExtent.viewport(1)
-                    : null,
-                slivers: [
-                  SliverFillViewport(
-                    delegate: SliverChildListDelegate([
-                      // The emoji animations pause while the list slides.
-                      TickerMode(
-                        enabled: chatList.settled,
-                        child: chatList,
-                      ),
-                      Container(),
-                      const MemoriesView(),
-                    ]),
+    final selecting = _memoriesSelecting && _activePageIdx == 2;
+    final barShown = _activePageIdx != 2 || _isBottomNavVisible || selecting;
+    // The frosted navigation bar and QR code button blur the same backdrop:
+    // grouped, the GPU reads it once a frame instead of once per filter.
+    return BackdropGroup(
+      child: Scaffold(
+        // The pages run on under the floating bar, so the chats and memories
+        // show through around it. Their scroll views keep their last rows
+        // clear of it through the bottom padding the scaffold adds.
+        extendBody: true,
+        body: Builder(
+          builder: _buildBody,
+        ),
+        // While the memories scroll down, the bar slides off the bottom
+        // and comes back up when they scroll up. It keeps its place in the
+        // layout, so the pages under it do not jump as it goes.
+        bottomNavigationBar: HomeBarSwipeGuard(
+          barShown: barShown,
+          child: IgnorePointer(
+            ignoring: !barShown,
+            child: AnimatedSlide(
+              offset: barShown ? Offset.zero : const Offset(0, 1.1),
+              duration: const Duration(milliseconds: 280),
+              curve: barShown ? Curves.easeOutCubic : Curves.easeInCubic,
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _hasContacts,
+                // The editor opens over the camera as a see-through route,
+                // so the bar's shadow would show below its buttons. It is
+                // not painted while the editor is shown, but keeps its
+                // place so the camera underneath does not move.
+                builder: (context, hasContacts, _) => Visibility(
+                  visible: !_mainCameraController.isSharePreviewIsShown,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: _withSelectionBar(
+                    selecting: selecting,
+                    navigationBar: HomeNavigationBar(
+                      pageController: _homeViewPageController,
+                      currentIndex: _activePageIdx,
+                      onSelect: _selectPage,
+                      dragEnabled: !_mainCameraController.pinchZoomActive.value,
+                      trailing: hasContacts
+                          ? HomeBarButton(
+                              icon: MyIcons.editSquare,
+                              label: context.lang.homeNewChat,
+                              primary: true,
+                              onPressed: () =>
+                                  context.push(Routes.chatsStartNewChat),
+                            )
+                          : null,
+                    ),
                   ),
-                ],
-              ),
-            ),
-          ),
-          Positioned.fill(
-            child: _offsetRatio == 0
-                ? GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onDoubleTap: _mainCameraController.onDoubleTap,
-                    onTapDown: _mainCameraController.onTapDown,
-                  )
-                : const SizedBox.shrink(),
-          ),
-          Positioned(
-            key: const ValueKey('camera_controls'),
-            left: 0,
-            top: 0,
-            right: 0,
-            bottom: (_offsetRatio > 0.25)
-                ? MediaQuery.sizeOf(context).height * 2
-                : 0,
-            child: ValueListenableBuilder<double>(
-              valueListenable: _offsetRatioNotifier,
-              builder: (context, ratio, controls) =>
-                  Opacity(opacity: 1 - (ratio * 4) % 1, child: controls),
-              child: CameraPreviewControllerView(
-                mainController: _mainCameraController,
-                isVisible:
-                    ((1 - (_offsetRatio * 4) % 1) == 1) &&
-                    _activePageIdx == 1 &&
-                    !_editorOpen,
-              ),
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: AnimatedSize(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOut,
-        child: (_activePageIdx != 2 || _isBottomNavVisible)
-            ? BottomNavigationBar(
-                showSelectedLabels: false,
-                showUnselectedLabels: false,
-                unselectedIconTheme: IconThemeData(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.inverseSurface.withAlpha(150),
                 ),
-                selectedIconTheme: IconThemeData(
-                  color: Theme.of(context).colorScheme.inverseSurface,
-                ),
-                items: const [
-                  BottomNavigationBarItem(
-                    icon: FaIcon(FontAwesomeIcons.solidComments),
-                    label: '',
-                  ),
-                  BottomNavigationBarItem(
-                    icon: FaIcon(FontAwesomeIcons.camera),
-                    label: '',
-                  ),
-                  BottomNavigationBarItem(
-                    icon: FaIcon(FontAwesomeIcons.photoFilm),
-                    label: '',
-                  ),
-                ],
-                onTap: (index) async {
-                  _activePageIdx = index;
-                  await _homeViewPageController.animateToPage(
-                    index,
-                    duration: const Duration(milliseconds: 100),
-                    curve: Curves.bounceIn,
-                  );
-                  if (mounted) {
-                    setState(() {});
-                    _scheduleReleaseNotesIfNeeded();
-                    _syncStoreReviewTimer();
-                  }
-                },
-                currentIndex: _activePageIdx,
-              )
-            : const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

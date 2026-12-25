@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
@@ -8,6 +8,7 @@ import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class ChatStorageOverviewView extends StatefulWidget {
   const ChatStorageOverviewView({super.key});
@@ -125,8 +126,8 @@ class _TemporaryMediaExplanation extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.info_outline_rounded,
+          MyIcon(
+            MyIcons.infoOutlineRounded,
             color: Theme.of(context).colorScheme.primary,
           ),
           const SizedBox(width: 12),

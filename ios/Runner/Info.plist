@@ -127,6 +127,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>FirebaseMessagingInstallationIdEnabled</key>
+	<true/>
 	<key>firebase_performance_collection_deactivated</key>
 	<true/>
 </dict>

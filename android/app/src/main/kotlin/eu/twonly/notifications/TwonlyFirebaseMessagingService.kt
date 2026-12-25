@@ -12,10 +12,11 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import eu.twonly.MainActivity
+import eu.twonly.TwonlyActivity
 import eu.twonly.NativeErrorReporting
 import eu.twonly.R
 import eu.twonly.directmedia.DirectMediaPrepare
+import io.flutter.plugins.firebase.messaging.FlutterFirebaseRegisteredLiveData
 import java.util.UUID
 import org.json.JSONObject
 
@@ -59,26 +60,29 @@ class TwonlyFirebaseMessagingService : FirebaseMessagingService() {
         )
     }
 
-    override fun onNewToken(token: String) {
+    override fun onRegistered(installationId: String) {
         var persisted = false
         try {
             val directory = applicationContext.filesDir.absolutePath
-            val response = JSONObject(NativeNotificationBridge.storeFcmToken(directory, directory, token))
+            val response = JSONObject(NativeNotificationBridge.storeFcmToken(directory, directory, installationId))
             check(response.optBoolean("ok")) { response.optString("error", "Token storage failed") }
             persisted = true
         } catch (error: Throwable) {
             NativeErrorReporting.failure(applicationContext, "fcm_token_storage", error)
-            Log.e(TAG, "Could not persist refreshed FCM token in Rust", error)
+            Log.e(TAG, "Could not persist the FCM registration in Rust", error)
         }
         if (!DirectMediaPrepare.registerFcmToken(applicationContext, refreshFromSdk = !persisted)) {
             Log.e(TAG, "Could not schedule FCM token registration")
         }
+        // The manifest removes the plugin's own messaging service, which would
+        // otherwise pass the ID on to Dart.
+        FlutterFirebaseRegisteredLiveData.getInstance().postFid(installationId)
     }
 
     private fun showServerNotification(title: String?, body: String?) {
         if (title.isNullOrEmpty() && body.isNullOrEmpty()) return
         ensureNotificationChannel(applicationContext)
-        val intent = Intent(applicationContext, MainActivity::class.java).apply {
+        val intent = Intent(applicationContext, TwonlyActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val pendingIntent = PendingIntent.getActivity(

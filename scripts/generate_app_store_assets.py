@@ -7,6 +7,7 @@ Reads the real iPhone captures and captions from the screenshot workflow.
 Writes Header, Search, iPhone 6.1/6.3-inch and iPad 12.9/13-inch assets to
 docs/screenshots/output/app-store/<language>/. iPad exports use the same iPhone
 captures, fitted proportionally onto a larger canvas. All exports are RGB PNGs.
+The screenshots follow the Instagram slides (docs/screenshots/compose_instagram.py).
 Open Sans is bundled with its license in docs/screenshots/fixtures/fonts/.
 """
 
@@ -36,22 +37,6 @@ def font(size, style="Regular"):
     return face
 
 
-def wrap(draw, value, face, width):
-    lines, line = [], ""
-    for word in value.split():
-        candidate = f"{line} {word}".strip()
-        if draw.textlength(candidate, font=face) <= width:
-            line = candidate
-        else:
-            if not line or draw.textlength(word, font=face) > width:
-                raise ValueError(f"Text exceeds its column: {word}")
-            lines.append(line)
-            line = word
-    if line:
-        lines.append(line)
-    return lines
-
-
 def load_capture(path):
     """Remove system bars using the metadata recorded with the real capture."""
     meta = json.loads(path.with_suffix(".json").read_text())
@@ -71,35 +56,92 @@ def rounded(shot, width, height, radius):
     return card
 
 
-def screenshot(shot, caption, size):
-    width, height = size
-    canvas = Image.new("RGB", size, GREEN)
-    draw = ImageDraw.Draw(canvas)
-    title = font(width * 0.052, "ExtraBold")
-    if caption.get("title_single_line"):
-        while draw.textlength(caption["title"], font=title) > width * 0.86 and title.size > 1:
-            title = font(title.size - 1, "ExtraBold")
-    subtitle = font(width * 0.034)
-    y = height * 0.052
-    for value, face, spacing in ((caption["title"], title, 1.25),
-                                  (caption["subtitle"], subtitle, 1.35)):
-        for line in wrap(draw, value, face, width * 0.86):
-            line_width = draw.textlength(line, font=face)
-            draw.text(((width - line_width) / 2, y), line, font=face,
-                      fill=INK, anchor="lt")
-            y += face.size * spacing
-        y += title.size * 0.18
+LIGHT = (132, 222, 181)
 
-    top = round(max(height * 0.2, y + height * 0.025))
-    available = height - top - round(height * 0.055)
-    if available <= 0:
-        raise ValueError(f"Caption leaves no room for the screenshot: {caption}")
-    # Preserve the complete phone UI and its aspect ratio on both phone and iPad.
-    factor = min(width * 0.8 / shot.width, available / shot.height)
-    card_width, card_height = round(shot.width * factor), round(shot.height * factor)
-    card = rounded(shot, card_width, card_height, round(card_width * 0.055))
-    canvas.paste(card, ((width - card_width) // 2, top), card)
-    return canvas
+
+def lines_of(draw, value, face, width):
+    """Wraps text to the width, keeping the line breaks written in it."""
+    lines = []
+    for paragraph in value.split("\n"):
+        line = ""
+        for word in paragraph.split():
+            candidate = f"{line} {word}".strip()
+            if draw.textlength(candidate, font=face) <= width or not line:
+                line = candidate
+            else:
+                lines.append(line)
+                line = word
+        lines.append(line)
+    return lines
+
+
+def screenshot(shot, caption, size):
+    """A store screenshot in the typeface and colors of the Instagram slides
+    (docs/screenshots/compose_instagram.py): a centered Open Sans ExtraBold
+    headline in the dark ink, the subtitle below it, and the screen as a
+    rounded card with a soft shadow. A screen too tall for the canvas runs off
+    the bottom edge."""
+    width, height = size
+    # Laid out on a 1080 px wide slide; wide canvases (iPad) scale by height.
+    unit = min(width / 1080, height / 1920)
+    column = width - 2 * round(54 * unit)
+    center = width / 2
+    canvas = Image.new("RGBA", size, GREEN + (255,))
+    draw = ImageDraw.Draw(canvas)
+
+    # One size for every title, so a set looks even; a title too long for
+    # one line wraps rather than shrinks.
+    title_size = 64 * unit
+    face = font(title_size, "ExtraBold")
+    lines = lines_of(draw, caption["title"], face, column)
+    while any(draw.textlength(line, font=face) > column for line in lines):
+        title_size -= unit
+        face = font(title_size, "ExtraBold")
+        lines = lines_of(draw, caption["title"], face, column)
+    line_height = round(face.size * 1.2)
+    top = round(110 * unit)
+    for index, line in enumerate(lines):
+        draw.text((center, top + index * line_height), line, font=face, fill=INK, anchor="mt")
+    y = top + len(lines) * line_height + round(18 * unit)
+
+    sub = font(37 * unit)
+    for line in lines_of(draw, caption["subtitle"], sub, column):
+        draw.text((center, y), line, font=sub, fill=MUTED, anchor="mt")
+        y += round(sub.size * 1.35)
+
+    # The same height on every screenshot of a set, unless the text is long.
+    card_top = round(max(y + 64 * unit, 380 * unit))
+    bottom_margin = round(70 * unit)
+    card_width = round(min(width * 0.86, 930 * unit))
+    card_height = round(card_width * shot.height / shot.width)
+    visible = height - card_top
+    if card_top + card_height > height - bottom_margin:
+        # Runs off the bottom, but shows at least 80 % of the screen.
+        if visible < card_height * 0.8:
+            card_height = round(visible / 0.8)
+            card_width = round(card_height * shot.width / shot.height)
+    bleeds = card_top + card_height > height - bottom_margin
+
+    draw.ellipse((round(width * 0.39), card_top + round(110 * unit),
+                  round(width * 0.39 + 1300 * unit), card_top + round(1410 * unit)),
+                 fill=LIGHT)
+
+    card = shot.resize((card_width, card_height), Image.Resampling.LANCZOS).convert("RGBA")
+    radius = round(card_width * 0.06)
+    mask = Image.new("L", card.size)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, card_width - 1, card_height - 1 + (radius if bleeds else 0)),
+        radius=radius, fill=255)
+    card.putalpha(mask)
+    left = (width - card_width) // 2
+    shadow_mask = Image.new("L", size)
+    shadow_mask.paste(mask, (left, card_top + round(16 * unit)))
+    shadow_mask = shadow_mask.filter(ImageFilter.GaussianBlur(round(24 * unit)))
+    shadow = Image.new("RGBA", size, INK + (0,))
+    shadow.putalpha(shadow_mask.point(lambda alpha: round(alpha * 0.25)))
+    canvas.alpha_composite(shadow)
+    canvas.alpha_composite(card, (left, card_top))
+    return canvas.convert("RGB")
 
 
 def place_card(canvas, shot, center, height, angle, scale):
@@ -153,10 +195,12 @@ def creative(copy, captures, size):
               fill=INK, width=round(2 * scale))
     text((64, 333 + offset), copy["encryption"], font(17 * scale, "Bold"))
     text((64, 360 + offset), copy["privacy"], font(17 * scale), MUTED)
-    place_card(canvas, captures["01_chat_list"], (864, logical_height * 0.488),
-               min(logical_height * 0.762, 464), -8, scale)
-    place_card(canvas, captures["02_share_image"], (735, logical_height * 0.518),
-               min(logical_height * 0.802, 490), 7, scale)
+    # Both screens at the same size, so neither looks scaled.
+    card_height = min(logical_height * 0.78, 476)
+    place_card(canvas, captures["01_chat_list"], (860, logical_height * 0.49),
+               card_height, -8, scale)
+    place_card(canvas, captures["02_share_image"], (718, logical_height * 0.51),
+               card_height, 7, scale)
     return canvas.convert("RGB")
 
 

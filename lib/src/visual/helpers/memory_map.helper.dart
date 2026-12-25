@@ -49,6 +49,52 @@ Map<String, Object> memoryMapGeoJson(Iterable<MemoryMapPoint> points) => {
   'features': points.where((p) => p.isValid).map((p) => p.feature).toList(),
 };
 
+/// Connects each sender's points in the order they were posted. [points] are
+/// ordered newest first. Every leg is its own line, so that its `age` (towards
+/// 0 for the oldest leg, 1 for the newest) can show the direction of travel.
+Map<String, Object> storyRouteGeoJson(Iterable<MemoryMapPoint> points) {
+  final stops = <int, List<MemoryMapPoint>>{};
+  for (final point in points) {
+    final sender = point.senderId;
+    if (sender == null || !point.isValid) continue;
+    final route = stops.putIfAbsent(sender, () => []);
+    // Several stories from one place are a single stop.
+    if (route.isEmpty || route.last.coordinates != point.coordinates) {
+      route.add(point);
+    }
+  }
+  return {
+    'type': 'FeatureCollection',
+    'features': [
+      for (final route in stops.values)
+        for (var i = route.length - 1; i > 0; i--)
+          {
+            'type': 'Feature',
+            'properties': {'age': (route.length - i) / (route.length - 1)},
+            'geometry': {
+              'type': 'LineString',
+              'coordinates': [
+                [route[i].longitude, route[i].latitude],
+                [
+                  _nearestLongitude(route[i - 1].longitude, route[i].longitude),
+                  route[i - 1].latitude,
+                ],
+              ],
+            },
+          },
+    ],
+  };
+}
+
+/// The world copy of [longitude] closest to [reference], so a leg across the
+/// date line takes the short way instead of circling the globe.
+double _nearestLongitude(double longitude, double reference) {
+  final delta = longitude - reference;
+  if (delta > 180) return longitude - 360;
+  if (delta < -180) return longitude + 360;
+  return longitude;
+}
+
 /// Longitude bounds may cross the date line or cover multiple world copies.
 bool memoryMapContains(
   MemoryMapPoint point, {

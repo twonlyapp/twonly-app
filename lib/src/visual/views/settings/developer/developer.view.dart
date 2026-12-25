@@ -4,12 +4,12 @@ import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:twonly/core/bridge/api.dart' as rust_api;
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
@@ -57,7 +57,9 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
   bool _isGeneratingFlashbackImages = false;
   bool _isGeneratingMockMessages = false;
   bool _isGeneratingMockContacts = false;
+  bool _isGeneratingMockChats = false;
   bool _isGeneratingMockMedia = false;
+  bool _isGeneratingUploadLimitMedia = false;
 
   @override
   void initState() {
@@ -273,6 +275,52 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
     }
   }
 
+  /// Adds a made-up incoming contact request, to see the request badge and
+  /// the add-friends screen without a second account. Only in the local
+  /// database: nothing is sent, and accepting it reaches no one.
+  Future<void> _addMockContactRequest() async {
+    if (kReleaseMode) return;
+    try {
+      final contacts = await rust_contacts.listContacts(
+        input: db_contacts.ContactQuery(
+          filter: db_contacts.ContactFilter.all,
+          ids: Int64List(0),
+        ),
+        transaction: currentDatabaseSession(),
+      );
+      final usedIds = {
+        userService.currentUser.userId,
+        ...contacts.map((contact) => contact.userId),
+      };
+      var id = 2000000000;
+      while (usedIds.contains(id)) {
+        id++;
+      }
+      final number = (id - 2000000000 + 1).toString().padLeft(2, '0');
+      await rust_contacts.upsertContact(
+        patch: db_contacts.ContactPatch(
+          userId: id,
+          username: 'debug_request_$number',
+          displayName: NullableText(value: 'Debug Request $number'),
+          requested: true,
+          accepted: false,
+          signalVersion: 'v2',
+          userDiscoveryExcluded: true,
+        ),
+        transaction: currentDatabaseSession(),
+      );
+      if (mounted) {
+        showSnackbar(
+          context,
+          'Added mock request from debug_request_$number.',
+          level: SnackbarLevel.success,
+        );
+      }
+    } catch (error) {
+      if (mounted) showSnackbar(context, 'Could not add the request: $error');
+    }
+  }
+
   Future<void> _generate40MockContacts() async {
     if (kReleaseMode || _isGeneratingMockContacts) return;
 
@@ -346,6 +394,110 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
     }
   }
 
+  static const _mockChatNames = [
+    'Anna Becker',
+    'Ben Schulz',
+    'Clara Wagner',
+    'David Klein',
+    'Emma Wolf',
+    'Felix Neumann',
+    'Greta Schwarz',
+    'Hannah Braun',
+    'Ida Zimmermann',
+    'Jonas Krüger',
+    'Katharina Hofmann',
+    'Leon Hartmann',
+    'Mia Lange',
+    'Noah Schmitt',
+    'Olivia Werner',
+    'Paul Krause',
+    'Quentin Meier',
+    'Rosa Lehmann',
+    'Samuel Köhler',
+    'Tara Herrmann',
+    'Umut Yilmaz',
+    'Valentina König',
+    'Wim Walter',
+    'Xenia Mayer',
+    'Yusuf Huber',
+    'Zoe Kaiser',
+    'Lina Fuchs',
+    'Max Peters',
+    'Sofia Lang',
+    'Tom Weiß',
+  ];
+
+  /// Contacts with a direct chat each and a few received messages, spread
+  /// over the last days, so the chat list is full.
+  Future<void> _generateMockChats() async {
+    if (kReleaseMode || _isGeneratingMockChats) return;
+    setState(() => _isGeneratingMockChats = true);
+    try {
+      final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+      final ownId = userService.currentUser.userId;
+      await withDatabaseTransaction(() async {
+        final contacts = await rust_contacts.listContacts(
+          input: db_contacts.ContactQuery(
+            filter: db_contacts.ContactFilter.all,
+            ids: Int64List(0),
+          ),
+          transaction: currentDatabaseSession(),
+        );
+        final usedIds = {ownId, ...contacts.map((contact) => contact.userId)};
+        var nextId = 1100000000;
+        for (var i = 0; i < _mockChatNames.length; i++) {
+          while (usedIds.contains(nextId)) {
+            nextId++;
+          }
+          final id = nextId++;
+          final name = _mockChatNames[i];
+          await rust_contacts.upsertContact(
+            patch: db_contacts.ContactPatch(
+              userId: id,
+              username: name.toLowerCase().replaceAll(' ', '_'),
+              displayName: NullableText(value: name),
+              accepted: true,
+              signalVersion: 'v2',
+              userDiscoveryExcluded: true,
+            ),
+            transaction: currentDatabaseSession(),
+          );
+          // From a few minutes up to a few days ago, newest first.
+          final lastExchange = now - (i * i * 900 + i * 240 + 60);
+          final group = await rust_groups.createDirectGroup(
+            contact: id,
+            ownId: ownId,
+            patch: GroupPatch(
+              groupName: name,
+              pinned: i < 2,
+              lastMessageExchange: lastExchange,
+              createdAt: lastExchange - 86400 * 30,
+            ),
+            transaction: currentDatabaseSession(),
+          );
+          await rust_diagnostics.seedMockMessages(
+            group: group.groupId,
+            count: 3 + i % 6,
+            now: lastExchange,
+            prefix: 'mock_chat_${now}_$i',
+            transaction: currentDatabaseSession(),
+          );
+        }
+      });
+      if (mounted) {
+        showSnackbar(
+          context,
+          'Generated ${_mockChatNames.length} mock chats.',
+          level: SnackbarLevel.success,
+        );
+      }
+    } catch (error) {
+      if (mounted) showSnackbar(context, 'Could not generate chats: $error');
+    } finally {
+      if (mounted) setState(() => _isGeneratingMockChats = false);
+    }
+  }
+
   /// Received media from a made-up "Mock Media" contact in a chat of its own:
   /// unopened snaps, images saved in that chat and story items, so the media
   /// viewers can be tried without a second device. Opening them sends the
@@ -354,62 +506,14 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
     if (kReleaseMode || _isGeneratingMockMedia) return;
     setState(() => _isGeneratingMockMedia = true);
     try {
-      final now = clock.now();
-      final batch = now.microsecondsSinceEpoch;
-      final kinds = [
+      await _seedMockMediaChat([
         for (var i = 1; i <= 3; i++)
-          (label: 'Snap $i', story: false, saved: false),
+          (label: 'Snap $i', story: false, saved: false, upload: null),
         for (var i = 1; i <= 3; i++)
-          (label: 'Saved $i', story: false, saved: true),
+          (label: 'Saved $i', story: false, saved: true, upload: null),
         for (var i = 1; i <= 3; i++)
-          (label: 'Story $i', story: true, saved: false),
-      ];
-      final items = <MockMediaMessage>[];
-      for (final (index, kind) in kinds.indexed) {
-        // Phone camera size, so opening one decodes as much as a real snap.
-        final bytes = await _renderMockImage(index, kind.label, scale: 3);
-        if (bytes == null) continue;
-        final mediaId = 'mock_gen_media_${batch}_$index';
-        final createdAt = now.subtract(Duration(minutes: kinds.length - index));
-        final media = MediaFileService(
-          MediaFile(
-            mediaId: mediaId,
-            typeName: MediaType.image.name,
-            stored: kind.saved,
-            requiresAuthentication: false,
-            isDraftMedia: false,
-            isWidgetMedia: false,
-            isFavorite: false,
-            hasCropAnalyzed: false,
-            hasThumbnail: kind.saved,
-            galleryExportPending: false,
-            cloudStateName: CloudState.none.name,
-            createdAtSeconds: databaseSeconds(createdAt),
-          ),
-        );
-        // Received media waits in the temporary folder until it is saved.
-        final file = kind.saved ? media.storedPath : media.tempPath;
-        file.parent.createSync(recursive: true);
-        file.writeAsBytesSync(bytes);
-        if (kind.saved) media.thumbnailPath.writeAsBytesSync(bytes);
-        items.add(
-          MockMediaMessage(
-            mediaId: mediaId,
-            messageId: 'mock_media_${batch}_$index',
-            createdAt: databaseSeconds(createdAt),
-            month: DateFormat('MMMM yyyy').format(createdAt),
-            isStory: kind.story,
-            stored: kind.saved,
-          ),
-        );
-      }
-
-      // The files are in place before the chat sees the rows.
-      await rust_diagnostics.seedMockMediaMessages(
-        items: items,
-        now: databaseSeconds(now),
-        transaction: currentDatabaseSession(),
-      );
+          (label: 'Story $i', story: true, saved: false, upload: null),
+      ]);
       if (mounted) {
         showSnackbar(
           context,
@@ -422,6 +526,118 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
     } finally {
       if (mounted) setState(() => _isGeneratingMockMedia = false);
     }
+  }
+
+  /// Snaps the user sent to the "Mock Media" contact until the upload limit
+  /// was reached: the first ones uploaded, the rest and a story item stopped
+  /// at the limit, as when the server refuses further uploads, and one too
+  /// large to send at all. The limit reads as the daily one on the free plan
+  /// and as full upload storage on paid plans. Mock media is never really
+  /// uploaded, so they keep that state.
+  Future<void> _generateUploadLimitMedia() async {
+    if (kReleaseMode || _isGeneratingUploadLimitMedia) return;
+    setState(() => _isGeneratingUploadLimitMedia = true);
+    try {
+      await _seedMockMediaChat([
+        for (var i = 1; i <= 3; i++)
+          (
+            label: 'Sent $i',
+            story: false,
+            saved: false,
+            upload: UploadState.uploaded,
+          ),
+        for (var i = 1; i <= 3; i++)
+          (
+            label: 'Over limit $i',
+            story: false,
+            saved: false,
+            upload: UploadState.uploadLimitReached,
+          ),
+        (
+          label: 'Story over limit',
+          story: true,
+          saved: false,
+          upload: UploadState.uploadLimitReached,
+        ),
+        (
+          label: 'Too large',
+          story: false,
+          saved: false,
+          upload: UploadState.fileLimitReached,
+        ),
+      ]);
+      if (mounted) {
+        showSnackbar(
+          context,
+          'Sent 3 snaps to Mock Media; 3 more, a story and a large one '
+          'hit the limit.',
+          level: SnackbarLevel.success,
+        );
+      }
+    } catch (error) {
+      if (mounted) showSnackbar(context, 'Could not generate media: $error');
+    } finally {
+      if (mounted) setState(() => _isGeneratingUploadLimitMedia = false);
+    }
+  }
+
+  /// Renders an image for each of [kinds] and adds them to the "Mock Media"
+  /// chat, oldest first. Without an `upload` state the media is received from
+  /// the mock contact, with one it was sent by the user.
+  Future<void> _seedMockMediaChat(
+    List<({String label, bool story, bool saved, UploadState? upload})> kinds,
+  ) async {
+    final now = clock.now();
+    final batch = now.microsecondsSinceEpoch;
+    final items = <MockMediaMessage>[];
+    for (final (index, kind) in kinds.indexed) {
+      // Phone camera size, so opening one decodes as much as a real snap.
+      final bytes = await _renderMockImage(index, kind.label, scale: 3);
+      if (bytes == null) continue;
+      final mediaId = 'mock_gen_media_${batch}_$index';
+      final createdAt = now.subtract(Duration(minutes: kinds.length - index));
+      final media = MediaFileService(
+        MediaFile(
+          mediaId: mediaId,
+          typeName: MediaType.image.name,
+          stored: kind.saved,
+          requiresAuthentication: false,
+          isDraftMedia: false,
+          isWidgetMedia: false,
+          isFavorite: false,
+          hasCropAnalyzed: false,
+          hasThumbnail: kind.saved,
+          galleryExportPending: false,
+          cloudStateName: CloudState.none.name,
+          createdAtSeconds: databaseSeconds(createdAt),
+        ),
+      );
+      // Received media waits in the temporary folder until it is saved, and
+      // sent media until it is uploaded.
+      final file = kind.saved ? media.storedPath : media.tempPath;
+      file.parent.createSync(recursive: true);
+      file.writeAsBytesSync(bytes);
+      if (kind.saved) media.thumbnailPath.writeAsBytesSync(bytes);
+      items.add(
+        MockMediaMessage(
+          mediaId: mediaId,
+          messageId: 'mock_media_${batch}_$index',
+          createdAt: databaseSeconds(createdAt),
+          month: DateFormat('MMMM yyyy').format(createdAt),
+          isStory: kind.story,
+          stored: kind.saved,
+          outgoing: kind.upload != null,
+          uploadState: kind.upload?.name,
+        ),
+      );
+    }
+
+    // The files are in place before the chat sees the rows.
+    await rust_diagnostics.seedMockMediaMessages(
+      items: items,
+      now: databaseSeconds(now),
+      transaction: currentDatabaseSession(),
+    );
   }
 
   Future<void> _generate1000RandomMessages() async {
@@ -686,6 +902,10 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
                       context.push(Routes.settingsDeveloperAutomatedTesting),
                 ),
                 ListTile(
+                  title: const Text('Add Mock Contact Request'),
+                  onTap: _addMockContactRequest,
+                ),
+                ListTile(
                   title: const Text('Generate 40 Mock Contacts'),
                   trailing: _isGeneratingMockContacts
                       ? const SizedBox(
@@ -699,6 +919,19 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
                   onTap: _isGeneratingMockContacts
                       ? null
                       : _generate40MockContacts,
+                ),
+                ListTile(
+                  title: const Text('Generate 30 Mock Chats'),
+                  trailing: _isGeneratingMockChats
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator.adaptive(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : null,
+                  onTap: _isGeneratingMockChats ? null : _generateMockChats,
                 ),
                 ListTile(
                   title: const Text('Generate 1000 Random Messages'),
@@ -730,6 +963,24 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
                         )
                       : null,
                   onTap: _isGeneratingMockMedia ? null : _generateMockMedia,
+                ),
+                ListTile(
+                  title: const Text('Generate Upload Limit Mock'),
+                  subtitle: const Text(
+                    'Snaps and a story to "Mock Media" up to the upload limit',
+                  ),
+                  trailing: _isGeneratingUploadLimitMedia
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator.adaptive(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : null,
+                  onTap: _isGeneratingUploadLimitMedia
+                      ? null
+                      : _generateUploadLimitMedia,
                 ),
                 ListTile(
                   title: const Text('Generate 1000 Mock Images'),

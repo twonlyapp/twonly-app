@@ -14,6 +14,7 @@ pub(crate) mod auth;
 pub(crate) mod client;
 pub(crate) mod helpers;
 pub(crate) mod request;
+pub(crate) mod reregistration;
 
 pub(crate) use client::{ApiClient, API_EVENTS};
 use helpers::*;

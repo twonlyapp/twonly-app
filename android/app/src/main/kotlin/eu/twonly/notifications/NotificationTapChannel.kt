@@ -4,7 +4,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.os.Handler
 import android.os.Looper
 import androidx.core.app.NotificationCompat
@@ -66,6 +68,26 @@ internal fun ensureNotificationChannel(context: Context) {
     )
     context.getSystemService(NotificationManager::class.java)
         .createNotificationChannel(channel)
+}
+
+/**
+ * Opens the system page where the user picks sound and vibration for message
+ * notifications. Android owns those once the channel exists, so twonly only
+ * points there. Before channels (API < 26) the app's notification page is
+ * the closest match.
+ */
+internal fun openNotificationChannelSettings(context: Context) {
+    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        // The page is empty for a channel that was never created.
+        ensureNotificationChannel(context)
+        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, NOTIFICATION_CHANNEL_ID)
+    } else {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            .setData(Uri.fromParts("package", context.packageName, null))
+    }
+    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 /**
@@ -135,6 +157,10 @@ object NotificationTapChannel {
                 "cancelNotifications" -> {
                     val notificationIds = call.argument<List<String>>("notification_ids").orEmpty()
                     cancelNativeNotifications(context.applicationContext, notificationIds)
+                    result.success(null)
+                }
+                "openChannelSettings" -> {
+                    openNotificationChannelSettings(context.applicationContext)
                     result.success(null)
                 }
                 else -> result.notImplemented()

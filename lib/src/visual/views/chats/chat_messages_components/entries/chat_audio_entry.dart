@@ -1,9 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/model/media_enums.dart';
@@ -13,6 +12,7 @@ import 'package:twonly/src/services/notifications/native.notifications.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/visual/elements/better_text.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/common.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/friendly_message_time.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/message_send_state_icon.dart';
@@ -297,10 +297,8 @@ class _InChatAudioPlayerState extends State<InChatAudioPlayer> {
                 onTap: () => unawaited(_togglePlayback()),
                 child: ColoredBox(
                   color: Colors.transparent,
-                  child: FaIcon(
-                    value.isPlaying
-                        ? FontAwesomeIcons.solidCirclePause
-                        : FontAwesomeIcons.solidCirclePlay,
+                  child: MyIcon(
+                    value.isPlaying ? MyIcons.pauseCircle : MyIcons.playCircle,
                     size: 28,
                     color: widget.foregroundColor,
                   ),

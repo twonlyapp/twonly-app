@@ -86,6 +86,9 @@ object NativeErrorReporting {
     internal fun failureReason(error: String?): String = when (error) {
             "Database operation cancelled; retry when active",
             "Native database admission cancelled",
+            "Foreground database admission is closed; defer native work",
+            "Native notification work owns the databases; defer maintenance",
+            "Native maintenance owns the databases; defer notification work",
             "Database operation deferred until foreground",
             "Notification run cancelled",
             "Notification run is closing" -> "cancelled"

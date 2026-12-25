@@ -5,8 +5,8 @@ import 'package:cryptography_plus/cryptography_plus.dart'
     show Hkdf, Hmac, Mac, SecretBox, SecretKey, Xchacha20;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:twonly/locator.dart';
@@ -25,6 +25,7 @@ import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/contact_chip.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/views/onboarding/components/animated_bell_icon.comp.dart';
 import 'package:twonly/src/visual/views/onboarding/components/onboarding_brand.comp.dart';
@@ -480,7 +481,9 @@ class _RecoverPasswordlessState extends State<RecoverPasswordless> {
       if (mounted) {
         showSnackbar(
           context,
-          '${context.lang.recoverErrorUnknown}: $e',
+          apiErrorCodeOf(e) == ErrorCode.UserIdNotFound.value
+              ? context.lang.recoverErrorAccountDeleted
+              : '${context.lang.recoverErrorUnknown}: $e',
         );
       }
     } finally {
@@ -493,10 +496,10 @@ class _RecoverPasswordlessState extends State<RecoverPasswordless> {
   }
 
   Future<void> _registerPasswordlessNotification(OnboardingState state) async {
-    // Without Play Services getToken throws and recovery could never register;
+    // Without Play Services registering throws and recovery could never register;
     // the server accepts a missing token and the view polls instead.
     final fcmToken = await FcmNotificationService.isAvailable()
-        ? await FirebaseMessaging.instance.getToken()
+        ? await FcmNotificationService.readToken()
         : null;
     if (!mounted) return;
     final res = await rustApiResult(
@@ -562,7 +565,7 @@ class _RecoverPasswordlessState extends State<RecoverPasswordless> {
             IconButton(
               padding: EdgeInsets.zero,
               alignment: AlignmentDirectional.centerEnd,
-              icon: const Icon(Icons.restart_alt_rounded),
+              icon: const MyIcon(MyIcons.restartAltRounded),
               color: context.color.onSurfaceVariant,
               tooltip: context.lang.passwordlessRecoveryStartOver,
               onPressed: _isRecovering ? null : _confirmStartOver,
@@ -679,7 +682,7 @@ class _RecoverPasswordlessState extends State<RecoverPasswordless> {
           onPressed: () =>
               SharePlus.instance.share(ShareParams(text: _shareUrl)),
           child: _ButtonLabel(
-            icon: Icons.ios_share_rounded,
+            icon: MyIcons.iosShareRounded,
             text: context.lang.recoverPasswordlessShareBtn,
           ),
         ),
@@ -799,8 +802,8 @@ class _RecoverPasswordlessState extends State<RecoverPasswordless> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.error_outline_rounded,
+                MyIcon(
+                  MyIcons.errorOutlineRounded,
                   color: context.color.onErrorContainer,
                 ),
                 const SizedBox(width: 14),
@@ -825,7 +828,7 @@ class _RecoverPasswordlessState extends State<RecoverPasswordless> {
             MyInput(
               controller: _secondFactorController,
               hintText: context.lang.passwordlessRecoveryMethodPinHint,
-              prefixIcon: const Icon(Icons.pin_outlined),
+              prefixIcon: const MyIcon(MyIcons.pinOutlined),
               keyboardType: TextInputType.number,
             ),
             const SizedBox(height: 16),
@@ -834,7 +837,7 @@ class _RecoverPasswordlessState extends State<RecoverPasswordless> {
               MyInput(
                 controller: _secondFactorController,
                 hintText: secret.emailHint,
-                prefixIcon: const Icon(Icons.email_rounded),
+                prefixIcon: const MyIcon(MyIcons.emailRounded),
                 keyboardType: TextInputType.emailAddress,
               ),
               const SizedBox(height: 16),
@@ -842,7 +845,7 @@ class _RecoverPasswordlessState extends State<RecoverPasswordless> {
               MyInput(
                 controller: _secondFactorController,
                 hintText: 'Enter recovery token',
-                prefixIcon: const Icon(Icons.key_rounded),
+                prefixIcon: const MyIcon(MyIcons.keyRounded),
               ),
               const SizedBox(height: 16),
             ],
@@ -972,7 +975,7 @@ class _RecoverPasswordlessState extends State<RecoverPasswordless> {
 class _ButtonLabel extends StatelessWidget {
   const _ButtonLabel({required this.icon, required this.text});
 
-  final IconData icon;
+  final MyIcons icon;
   final String text;
 
   @override
@@ -980,7 +983,7 @@ class _ButtonLabel extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 20),
+        MyIcon(icon, size: 20),
         const SizedBox(width: 10),
         Flexible(child: Text(text, overflow: TextOverflow.ellipsis)),
       ],

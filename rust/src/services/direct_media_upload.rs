@@ -401,7 +401,12 @@ async fn reset_upload_namespace(
 
 enum Outcome {
     Uploaded,
+    /// Refused by a plan limit other than the size of a single file, such as
+    /// the storage the user's uploads may take up on the server.
     Rejected,
+    /// Refused because the file is larger than the plan accepts, which the
+    /// client checks before uploading but the server has the final say on.
+    TooLarge,
     Retry,
     Reprepare,
     Failed,
@@ -464,6 +469,8 @@ impl DirectMediaUploadService {
     async fn authenticated_request(
         &self, request: reqwest::RequestBuilder,
     ) -> Result<reqwest::RequestBuilder> {
+        crate::api::runtime::reregistration::ensure_login_accepted()?;
+
         let user_id = self.ctx.user_id().await?;
 
         let login_token = self.ctx.key_manager.lock().await.main_key.get_login_token();
@@ -874,6 +881,9 @@ impl DirectMediaUploadService {
 
         match state {
             AttachmentState::Ready => self.settle(job, Outcome::Uploaded).await?,
+            AttachmentState::Rejected if status.rejection_reason == "single_object_limit" => {
+                self.settle(job, Outcome::TooLarge).await?
+            }
             AttachmentState::Rejected => self.settle(job, Outcome::Rejected).await?,
             AttachmentState::Expired | AttachmentState::Abandoned => {
                 self.settle(job, Outcome::Retry).await?;
@@ -1439,6 +1449,16 @@ impl DirectMediaUploadService {
             Outcome::Rejected => {
                 sqlx::query!(
                     "UPDATE media_files SET upload_state = 'uploadLimitReached' WHERE media_id = ?",
+                    &job.media_id
+                )
+                .execute(&mut *transaction)
+                .await?;
+            }
+            // Shown like the client's own size check, which explains the
+            // plan's limit.
+            Outcome::TooLarge => {
+                sqlx::query!(
+                    "UPDATE media_files SET upload_state = 'fileLimitReached' WHERE media_id = ?",
                     &job.media_id
                 )
                 .execute(&mut *transaction)
@@ -2291,13 +2311,19 @@ mod tests {
                 .await?;
         crate::api::ApiRuntime::close(&ctx).await?;
         let database = ctx.app_db.read().await.clone();
-        sqlx::raw_sql("INSERT INTO contacts(user_id, username) VALUES (7, 'peer');
+        sqlx::raw_sql(
+            "INSERT INTO contacts(user_id, username) VALUES (7, 'peer');
             INSERT INTO groups(group_id, group_name) VALUES ('g', 'g');
             INSERT INTO group_members(group_id, contact_id) VALUES ('g', 7);
-            INSERT INTO media_files(media_id, type, upload_state) VALUES ('broken', 'video', 'backgroundUploadTaskStarted');
-            INSERT INTO messages(message_id, group_id, type, media_id, is_story) VALUES ('s', 'g', 'media', 'broken', 1);
-            INSERT INTO receipts(receipt_id, contact_id, message_id, message) VALUES ('r', 7, 's', X'00');")
-            .execute(&database.pool).await?;
+            INSERT INTO media_files(media_id, type, upload_state) VALUES ('broken', 'video', \
+             'backgroundUploadTaskStarted');
+            INSERT INTO messages(message_id, group_id, type, media_id, is_story) VALUES ('s', 'g', \
+             'media', 'broken', 1);
+            INSERT INTO receipts(receipt_id, contact_id, message_id, message) VALUES ('r', 7, 's', \
+             X'00');",
+        )
+        .execute(&database.pool)
+        .await?;
         let files = crate::services::mediafiles::MediaFileService::new(&ctx);
         let temp = files.temp_path("broken", "video");
         std::fs::create_dir_all(temp.parent().unwrap())?;
@@ -4618,6 +4644,40 @@ mod tests {
             )
             .await?;
         assert_eq!(service.pending_job_count().await?, 0);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn rejected_uploads_record_whether_the_file_or_the_quota_was_too_large(
+    ) -> anyhow::Result<()> {
+        for (reason, expected) in [
+            ("single_object_limit", "fileLimitReached"),
+            ("stored_bytes_limit", "uploadLimitReached"),
+        ] {
+            let (_directory, ctx) = slot_test_context().await?;
+            let service = DirectMediaUploadService::new(&ctx);
+            let (attachment_id, _) = service
+                .persist_prepared_job("original", test_prepared_media(&ctx))
+                .await?;
+            let job = test_pending_job(&ctx, &attachment_id).await?;
+            service
+                .apply_status(
+                    &job,
+                    AttachmentStatus {
+                        state: AttachmentState::Rejected as i32,
+                        rejection_reason: reason.into(),
+                        ..Default::default()
+                    },
+                )
+                .await?;
+            let database = ctx.app_db.read().await.clone();
+            let state = sqlx::query_scalar!(
+                "SELECT upload_state FROM media_files WHERE media_id = 'original'"
+            )
+            .fetch_one(&database.pool)
+            .await?;
+            assert_eq!(state.as_deref(), Some(expected), "{reason}");
+        }
         Ok(())
     }
 

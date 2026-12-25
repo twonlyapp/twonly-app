@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM user_discovery_other_promotions WHERE from_contact_id = ? AND public_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "26a0694b512727067d32f5b97496849c63730f8f081994e28f950152b8c6aec9"
+}

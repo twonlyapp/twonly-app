@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
 
 class DiagnosticsView extends StatefulWidget {
@@ -57,7 +57,7 @@ class _DiagnosticsViewState extends State<DiagnosticsView> {
                 value: 'share',
                 child: Row(
                   children: [
-                    Icon(Icons.share_outlined, size: 20),
+                    MyIcon(MyIcons.shareOutlined, size: 20),
                     SizedBox(width: 12),
                     Text('Share debug log'),
                   ],
@@ -67,8 +67,8 @@ class _DiagnosticsViewState extends State<DiagnosticsView> {
                 value: 'delete',
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.delete_outline,
+                    MyIcon(
+                      MyIcons.deleteOutline,
                       size: 20,
                       color: context.color.error,
                     ),
@@ -139,16 +139,16 @@ class _LogViewerWidgetState extends State<LogViewerWidget> {
     }
   }
 
-  IconData _iconForLevel(String? level) {
+  MyIcons _iconForLevel(String? level) {
     switch (level) {
       case 'WARNING':
-        return Icons.warning_amber_rounded;
+        return MyIcons.warningAmberRounded;
       case 'SHOUT':
-        return Icons.error_outline;
+        return MyIcons.errorOutline;
       case 'FINE':
-        return Icons.info_outline;
+        return MyIcons.infoOutline;
       default:
-        return Icons.notes;
+        return MyIcons.notes;
     }
   }
 
@@ -192,8 +192,8 @@ class _LogViewerWidgetState extends State<LogViewerWidget> {
           alignment: PlaceholderAlignment.middle,
           child: Padding(
             padding: const EdgeInsets.only(right: 4),
-            child: FaIcon(
-              e.isBackground ? FontAwesomeIcons.clock : FontAwesomeIcons.mobile,
+            child: MyIcon(
+              e.isBackground ? MyIcons.accessTime : MyIcons.smartphoneRounded,
               size: 12,
               color: context.color.onSurfaceVariant,
             ),
@@ -218,10 +218,10 @@ class _LogViewerWidgetState extends State<LogViewerWidget> {
                     ? 'Hide timestamps'
                     : 'Show timestamps',
                 onPressed: _toggleTimestamps,
-                icon: Icon(
+                icon: MyIcon(
                   _showTimestamps
-                      ? Icons.access_time
-                      : Icons.access_time_filled_outlined,
+                      ? MyIcons.accessTime
+                      : MyIcons.accessTimeFilledOutlined,
                 ),
               ),
               _buildLevelChip('ALL'),
@@ -271,7 +271,7 @@ class _LogViewerWidgetState extends State<LogViewerWidget> {
                               color: _colorForLevel(e.level).withAlpha(40),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Icon(
+                            child: MyIcon(
                               _iconForLevel(e.level),
                               color: _colorForLevel(e.level),
                               size: 18,

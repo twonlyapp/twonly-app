@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
 import 'package:cryptography_plus/cryptography_plus.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/key_verifications.dart'
     as rust_key_verifications;

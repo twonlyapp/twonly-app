@@ -1372,9 +1372,9 @@ mod tests {
             "INSERT INTO signal_sessions VALUES ('peer', 1, zeroblob(262144))",
             "INSERT INTO signal_session_resets VALUES ('peer', 1, 1, 1, 1)",
             "INSERT INTO signal_identities VALUES ('peer', x'040506', 1)",
-            "INSERT INTO signal_pre_keys VALUES (1, x'010203')",
-            "INSERT INTO signal_signed_pre_keys VALUES (1, x'010203')",
-            "INSERT INTO signal_kyber_pre_keys VALUES (1, x'010203')",
+            "INSERT INTO signal_pre_keys(pre_key_id, record_bytes) VALUES (1, x'010203')",
+            "INSERT INTO signal_signed_pre_keys(signed_pre_key_id, record_bytes) VALUES (1, x'010203')",
+            "INSERT INTO signal_kyber_pre_keys(kyber_pre_key_id, record_bytes) VALUES (1, x'010203')",
         ] {
             sqlx::query(AssertSqlSafe(statement))
                 .execute(&live_db.pool)

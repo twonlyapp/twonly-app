@@ -1,5 +1,6 @@
 use super::table::*;
 use super::{queries, writes};
+use crate::database::app::patch::NullableText;
 use crate::database::app::AppDatabase;
 
 async fn fixture() -> (tempfile::TempDir, AppDatabase) {
@@ -430,4 +431,69 @@ async fn group_commands_membership_filters_and_monotonic_activity() {
     writes::delete(&mut tx, "g").await.unwrap();
 
     assert!(queries::get(&mut tx, "g").await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn a_chat_design_stays_with_its_chat_until_it_is_cleared() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("groups.sqlite");
+    let db = AppDatabase::new(path.to_str().unwrap(), None, false)
+        .await
+        .unwrap();
+    db.run_migrations().await.unwrap();
+    let mut tx = db.pool.begin().await.unwrap();
+
+    let design = |value: Option<&str>| GroupPatch {
+        chat_design: Some(NullableText {
+            value: value.map(Into::into),
+        }),
+        ..Default::default()
+    };
+    for id in ["a", "b"] {
+        let group = writes::upsert(
+            &mut tx,
+            GroupPatch {
+                group_id: Some(id.into()),
+                group_name: Some(id.into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(group.chat_design, None);
+    }
+
+    writes::update(&mut tx, Some("a"), design(Some("{}")))
+        .await
+        .unwrap();
+    // Any other change to the row, by either write, leaves the design alone.
+    writes::update(
+        &mut tx,
+        Some("a"),
+        GroupPatch {
+            pinned: Some(true),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let a = writes::upsert(
+        &mut tx,
+        GroupPatch {
+            group_id: Some("a".into()),
+            group_name: Some("renamed".into()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(a.chat_design.as_deref(), Some("{}"));
+    let b = queries::get(&mut tx, "b").await.unwrap().unwrap();
+    assert_eq!(b.chat_design, None);
+
+    writes::update(&mut tx, Some("a"), design(None))
+        .await
+        .unwrap();
+    let a = queries::get(&mut tx, "a").await.unwrap().unwrap();
+    assert_eq!(a.chat_design, None);
 }

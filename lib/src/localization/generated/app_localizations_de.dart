@@ -12,6 +12,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get subscriptionAllApps => 'Zugriff auf alle Apps';
 
   @override
+  String get subscriptionHqImages => 'HQ-Fotos direkt von der Kamera';
+
+  @override
   String get onboardingHeadline => 'Momente';
 
   @override
@@ -167,6 +170,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get contextMenuUnpin => 'Lösen';
 
   @override
+  String get contextMenuUnmute => 'Stummschaltung aufheben';
+
+  @override
   String get contextMenuViewAgain => 'Nochmal anschauen';
 
   @override
@@ -210,7 +216,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsTitle => 'Einstellungen';
 
   @override
-  String get settingsChats => 'Chats & Kamera';
+  String get settingsChats => 'Chats, Flammen & Kamera';
 
   @override
   String get settingsPreSelectedReactions => 'Schnellreaktionen';
@@ -280,6 +286,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get memoriesMenu => 'Memories';
+
+  @override
+  String get homeNavChats => 'Chats';
+
+  @override
+  String get homeNavCamera => 'Kamera';
+
+  @override
+  String get homeNavMemories => 'Memories';
+
+  @override
+  String get homeNewChat => 'Neuer Chat';
 
   @override
   String get memoriesLoadFailed =>
@@ -540,6 +558,13 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get contactTwonlyScoreDescription =>
       'Der twonly Score spiegelt die Aktivität einer Person auf twonly wider. Er wird aus verschiedenen Faktoren berechnet, zum Beispiel daraus, wie viele Fotos und Videos sie sendet und empfängt.';
+
+  @override
+  String get twonlyScoreRankLabel => 'unter deinen Kontakten';
+
+  @override
+  String get twonlyScoreRankHint =>
+      'Der Platz vergleicht diesen Score mit deinen anderen Kontakten.';
 
   @override
   String get contactJoinedToday => 'Heute beigetreten';
@@ -814,6 +839,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get contactBlock => 'Blockieren';
 
   @override
+  String get contactMuteNotifications => 'Stummschalten';
+
+  @override
   String get contactTroubleshoot => 'Verbindungsprobleme beheben';
 
   @override
@@ -954,6 +982,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get toggleFlashLight => 'Taschenlampe umschalten';
 
   @override
+  String get toggleHqImages => 'HQ-Fotos umschalten';
+
+  @override
+  String get toggleDualCamera => 'Dualkamera umschalten';
+
+  @override
+  String get dualCameraFailed =>
+      'Die Dualkamera konnte nicht starten, daher wird eine Kamera verwendet.';
+
+  @override
   String userFoundBody(String username) {
     return 'Möchtest du dich mit $username vernetzen?';
   }
@@ -1046,11 +1084,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das Upgrade des Plans muss jährlich bezahlt werden, da der aktuelle Plan ebenfalls jährlich abgerechnet wird.';
 
   @override
-  String upgradeToPaidPlanButton(Object planId, Object sufix) {
-    return 'Auf $planId upgraden$sufix';
-  }
-
-  @override
   String get partOfPaidPlanFrom => 'Teil des bezahlten Plans von';
 
   @override
@@ -1067,27 +1100,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get monthly => 'Monatlich';
-
-  @override
-  String get proFeature2 => '1 zusätzlicher Plus Benutzer';
-
-  @override
-  String get proFeature3 => '25GB Memories Speicher';
-
-  @override
-  String get proFeature4 => 'Flammen wiederherstellen';
-
-  @override
-  String get familyFeature2 => '4 zusätzliche Plus Benutzer';
-
-  @override
-  String get familyFeature3 => '50GB Memories Speicher';
-
-  @override
-  String get familyFeature4 => 'Flammen wiederherstellen';
-
-  @override
-  String get freeFeature1 => '10 Medien-Datei-Uploads pro Tag';
 
   @override
   String get manageAdditionalUsers => 'Zusätzliche Benutzer verwalten';
@@ -1145,6 +1157,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deleteOnlyForMe => 'Nur für mich löschen';
+
+  @override
+  String get messageDeleteFailed =>
+      'Die Nachricht konnte nicht gelöscht werden. Bitte versuche es erneut.';
 
   @override
   String get deleteImageTitle => 'Bist du dir sicher?';
@@ -1235,6 +1251,31 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get backupPasswordRequirement =>
       'Das Passwort muss mindestens 10 Zeichen lang sein.';
+
+  @override
+  String get backupPasswordBreachCheck => 'Auf bekannte Datenlecks prüfen';
+
+  @override
+  String get backupPasswordBreachCheckInfo => 'Über die Prüfung auf Datenlecks';
+
+  @override
+  String get backupPasswordBreachCheckDesc =>
+      'twonly prüft, ob dein Passwort in bekannten Datenlecks vorkommt. Angreifer probieren geleakte Passwörter zuerst aus.\n\nDie Prüfung nutzt den Dienst Have I Been Pwned. Dein Passwort verlässt dabei nie dein Gerät: Nur die ersten 5 Zeichen seines SHA-1-Hashes werden gesendet, der Abgleich findet auf deinem Gerät statt. Der Dienst sieht außerdem deine IP-Adresse.\n\nDie Prüfung ist optional. Entferne das Häkchen, wenn du sie nicht nutzen möchtest.';
+
+  @override
+  String get backupPasswordBreached => 'Passwort in einem Datenleck gefunden';
+
+  @override
+  String get backupPasswordBreachedDesc =>
+      'Dieses Passwort kommt in einem bekannten Datenleck vor und kann daher leicht von Angreifern erraten werden. Bitte wähle ein anderes Passwort.';
+
+  @override
+  String get backupPasswordBreachCheckFailed =>
+      'Prüfung auf Datenlecks fehlgeschlagen';
+
+  @override
+  String get backupPasswordBreachCheckFailedDesc =>
+      'Dein Passwort konnte nicht auf bekannte Datenlecks geprüft werden. Prüfe deine Internetverbindung und versuche es erneut, oder fahre ohne die Prüfung fort.';
 
   @override
   String get backupEnableBackup => 'Passwort-Backup aktivieren';
@@ -1337,6 +1378,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das Upload-Limit wurde\nerreicht. Upgrade auf Pro\noder warte bis morgen.';
 
   @override
+  String get uploadStorageFull =>
+      'Upload-Speicher voll.\nWird frei, sobald Freunde\ndeine Medien empfangen.';
+
+  @override
   String get fileLimitReached => 'Maximale Dateigröße\nerreicht';
 
   @override
@@ -1352,6 +1397,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get reportUser => 'Kontakt melden';
+
+  @override
+  String get reportUserConfirm => 'Melden';
 
   @override
   String get newDeviceRegistered =>
@@ -1734,6 +1782,15 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String changeDisplayMaxTimeNever(Object username) {
+    return 'Chats werden ab jetzt nicht mehr automatisch gelöscht ($username).';
+  }
+
+  @override
+  String get youChangedDisplayMaxTimeNever =>
+      'Chats werden ab jetzt nicht mehr automatisch gelöscht.';
+
+  @override
   String get userGotReported => 'Benutzer wurde gemeldet.';
 
   @override
@@ -1750,6 +1807,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chatDeletionPresetYear => '1 Jahr';
+
+  @override
+  String get chatDeletionPresetNever => 'Nie';
 
   @override
   String get chatDeletionCustomChoice => 'Eigene';
@@ -1831,6 +1891,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get customAvatarCustomize => 'Anpassen';
+
+  @override
+  String get customAvatarSvgExplanation =>
+      'Diesen Avatar sieht jeder auf twonly.';
+
+  @override
+  String get customAvatarCreateSvg => 'Avatar erstellen';
 
   @override
   String get customAvatarPhotoTab => 'Persönlicher Avatar';
@@ -2260,9 +2327,48 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String askForFriendPromotionsPrompt(Object username) {
-    return 'Hilf $username, bekannte Gesichter auf twonly zu finden, indem du gemeinsame Freunde teilst.';
+  String askForFriendPromotionsTitle(Object username) {
+    return 'Hilf $username beim Ankommen';
   }
+
+  @override
+  String get askForFriendPromotionsSubtitle =>
+      'Teile Freunde, die ihr beide kennt.';
+
+  @override
+  String get askForFriendPromotionsButton => 'Freunde teilen';
+
+  @override
+  String get chatMenuViewProfile => 'Profil ansehen';
+
+  @override
+  String get chatMenuGroupInfo => 'Gruppeninfo';
+
+  @override
+  String get chatMenuClearChat => 'Chat leeren';
+
+  @override
+  String get chatMenuSearch => 'Suchen';
+
+  @override
+  String get chatSearchHint => 'Nachrichten durchsuchen';
+
+  @override
+  String get chatSearchNoResults => 'Keine Treffer';
+
+  @override
+  String chatSearchResultCount(int current, int total) {
+    return '$current von $total';
+  }
+
+  @override
+  String get chatSearchPrevious => 'Vorheriger Treffer';
+
+  @override
+  String get chatSearchNext => 'Nächster Treffer';
+
+  @override
+  String get chatSearchClose => 'Suche schließen';
 
   @override
   String mutualGroupsTitle(num count) {
@@ -2522,7 +2628,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get recoverErrorUsernameNotValid =>
-      'Der eingegebene Benutzername ist ungültig oder existiert nicht.';
+      'Es gibt kein Konto mit diesem Benutzernamen. Überprüfe die Schreibweise. Möglicherweise wurde das Konto auch gelöscht.';
+
+  @override
+  String get recoverErrorAccountDeleted =>
+      'Dieses Konto existiert auf dem Server nicht mehr, daher kann das Backup nicht wiederhergestellt werden. Bitte registriere ein neues Konto.';
 
   @override
   String get recoverErrorPasswordInvalid =>
@@ -2592,24 +2702,29 @@ class AppLocalizationsDe extends AppLocalizations {
   String get registeringNewAccount => 'Neues Konto wird registriert';
 
   @override
+  String get reregistrationRequiredTitle => 'Bitte registriere dich neu';
+
+  @override
+  String get reregistrationRequiredBody =>
+      'Der twonly-Server akzeptiert dieses Konto nicht mehr, deshalb kannst du keine Nachrichten mehr senden oder empfangen. Deine Chats, Fotos und Videos sind noch auf diesem Gerät. Sichere, was du behalten möchtest, und registriere dann ein neues Konto. Eine neue Registrierung löscht alles auf diesem Gerät.';
+
+  @override
+  String get reregistrationRequiredBar =>
+      'Dieses Konto funktioniert nicht mehr. Sichere deine Medien und registriere dich dann neu.';
+
+  @override
+  String get reregistrationRequiredButton => 'Neu registrieren';
+
+  @override
+  String get reregistrationRequiredConfirmTitle =>
+      'Konto auf diesem Gerät löschen?';
+
+  @override
+  String get reregistrationRequiredConfirmBody =>
+      'Alle Chats, Fotos und Videos auf diesem Gerät werden gelöscht. Sichere alles, was du behalten möchtest, bevor du fortfährst.';
+
+  @override
   String get selectEmoji => 'Emoji auswählen';
-
-  @override
-  String get subscriptionPledgeSecureTitle => 'Secure by Design';
-
-  @override
-  String get subscriptionPledgeSecureDesc =>
-      'Deine Nachrichten und Bilder sind immer vollständig Ende-zu-Ende verschlüsselt.';
-
-  @override
-  String get subscriptionPledgeNoAdsTitle => 'Keine Werbung oder Datenverkauf';
-
-  @override
-  String get subscriptionPledgeNoAdsDesc =>
-      'twonly wird niemals Werbung anzeigen oder deine privaten Daten verkaufen.';
-
-  @override
-  String get subscriptionPledgeSubtitle => 'Keine Werbung. Volle Privatsphäre.';
 
   @override
   String get subscriptionManage => 'Abonnement verwalten';
@@ -2617,6 +2732,130 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get subscriptionPlanUnavailable =>
       'Dieser Plan ist in deinem App Store oder Play Store Land derzeit nicht verfügbar.';
+
+  @override
+  String get subscriptionBenefitsTitleUpgrade => 'Mehr aus twonly herausholen';
+
+  @override
+  String get subscriptionBenefitsTitleCurrent => 'Alles in deinem Plan';
+
+  @override
+  String get subscriptionPlanMemories => 'Memories-Speicher';
+
+  @override
+  String subscriptionPlanPlusUsers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Personen bekommen Plus',
+      one: 'Person bekommt Plus',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscriptionBenefitMemoriesBackup =>
+      'Verschlüsseltes Memories-Backup';
+
+  @override
+  String get subscriptionBenefitRestoreFlames =>
+      'Verlorene Flammen wiederherstellen';
+
+  @override
+  String get subscriptionBenefitOnVacation => 'Urlaubsmodus für deine Flammen';
+
+  @override
+  String get subscriptionBenefitStreakIcon => 'Eigenes Streak-Icon';
+
+  @override
+  String get subscriptionBenefitChatDesign => 'Eigenes Design für jeden Chat';
+
+  @override
+  String get subscriptionBenefitSupport => 'twonly unterstützen';
+
+  @override
+  String get subscriptionCompareTitle => 'Pro oder Family?';
+
+  @override
+  String subscriptionPlusNote(String size) {
+    return 'Plus-Benutzer bekommen alles oben, aber nur $size Memories-Speicher.';
+  }
+
+  @override
+  String subscriptionPlanForFriends(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Für dich und $count weitere Personen',
+      one: 'Für dich und eine weitere Person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscriptionHeroSupport =>
+      'Keine Werbung, und deine Daten werden nie verkauft. Abos halten twonly am Laufen und unabhängig.';
+
+  @override
+  String get subscriptionHeroThanks =>
+      'Danke! Dein Plan hält twonly werbefrei und unabhängig.';
+
+  @override
+  String get subscriptionCompareSubtitle =>
+      'Jeder Plan enthält Plus-Plätze: Personen, die du hinzufügst, bekommen ebenfalls alles oben, ohne dafür zu zahlen.';
+
+  @override
+  String get subscriptionOwnPlanTitle => 'Dein eigener Plan';
+
+  @override
+  String get subscriptionOwnPlanSubtitle =>
+      'Mit deinem eigenen Plan bekommst du mehr Memories-Speicher und kannst selbst Plus an deine Freunde vergeben.';
+
+  @override
+  String get subscriptionBestValue => 'Bestes Angebot';
+
+  @override
+  String subscriptionPricePerMonth(String price) {
+    return '$price / Monat';
+  }
+
+  @override
+  String subscriptionPricePerPerson(String price) {
+    return '$price pro Person / Monat';
+  }
+
+  @override
+  String subscriptionYearlySave(int percent) {
+    return '$percent % sparen';
+  }
+
+  @override
+  String get subscriptionLimitFileSize => 'Dateigröße';
+
+  @override
+  String get subscriptionBenefitFileSizeDesc =>
+      'Die maximale Größe eines einzelnen Fotos oder Videos, das du sendest. Mit einem höheren Limit kannst du längere Videos aufnehmen.';
+
+  @override
+  String get subscriptionBenefitInTransitDesc =>
+      'Gesendete Medien bleiben auf dem Server, bis alle Empfänger sie heruntergeladen haben, und zählen bis dahin zu diesem Limit.';
+
+  @override
+  String get subscriptionLimitInTransit => 'Medien unterwegs';
+
+  @override
+  String subscriptionPlusSpotsFree(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Plus-Plätze frei',
+      one: '1 Plus-Platz frei',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscriptionPlusSpotsFull => 'Alle Plus-Plätze vergeben';
 
   @override
   String get dragToZoom => 'Zum Zoomen ziehen';
@@ -3257,6 +3496,53 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsShowRestoreFlameTitle => 'Wiederherstellung anbieten';
 
   @override
+  String get settingsStreakIconTitle => 'Streak-Symbol';
+
+  @override
+  String get settingsAnimateStreakIcon => 'Streak-Symbol animieren';
+
+  @override
+  String get streakIconExplanation =>
+      'Wird neben deinen Streaks angezeigt. Nur du siehst es. Beste Freunde, Meilensteine und Urlaube behalten ihre eigenen Symbole.';
+
+  @override
+  String get streakIconMoreEmoji => 'Weitere Emojis';
+
+  @override
+  String get streakIconNoAnimation => 'Dieses Emoji hat keine Animation.';
+
+  @override
+  String get chatDesignTitle => 'Chat-Design';
+
+  @override
+  String get chatDesignSentBubbles => 'Deine Nachrichten';
+
+  @override
+  String get chatDesignReceivedBubbles => 'Empfangene Nachrichten';
+
+  @override
+  String get chatDesignBackground => 'Hintergrund';
+
+  @override
+  String get chatDesignDefault => 'Standard';
+
+  @override
+  String get chatDesignImage => 'Bild auswählen';
+
+  @override
+  String get chatDesignBlurImage => 'Bild weichzeichnen';
+
+  @override
+  String get chatDesignApply => 'Für diesen Chat übernehmen';
+
+  @override
+  String get chatDesignPreviewReceived =>
+      'Wähle eine Farbe, die dir gefällt. Erst mit dem Übernehmen ändert sich der Chat.';
+
+  @override
+  String get chatDesignPreviewSent => 'Nur du siehst dieses Design.';
+
+  @override
   String get contactGroupsTitle => 'Kontaktgruppen';
 
   @override
@@ -3350,6 +3636,21 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsAppearancePrimaryColor => 'Hauptfarbe';
+
+  @override
+  String get settingsAppIcon => 'App-Icon';
+
+  @override
+  String get appIconGreen => 'Grün';
+
+  @override
+  String get appIconDark => 'Dunkel';
+
+  @override
+  String get appIconWhite => 'Weiß';
+
+  @override
+  String get appIconMint => 'Mint';
 
   @override
   String get themeSystemDefault => 'Systemstandard';
@@ -3554,6 +3855,29 @@ class AppLocalizationsDe extends AppLocalizations {
       'Werde über die erste Story des Tages von Kontakten benachrichtigt, mit denen du in den letzten zwei Wochen geschrieben hast.';
 
   @override
+  String get settingsNotifyEnabled => 'Benachrichtigungen anzeigen';
+
+  @override
+  String get settingsNotifyReactions => 'Benachrichtigungen zu Reaktionen';
+
+  @override
+  String get settingsNotifyReactionsSubtitle =>
+      'Werde benachrichtigt, wenn jemand auf deine Nachrichten oder Stories reagiert.';
+
+  @override
+  String get settingsNotifySounds => 'Töne';
+
+  @override
+  String get settingsNotifySoundsChange => 'Ton und Vibration ändern';
+
+  @override
+  String get settingsNotifySoundsChangeSubtitle =>
+      'Öffnet die Benachrichtigungseinstellungen deines Handys.';
+
+  @override
+  String get settingsNotifyTroubleshooting => 'Fehlerbehebung';
+
+  @override
   String get contactGroupShareStories => 'Stories teilen';
 
   @override
@@ -3645,6 +3969,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get storyStatusUploadLimit => 'Upload-Limit erreicht';
+
+  @override
+  String get storyStatusStorageFull => 'Upload-Speicher voll';
 
   @override
   String get storyStatusFileLimit => 'Datei zu groß';
@@ -3910,7 +4237,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsNotificationsSubtitle =>
-      'Story-Hinweise & Benachrichtigungsprobleme';
+      'Reaktionen, Stories, Töne & Probleme';
 
   @override
   String get settingsAppearanceSubtitle => 'Hell/Dunkel, Farben & App-Sprache';

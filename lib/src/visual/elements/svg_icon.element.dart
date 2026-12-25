@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:vector_graphics/vector_graphics.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vector_graphics/vector_graphics_compat.dart';
 
 class SvgIcons {
   static const String verifiedGreen =
@@ -15,6 +15,9 @@ class SvgIcons {
   }
 }
 
+/// A multicolored icon precompiled with scripts/compile_svgs.dart.
+///
+/// Monochrome icons belong in the icon font, see MyIcon.
 class SvgIcon extends StatelessWidget {
   const SvgIcon({
     required this.assetPath,
@@ -27,25 +30,12 @@ class SvgIcon extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) {
-    final filter = color != null
+  Widget build(BuildContext context) => SvgPicture(
+    AssetBytesLoader(assetPath),
+    width: size,
+    height: size,
+    colorFilter: color != null
         ? ColorFilter.mode(color!, BlendMode.srcIn)
-        : null;
-
-    if (assetPath.endsWith('.vec')) {
-      return SvgPicture(
-        AssetBytesLoader(assetPath),
-        width: size,
-        height: size,
-        colorFilter: filter,
-      );
-    }
-
-    return SvgPicture.asset(
-      assetPath,
-      width: size,
-      height: size,
-      colorFilter: filter,
-    );
-  }
+        : null,
+  );
 }

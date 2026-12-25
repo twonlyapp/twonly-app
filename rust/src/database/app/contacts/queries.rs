@@ -38,7 +38,8 @@ pub async fn get(connection: &mut SqliteConnection, id: i64) -> Result<Option<Co
                 widget_sharing_allowed AS "widget_sharing_allowed!",
                 widget_sharing_granted AS "widget_sharing_granted!",
                 twonly_score AS "twonly_score?",
-                joined_at AS "joined_at?"
+                joined_at AS "joined_at?",
+                notifications_muted AS "notifications_muted!"
             FROM contacts WHERE user_id = ?
         "#,
         id,
@@ -90,7 +91,8 @@ pub async fn list(connection: &mut SqliteConnection, input: &ContactQuery) -> Re
                         widget_sharing_allowed AS "widget_sharing_allowed!",
                         widget_sharing_granted AS "widget_sharing_granted!",
                         twonly_score AS "twonly_score?",
-                        joined_at AS "joined_at?"
+                        joined_at AS "joined_at?",
+                        notifications_muted AS "notifications_muted!"
                     FROM contacts
                 "# + $tail,
                 $($arg),*

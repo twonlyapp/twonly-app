@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/location_map.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// The location filter card's size, matching the live location card in a
 /// chat.
@@ -65,7 +66,7 @@ class LocationCard extends StatelessWidget {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         else
-                          const Icon(Icons.location_off_outlined),
+                          const MyIcon(MyIcons.locationOffOutlined),
                         const SizedBox(height: 12),
                         Text(
                           searching

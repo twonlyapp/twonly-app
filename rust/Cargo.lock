@@ -3513,6 +3513,7 @@ dependencies = [
  "rand 0.9.5",
  "reqwest",
  "resvg",
+ "rust_lib_twonly",
  "rustls",
  "scrypt",
  "sentry-core",

@@ -109,18 +109,21 @@ class EditorMediaWriter {
   /// Writes the edited media to disk, replacing any previously written
   /// temporary/overlay files.
   Future<ScreenshotImageHelper?> storeImageAsOriginal(double pixelRatio) async {
-    // The draft writes the same file, so it must not land after the export.
-    await _draftWrite;
     Uint8List? gifBytes;
     ScreenshotImageHelper? image;
     if (media.type == MediaType.gif) {
       gifBytes = await gifSource?.getBytes();
     } else {
+      // Captured before waiting for the draft: the editor may be covered by
+      // the next view soon, and the capture needs it on screen.
       image = await captureEditedImage(pixelRatio);
       if (image != null) {
         await image.getBytes();
       }
     }
+
+    // The draft writes the same file, so it must not land after the export.
+    await _draftWrite;
 
     _deleteStaleFiles();
 
@@ -166,8 +169,14 @@ class EditorMediaWriter {
   /// draft in case the app is restarted while the editor is open. A camera
   /// photo first has to be PNG encoded, which is too slow to wait for before
   /// the editor becomes usable. [storeImageAsOriginal] waits for it.
+  ///
+  /// A later draft (the HQ photo replacing the screenshot) is written after
+  /// the earlier one, so the earlier one can never land on top of it.
   void storeAsDraft(ScreenshotImageHelper screenshotImage) {
-    _draftWrite = _writeDraft(screenshotImage);
+    final previous = _draftWrite;
+    _draftWrite = previous == null
+        ? _writeDraft(screenshotImage)
+        : previous.then((_) => _writeDraft(screenshotImage));
   }
 
   Future<void> _writeDraft(ScreenshotImageHelper screenshotImage) async {

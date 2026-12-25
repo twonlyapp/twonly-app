@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:twonly/app.dart';
@@ -21,6 +21,7 @@ import 'package:twonly/src/providers/image_editor.provider.dart';
 import 'package:twonly/src/providers/purchases.provider.dart';
 import 'package:twonly/src/providers/settings.provider.dart';
 import 'package:twonly/src/services/backup.service.dart';
+import 'package:twonly/src/services/chat_design.service.dart';
 import 'package:twonly/src/services/home_widget.service.dart';
 import 'package:twonly/src/services/live_location.service.dart';
 import 'package:twonly/src/services/location_metadata.service.dart';
@@ -29,6 +30,7 @@ import 'package:twonly/src/services/migrations.service.dart';
 import 'package:twonly/src/services/notifications/fcm.notifications.dart';
 import 'package:twonly/src/services/notifications/native.notifications.dart';
 import 'package:twonly/src/services/notifications/setup.notifications.dart';
+import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/services/webxdc/webxdc.service.dart';
 import 'package:twonly/src/services/webxdc/webxdc_host.dart';
 import 'package:twonly/src/utils/log.dart';
@@ -36,6 +38,7 @@ import 'package:twonly/src/utils/mutex.dart';
 import 'package:twonly/src/utils/startup_guard.dart';
 import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/themes/light.dart';
+import 'package:twonly/src/visual/views/camera/camera_preview_components/main_camera_controller.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/webxdc_app_icon.comp.dart';
 
 final _initMutex = Mutex();
@@ -109,6 +112,12 @@ void main() {
   PaintingBinding.instance.imageCache.maximumSizeBytes = viewerImageCacheBytes;
   // TextureView lets Flutter clip map previews and animate map routes.
   MapLibreMap.useHybridComposition = true;
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+      ['Figtree'],
+      await rootBundle.loadString('assets/licenses/figtree.txt'),
+    );
+  });
   if (Platform.isAndroid) {
     LicenseRegistry.addLicense(() async* {
       yield LicenseEntryWithLineBreaks(
@@ -205,6 +214,17 @@ Future<StartupResult> _startup(SettingsChangeProvider settings) async {
       try {
         _startupStep = 'userService.tryInit';
         userExists = await userService.tryInit();
+        if (userExists &&
+            userService.currentUser.startWithCameraOpen &&
+            // Behind the screen lock the camera page is not built.
+            !userService.currentUser.screenLockEnabled) {
+          // Opens the camera alongside the rest of the startup, so it is
+          // ready when the camera page is built.
+          MainCameraController.prewarmCamera(
+            highResolutionStills:
+                Platform.isAndroid && hqImagesEnabled(userService.currentUser),
+          );
+        }
         if (userExists) LocationMetadataService.initialize();
         if (userExists) unawaited(LiveLocationService.restore());
       } catch (e) {
@@ -285,10 +305,48 @@ Future<StartupResult> _startup(SettingsChangeProvider settings) async {
 
 /// Startup normally takes well under a second. If it stalls, the user only
 /// sees the splash, so record which step it is waiting on.
-Timer _startStartupWatchdog(Stopwatch stopwatch) {
-  return Timer.periodic(const Duration(seconds: 5), (timer) {
+_StartupWatchdog _startStartupWatchdog(Stopwatch stopwatch) =>
+    _StartupWatchdog(stopwatch);
+
+/// Counts only the time the app is visible. iOS also launches the app ahead
+/// of time in the background, and Rust then holds startup until the app comes
+/// to the foreground: that wait is no stall, but counting it reported nearly
+/// every prewarmed launch as one, some after half an hour.
+class _StartupWatchdog {
+  _StartupWatchdog(this._sinceLaunch) {
+    _track(WidgetsBinding.instance.lifecycleState);
+    _listener = AppLifecycleListener(onStateChange: _track);
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _check());
+  }
+
+  static const _interval = Duration(seconds: 5);
+  static const _maxReports = 12;
+
+  final Stopwatch _sinceLaunch;
+  final Stopwatch _visible = Stopwatch();
+  late final AppLifecycleListener _listener;
+  late final Timer _timer;
+  AppLifecycleState? _state;
+  var _reports = 0;
+  var _cancelled = false;
+
+  void _track(AppLifecycleState? state) {
+    _state = state;
+    // Before the platform reports a state, assume the user can see the app,
+    // so a stall at that point is still reported.
+    if (state == null || state == AppLifecycleState.resumed) {
+      _visible.start();
+    } else {
+      _visible.stop();
+    }
+  }
+
+  void _check() {
+    if (_visible.elapsed < _interval * (_reports + 1)) return;
+    _reports++;
     final message =
-        'Startup still waiting after ${stopwatch.elapsed.inSeconds}s '
+        'Startup still waiting after ${_visible.elapsed.inSeconds}s visible '
+        '(${_sinceLaunch.elapsed.inSeconds}s since launch) '
         'on step: $_startupStep';
     // Records before Rust initialization may only be buffered. The console
     // reaches logcat even then; debug builds already print every record.
@@ -296,19 +354,28 @@ Timer _startStartupWatchdog(Stopwatch stopwatch) {
       // ignore: avoid_print
       print(message);
     }
-    if (timer.tick == 1) {
+    if (_reports == 1) {
       Log.error(
         'Startup stalled',
         diagnostics: {
           'step': _startupStep,
-          'elapsed_ms': stopwatch.elapsedMilliseconds,
+          'visible_ms': _visible.elapsedMilliseconds,
+          'elapsed_ms': _sinceLaunch.elapsedMilliseconds,
+          'lifecycle': _state?.name ?? 'unknown',
         },
       );
     } else {
       Log.warn(message);
     }
-    if (timer.tick >= 12) timer.cancel();
-  });
+    if (_reports >= _maxReports) cancel();
+  }
+
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    _timer.cancel();
+    _listener.dispose();
+  }
 }
 
 /// Shows the splash until [startup] resolves, then hands over to [App].
@@ -365,4 +432,5 @@ Future<void> postStartupTasks() async {
   unawaited(newsService.init());
   unawaited(BackupService.checkStartupBackupFallback());
   unawaited(BackupService.requestMediaLostInRestore());
+  unawaited(ChatDesignService.removeUnusedImages());
 }

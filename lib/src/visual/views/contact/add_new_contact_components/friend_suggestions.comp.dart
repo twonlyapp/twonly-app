@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/database/user_discovery.dart'
@@ -18,6 +17,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/contact/add_new_contact_components/request_card.comp.dart';
 import 'package:twonly/src/visual/views/groups/group.view.dart';
 
@@ -248,7 +248,7 @@ class FriendSuggestionsComp extends StatelessWidget {
               Expanded(
                 child: RequestCardButton(
                   primary: true,
-                  icon: const FaIcon(FontAwesomeIcons.userPlus, size: 14),
+                  icon: const MyIcon(MyIcons.personAddAlt1Outlined, size: 14),
                   label: context.lang.friendSuggestionsRequest,
                   onPressed: () => _requestAnnouncedUser(context, user),
                 ),
@@ -256,8 +256,8 @@ class FriendSuggestionsComp extends StatelessWidget {
               if (!user.wasAskedFriends)
                 Expanded(
                   child: RequestCardButton(
-                    icon: const FaIcon(
-                      FontAwesomeIcons.circleQuestion,
+                    icon: const MyIcon(
+                      MyIcons.helpCircle,
                       size: 14,
                     ),
                     label: context.lang.friendSuggestionsAskFriend,

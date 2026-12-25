@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/themes/colors.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 
@@ -43,9 +44,13 @@ ColorScheme _darkColorScheme(Color primary) {
 ThemeData getDarkTheme([Color primary = defaultPrimaryColor]) {
   final colorScheme = _darkColorScheme(primary);
   final base = ThemeData(
+    actionIconTheme: MyIcon.actionIconTheme,
+    pageTransitionsTheme: appPageTransitionsTheme,
     brightness: Brightness.dark,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: colorScheme.surface,
+    // Bundled rather than fetched, so no font request ever leaves the app.
+    fontFamily: appFontFamily,
     inputDecorationTheme: const InputDecorationTheme(
       border: OutlineInputBorder(),
     ),
@@ -53,7 +58,6 @@ ThemeData getDarkTheme([Color primary = defaultPrimaryColor]) {
   );
   return base.copyWith(
     textTheme: base.textTheme.apply(
-      fontFamily: Platform.isAndroid ? 'sans-serif' : null,
       fontFamilyFallback: Platform.isAndroid ? const ['NotoColorEmoji'] : null,
     ),
   );

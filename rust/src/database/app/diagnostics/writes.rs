@@ -140,8 +140,10 @@ pub async fn seed_messages(
 const MOCK_MEDIA_SENDER: &str = "mock_media_sender";
 
 /// Media as if received from the mock media contact and downloaded: unopened
-/// snaps, media saved in the chat, and story items. Creates that contact and
-/// its direct chat the first time. Returns the chat's group id.
+/// snaps, media saved in the chat, and story items. Or media the user sent to
+/// that contact, in a given upload state, such as stopped at the upload limit.
+/// Creates that contact and its direct chat the first time. Returns the chat's
+/// group id.
 ///
 /// The server does not know the contact, so the first thing sent to it, such
 /// as the receipt for an opened snap, marks it as a deleted account, which
@@ -162,9 +164,12 @@ pub async fn seed_media_messages(
 
     let sender = match existing {
         Some(sender) => {
-            sqlx::query!("UPDATE contacts SET account_deleted = 0 WHERE user_id = ?", sender)
-                .execute(&mut **tx)
-                .await?;
+            sqlx::query!(
+                "UPDATE contacts SET account_deleted = 0 WHERE user_id = ?",
+                sender
+            )
+            .execute(&mut **tx)
+            .await?;
             sender
         }
         None => {
@@ -195,6 +200,8 @@ pub async fn seed_media_messages(
 
     let group = Group::direct_chat_id(local_user_id, sender);
 
+    let received = items.iter().any(|item| !item.outgoing);
+
     sqlx::query!(
         r#"
             INSERT INTO groups(group_id, group_name, is_direct_chat, is_group_admin, joined_group)
@@ -222,15 +229,29 @@ pub async fn seed_media_messages(
             ));
         }
 
+        // Received media was downloaded; sent media has an upload state.
+        if item.outgoing != item.upload_state.is_some() {
+            return Err(TwonlyError::Generic(
+                "only sent mock media has an upload state".into(),
+            ));
+        }
+
         let opened_at = item.stored.then_some(item.created_at);
+        let download_state = (!item.outgoing).then_some("ready");
+        let sender_id = (!item.outgoing).then_some(sender);
+        // Sent media reaches the server only once uploaded.
+        let ack_by_server = (!item.outgoing || item.upload_state.as_deref() == Some("uploaded"))
+            .then_some(item.created_at);
 
         sqlx::query!(
             r#"
-                INSERT INTO media_files(media_id, type, download_state, stored, has_thumbnail,
-                    created_at, created_at_month)
-                VALUES (?, 'image', 'ready', ?, ?, ?, ?)
+                INSERT INTO media_files(media_id, type, download_state, upload_state, stored,
+                    has_thumbnail, created_at, created_at_month)
+                VALUES (?, 'image', ?, ?, ?, ?, ?, ?)
             "#,
             item.media_id,
+            download_state,
+            item.upload_state,
             item.stored,
             item.stored,
             item.created_at,
@@ -247,12 +268,12 @@ pub async fn seed_media_messages(
             "#,
             item.message_id,
             group,
-            sender,
+            sender_id,
             item.media_id,
             item.is_story,
             item.stored,
             opened_at,
-            item.created_at,
+            ack_by_server,
             item.created_at,
         )
         .execute(&mut **tx)
@@ -262,9 +283,12 @@ pub async fn seed_media_messages(
     sqlx::query!(
         r#"
             UPDATE groups
-            SET archived = 0, deleted_content = 0, last_message_received = ?, last_message_exchange = ?
+            SET archived = 0, deleted_content = 0,
+                last_message_received = CASE WHEN ? THEN ? ELSE last_message_received END,
+                last_message_exchange = ?
             WHERE group_id = ?
         "#,
+        received,
         now,
         now,
         group,

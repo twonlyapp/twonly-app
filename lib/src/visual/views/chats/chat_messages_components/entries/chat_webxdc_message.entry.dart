@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/src/model/protobuf/client/generated/data.pb.dart'
     show AdditionalMessageData, WebxdcOrigin;
@@ -10,6 +9,7 @@ import 'package:twonly/src/services/webxdc/webxdc_host.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/better_text.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/chat_text_entry.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/common.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/friendly_message_time.comp.dart';
@@ -181,8 +181,8 @@ class _ChatWebxdcMessageEntryState extends State<ChatWebxdcMessageEntry> {
                   ),
                   if (_instance != null) ...[
                     const SizedBox(width: 4),
-                    FaIcon(
-                      FontAwesomeIcons.angleRight,
+                    MyIcon(
+                      MyIcons.chevronRight,
                       size: 10,
                       color: widget.info.textColor,
                     ),

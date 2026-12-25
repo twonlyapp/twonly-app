@@ -1,16 +1,19 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
+import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/services/location_metadata.service.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
@@ -20,9 +23,12 @@ import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
+import 'package:twonly/src/visual/helpers/hq_image.helper.dart';
 import 'package:twonly/src/visual/helpers/media_view_sizing.helper.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
+import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_bottom_controls.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_scanned_overlay.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_selfie_flash.dart';
@@ -54,12 +60,17 @@ class CameraPreviewControllerView extends StatefulWidget {
     this.hideControllers = false,
     super.key,
     this.sendToGroup,
+    this.editorBottomBarHeight,
   });
 
   final MainCameraController mainController;
   final Group? sendToGroup;
   final bool isVisible;
   final bool hideControllers;
+
+  /// Passed on as [ShareImageEditorView.bottomBarHeight]: what lies below the
+  /// camera preview, such as the home navigation bar.
+  final double? editorBottomBarHeight;
 
   @override
   State<CameraPreviewControllerView> createState() =>
@@ -94,6 +105,7 @@ class _CameraPreviewControllerViewState
         mainCameraController: widget.mainController,
         isVisible: widget.isVisible,
         hideControllers: widget.hideControllers,
+        editorBottomBarHeight: widget.editorBottomBarHeight,
       );
     }
 
@@ -107,6 +119,7 @@ class _CameraPreviewControllerViewState
               mainCameraController: widget.mainController,
               isVisible: widget.isVisible,
               hideControllers: widget.hideControllers,
+              editorBottomBarHeight: widget.editorBottomBarHeight,
             );
           } else {
             return PermissionHandlerView(
@@ -135,12 +148,16 @@ class CameraPreviewView extends StatefulWidget {
     required this.hideControllers,
     super.key,
     this.sendToGroup,
+    this.editorBottomBarHeight,
   });
 
   final MainCameraController mainCameraController;
   final Group? sendToGroup;
   final bool isVisible;
   final bool hideControllers;
+
+  /// See [CameraPreviewControllerView.editorBottomBarHeight].
+  final double? editorBottomBarHeight;
 
   @override
   State<CameraPreviewView> createState() => _CameraPreviewViewState();
@@ -201,6 +218,10 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     unawaited(VideoRecordingBudget.ensureLoaded());
     initVolumeControl();
     initAsync();
+    mc.onDualCameraFailed = () {
+      if (mounted) showSnackbar(context, context.lang.dualCameraFailed);
+    };
+    unawaited(mc.loadDualCameraSupport());
     _checkAndInitCamera();
     _prewarmMemoryLocation();
   }
@@ -241,9 +262,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
   }
 
   void _checkAndInitCamera() {
-    if (widget.isVisible &&
-        mc.cameraController == null &&
-        !mc.initCameraStarted) {
+    if (widget.isVisible && !mc.cameraRunning && !mc.initCameraStarted) {
       unawaited(
         mc.selectCamera(
           mc.selectedCameraDetails.cameraId,
@@ -260,6 +279,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     _videoRecordingTimer?.cancel();
     _deInitVolumeControl();
     _pinchPointers.clear();
+    mc.onDualCameraFailed = null;
     if (mc.pinchZoomActive.value) {
       // Not right away: the tree is locked while widgets are disposed, and
       // the home view rebuilds on this change.
@@ -425,6 +445,11 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
   Future<void> takePicture() async {
     if (!mounted) return;
     if (mc.isSharePreviewIsShown || mc.isVideoRecording) return;
+    // A press while the camera starts takes the photo once it shows the
+    // scene; before, the preview holds an old frame or none.
+    if (!await mc.waitForLivePreview() || !mounted) return;
+    if (mc.isSharePreviewIsShown || mc.isVideoRecording) return;
+    if (mc.dualCameraEnabled) return _takeDualPicture();
 
     setState(() {
       mc.isSharePreviewIsShown = true;
@@ -442,20 +467,44 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
 
     if (!mounted) return;
 
-    await mc.cameraController?.pausePreview();
+    // HQ images: the camera also takes its own photo, which replaces the
+    // screenshot in the editor once it is ready. Started first, so it shows
+    // the moment of the tap.
+    final still = hqImagesEnabled(userService.currentUser)
+        ? mc.takeStill()
+        : null;
+
+    if (still == null) {
+      await mc.cameraController?.pausePreview();
+      if (!mounted) {
+        return;
+      }
+      await _turnOffFlash();
+    } else {
+      // Pausing unbinds the preview on Android, which can abort the photo.
+      // The editor covers the preview and closes the camera once the photo
+      // is in. The torch lights the photo, so it stays on until then.
+      unawaited(still.whenComplete(_turnOffFlash));
+    }
+
     if (!mounted) {
       return;
     }
 
-    if (mc.cameraController?.value.flashMode != FlashMode.off) {
-      await mc.setFlashMode(FlashMode.off);
+    final image = await _captureCameraPicture(
+      mc.screenshotController,
+      MediaQuery.devicePixelRatioOf(context),
+    );
+    if (image == null || !mounted) {
+      // Nothing to compare the photo with, so it is not used.
+      unawaited(
+        still
+            ?.then((file) async {
+              if (file != null) await File(file.path).delete();
+            })
+            .catchError((Object _) {}),
+      );
     }
-
-    if (!mounted) {
-      return;
-    }
-
-    final image = await _captureCameraPicture();
     if (!mounted) return;
     if (image == null) {
       // Opening the editor would show and send an empty picture. Give the
@@ -465,7 +514,14 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       return;
     }
 
-    final shouldReturn = await pushMediaEditor(image, null);
+    // A light tap the moment the picture is in, like a shutter.
+    unawaited(HapticFeedback.lightImpact());
+
+    final shouldReturn = await pushMediaEditor(
+      image,
+      null,
+      hqImage: still == null ? null : prepareHqImage(still, image.image!),
+    );
     if (!mounted || shouldReturn) {
       return;
     }
@@ -474,16 +530,143 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     });
   }
 
+  /// The dual camera's photos, one per press of the shutter. The first press
+  /// takes the shown camera's photo and brings the other camera onto the
+  /// screen, with the first photo small in the corner. The second press takes
+  /// the other camera's photo when the user is ready. The editor gets the
+  /// first photo as the picture and the second as a movable inset.
+  Future<void> _takeDualPicture() async {
+    final first = mc.dualFirstShot;
+    if (first == null) return _takeFirstDualPhoto();
+    return _takeSecondDualPhoto(first);
+  }
+
+  Future<void> _takeFirstDualPhoto() async {
+    final firstCameraId = mc.selectedCameraDetails.cameraId;
+    final otherCameraId = mc.isDualCamera ? null : mc.otherLensCameraId;
+    setState(() => mc.isSharePreviewIsShown = true);
+    final image = await _captureCameraPicture(
+      mc.screenshotController,
+      MediaQuery.devicePixelRatioOf(context),
+    );
+    if (!mounted) return;
+    if (image == null || !mc.dualCameraEnabled) {
+      setState(() => mc.isSharePreviewIsShown = false);
+      return;
+    }
+    unawaited(HapticFeedback.lightImpact());
+    mc
+      ..dualFirstShot = image
+      ..dualFirstCameraId = firstCameraId;
+    if (mc.isDualCamera) {
+      // Both cameras run: the other one only has to become the large one.
+      mc.swapDualCameras();
+    } else if (otherCameraId != null) {
+      await mc.selectCamera(otherCameraId, false);
+    }
+    if (mounted) setState(() => mc.isSharePreviewIsShown = false);
+  }
+
+  Future<void> _takeSecondDualPhoto(ScreenshotImageHelper first) async {
+    setState(() => mc.isSharePreviewIsShown = true);
+    final second = await _captureCameraPicture(
+      mc.screenshotController,
+      MediaQuery.devicePixelRatioOf(context),
+    );
+    if (!mounted) return;
+    // The camera may have closed meanwhile, which drops the first photo.
+    if (second == null || !identical(mc.dualFirstShot, first)) {
+      setState(() => mc.isSharePreviewIsShown = false);
+      return;
+    }
+    unawaited(HapticFeedback.lightImpact());
+    final returnToCameraId = mc.dualFirstCameraId;
+    mc
+      ..dualFirstShot = null
+      ..dualFirstCameraId = null;
+    if (!mc.isDualCamera) {
+      try {
+        await mc.cameraController?.pausePreview();
+      } on CameraException catch (e) {
+        Log.info('Could not pause the preview after the dual photo: $e');
+      }
+      if (!mounted) return;
+    }
+    final shouldReturn = await pushMediaEditor(
+      first,
+      null,
+      dualCameraInset: second,
+      returnToCameraId: returnToCameraId,
+    );
+    if (!mounted || shouldReturn) return;
+    setState(() => mc.isSharePreviewIsShown = false);
+  }
+
+  /// Drops the dual camera's first photo and shows its camera again, to take
+  /// the first photo anew.
+  Future<void> _discardDualFirstShot() async {
+    final firstCameraId = mc.dualFirstCameraId;
+    if (mc.dualFirstShot == null || mc.isSharePreviewIsShown) return;
+    mc
+      ..dualFirstShot = null
+      ..dualFirstCameraId = null;
+    setState(() {});
+    if (mc.isDualCamera) {
+      mc.swapDualCameras();
+    } else if (firstCameraId != null) {
+      await mc.selectCamera(firstCameraId, false);
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleDualCamera() async {
+    if (mc.dualFirstShot != null) await _discardDualFirstShot();
+    if (!mounted) return;
+    await mc.setDualCameraEnabled(!mc.dualCameraEnabled);
+    if (mounted) setState(() {});
+  }
+
+  /// Switches HQ photos on or off. Without a plan that includes them, the
+  /// tap opens the plans; a plan bought there switches them on.
+  Future<void> _toggleHqImages() async {
+    final wasOn = hqImagesEnabled(userService.currentUser);
+    if (!hqImagesAllowed(userService.currentUser.subscriptionPlan)) {
+      await context.push(Routes.settingsSubscription);
+      if (!mounted ||
+          !hqImagesAllowed(userService.currentUser.subscriptionPlan)) {
+        return;
+      }
+    }
+    await UserService.update((user) => user.hqImages = !wasOn);
+    if (!mounted) return;
+    setState(() {});
+    // CameraX sets the photo size when the camera is created.
+    if (Platform.isAndroid && !mc.isVideoRecording) {
+      await mc.selectCamera(mc.selectedCameraDetails.cameraId, false);
+    }
+  }
+
+  Future<void> _turnOffFlash() async {
+    if (mc.cameraController?.value.flashMode == FlashMode.off) return;
+    try {
+      await mc.setFlashMode(FlashMode.off);
+    } on CameraException catch (error) {
+      // The camera may already be closed, which turns the torch off as well.
+      Log.info('Could not turn off the flash: $error');
+    }
+  }
+
   /// The camera picture is a screenshot of the preview. A preview that has
   /// not reached the layer tree yet captures as transparent pixels, which the
   /// editor (laid over the paused preview) would not even reveal. Such a
   /// capture is taken again on a later frame and never handed on.
-  Future<ScreenshotImageHelper?> _captureCameraPicture() async {
+  Future<ScreenshotImageHelper?> _captureCameraPicture(
+    ScreenshotController controller,
+    double pixelRatio,
+  ) async {
     const attempts = 5;
     for (var attempt = 1; attempt <= attempts; attempt++) {
-      final image = await mc.screenshotController.capture(
-        pixelRatio: MediaQuery.of(context).devicePixelRatio,
-      );
+      final image = await controller.capture(pixelRatio: pixelRatio);
       if (!mounted) return null;
       if (image != null && await image.showsOpaquePicture()) return image;
       image?.image?.dispose();
@@ -500,6 +683,9 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     File? videoFilePath, {
     bool sharedFromGallery = false,
     MediaType? mediaType,
+    Future<ScreenshotImageHelper?>? hqImage,
+    ScreenshotImageHelper? dualCameraInset,
+    int? returnToCameraId,
   }) async {
     final type =
         mediaType ??
@@ -535,8 +721,9 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     await _deInitVolumeControl();
     if (!mounted) return true;
 
-    // Cache active camera ID since ShareImageEditorView closes the camera and resets state parameters.
-    final initialCameraId = mc.selectedCameraDetails.cameraId;
+    // Cached: a camera the editor closes, rather than suspends, forgets its lens.
+    final initialCameraId =
+        returnToCameraId ?? mc.selectedCameraDetails.cameraId;
 
     final shouldReturn =
         await Navigator.push(
@@ -545,11 +732,14 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
                 opaque: false,
                 pageBuilder: (context, a1, a2) => ShareImageEditorView(
                   screenshotImage: screenshotImage,
+                  hqImage: hqImage,
+                  dualCameraInset: dualCameraInset,
                   sharedFromGallery: sharedFromGallery,
                   sendToGroup: widget.sendToGroup,
                   mediaFileService: mediaFileService,
                   mainCameraController: mc,
                   previewLink: mc.sharedLinkForPreview,
+                  bottomBarHeight: widget.editorBottomBarHeight,
                 ),
                 transitionsBuilder:
                     (context, animation, secondaryAnimation, child) {
@@ -725,8 +915,13 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
   );
 
   Future<void> startVideoRecording() async {
-    if (mc.cameraController != null &&
-        mc.cameraController!.value.isRecordingVideo) {
+    // The dual camera takes photos only.
+    if (!mounted || mc.dualCameraEnabled) return;
+    final controller = mc.cameraController;
+    if (controller == null ||
+        !mc.livePreview.value ||
+        controller.value.isRecordingVideo ||
+        mc.isVideoRecording) {
       return;
     }
     Log.breadcrumb('camera_recording_start', category: 'camera.lifecycle');
@@ -734,12 +929,24 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       mc.isVideoRecording = true;
     });
 
-    if (mc.selectedCameraDetails.isFlashOn) {
-      await mc.setFlashMode(FlashMode.torch);
-    }
-
     try {
-      await mc.cameraController?.startVideoRecording();
+      if (mc.selectedCameraDetails.isFlashOn) {
+        await mc.setFlashMode(FlashMode.torch);
+      }
+      if (!mounted ||
+          controller != mc.cameraController ||
+          !mc.isVideoRecording) {
+        return;
+      }
+      await controller.startVideoRecording();
+      if (!mounted || controller != mc.cameraController) return;
+      if (!mc.isVideoRecording) {
+        // Released while the recorder was starting: that stop found nothing
+        // recording yet and returned. Finish this short video the same way
+        // instead of recording on until the time budget runs out.
+        await stopVideoRecording(force: true);
+        return;
+      }
       final maxRecordingTime = _maxVideoRecordingTime;
       setState(() {
         _currentTime = clock.now();
@@ -766,12 +973,13 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
         }
       });
     } on CameraException catch (e) {
+      if (!mounted || controller != mc.cameraController) return;
       setState(() {
         mc.isVideoRecording = false;
+        _videoRecordingLocked = false;
       });
       _showCameraException(e);
-      await mc.setFlashMode(FlashMode.off);
-      return;
+      await _turnOffFlash();
     }
   }
 
@@ -802,7 +1010,8 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       },
     );
 
-    await mc.setFlashMode(FlashMode.off);
+    await _turnOffFlash();
+    if (!mounted) return;
 
     setState(() {
       _videoRecordingStarted = null;
@@ -901,26 +1110,38 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     // seen wherever the fingers land, while the swipe between the home pages,
     // tap to focus and the shutter keep their own gestures. Kept above every
     // branch below, so a rebuild mid-pinch does not lose its fingers.
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: _onPinchPointerDown,
-      onPointerMove: _onPinchPointerMove,
-      onPointerUp: _onPinchPointerGone,
-      onPointerCancel: _onPinchPointerGone,
-      child: _buildCamera(context),
+    //
+    // From the shutter until the editor is pushed, the picture is still being
+    // captured and stored. A back gesture in that time would reach the home
+    // route and close the app, so it is held back until the editor, with its
+    // own back handling, is on top.
+    return PopScope(
+      canPop: !mc.isSharePreviewIsShown,
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: _onPinchPointerDown,
+        onPointerMove: _onPinchPointerMove,
+        onPointerUp: _onPinchPointerGone,
+        onPointerCancel: _onPinchPointerGone,
+        child: _buildCamera(context),
+      ),
     );
   }
 
   Widget _buildCamera(BuildContext context) {
+    final startCamera =
+        widget.isVisible &&
+        !mc.cameraRunning &&
+        !mc.initCameraStarted &&
+        !mc.isSharePreviewIsShown;
+    if (startCamera) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _checkAndInitCamera();
+      });
+    }
+    // A suspended camera keeps its controls while it starts again.
     if (mc.selectedCameraDetails.cameraId >= AppEnvironment.cameras.length ||
-        mc.cameraController == null) {
-      if (widget.isVisible &&
-          !mc.initCameraStarted &&
-          !mc.isSharePreviewIsShown) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _checkAndInitCamera();
-        });
-      }
+        !mc.hasCamera) {
       return Container();
     }
     return StreamBuilder(
@@ -1010,26 +1231,34 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
                   CameraTopActions(
                     selectedCameraDetails: mc.selectedCameraDetails,
                     hasAudioPermission: _hasAudioPermission,
+                    dualCameraSupported: mc.dualCameraAvailable,
+                    dualCameraOn: mc.dualCameraEnabled,
+                    onToggleDualCamera: _toggleDualCamera,
                     onSwitchCamera: () async {
+                      // The second dual photo is taken with the other camera.
+                      if (mc.dualFirstShot != null) return;
+                      if (mc.isDualCamera) {
+                        mc.swapDualCameras();
+                        return;
+                      }
                       await mc.selectCamera(
                         (mc.selectedCameraDetails.cameraId + 1) % 2,
                         false,
                       );
                     },
                     onToggleFlash: () async {
-                      if (mc.selectedCameraDetails.isFlashOn) {
-                        await mc.setFlashMode(FlashMode.off);
-                        mc.selectedCameraDetails.isFlashOn = false;
-                      } else {
-                        await mc.setFlashMode(
-                          FlashMode.always,
-                        );
-                        mc.selectedCameraDetails.isFlashOn = true;
+                      final details = mc.selectedCameraDetails;
+                      final enable = !details.isFlashOn;
+                      final applied = await mc.setFlashMode(
+                        enable ? FlashMode.always : FlashMode.off,
+                      );
+                      if (!mounted || details != mc.selectedCameraDetails) {
+                        return;
                       }
-                      setState(() {
-                        // mc.selectedCameraDetails.isFlashOn
-                      });
+                      setState(() => details.isFlashOn = enable && applied);
                     },
+                    hqImagesOn: hqImagesEnabled(userService.currentUser),
+                    onToggleHqImages: _toggleHqImages,
                     onRequestMicrophone: requestMicrophonePermission,
                   ),
                 if (!mc.isSharePreviewIsShown && !widget.hideControllers)
@@ -1050,12 +1279,64 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
                   maxRecordingTime: _currentMaxRecordingTime,
                 ),
                 if (_showSelfieFlash) const CameraSelfieFlash(),
+                if (mc.dualFirstShot?.image case final firstShot?)
+                  _DualFirstShot(
+                    image: firstShot,
+                    onDiscard: _discardDualFirstShot,
+                  ),
                 CameraScannedOverlay(mainController: mc),
               ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+/// The dual camera's first photo, small in the top left corner where the
+/// editor will put the second one, while the second photo is being framed.
+/// A tap drops it to take the first photo again.
+class _DualFirstShot extends StatelessWidget {
+  const _DualFirstShot({required this.image, required this.onDiscard});
+
+  final ui.Image image;
+  final VoidCallback onDiscard;
+
+  @override
+  Widget build(BuildContext context) {
+    final width =
+        MediaQuery.sizeOf(context).width *
+        DualCameraPreviewView.insetWidthFactor;
+    final radius = BorderRadius.circular(14);
+    return Positioned(
+      left: 12,
+      top: 12,
+      child: GestureDetector(
+        onTap: onDiscard,
+        child: Stack(
+          children: [
+            SizedBox(
+              width: width,
+              height: width * 16 / 9,
+              child: ClipRRect(
+                borderRadius: radius,
+                child: RawImage(image: image, fit: BoxFit.cover),
+              ),
+            ),
+            Positioned(
+              top: 6,
+              right: 6,
+              child: MyIcon(
+                MyIcons.closeRounded,
+                size: 20,
+                color: context.appColor(AppColor.mediaForeground),
+                shadows: const [Shadow(blurRadius: 4)],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

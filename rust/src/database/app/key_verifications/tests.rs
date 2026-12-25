@@ -134,9 +134,13 @@ async fn fixture() -> (tempfile::TempDir, AppDatabase) {
          (1,'root',1),(2,'shared',1),(3,'untrusted',1),(4,'other',1);
          INSERT INTO groups(group_id, group_name) VALUES ('g','group');
          INSERT INTO group_members(group_id, contact_id) VALUES ('g',2),('g',3);
-         INSERT INTO user_discovery_announced_users(announced_user_id, announced_public_key, public_id, session_identity_key)
+         INSERT INTO user_discovery_announced_users(announced_user_id, announced_public_key, \
+         public_id, session_identity_key)
          VALUES (3,X'01',3,X'01'),(4,X'02',4,X'02');",
-    ).execute(&database.pool).await.unwrap();
+    )
+    .execute(&database.pool)
+    .await
+    .unwrap();
     (directory, database)
 }
 
@@ -339,8 +343,13 @@ async fn repeated_evidence_is_idempotent_and_deletion_is_scoped_to_the_contact()
     );
 
     // Legacy imports retain their evidence IDs, so reads also deduplicate.
-    sqlx::query("INSERT INTO key_verifications(contact_id,type,verified_by) VALUES (2,'contactSharedByVerified',1)")
-        .execute(&mut *tx).await.unwrap();
+    sqlx::query(
+        "INSERT INTO key_verifications(contact_id,type,verified_by) VALUES \
+         (2,'contactSharedByVerified',1)",
+    )
+    .execute(&mut *tx)
+    .await
+    .unwrap();
     let evidence = queries::contact(&mut tx, 2).await.unwrap().verifications;
     assert_eq!(evidence.len(), 1);
     writes::delete(&mut tx, 3, Some(evidence[0].verification_id))
@@ -368,8 +377,14 @@ async fn repeated_evidence_is_idempotent_and_deletion_is_scoped_to_the_contact()
         .await
         .unwrap();
     let reused = sqlx::query(
-        "INSERT INTO verification_token_uses(token_id,contact_id) VALUES (?,1) ON CONFLICT DO NOTHING",
-    ).bind(token).execute(&mut *tx).await.unwrap().rows_affected();
+        "INSERT INTO verification_token_uses(token_id,contact_id) VALUES (?,1) ON CONFLICT DO \
+         NOTHING",
+    )
+    .bind(token)
+    .execute(&mut *tx)
+    .await
+    .unwrap()
+    .rows_affected();
     assert_eq!(
         reused, 0,
         "removing a contact must not forget consumed proofs"

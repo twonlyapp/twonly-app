@@ -21,7 +21,7 @@ async fn create_authenticated_tester() -> anyhow::Result<Tester> {
     Ok(tester)
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_contact_cross_request_auto_accept() -> anyhow::Result<()> {
     init_tracing();
@@ -76,7 +76,7 @@ async fn test_contact_cross_request_auto_accept() -> anyhow::Result<()> {
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_unknown_sender_auto_contact_discovery() -> anyhow::Result<()> {
     init_tracing();
@@ -113,7 +113,7 @@ async fn test_unknown_sender_auto_contact_discovery() -> anyhow::Result<()> {
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_check_for_deleted_usernames() -> anyhow::Result<()> {
     init_tracing();
@@ -152,7 +152,7 @@ async fn test_check_for_deleted_usernames() -> anyhow::Result<()> {
 /// `requested`; keying the accept off either of those states dropped real
 /// accepts, built only one half of the direct chat, and made the next message
 /// across it bounce back as a fresh request.
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_accept_lands_for_contacts_met_in_a_group() -> anyhow::Result<()> {
     init_tracing();
@@ -271,7 +271,7 @@ async fn test_accept_lands_for_contacts_met_in_a_group() -> anyhow::Result<()> {
 }
 
 /// An accept nobody asked for must not make its sender a contact.
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_unsolicited_accept_does_not_add_a_contact() -> anyhow::Result<()> {
     init_tracing();

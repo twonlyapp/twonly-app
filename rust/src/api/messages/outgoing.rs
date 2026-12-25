@@ -25,15 +25,12 @@ pub(crate) async fn prepare_user_discovery(
         return Ok(());
     }
 
-    let Some(config) = UserConfig::load_from(ctx)? else {
+    if UserConfig::load_from(ctx)?.is_none() {
         return Ok(());
-    };
-
-    if config.is_user_discovery_enabled {
-        ctx.initialize_user_discovery_from_config().await?;
     }
 
-    Ok(())
+    // Also with discovery off: turning it off retracts what was shared.
+    ctx.initialize_user_discovery_from_config().await
 }
 
 /// Fills in the metadata every outgoing envelope carries beside its payload.
@@ -109,6 +106,12 @@ pub(crate) async fn decorate_content(
         }
     }
 
+    if !config.is_user_discovery_enabled && is_persisted_message {
+        // Off: only contacts owed the retraction are told there is news.
+        content.sender_user_discovery_version =
+            crate::user_discovery::UserDiscovery::retirement_version_for(t, contact_id).await?;
+    }
+
     if config.is_user_discovery_enabled & is_persisted_message {
         let allowed = sqlx::query_scalar!(
             r#"SELECT EXISTS(SELECT 1 FROM contacts WHERE user_id = ? AND accepted = 1
@@ -130,14 +133,28 @@ pub(crate) async fn decorate_content(
     Ok(())
 }
 
+/// Queues `encrypted_content` for `contact_id` and sends it.
+///
+/// With `online_only` the envelope is only worth something right now, like a
+/// typing indicator: the server delivers it only to a connected receiver, the
+/// receiver sends no delivery receipt for it, and it is sent exactly once. Its
+/// receipt is deleted after that attempt whatever the outcome, and no sweep or
+/// background transfer ever picks it up.
 #[bon::builder]
 
 pub async fn send_c2c_message_to_contact(
     ctx: &Arc<Context>, contact_id: i64, encrypted_content: Vec<u8>, message_id: Option<String>,
     #[builder(default)] only_send_if_no_receipts_are_open: bool,
     #[builder(default)] only_return_encrypted_data: bool, #[builder(default)] blocking: bool,
+    #[builder(default)] online_only: bool,
 ) -> Result<Option<Vec<u8>>> {
     let mut content = proto::EncryptedContent::decode(encrypted_content.as_slice())?;
+
+    // Tells a current receiver to take the arrival as the time it was sent and
+    // not to answer with a delivery receipt. Older receivers ignore it.
+    if online_only {
+        content.sent_online_only = Some(true);
+    }
 
     prepare_user_discovery(ctx, message_id.is_some()).await?;
 
@@ -160,6 +177,14 @@ pub async fn send_c2c_message_to_contact(
         .await?;
 
         if count > 10 {
+            // The caller is told it worked, so this is the only trace of it.
+            tracing::warn!(
+                contact_id,
+                open_receipts = count,
+                type_kind = content_type_kind(&content),
+                "not sending: too many receipts to this contact are still open"
+            );
+
             return Ok(None);
         }
     }
@@ -201,7 +226,8 @@ pub async fn send_c2c_message_to_contact(
 
     let type_kind = content_type_kind(&content);
 
-    let receipt_id = messages::queue_encrypted_content(&mut t, contact_id, content, true).await?;
+    let receipt_id =
+        messages::queue_encrypted_content(&mut t, contact_id, content, !online_only).await?;
 
     tracing::info!(
         contact_id,
@@ -214,13 +240,15 @@ pub async fn send_c2c_message_to_contact(
     sqlx::query!(
         r#"UPDATE receipts SET message_id = ?, will_be_retried_by_media_upload = ?,
            retry_count = ?, last_retry = ?,
-           wake_receiver = CASE WHEN ? THEN 0 ELSE wake_receiver END
+           wake_receiver = CASE WHEN ? THEN 0 ELSE wake_receiver END,
+           online_only = ?
            WHERE receipt_id = ?"#,
         message_id,
         only_return_encrypted_data,
         retry_count,
         last_retry,
         already_woken,
+        online_only,
         receipt_id
     )
     .execute(&mut *t)
@@ -235,7 +263,7 @@ pub async fn send_c2c_message_to_contact(
     if blocking {
         tracing::info!(receipt_id, "sending c2c message synchronously");
 
-        messages::send_queued_receipt(ctx, &receipt_id).await?;
+        send_once_or_queued(ctx, &receipt_id, online_only).await?;
     } else {
         tracing::info!(receipt_id, "sending c2c message asynchronously");
 
@@ -244,7 +272,7 @@ pub async fn send_c2c_message_to_contact(
         let ctx = ctx.clone();
 
         crate::database::lifecycle::spawn(async move {
-            if let Err(error) = messages::send_queued_receipt(&ctx, &queued_receipt_id).await {
+            if let Err(error) = send_once_or_queued(&ctx, &queued_receipt_id, online_only).await {
                 tracing::warn!(
                     receipt_id = queued_receipt_id,
                     "queued message send failed: {error}"
@@ -254,6 +282,23 @@ pub async fn send_c2c_message_to_contact(
     }
 
     Ok(None)
+}
+
+/// Sends a queued receipt. An online-only one gets this single attempt: its
+/// receipt goes afterwards even if the attempt failed, since a later retry
+/// would deliver something that is no longer true.
+async fn send_once_or_queued(
+    ctx: &Arc<Context>, receipt_id: &str, online_only: bool,
+) -> Result<()> {
+    let result = messages::send_queued_receipt(ctx, receipt_id).await;
+
+    if online_only {
+        let database = ctx.app_db.read().await.clone();
+
+        messages::discard_online_only_receipt(&database.pool, receipt_id).await?;
+    }
+
+    result
 }
 
 #[cfg(test)]

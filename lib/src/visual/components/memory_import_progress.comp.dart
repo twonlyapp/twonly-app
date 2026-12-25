@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/memory_importer.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// Shows a bar at the top of the app while memories that an importer page
 /// uploaded are added to this device.
@@ -124,8 +125,8 @@ class _Banner extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          Icons.photo_library_outlined,
+                        MyIcon(
+                          MyIcons.photoLibraryOutlined,
                           size: 18,
                           color: context.color.primary,
                         ),

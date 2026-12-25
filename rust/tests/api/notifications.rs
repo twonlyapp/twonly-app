@@ -26,7 +26,7 @@ async fn ready_tester() -> anyhow::Result<Tester> {
     Ok(tester)
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
     init_tracing();
@@ -746,8 +746,8 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
             let db_a = tester_a.context.app_db.read().await.clone();
 
             delivered = sqlx::query_scalar::<_, i64>(
-                "SELECT EXISTS(SELECT 1 FROM message_actions \
-                 WHERE message_id = ? AND contact_id = ? AND type = 'ackByUserAt')",
+                "SELECT EXISTS(SELECT 1 FROM message_actions WHERE message_id = ? AND contact_id \
+                 = ? AND type = 'ackByUserAt')",
             )
             .bind(&blocked_message_id)
             .bind(tester_b.user_id)

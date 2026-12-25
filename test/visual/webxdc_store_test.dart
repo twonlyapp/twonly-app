@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/webxdc.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/frb_generated.dart';
@@ -54,6 +54,7 @@ void main() {
                   deletedContent: false,
                   createdAtSeconds: databaseSeconds(DateTime(2026)),
                   lastMessageExchangeSeconds: databaseSeconds(DateTime(2026)),
+                  notificationsMuted: false,
                 ),
               ),
             ),

@@ -42,7 +42,8 @@ enum ErrorCode {
   UserIsNotInFreePlan(1035),
   ForegroundSessionConnected(1036),
   NoRecoveryData(1037),
-  InvalidRecoveryData(1038);
+  InvalidRecoveryData(1038),
+  LoginTokenNotRegistered(1046);
 
   const ErrorCode(this.value);
   final int value;

@@ -22,7 +22,7 @@ async fn create_authenticated_tester() -> anyhow::Result<Tester> {
 /// A native background transfer cannot report into a process that is not
 /// running, so the client asks the server what happened to each attachment it
 /// still believes is in flight. This drives that path against the live API.
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_direct_media_upload_reconciliation() -> anyhow::Result<()> {
     init_tracing();
@@ -180,7 +180,7 @@ async fn test_direct_media_upload_reconciliation() -> anyhow::Result<()> {
 }
 
 /// Rust owns the media row and its key material; Flutter only names the type.
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_media_initialization_is_rust_owned() -> anyhow::Result<()> {
     init_tracing();
@@ -249,7 +249,7 @@ async fn test_media_initialization_is_rust_owned() -> anyhow::Result<()> {
 /// The send pipeline encodes stills itself now. This drives a real media file
 /// through `start_upload` and checks that the plaintext handed to encryption is
 /// a WebP that Rust produced, with no Flutter involvement.
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_outgoing_images_are_encoded_to_webp_by_rust() -> anyhow::Result<()> {
     init_tracing();
@@ -327,7 +327,7 @@ async fn test_outgoing_images_are_encoded_to_webp_by_rust() -> anyhow::Result<()
 /// that contact, so it still names them in the manifest. The server used to
 /// refuse the whole manifest with 400, and the client resent it until the slot
 /// expired: nobody received the media and the chat showed a spinner for days.
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_media_reaches_recipients_when_one_deleted_their_account() -> anyhow::Result<()> {
     init_tracing();
@@ -490,7 +490,7 @@ async fn test_media_reaches_recipients_when_one_deleted_their_account() -> anyho
 /// now asks the server itself: a refusal first looks for recipients who deleted
 /// their account (older servers refuse the whole manifest for one) and prepares
 /// again without them, and fails the send when there is nobody to leave out.
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_refused_manifest_ends_the_send_instead_of_looping() -> anyhow::Result<()> {
     init_tracing();

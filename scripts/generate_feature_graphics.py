@@ -5,7 +5,8 @@ Requires Pillow: python3 -m pip install Pillow
 Run from any directory: python3 scripts/generate_feature_graphics.py
 Uses Open Sans in docs/screenshots/fixtures/fonts (license alongside it).
 
-The original Android captures are preferred when available. Otherwise the app
+The iOS captures are used when available: the Android emulator's 16:9
+screen makes the phones look wide. Otherwise the app
 panels are extracted from metadata's existing store screenshots. The original
 screenshots are never modified. Outputs are opaque 1024 x 500 RGB PNGs.
 """
@@ -152,17 +153,18 @@ def compose(locale, raw_dir):
     text(draw, (64, 333), copy["encryption"], font(17, "Bold"), max_width=490)
     text(draw, (64, 360), copy["privacy"], font(17), fill=MUTED, max_width=490)
 
+    # Both screens at the same size, so neither looks scaled.
     place_card(canvas, load_screenshot(locale, "01_chat_list", raw_dir),
-               center=(864, 244), height=381, angle=-8)
+               center=(872, 246), height=392, angle=-8)
     place_card(canvas, load_screenshot(locale, "02_share_image", raw_dir),
-               center=(735, 259), height=401, angle=7)
+               center=(728, 256), height=392, angle=7)
     return canvas.convert("RGB").resize(SIZE, Image.Resampling.LANCZOS)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--raw-dir", type=Path,
-                        default=ROOT / "build/store_screenshots/raw/android")
+                        default=ROOT / "build/store_screenshots/raw/ios")
     parser.add_argument("--output-root", type=Path, default=ROOT / "metadata",
                         help="Root containing de-DE/ and en-US/ (default: metadata)")
     args = parser.parse_args()

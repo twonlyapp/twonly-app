@@ -705,8 +705,7 @@ pub(crate) fn capture_dates(path: &Path) -> Vec<String> {
         return Vec::new();
     };
 
-    let Ok(data) =
-        exif::Reader::new().read_from_container(&mut std::io::BufReader::new(file))
+    let Ok(data) = exif::Reader::new().read_from_container(&mut std::io::BufReader::new(file))
     else {
         return Vec::new();
     };
@@ -973,7 +972,10 @@ mod tests {
         for path in [jpeg_path, webp_path] {
             let dates = capture_dates(&path);
             assert!(!dates.is_empty(), "{path:?}");
-            assert!(dates.iter().all(|date| date == "2024:05:06 07:08:09"), "{dates:?}");
+            assert!(
+                dates.iter().all(|date| date == "2024:05:06 07:08:09"),
+                "{dates:?}"
+            );
         }
 
         let plain = directory.path().join("plain.webp");

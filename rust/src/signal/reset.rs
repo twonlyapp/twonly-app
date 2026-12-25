@@ -100,6 +100,20 @@ impl SessionResetLimiter {
         Ok(claimed)
     }
 
+    /// When the session with `name`/`device_id` was last reset, if it was.
+    pub(crate) async fn last_reset_at(
+        pool: &SqlitePool, name: &str, device_id: u32,
+    ) -> Result<Option<i64>> {
+        Ok(sqlx::query_scalar!(
+            r#"SELECT last_reset_at AS "last_reset_at!" FROM signal_session_resets
+               WHERE name = ? AND device_id = ?"#,
+            name,
+            device_id,
+        )
+        .fetch_optional(pool)
+        .await?)
+    }
+
     /// Forgets the reset history for a peer, so a session that works again
     /// starts from a full budget.
     pub(crate) async fn clear(pool: &SqlitePool, name: &str, device_id: u32) -> Result<()> {

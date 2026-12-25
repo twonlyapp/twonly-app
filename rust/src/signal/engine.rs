@@ -50,6 +50,12 @@ pub struct FrbPqcPreKey {
 // restored snapshots rewind every counter. Random positive i32 IDs also avoid
 // two processes independently choosing the same next ID. The store refuses to
 // overwrite a different key if a concurrent allocation still collides.
+/// How long a private prekey is kept after a newer bundle replaced it.
+///
+/// The server holds an undelivered message for 60 days. The rest is for a peer
+/// that fetched the old bundle but only got to send with it later.
+const RETIRED_PREKEY_GRACE_SECONDS: i64 = 90 * 24 * 60 * 60;
+
 async fn unused_prekey_id(
     pool: &sqlx::SqlitePool, kind: &str, rng: &mut rand::rngs::StdRng,
 ) -> Result<u32> {
@@ -481,7 +487,7 @@ impl RustSignalEngine {
 
             store
                 .kyber_pre_key_store
-                .save_kyber_pre_key(kyber_pre_key_id.into(), &record)
+                .save_one_time_kyber_pre_key(kyber_pre_key_id.into(), &record)
                 .assert_send()
                 .await
                 .map_err(|e| TwonlyError::Signal(e.to_string()))?;
@@ -507,6 +513,99 @@ impl RustSignalEngine {
         }
 
         Ok(prekeys)
+    }
+
+    /// Starts the grace period of every private prekey that is not part of the
+    /// bundle the server just accepted, and deletes those whose period is over.
+    ///
+    /// Only call this after the server confirmed the publication: until then
+    /// peers are still given the previous bundle. A device that was offline for
+    /// long keeps its keys, because they are only retired once it is back and
+    /// has published new ones.
+    pub(crate) async fn retire_replaced_prekeys(
+        &self, signed_pre_key_id: u32, kyber_pre_key_id: u32, one_time: &[(u32, u32)],
+    ) -> Result<()> {
+        let store = self.store.lock().await;
+
+        let now = crate::utils::current_time().timestamp();
+
+        let expired = now - RETIRED_PREKEY_GRACE_SECONDS;
+
+        let ecc_ids: Vec<u32> = one_time.iter().map(|(ecc, _)| *ecc).collect();
+
+        let mut kyber_ids: Vec<u32> = one_time.iter().map(|(_, kyber)| *kyber).collect();
+
+        kyber_ids.push(kyber_pre_key_id);
+
+        let ecc_ids = serde_json::to_string(&ecc_ids)?;
+
+        let kyber_ids = serde_json::to_string(&kyber_ids)?;
+
+        let mut transaction = store.pool.begin().await?;
+
+        sqlx::query!(
+            "UPDATE signal_signed_pre_keys SET retired_at = ? WHERE retired_at IS NULL AND \
+             signed_pre_key_id != ?",
+            now,
+            signed_pre_key_id,
+        )
+        .execute(&mut *transaction)
+        .await?;
+
+        sqlx::query!(
+            "UPDATE signal_pre_keys SET retired_at = ? WHERE retired_at IS NULL AND pre_key_id \
+             NOT IN (SELECT value FROM json_each(?))",
+            now,
+            ecc_ids,
+        )
+        .execute(&mut *transaction)
+        .await?;
+
+        sqlx::query!(
+            "UPDATE signal_kyber_pre_keys SET retired_at = ? WHERE retired_at IS NULL AND \
+             kyber_pre_key_id NOT IN (SELECT value FROM json_each(?))",
+            now,
+            kyber_ids,
+        )
+        .execute(&mut *transaction)
+        .await?;
+
+        let mut deleted = sqlx::query!(
+            "DELETE FROM signal_signed_pre_keys WHERE retired_at < ?",
+            expired
+        )
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected();
+
+        deleted += sqlx::query!("DELETE FROM signal_pre_keys WHERE retired_at < ?", expired)
+            .execute(&mut *transaction)
+            .await?
+            .rows_affected();
+
+        deleted += sqlx::query!(
+            "DELETE FROM signal_kyber_pre_keys WHERE retired_at < ?",
+            expired
+        )
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected();
+
+        // Without the private key the base key cannot be used again anyway.
+        sqlx::query!(
+            "DELETE FROM signal_kyber_base_keys WHERE kyber_pre_key_id NOT IN (SELECT \
+             kyber_pre_key_id FROM signal_kyber_pre_keys)"
+        )
+        .execute(&mut *transaction)
+        .await?;
+
+        transaction.commit().await?;
+
+        if deleted > 0 {
+            tracing::info!(deleted, "deleted private prekeys past their grace period");
+        }
+
+        Ok(())
     }
 
     pub async fn process_prekey_bundle(
@@ -616,6 +715,12 @@ impl RustSignalEngine {
             .execute(&store.pool)
             .await?
             .rows_affected();
+
+            // The peer may still be sending on the session it opened with us.
+            // Those messages have to be able to open it again.
+            sqlx::query!("DELETE FROM signal_kyber_base_keys WHERE name = ?", name)
+                .execute(&store.pool)
+                .await?;
 
             tracing::warn!(name, device_id, "deleted the signal session");
 
@@ -748,7 +853,9 @@ impl RustSignalEngine {
                 let message = PreKeySignalMessage::try_from(ciphertext)
                     .map_err(|e| TwonlyError::Signal(e.to_string()))?;
 
-                libsignal_protocol::message_decrypt_prekey(
+                store.kyber_pre_key_store.discard_use();
+
+                let plaintext = libsignal_protocol::message_decrypt_prekey(
                     &message,
                     &remote_address,
                     &local_address,
@@ -761,7 +868,16 @@ impl RustSignalEngine {
                 )
                 .assert_send()
                 .await
-                .map_err(TwonlyError::from)?
+                .map_err(TwonlyError::from)?;
+
+                // The session is stored, so the message is ours whatever
+                // happens to this cleanup. A key it leaves behind is deleted
+                // with its generation.
+                if let Err(error) = store.kyber_pre_key_store.finish_use(&name).await {
+                    tracing::warn!(%error, "could not clean up a used Kyber prekey");
+                }
+
+                plaintext
             }
             _ => {
                 return Err(TwonlyError::Signal("Invalid message type".to_string()));
@@ -1413,5 +1529,377 @@ mod tests {
         }
 
         Ok(())
+    }
+
+    async fn pool_of(engine: &RustSignalEngine) -> sqlx::SqlitePool {
+        engine.store.lock().await.pool.clone()
+    }
+
+    fn copy_of(bundle: &FrbPreKeyBundle) -> FrbPreKeyBundle {
+        FrbPreKeyBundle {
+            registration_id: bundle.registration_id,
+            device_id: bundle.device_id,
+            pre_key_id: bundle.pre_key_id,
+            pre_key_public: bundle.pre_key_public.clone(),
+            signed_pre_key_id: bundle.signed_pre_key_id,
+            signed_pre_key_public: bundle.signed_pre_key_public.clone(),
+            signed_pre_key_signature: bundle.signed_pre_key_signature.clone(),
+            identity_key: bundle.identity_key.clone(),
+            kyber_pre_key_id: bundle.kyber_pre_key_id,
+            kyber_pre_key_public: bundle.kyber_pre_key_public.clone(),
+            kyber_pre_key_signature: bundle.kyber_pre_key_signature.clone(),
+        }
+    }
+
+    /// The bundle a peer gets while one-time keys are left.
+    fn with_one_time_keys(bundle: FrbPreKeyBundle, key: &FrbPqcPreKey) -> FrbPreKeyBundle {
+        FrbPreKeyBundle {
+            pre_key_id: Some(key.ecc_pre_key_id),
+            pre_key_public: Some(key.ecc_pre_key.clone()),
+            kyber_pre_key_id: key.kyber_pre_key_id,
+            kyber_pre_key_public: key.kyber_pre_key.clone(),
+            kyber_pre_key_signature: key.kyber_pre_key_signature.clone(),
+            ..bundle
+        }
+    }
+
+    /// The bundle a peer gets once the one-time keys ran out.
+    fn without_one_time_keys(bundle: FrbPreKeyBundle) -> FrbPreKeyBundle {
+        FrbPreKeyBundle {
+            pre_key_id: None,
+            pre_key_public: None,
+            ..bundle
+        }
+    }
+
+    async fn encrypt(engine: &RustSignalEngine, to: &str, text: &str) -> Vec<u8> {
+        engine
+            .encrypt_message(to.to_string(), 1, text.as_bytes().to_vec())
+            .await
+            .unwrap()
+    }
+
+    async fn decrypt(engine: &RustSignalEngine, from: &str, ciphertext: &[u8]) -> Result<Vec<u8>> {
+        engine
+            .decrypt_message(from.to_string(), 1, ciphertext.to_vec())
+            .await
+    }
+
+    async fn kyber_key_exists(engine: &RustSignalEngine, id: u32) -> bool {
+        sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM signal_kyber_pre_keys WHERE kyber_pre_key_id = ?)",
+        )
+        .bind(id)
+        .fetch_one(&pool_of(engine).await)
+        .await
+        .unwrap()
+    }
+
+    /// Publishes a new generation the way `generate_and_upload_pqc_pre_keys`
+    /// does after the server accepted it.
+    async fn rotate(engine: &RustSignalEngine) -> (FrbPreKeyBundle, Vec<FrbPqcPreKey>) {
+        let bundle = engine.generate_bundle().await.unwrap();
+        let keys = engine.generate_pqc_prekeys().await.unwrap();
+        let ids: Vec<(u32, u32)> = keys
+            .iter()
+            .map(|key| (key.ecc_pre_key_id, key.kyber_pre_key_id))
+            .collect();
+        engine
+            .retire_replaced_prekeys(bundle.signed_pre_key_id, bundle.kyber_pre_key_id, &ids)
+            .await
+            .unwrap();
+        (bundle, keys)
+    }
+
+    /// Moves every retirement back in time.
+    async fn age_retired_keys(engine: &RustSignalEngine, seconds: i64) {
+        let pool = pool_of(engine).await;
+        for table in [
+            "signal_pre_keys",
+            "signal_signed_pre_keys",
+            "signal_kyber_pre_keys",
+        ] {
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE {table} SET retired_at = retired_at - ?"
+            )))
+            .bind(seconds)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+    }
+
+    #[tokio::test]
+
+    async fn a_used_one_time_kyber_key_is_deleted_and_its_session_keeps_working() {
+        let (alice, _alice_dir) = create_test_engine("alice").await;
+        let (bob, _bob_dir) = create_test_engine("bob").await;
+        let (bundle, keys) = rotate(&bob).await;
+
+        alice
+            .process_prekey_bundle("bob".into(), 1, with_one_time_keys(bundle, &keys[0]))
+            .await
+            .unwrap();
+
+        // Several prekey messages go out before Bob answers, and arrive in
+        // the wrong order.
+        let first = encrypt(&alice, "bob", "first").await;
+        let second = encrypt(&alice, "bob", "second").await;
+
+        assert_eq!(decrypt(&bob, "alice", &second).await.unwrap(), b"second");
+        assert!(!kyber_key_exists(&bob, keys[0].kyber_pre_key_id).await);
+        assert!(kyber_key_exists(&bob, keys[1].kyber_pre_key_id).await);
+
+        assert_eq!(decrypt(&bob, "alice", &first).await.unwrap(), b"first");
+        assert_eq!(ping(&bob, &alice, "reply").await.unwrap(), b"reply");
+        assert_eq!(ping(&alice, &bob, "again").await.unwrap(), b"again");
+    }
+
+    /// The app can die after libsignal used the keys and before it stored the
+    /// session. The server then delivers the message again.
+    #[tokio::test]
+
+    async fn a_message_whose_session_was_not_stored_can_still_be_opened() {
+        let (alice, _alice_dir) = create_test_engine("alice").await;
+        let (bob, _bob_dir) = create_test_engine("bob").await;
+        let bundle = without_one_time_keys(rotate(&bob).await.0);
+
+        alice
+            .process_prekey_bundle("bob".into(), 1, bundle)
+            .await
+            .unwrap();
+        let message = encrypt(&alice, "bob", "survives").await;
+
+        let pool = pool_of(&bob).await;
+        sqlx::query(
+            "CREATE TRIGGER fail_store BEFORE INSERT ON signal_sessions
+             BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert!(matches!(
+            decrypt(&bob, "alice", &message).await.unwrap_err(),
+            TwonlyError::SignalStorage(_)
+        ));
+        sqlx::query("DROP TRIGGER fail_store")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        assert_eq!(decrypt(&bob, "alice", &message).await.unwrap(), b"survives");
+    }
+
+    #[tokio::test]
+
+    async fn a_replayed_session_is_refused_but_a_hard_reset_allows_it_once_more() {
+        let (alice, _alice_dir) = create_test_engine("alice").await;
+        let (bob, _bob_dir) = create_test_engine("bob").await;
+        let bundle = without_one_time_keys(rotate(&bob).await.0);
+        let kyber_id = bundle.kyber_pre_key_id;
+
+        alice
+            .process_prekey_bundle("bob".into(), 1, bundle)
+            .await
+            .unwrap();
+        let first = encrypt(&alice, "bob", "first").await;
+        let second = encrypt(&alice, "bob", "second").await;
+        decrypt(&bob, "alice", &first).await.unwrap();
+
+        // Reusable: other peers open their sessions with the same key.
+        assert!(kyber_key_exists(&bob, kyber_id).await);
+
+        sqlx::query("DELETE FROM signal_sessions")
+            .execute(&pool_of(&bob).await)
+            .await
+            .unwrap();
+        assert!(matches!(
+            decrypt(&bob, "alice", &first).await.unwrap_err(),
+            TwonlyError::SignalSessionUnusable(_)
+        ));
+
+        // What Alice sent before she learned of the reset still arrives.
+        bob.reset_session("alice", 1, true).await.unwrap();
+        assert_eq!(decrypt(&bob, "alice", &second).await.unwrap(), b"second");
+    }
+
+    #[tokio::test]
+
+    async fn replaced_keys_open_messages_until_their_grace_period_ends() {
+        let (alice, _alice_dir) = create_test_engine("alice").await;
+        let (carol, _carol_dir) = create_test_engine("carol").await;
+        let (bob, _bob_dir) = create_test_engine("bob").await;
+        let (old, old_keys) = rotate(&bob).await;
+
+        alice
+            .process_prekey_bundle(
+                "bob".into(),
+                1,
+                with_one_time_keys(copy_of(&old), &old_keys[0]),
+            )
+            .await
+            .unwrap();
+        carol
+            .process_prekey_bundle("bob".into(), 1, without_one_time_keys(old))
+            .await
+            .unwrap();
+        let from_alice = encrypt(&alice, "bob", "late").await;
+        let from_carol = encrypt(&carol, "bob", "too late").await;
+
+        // Many rotations while both messages wait, up to a day before the end.
+        for _ in 0..3 {
+            rotate(&bob).await;
+        }
+        age_retired_keys(&bob, RETIRED_PREKEY_GRACE_SECONDS - 24 * 60 * 60).await;
+        let (current, current_keys) = rotate(&bob).await;
+        assert_eq!(decrypt(&bob, "alice", &from_alice).await.unwrap(), b"late");
+
+        age_retired_keys(&bob, 2 * 24 * 60 * 60).await;
+        let ids: Vec<(u32, u32)> = current_keys
+            .iter()
+            .map(|key| (key.ecc_pre_key_id, key.kyber_pre_key_id))
+            .collect();
+        bob.retire_replaced_prekeys(current.signed_pre_key_id, current.kyber_pre_key_id, &ids)
+            .await
+            .unwrap();
+
+        // Past the period the message asks for a new session, it does not end
+        // in an error nobody repairs.
+        assert!(matches!(
+            decrypt(&bob, "carol", &from_carol).await.unwrap_err(),
+            TwonlyError::SignalPreKeyUnavailable(_)
+        ));
+
+        // Existing sessions do not need the deleted keys, and the published
+        // ones are complete.
+        assert_eq!(ping(&bob, &alice, "reply").await.unwrap(), b"reply");
+        assert!(bob
+            .matches_published_bundle(&published_bundle(&current))
+            .await
+            .unwrap());
+        for key in &current_keys {
+            assert!(kyber_key_exists(&bob, key.kyber_pre_key_id).await);
+        }
+        carol.reset_session("bob", 1, false).await.unwrap();
+        carol
+            .process_prekey_bundle(
+                "bob".into(),
+                1,
+                with_one_time_keys(current, &current_keys[5]),
+            )
+            .await
+            .unwrap();
+        assert_eq!(ping(&carol, &bob, "repaired").await.unwrap(), b"repaired");
+    }
+
+    /// The published keys must survive however long the device was away.
+    #[tokio::test]
+
+    async fn published_keys_are_kept_while_the_device_is_offline() {
+        let (alice, _alice_dir) = create_test_engine("alice").await;
+        let (bob, _bob_dir) = create_test_engine("bob").await;
+        let (bundle, keys) = rotate(&bob).await;
+
+        alice
+            .process_prekey_bundle("bob".into(), 1, with_one_time_keys(bundle, &keys[0]))
+            .await
+            .unwrap();
+        let waiting = encrypt(&alice, "bob", "welcome back").await;
+
+        // Nothing of the published generation is retired, so no amount of time
+        // deletes it. Back online, Bob rotates before he reads his mailbox.
+        age_retired_keys(&bob, 10 * RETIRED_PREKEY_GRACE_SECONDS).await;
+        rotate(&bob).await;
+
+        assert_eq!(
+            decrypt(&bob, "alice", &waiting).await.unwrap(),
+            b"welcome back"
+        );
+    }
+
+    /// Keys of an app version from before the retirement get the whole grace
+    /// period, and are not mistaken for one-time keys.
+    #[tokio::test]
+
+    async fn keys_from_before_the_migration_keep_working() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("signal.sqlite").display().to_string();
+        let database = crate::database::signal::Database::new(&path, None, false)
+            .await
+            .unwrap();
+        let mut old = sqlx::migrate!("./src/database/signal/migrations");
+        old.migrations = old
+            .migrations
+            .iter()
+            .filter(|migration| migration.version < 5)
+            .cloned()
+            .collect::<Vec<_>>()
+            .into();
+        old.run(&database.pool).await.unwrap();
+
+        // Records of an old version, created elsewhere and copied in.
+        let (source, _source_dir) = create_test_engine("bob").await;
+        let bundle = source.generate_bundle().await.unwrap();
+        let keys = source.generate_pqc_prekeys().await.unwrap();
+        let source_pool = pool_of(&source).await;
+        for (table, id) in [
+            ("signal_pre_keys", "pre_key_id"),
+            ("signal_signed_pre_keys", "signed_pre_key_id"),
+            ("signal_kyber_pre_keys", "kyber_pre_key_id"),
+        ] {
+            let rows: Vec<(i64, Vec<u8>)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+                "SELECT {id}, record_bytes FROM {table}"
+            )))
+            .fetch_all(&source_pool)
+            .await
+            .unwrap();
+            for (key_id, record) in rows {
+                sqlx::query(sqlx::AssertSqlSafe(format!(
+                    "INSERT INTO {table}({id}, record_bytes) VALUES (?, ?)"
+                )))
+                .bind(key_id)
+                .bind(record)
+                .execute(&database.pool)
+                .await
+                .unwrap();
+            }
+        }
+
+        database.run_migrations().await.unwrap();
+
+        let (identity, registration_id) = {
+            let store = source.store.lock().await;
+            let identity = store
+                .identity_store
+                .get_identity_key_pair()
+                .assert_send()
+                .await
+                .unwrap();
+            (identity.serialize().to_vec(), bundle.registration_id)
+        };
+        let bob = RustSignalEngine::new_with_pool(
+            database.pool.clone(),
+            identity,
+            registration_id,
+            "bob".into(),
+        )
+        .unwrap();
+
+        let (alice, _alice_dir) = create_test_engine("alice").await;
+        alice
+            .process_prekey_bundle("bob".into(), 1, with_one_time_keys(bundle, &keys[0]))
+            .await
+            .unwrap();
+        let message = encrypt(&alice, "bob", "from before").await;
+
+        rotate(&bob).await;
+        age_retired_keys(&bob, RETIRED_PREKEY_GRACE_SECONDS - 60).await;
+        rotate(&bob).await;
+
+        assert_eq!(
+            decrypt(&bob, "alice", &message).await.unwrap(),
+            b"from before"
+        );
+        assert_eq!(ping(&bob, &alice, "reply").await.unwrap(), b"reply");
     }
 }

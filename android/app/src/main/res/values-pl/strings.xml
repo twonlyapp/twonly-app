@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Zdjęcia od Twoich znajomych</string>
+    <string name="widget_choose_groups">Wybierz osoby i grupy</string>
+    <string name="widget_choose_groups_description">Wybierz osoby lub grupy kontaktów, które mogą wysyłać zdjęcia do tego widżetu.</string>
+    <string name="widget_people">Osoby</string>
+    <string name="widget_contact_groups">Grupy kontaktów</string>
+    <string name="widget_open_app_first">Otwórz raz twonly, aby wczytać kontakty i grupy kontaktów.</string>
+    <string name="widget_save">Dodaj widżet</string>
+    <string name="widget_image_description">Najnowsze zdjęcie w Twoim widżecie</string>
+    <string name="notification_sync_channel">Synchronizacja w tle</string>
+    <string name="notification_sync_title">Sprawdzanie nowych wiadomości</string>
+</resources>

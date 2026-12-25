@@ -70,7 +70,8 @@ class ApiService {
       await onAuthenticated();
     }
     if (event.kind == ApiEventKind.appOutdated ||
-        event.kind == ApiEventKind.newDeviceRegistered) {
+        event.kind == ApiEventKind.newDeviceRegistered ||
+        event.kind == ApiEventKind.reregistrationRequired) {
       permanentRejection = event.kind;
     }
     if (event.kind == ApiEventKind.widgetMediaReceived) {

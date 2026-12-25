@@ -1,8 +1,7 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart'
-    show FaIcon, FontAwesomeIcons;
+
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:twonly/core/bridge/wrapper/signal.dart';
 import 'package:twonly/locator.dart';
@@ -11,6 +10,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/profile_qr_code.comp.dart'
     show ProfileQrCodeComp;
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class EmptyChatListComp extends StatelessWidget {
   const EmptyChatListComp({super.key});
@@ -65,7 +65,7 @@ class EmptyChatListComp extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const FaIcon(FontAwesomeIcons.shareNodes, size: 20),
+                  const MyIcon(MyIcons.shareOutlined, size: 20),
                   const SizedBox(width: 8),
                   Text(
                     context.lang.emptyChatListShareBtn,
@@ -88,7 +88,7 @@ class EmptyChatListComp extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.qr_code_scanner_rounded, size: 20),
+                    const MyIcon(MyIcons.qrCodeScannerRounded, size: 20),
                     const SizedBox(width: 8),
                     Text(
                       context.lang.emptyChatListScanBtn,
@@ -107,7 +107,7 @@ class EmptyChatListComp extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.person_add_rounded, size: 20),
+                    const MyIcon(MyIcons.personAddRounded, size: 20),
                     const SizedBox(width: 8),
                     Text(
                       context.lang.emptyChatListAddUsernameBtn,

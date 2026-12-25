@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/database/app/contacts/table.dart';
@@ -13,6 +13,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/contact/add_new_contact_components/friend_suggestions.comp.dart';
 import 'package:twonly/src/visual/views/contact/add_new_contact_components/request_card.comp.dart';
 
@@ -107,7 +108,7 @@ class OpenRequestsListComp extends StatelessWidget {
     if (!contact.requested) {
       return Row(
         children: [
-          Icon(Icons.schedule_rounded, size: 14, color: style.color),
+          MyIcon(MyIcons.scheduleRounded, size: 14, color: style.color),
           const SizedBox(width: 4),
           Flexible(
             child: Text(context.lang.searchUserNamePending, style: style),
@@ -162,20 +163,20 @@ class OpenRequestsListComp extends StatelessWidget {
                     Expanded(
                       child: RequestCardButton(
                         primary: true,
-                        icon: const Icon(Icons.check_rounded),
+                        icon: const MyIcon(MyIcons.checkRounded),
                         label: context.lang.contactActionAccept,
                         onPressed: () => _accept(contact),
                       ),
                     ),
                     Expanded(
                       child: RequestCardButton(
-                        icon: const Icon(Icons.close_rounded),
+                        icon: const MyIcon(MyIcons.closeRounded),
                         label: context.lang.contactActionDecline,
                         onPressed: () => _decline(contact),
                       ),
                     ),
                     RequestCardButton(
-                      icon: const Icon(Icons.block_rounded),
+                      icon: const MyIcon(MyIcons.blockRounded),
                       label: context.lang.contactActionBlock,
                       foregroundColor: context.color.error,
                       onPressed: () => _block(context, contact),

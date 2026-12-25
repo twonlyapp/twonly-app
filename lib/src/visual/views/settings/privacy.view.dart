@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
 import 'package:twonly/locator.dart';
@@ -7,6 +7,7 @@ import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/components/location_setting.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
 
@@ -65,12 +66,12 @@ class _PrivacyViewState extends State<PrivacyView> {
         children: [
           ListTile(
             title: Text(context.lang.publicProfilePrivacyTitle),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const MyIcon(MyIcons.chevronRight),
             onTap: () => context.push(Routes.settingsPrivacyPublicProfile),
           ),
           ListTile(
             title: Text(context.lang.settingsPrivacyBlockUsers),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const MyIcon(MyIcons.chevronRight),
             subtitle: StreamBuilder(
               stream: watchRustDatabase(
                 (control) => rust_contacts.watchContactsCount(
@@ -94,7 +95,7 @@ class _PrivacyViewState extends State<PrivacyView> {
           ),
           ListTile(
             title: Text(context.lang.userDiscoverySettingsTitle),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const MyIcon(MyIcons.chevronRight),
             onTap: () async {
               await context.push(Routes.settingsPrivacyUserDiscovery);
               setState(() {});

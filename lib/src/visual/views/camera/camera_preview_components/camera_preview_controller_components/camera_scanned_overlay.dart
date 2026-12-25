@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/main_camera_controller.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -15,19 +15,16 @@ class CameraScannedOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Lies over the camera's top actions: it takes up room, and with it
+    // their taps, only while there is a scanned URL to show.
+    final url = mainController.scannedUrl;
+    if (url == null || url.isEmpty) return const SizedBox.shrink();
     return Positioned(
       right: 8,
       top: 170,
       child: SizedBox(
-        height: 200,
         width: 150,
-        child: ListView(
-          children: [
-            if (mainController.scannedUrl != null &&
-                mainController.scannedUrl!.isNotEmpty)
-              _buildScannedUrlTile(context, mainController.scannedUrl!),
-          ],
-        ),
+        child: _buildScannedUrlTile(context, url),
       ),
     );
   }
@@ -57,8 +54,8 @@ class CameraScannedOverlay extends StatelessWidget {
             Expanded(child: Container()),
             ColoredBox(
               color: Colors.transparent,
-              child: FaIcon(
-                FontAwesomeIcons.shareFromSquare,
+              child: MyIcon(
+                MyIcons.iosShareRounded,
                 color: context.color.onSurface,
                 size: 17,
               ),

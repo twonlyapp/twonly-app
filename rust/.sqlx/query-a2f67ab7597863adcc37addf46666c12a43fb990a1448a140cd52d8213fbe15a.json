@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO user_discovery_shares (share, contact_id) VALUES (?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "a2f67ab7597863adcc37addf46666c12a43fb990a1448a140cd52d8213fbe15a"
+}

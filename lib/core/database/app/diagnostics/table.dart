@@ -31,8 +31,10 @@ class MockGalleryItem {
           month == other.month;
 }
 
-/// A received media message for trying out the media viewers. The image file
-/// itself is written by Flutter, which knows where media files live.
+/// A media message in the mock media chat, received from the mock contact or
+/// sent by the user, for trying out the media viewers and the send states.
+/// The image file itself is written by Flutter, which knows where media files
+/// live.
 class MockMediaMessage {
   final String mediaId;
   final String messageId;
@@ -48,6 +50,14 @@ class MockMediaMessage {
   /// Otherwise it waits unopened, as if just downloaded.
   final bool stored;
 
+  /// Sent by the user to the mock contact instead of received from it.
+  final bool outgoing;
+
+  /// For sent media only: how far its upload got, such as `uploaded` or
+  /// `uploadLimitReached`. Mock media is never really uploaded, so it keeps
+  /// this state.
+  final String? uploadState;
+
   const MockMediaMessage({
     required this.mediaId,
     required this.messageId,
@@ -55,6 +65,8 @@ class MockMediaMessage {
     required this.month,
     required this.isStory,
     required this.stored,
+    required this.outgoing,
+    this.uploadState,
   });
 
   @override
@@ -64,7 +76,9 @@ class MockMediaMessage {
       createdAt.hashCode ^
       month.hashCode ^
       isStory.hashCode ^
-      stored.hashCode;
+      stored.hashCode ^
+      outgoing.hashCode ^
+      uploadState.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -76,5 +90,7 @@ class MockMediaMessage {
           createdAt == other.createdAt &&
           month == other.month &&
           isStory == other.isStory &&
-          stored == other.stored;
+          stored == other.stored &&
+          outgoing == other.outgoing &&
+          uploadState == other.uploadState;
 }

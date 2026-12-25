@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM user_discovery_user_relations WHERE announced_user_id = ? AND from_contact_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "538e6cd7ecc8bcb2b459fa78a70716298ddc2fdcb79d010182548c5afda2e49a"
+}

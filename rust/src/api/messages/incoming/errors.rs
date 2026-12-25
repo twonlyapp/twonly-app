@@ -56,7 +56,8 @@ pub(crate) async fn release_after_contact_acceptance(
     t: &mut Transaction<'_, Sqlite>, contact_id: i64,
 ) -> Result<()> {
     sqlx::query!(
-        "UPDATE contact_handshake_repairs SET awaiting_acceptance_since = NULL WHERE contact_id = ?",
+        "UPDATE contact_handshake_repairs SET awaiting_acceptance_since = NULL WHERE contact_id = \
+         ?",
         contact_id,
     )
     .execute(&mut **t)
@@ -181,8 +182,8 @@ pub(crate) async fn handle_error_message(
             .rows_affected()
                 != 0;
             sqlx::query!(
-                "UPDATE receipts SET mark_for_retry_after_accepted = CAST(strftime('%s', 'now') AS INTEGER) \
-                 WHERE receipt_id = ? AND contact_id = ?",
+                "UPDATE receipts SET mark_for_retry_after_accepted = CAST(strftime('%s', 'now') \
+                 AS INTEGER) WHERE receipt_id = ? AND contact_id = ?",
                 &error.related_receipt_id,
                 from_user_id,
             )
@@ -201,8 +202,9 @@ pub(crate) async fn handle_error_message(
                         .is_some_and(|content| requires_contact_acceptance(&content, from_user_id))
                     {
                         sqlx::query!(
-                            "UPDATE receipts SET mark_for_retry_after_accepted = CAST(strftime('%s', 'now') AS INTEGER) \
-                             WHERE receipt_id = ? AND contact_id = ?",
+                            "UPDATE receipts SET mark_for_retry_after_accepted = \
+                             CAST(strftime('%s', 'now') AS INTEGER) WHERE receipt_id = ? AND \
+                             contact_id = ?",
                             receipt.receipt_id,
                             from_user_id,
                         )
@@ -328,14 +330,16 @@ mod tests {
 
     #[tokio::test]
     async fn an_existing_friend_waits_for_peer_acceptance_before_sending_again() -> Result<()> {
-        use crate::api::messages::incoming::{contact::handle_contact_request, messages};
+        use crate::api::messages::incoming::contact::handle_contact_request;
+        use crate::api::messages::incoming::messages;
         use crate::services::outbox_dispatch::OutboxDispatchService;
 
         let directory = tempfile::tempdir()?;
         let ctx = test_context(&directory).await?;
         let database = ctx.app_db.read().await.clone();
         sqlx::query(
-            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'friend', 1), (8, 'other', 1)",
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'friend', 1), (8, \
+             'other', 1)",
         )
         .execute(&database.pool)
         .await?;
@@ -353,7 +357,8 @@ mod tests {
         let already_queued = queue_encrypted_content(&mut t, 7, content.clone(), true).await?;
         handle_error_message(&ctx, &mut t, 7, None, contact_error(&original)).await?;
         let repair: String = sqlx::query_scalar(
-            "SELECT receipt_id FROM receipts WHERE contact_id = 7 AND mark_for_retry_after_accepted IS NULL",
+            "SELECT receipt_id FROM receipts WHERE contact_id = 7 AND \
+             mark_for_retry_after_accepted IS NULL",
         )
         .fetch_one(&mut *t)
         .await?;
@@ -493,10 +498,13 @@ mod tests {
             count, 0,
             "a sent contact error must stay suppressed after reopening"
         );
-        sqlx::query("UPDATE contact_handshake_repairs SET requested_at = requested_at - ? WHERE contact_id = 7")
-            .bind(CONTACT_HANDSHAKE_REPAIR_INTERVAL_SECS)
-            .execute(&mut *t)
-            .await?;
+        sqlx::query(
+            "UPDATE contact_handshake_repairs SET requested_at = requested_at - ? WHERE \
+             contact_id = 7",
+        )
+        .bind(CONTACT_HANDSHAKE_REPAIR_INTERVAL_SECS)
+        .execute(&mut *t)
+        .await?;
         assert!(claim_contact_handshake_repair(&mut t, 7).await?);
         assert!(!claim_contact_handshake_repair(&mut t, 8).await?);
         t.commit().await?;

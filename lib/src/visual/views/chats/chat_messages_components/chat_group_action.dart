@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
@@ -8,6 +7,7 @@ import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class ChatGroupAction extends StatefulWidget {
   const ChatGroupAction({
@@ -76,7 +76,7 @@ class _ChatGroupActionState extends State<ChatGroupAction> {
   @override
   Widget build(BuildContext context) {
     var text = '';
-    FaIconData? icon;
+    MyIcons? icon;
 
     final affected = (affectedContact == null)
         ? context.lang.groupActionYou
@@ -90,57 +90,62 @@ class _ChatGroupActionState extends State<ChatGroupAction> {
 
     switch (widget.action.type) {
       case GroupActionType.changeDisplayMaxTime:
-        final time = formatChatDeletionDuration(
-          context,
-          widget.action.newDeleteMessagesAfterMilliseconds ?? 0,
-        );
-        text = (contact == null)
-            ? context.lang.youChangedDisplayMaxTime(time)
-            : context.lang.changeDisplayMaxTime(time, maker);
-        icon = FontAwesomeIcons.stopwatch20;
+        final milliseconds =
+            widget.action.newDeleteMessagesAfterMilliseconds ?? 0;
+        if (isUnlimitedChatDeletion(milliseconds)) {
+          text = (contact == null)
+              ? context.lang.youChangedDisplayMaxTimeNever
+              : context.lang.changeDisplayMaxTimeNever(maker);
+        } else {
+          final time = formatChatDeletionDuration(context, milliseconds);
+          text = (contact == null)
+              ? context.lang.youChangedDisplayMaxTime(time)
+              : context.lang.changeDisplayMaxTime(time, maker);
+        }
+        icon = MyIcons.timerOutlined;
       case GroupActionType.updatedGroupName:
         text = (contact == null)
             ? context.lang.youChangedGroupName(newName ?? '')
             : context.lang.makerChangedGroupName(maker, newName ?? '');
-        icon = FontAwesomeIcons.pencil;
+        icon = MyIcons.editOutlined;
       case GroupActionType.createdGroup:
-        icon = FontAwesomeIcons.penToSquare;
+        icon = MyIcons.editSquare;
         text = (contact == null)
             ? context.lang.youCreatedGroup
             : context.lang.makerCreatedGroup(maker);
       case GroupActionType.removedMember:
-        icon = FontAwesomeIcons.userMinus;
+        icon = MyIcons.personRemove;
         text = (contact == null)
             ? context.lang.youRemovedMember(affected)
             : context.lang.makerRemovedMember(affected, maker);
       case GroupActionType.addMember:
-        icon = FontAwesomeIcons.userPlus;
+        icon = MyIcons.personAddAlt1Outlined;
         text = (contact == null)
             ? context.lang.youAddedMember(affected)
             : context.lang.makerAddedMember(affected, maker);
       case GroupActionType.promoteToAdmin:
-        icon = FontAwesomeIcons.key;
+        icon = MyIcons.keyRounded;
         text = (contact == null)
             ? context.lang.youMadeAdmin(affected)
             : context.lang.makerMadeAdmin(affected, maker);
       case GroupActionType.demoteToMember:
-        icon = FontAwesomeIcons.key;
+        icon = MyIcons.keyRounded;
         text = (contact == null)
             ? context.lang.youRevokedAdminRights(affected)
             : context.lang.makerRevokedAdminRights(affectedR, maker);
       case GroupActionType.leftGroup:
-        icon = FontAwesomeIcons.userMinus;
+        icon = MyIcons.personRemove;
         text = (contact == null)
             ? context.lang.youLeftGroup
             : context.lang.makerLeftGroup(maker);
       case GroupActionType.updatedContactUsername:
         if (contact != null && oldName != null && newName != null) {
-          icon = FontAwesomeIcons.userPen;
+          icon = MyIcons.personEdit;
           text = context.lang.makerChangedUsername(maker, oldName, newName);
         }
       case GroupActionType.updatedContactDisplayName:
         if (contact != null && oldName != null && newName != null) {
-          icon = FontAwesomeIcons.userPen;
+          icon = MyIcons.personEdit;
           text = context.lang.makerChangedDisplayName(maker, oldName, newName);
         }
       case null:
@@ -165,7 +170,7 @@ class _ChatGroupActionState extends State<ChatGroupAction> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              FaIcon(
+              MyIcon(
                 icon,
                 size: 11,
                 color: context.color.onSurfaceVariant,

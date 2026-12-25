@@ -1,7 +1,7 @@
 import 'package:avatar_maker/avatar_maker.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/frb_generated.dart';
 import 'package:twonly/core/services/avatars.dart';
 import 'package:twonly/locator.dart';
@@ -53,7 +53,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       // MyButton absorbs its child's hit tests and handles taps on the wrapper.
-      await tester.tapAt(tester.getCenter(find.text('Customize')));
+      // The test user has no avatar yet, so the button offers to create one.
+      await tester.tapAt(tester.getCenter(find.text('Create avatar')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       final customizer = tester.widget<AvatarMakerCustomizer>(

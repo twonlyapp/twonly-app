@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/core/database/app/messages/table.dart';
@@ -154,6 +154,11 @@ void main() {
       'partly-unseen',
       'unseen',
       'seen-old',
+    ]);
+    expect(items.map((item) => item.preview.message.messageId), [
+      'partly-unseen',
+      'unseen',
+      'seen-new',
     ]);
     expect(items.map((item) => item.seen), [false, false, true]);
   });

@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:twonly/src/model/group_enums.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/elements/my_chip.element.dart';
@@ -19,6 +20,10 @@ List<(int, String)> chatDeletionTimeOptions(BuildContext context) => [
   (
     const Duration(days: 365).inMilliseconds,
     context.lang.chatDeletionPresetYear,
+  ),
+  (
+    unlimitedDeleteMessagesAfterMilliseconds,
+    context.lang.chatDeletionPresetNever,
   ),
 ];
 
@@ -59,14 +64,19 @@ class _ChatDeletionTimeSheetState extends State<ChatDeletionTimeSheet> {
   void initState() {
     super.initState();
     _selected = widget.initialMilliseconds;
+    // An unlimited timer has no duration to edit, so the custom field starts
+    // from the default instead.
+    final seed = isUnlimitedChatDeletion(_selected)
+        ? defaultDeleteMessagesAfterMilliseconds
+        : _selected;
     _unit = _TimerUnit.values.reversed.firstWhere(
-      (unit) => _selected > 0 && _selected % unit.milliseconds == 0,
+      (unit) => seed > 0 && seed % unit.milliseconds == 0,
       orElse: () => _TimerUnit.hours,
     );
     _controller = TextEditingController(
-      text: _selected % _unit.milliseconds == 0
-          ? '${_selected ~/ _unit.milliseconds}'
-          : '${_selected / _unit.milliseconds}',
+      text: seed % _unit.milliseconds == 0
+          ? '${seed ~/ _unit.milliseconds}'
+          : '${seed / _unit.milliseconds}',
     );
   }
 
@@ -131,6 +141,11 @@ class _ChatDeletionTimeSheetState extends State<ChatDeletionTimeSheet> {
                       MediaQuery.textScalerOf(context).scale(14) > 18 ? 2 : 3;
                   final width =
                       (constraints.maxWidth - (columns - 1) * 8) / columns;
+                  // Custom takes the rest of the last row, so the grid never
+                  // ends in a lone chip.
+                  final customColumns = columns - options.length % columns;
+                  final customWidth =
+                      customColumns * width + (customColumns - 1) * 8;
                   return Wrap(
                     spacing: 8,
                     runSpacing: 10,
@@ -152,7 +167,7 @@ class _ChatDeletionTimeSheetState extends State<ChatDeletionTimeSheet> {
                           ),
                         ),
                       SizedBox(
-                        width: width,
+                        width: customWidth,
                         child: MyChip(
                           label: Text(context.lang.chatDeletionCustomChoice),
                           selected: _custom!,

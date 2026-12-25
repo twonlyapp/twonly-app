@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/user.service.dart';
@@ -18,6 +18,9 @@ const _displayTimeOptionsInMs = <int?>[
   10000,
   15000,
   20000,
+  30000,
+  45000,
+  60000,
   null, // unlimited
 ];
 

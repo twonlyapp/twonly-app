@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/src/localization/generated/app_localizations.dart';
@@ -60,6 +60,7 @@ void main() {
                           flameCounter: 0,
                           maxFlameCounter: 0,
                           lastMessageExchangeSeconds: databaseSeconds(now),
+                          notificationsMuted: false,
                         ),
                         onResponseTriggered: () {},
                         galleryItems: const [],

@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:hand_signature/signature.dart';
-
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/views/camera/media_icons.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/action_button.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layer_data.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layers/draw/custom_hand_signature.dart';
@@ -168,7 +167,7 @@ class _DrawLayerState extends State<DrawLayer> {
             child: Row(
               children: [
                 ActionButton(
-                  FontAwesomeIcons.check,
+                  MediaIcons.confirm,
                   tooltipText: context.lang.imageEditorDrawOk,
                   onPressed: () async {
                     widget.layerData.isEditing = false;
@@ -178,7 +177,7 @@ class _DrawLayerState extends State<DrawLayer> {
                 ),
                 Expanded(child: Container()),
                 ActionButton(
-                  FontAwesomeIcons.arrowRotateLeft,
+                  MediaIcons.undo,
                   tooltipText: context.lang.undo,
                   color: widget.layerData.control.paths.isNotEmpty
                       ? context.appColor(AppColor.mediaForeground)
@@ -193,7 +192,7 @@ class _DrawLayerState extends State<DrawLayer> {
                 ),
                 ActionButton(
                   tooltipText: context.lang.redo,
-                  FontAwesomeIcons.arrowRotateRight,
+                  MediaIcons.redo,
                   color: undoList.isNotEmpty
                       ? context.appColor(AppColor.mediaForeground)
                       : context.appColor(AppColor.mediaForegroundMuted),
@@ -277,7 +276,7 @@ class _DrawLayerState extends State<DrawLayer> {
             right: 14,
             top: 290,
             child: ActionButton(
-              Icons.colorize_rounded,
+              MediaIcons.eyedropper,
               key: const Key('drawingEyedropper'),
               tooltipText: context.lang.drawingColorPicker,
               color: _eyedropperActive

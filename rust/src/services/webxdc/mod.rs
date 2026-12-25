@@ -1692,9 +1692,10 @@ impl WebxdcService {
         Ok(Some(instance.origin_token))
     }
 
-    /// Removes games nobody has played for [`UNPLAYED_INSTANCE_LIFETIME_SECONDS`],
-    /// card included, so their update logs stop growing the database and every
-    /// backup made from it. Only on this device: the other players keep theirs.
+    /// Removes games nobody has played for
+    /// [`UNPLAYED_INSTANCE_LIFETIME_SECONDS`], card included, so their
+    /// update logs stop growing the database and every backup made from it.
+    /// Only on this device: the other players keep theirs.
     ///
     /// One-time apps are kept. There is only one per chat, it is long-lived
     /// shared state rather than a round of a game, and a member joining later
@@ -2174,8 +2175,8 @@ mod tests {
                     ('unknown', 'g', 'webxdcApp', NULL, 0),
                     ('move-info', 'g', 'text', 'Moved', {stale}),
                     ('ordinary', 'g', 'text', 'Hello', 0);
-             INSERT INTO webxdc_instances(instance_id, group_id, app_id, version, \
-             origin_token, created_at, last_update_at)
+             INSERT INTO webxdc_instances(instance_id, group_id, app_id, version, origin_token, \
+             created_at, last_update_at)
              VALUES ('stale', 'g', 'chess', 1, 'stale-origin', 0, {stale}),
                     ('fresh', 'g', 'chess', 1, 'fresh-origin', 0, {fresh}),
                     ('trip', 'g', 'trip', 1, 'trip-origin', 0, {stale}),
@@ -2215,7 +2216,10 @@ mod tests {
         service.origin_cleaned("stale-origin").await?;
         assert!(service.pending_origin_cleanups().await?.is_empty());
 
-        assert_eq!(service.delete_instance("fresh").await?.as_deref(), Some("fresh-origin"));
+        assert_eq!(
+            service.delete_instance("fresh").await?.as_deref(),
+            Some("fresh-origin")
+        );
         assert_eq!(
             service.pending_origin_cleanups().await?,
             ["fresh-origin"],

@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class AnimatedBellIcon extends StatefulWidget {
   const AnimatedBellIcon({super.key, this.color});
@@ -41,8 +42,8 @@ class _AnimatedBellIconState extends State<AnimatedBellIcon>
     return RotationTransition(
       turns: _animation,
       alignment: Alignment.topCenter,
-      child: Icon(
-        Icons.notifications_active_rounded,
+      child: MyIcon(
+        MyIcons.notificationsActiveRounded,
         size: 32,
         color: widget.color ?? context.color.primary,
       ),

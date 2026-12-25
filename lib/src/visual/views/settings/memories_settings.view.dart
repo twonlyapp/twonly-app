@@ -1,11 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/memories_backup_status.comp.dart';
 import 'package:twonly/src/visual/views/settings/backup/memories_backup_detail.view.dart';
 import 'package:twonly/src/visual/views/settings/components/location_setting.dart';
@@ -108,7 +109,7 @@ class _MemoriesSettingsViewState extends State<MemoriesSettingsView> {
                   key: _backupStatusKey,
                   style: subtitleStyle,
                 ),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const MyIcon(MyIcons.chevronRight),
                 onTap: _updatingBackup ? null : _openBackup,
               ),
               const SettingsDivider(),
@@ -155,12 +156,12 @@ class _MemoriesSettingsViewState extends State<MemoriesSettingsView> {
               SettingsSectionTitle(lang.memoryImporterTitle),
               ListTile(
                 title: Text(lang.settingsStorageScanGalleryTitle),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const MyIcon(MyIcons.chevronRight),
                 onTap: () => context.push(Routes.settingsMemoriesImportGallery),
               ),
               ListTile(
                 title: Text(lang.memoryImporterFromOtherApps),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const MyIcon(MyIcons.chevronRight),
                 onTap: () => context.push(Routes.settingsMemoriesImporters),
               ),
             ],

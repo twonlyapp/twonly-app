@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/globals.dart';
@@ -12,6 +12,7 @@ import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/data_and_storage/chat_storage_overview.view.dart';
 import 'package:twonly/src/visual/views/settings/data_and_storage/storage_contents.view.dart';
 
@@ -95,8 +96,8 @@ class _ManageStorageViewState extends State<ManageStorageView> {
                   padding: const EdgeInsets.all(16),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.cloud_queue_rounded,
+                      MyIcon(
+                        MyIcons.cloudQueueRounded,
                         color: Theme.of(context).colorScheme.primary,
                         size: 24,
                       ),
@@ -108,8 +109,8 @@ class _ManageStorageViewState extends State<ManageStorageView> {
                               ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                       ),
-                      Icon(
-                        Icons.chevron_right_rounded,
+                      MyIcon(
+                        MyIcons.chevronRightRounded,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ],

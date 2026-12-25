@@ -1,9 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/receipts.dart' as rust_receipts;
 import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
@@ -18,6 +17,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/uuid.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class RetransmissionDataView extends StatefulWidget {
   const RetransmissionDataView({super.key});
@@ -231,7 +231,7 @@ class _RetransmissionDataViewState extends State<RetransmissionDataView> {
                       );
                       await RustApi.sendQueuedMessage(receiptId: newReceiptId);
                     },
-                    label: const FaIcon(FontAwesomeIcons.arrowRotateRight),
+                    label: const MyIcon(MyIcons.refresh),
                   ),
                 );
               },

@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:clock/clock.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/core/frb_generated.dart';
@@ -13,10 +13,13 @@ import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/localization/generated/app_localizations.dart';
 import 'package:twonly/src/model/protobuf/client/generated/data.pb.dart';
+import 'package:twonly/src/providers/purchases.provider.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
+import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/visual/components/story_strip.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_icon_button.element.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/chats/media_viewer.view.dart';
@@ -24,7 +27,9 @@ import 'package:twonly/src/visual/views/chats/media_viewer_components/own_story_
 import 'package:twonly/src/visual/views/chats/media_viewer_components/story_viewers.bottom_sheet.dart';
 import 'package:twonly/src/visual/views/settings/profile/own_story_strip.comp.dart';
 
+import '../../helpers/icon_finder.dart';
 import '../../helpers/native_database.dart';
+import '../../mocks/purchases.dart';
 import '../../mocks/user_config.dart';
 
 class _StoryApi extends NativeTestApi {
@@ -116,14 +121,21 @@ void main() {
     }
   }
 
-  Future<void> pump(WidgetTester tester, Widget child) async {
+  Future<void> pump(
+    WidgetTester tester,
+    Widget child, {
+    SubscriptionPlan plan = SubscriptionPlan.Free,
+  }) async {
     await tester.pumpWidget(
-      MaterialApp(
-        theme: lightTheme,
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: child),
+      ChangeNotifierProvider<PurchasesProvider>.value(
+        value: FakePurchases(plan),
+        child: MaterialApp(
+          theme: lightTheme,
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: child),
+        ),
       ),
     );
     await settle(tester);
@@ -256,6 +268,31 @@ void main() {
     // Once the server has it, there is nothing left to wait for.
     expect(find.textContaining('Upload', findRichText: true), findsNothing);
     expect(find.textContaining('Sent', findRichText: true), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a paid plan sees its story stopped by full upload storage', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => database.customStatement(
+        'DELETE FROM message_actions; '
+        "UPDATE media_files SET upload_state = 'uploadLimitReached'",
+      ),
+    );
+    await pump(
+      tester,
+      StoryViewersBottomSheet(mediaFile: media),
+      plan: SubscriptionPlan.Pro,
+    );
+    expect(
+      find.textContaining('Upload storage full', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Upload limit reached', findRichText: true),
+      findsNothing,
+    );
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -421,7 +458,7 @@ void main() {
 
     await pump(tester, bar());
     expect(
-      find.descendant(of: save, matching: find.byType(FaIcon)),
+      find.descendant(of: save, matching: findMyIcon(MyIcons.save)),
       findsOneWidget,
     );
     await tester.tap(save);
@@ -440,7 +477,7 @@ void main() {
     expect(saves, 1);
 
     await pump(tester, bar(saved: true));
-    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(findMyIcon(MyIcons.check), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

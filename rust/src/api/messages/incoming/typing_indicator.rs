@@ -8,24 +8,43 @@ use crate::error::Result;
 use crate::utils::milliseconds_to_seconds;
 use sqlx::{Sqlite, Transaction};
 
+/// Records a member's chat-open, typing or chat-closed announcement.
+///
+/// How long an announcement is shown is measured from the time stored here.
+/// An online-only announcement (`sent_online_only`) reached this device within
+/// seconds of being sent, so its arrival is used: the sender's clock may be off
+/// by more than the indicator lives, which hid it here completely. Older
+/// senders queue their announcements, which may arrive long after they were
+/// true, so for them the sender's own timestamp still decides.
+///
+/// The sender's timestamp is kept as well, only to order its announcements
+/// against each other.
 pub(crate) async fn handle_typing_indicator(
     t: &mut Transaction<'_, Sqlite>, from_user_id: i64, group_id: &str,
-    indicator: encrypted_content::TypingIndicator,
+    indicator: encrypted_content::TypingIndicator, sent_online_only: bool,
 ) -> Result<()> {
-    let created_at = milliseconds_to_seconds(indicator.created_at);
+    let sent_at_ms = indicator.created_at;
+
+    let shown_from = if sent_online_only {
+        chrono::Utc::now().timestamp()
+    } else {
+        milliseconds_to_seconds(sent_at_ms)
+    };
 
     if indicator.chat_closed {
         // A close that was overtaken by a newer open must not hide it again.
+        // Both timestamps come from the sender's clock.
         sqlx::query!(
             r#"
             UPDATE group_members
-            SET last_chat_opened = NULL, last_type_indicator = NULL
+            SET last_chat_opened = NULL, last_type_indicator = NULL, recording_audio = 0,
+                last_presence_sent_at = NULL
             WHERE group_id = ? AND contact_id = ?
-                AND (last_chat_opened IS NULL OR last_chat_opened <= ?)
+                AND (last_presence_sent_at IS NULL OR last_presence_sent_at <= ?)
             "#,
             group_id,
             from_user_id,
-            created_at,
+            sent_at_ms,
         )
         .execute(&mut **t)
         .await?;
@@ -33,16 +52,20 @@ pub(crate) async fn handle_typing_indicator(
         return Ok(());
     }
 
-    let typing = indicator.is_typing.then_some(created_at);
+    let typing = indicator.is_typing.then_some(shown_from);
+    let recording_audio = indicator.is_typing && indicator.is_recording_audio;
 
     sqlx::query!(
         r#"
         UPDATE group_members
-        SET last_chat_opened = ?, last_type_indicator = ?
+        SET last_chat_opened = ?, last_type_indicator = ?, recording_audio = ?,
+            last_presence_sent_at = ?
         WHERE group_id = ? AND contact_id = ?
         "#,
-        created_at,
+        shown_from,
         typing,
+        recording_audio,
+        sent_at_ms,
         group_id,
         from_user_id,
     )
@@ -50,4 +73,131 @@ pub(crate) async fn handle_typing_indicator(
     .await?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::database::app::AppDatabase;
+
+    const HOUR_MS: i64 = 60 * 60 * 1000;
+
+    async fn database() -> anyhow::Result<(tempfile::TempDir, AppDatabase)> {
+        let temp = tempfile::tempdir()?;
+
+        let db = AppDatabase::new(
+            temp.path().join("app.sqlite").to_str().unwrap(),
+            None,
+            false,
+        )
+        .await?;
+
+        db.run_migrations().await?;
+
+        sqlx::query!("INSERT INTO contacts(user_id, username) VALUES (7, 'sender')")
+            .execute(&db.pool)
+            .await?;
+
+        sqlx::query!(
+            "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES ('chat', 'Sender', 1)"
+        )
+        .execute(&db.pool)
+        .await?;
+
+        sqlx::query!("INSERT INTO group_members(group_id, contact_id) VALUES ('chat', 7)")
+            .execute(&db.pool)
+            .await?;
+
+        Ok((temp, db))
+    }
+
+    async fn announce(
+        db: &AppDatabase, created_at: i64, is_typing: bool, chat_closed: bool,
+        sent_online_only: bool,
+    ) -> anyhow::Result<()> {
+        let mut t = db.pool.begin().await?;
+
+        handle_typing_indicator(
+            &mut t,
+            7,
+            "chat",
+            encrypted_content::TypingIndicator {
+                is_typing,
+                created_at,
+                chat_closed,
+                is_recording_audio: false,
+            },
+            sent_online_only,
+        )
+        .await?;
+
+        t.commit().await?;
+
+        Ok(())
+    }
+
+    async fn presence(db: &AppDatabase) -> anyhow::Result<(Option<i64>, Option<i64>)> {
+        let row = sqlx::query!(
+            "SELECT last_chat_opened, last_type_indicator FROM group_members \
+             WHERE group_id = 'chat' AND contact_id = 7"
+        )
+        .fetch_one(&db.pool)
+        .await?;
+
+        Ok((row.last_chat_opened, row.last_type_indicator))
+    }
+
+    #[tokio::test]
+    async fn an_online_only_announcement_counts_from_its_arrival() -> anyhow::Result<()> {
+        let (_temp, db) = database().await?;
+
+        // The sender's clock is an hour behind: counted from it, the
+        // indicator would be an hour old and never shown.
+        let now = chrono::Utc::now().timestamp();
+        announce(&db, now * 1000 - HOUR_MS, true, false, true).await?;
+
+        let (opened, typing) = presence(&db).await?;
+
+        for value in [opened, typing] {
+            let value = value.expect("the announcement was not stored");
+            assert!((value - now).abs() <= 5, "stored {value}, arrived at {now}");
+        }
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_queued_announcement_still_counts_from_the_senders_clock() -> anyhow::Result<()> {
+        let (_temp, db) = database().await?;
+
+        // An older sender queues it, so it may arrive long after it was true.
+        let sent_at = chrono::Utc::now().timestamp_millis() - HOUR_MS;
+        announce(&db, sent_at, true, false, false).await?;
+
+        assert_eq!(
+            presence(&db).await?,
+            (Some(sent_at / 1000), Some(sent_at / 1000))
+        );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_close_overtaken_by_a_newer_open_does_not_hide_it() -> anyhow::Result<()> {
+        let (_temp, db) = database().await?;
+
+        // Both within one second: only the milliseconds tell them apart.
+        let second = chrono::Utc::now().timestamp() * 1000;
+        announce(&db, second + 800, true, false, true).await?;
+        announce(&db, second + 200, false, true, true).await?;
+
+        let (opened, typing) = presence(&db).await?;
+        assert!(opened.is_some() && typing.is_some());
+
+        // A close sent after the open still hides it.
+        announce(&db, second + 900, false, true, true).await?;
+        assert_eq!(presence(&db).await?, (None, None));
+
+        Ok(())
+    }
 }

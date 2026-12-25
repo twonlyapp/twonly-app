@@ -2,10 +2,9 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/recovery.dart' as rust_recovery;
 import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
@@ -21,6 +20,7 @@ import 'package:twonly/src/visual/components/select_all_contacts_button.comp.dar
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/context_menu/user.context_menu.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 
 /// An optional chat group or contact supplied by a caller with its own live list.
@@ -52,7 +52,7 @@ class SelectedContactView {
   });
   final String title;
   final String Function(int selected, int? limit) submitButton;
-  final FaIconData submitIcon;
+  final MyIcons submitIcon;
   final String? alreadySelectedSubtitle;
 }
 
@@ -289,7 +289,7 @@ class _SelectAdditionalUsers extends State<SelectContactsView> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              FaIcon(widget.text.submitIcon, size: 16),
+              MyIcon(widget.text.submitIcon, size: 16),
               const SizedBox(width: 8),
               Text(
                 widget.text.submitButton(
@@ -319,7 +319,7 @@ class _SelectAdditionalUsers extends State<SelectContactsView> {
                     dense: true,
                     fontWeight: FontWeight.normal,
                     hintText: context.lang.shareImageSearchAllContacts,
-                    prefixIcon: const Icon(Icons.search, size: 20),
+                    prefixIcon: const MyIcon(MyIcons.search, size: 20),
                     onChanged: (_) => unawaited(filterUsers()),
                   ),
                 ),

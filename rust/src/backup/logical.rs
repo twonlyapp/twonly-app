@@ -66,13 +66,25 @@ pub(crate) async fn export(pool: &SqlitePool, operation: &Operation) -> Result<Z
         schema: Vec::new(),
         tables: Vec::new(),
     };
-    for row in sqlx::query("SELECT type, sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid")
-        .fetch_all(&mut *connection).await? {
-        dump.schema.push(Schema { kind: row.try_get("type")?, sql: row.try_get("sql")? });
+    for row in sqlx::query(
+        "SELECT type, sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' \
+         ORDER BY rowid",
+    )
+    .fetch_all(&mut *connection)
+    .await?
+    {
+        dump.schema.push(Schema {
+            kind: row.try_get("type")?,
+            sql: row.try_get("sql")?,
+        });
     }
 
-    let tables: Vec<String> = sqlx::query_scalar("SELECT name FROM sqlite_schema WHERE type = 'table' AND (name NOT LIKE 'sqlite_%' OR name = 'sqlite_sequence') ORDER BY name")
-        .fetch_all(&mut *connection).await?;
+    let tables: Vec<String> = sqlx::query_scalar(
+        "SELECT name FROM sqlite_schema WHERE type = 'table' AND (name NOT LIKE 'sqlite_%' OR \
+         name = 'sqlite_sequence') ORDER BY name",
+    )
+    .fetch_all(&mut *connection)
+    .await?;
     for name in tables {
         operation.check()?;
         let columns = sqlx::query("SELECT name, hidden FROM pragma_table_xinfo(?) ORDER BY cid")

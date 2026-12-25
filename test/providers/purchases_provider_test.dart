@@ -3,14 +3,18 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:twonly/core/frb_generated.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/subscription.keys.dart';
+import 'package:twonly/src/localization/generated/app_localizations.dart';
 import 'package:twonly/src/model/purchasable_product.model.dart';
 import 'package:twonly/src/providers/purchases.provider.dart';
 import 'package:twonly/src/services/api/api.service.dart';
 import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/services/user.service.dart';
+import 'package:twonly/src/visual/views/settings/subscription/subscription.view.dart';
 
 import '../mocks/user_config.dart';
 
@@ -58,6 +62,7 @@ class _ApiEvents implements ApiService {
 class _Store implements InAppPurchase {
   final updates = StreamController<List<PurchaseDetails>>.broadcast(sync: true);
   final completed = <PurchaseDetails>[];
+  int queries = 0;
   int restores = 0;
   int buys = 0;
   bool buyStarts = true;
@@ -72,8 +77,10 @@ class _Store implements InAppPurchase {
   Future<bool> isAvailable() async => true;
 
   @override
-  Future<ProductDetailsResponse> queryProductDetails(Set<String> ids) async =>
-      ProductDetailsResponse(productDetails: [], notFoundIDs: []);
+  Future<ProductDetailsResponse> queryProductDetails(Set<String> ids) async {
+    queries++;
+    return ProductDetailsResponse(productDetails: [], notFoundIDs: []);
+  }
 
   @override
   Future<void> restorePurchases({String? applicationUserName}) async {
@@ -191,6 +198,30 @@ void main() {
       currencyCode: 'EUR',
     ),
   );
+
+  testWidgets('empty store retries after the subscription screen builds', (
+    tester,
+  ) async {
+    await start(tester);
+    final initial = store.queries;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<PurchasesProvider>.value(
+        value: provider,
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SubscriptionView(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(store.queries, initial + 1);
+    expect(tester.takeException(), isNull);
+    tester.binding.buildOwner!.reassemble(tester.binding.rootElement!);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('serializes batches and deduplicates the same transaction', (
     tester,

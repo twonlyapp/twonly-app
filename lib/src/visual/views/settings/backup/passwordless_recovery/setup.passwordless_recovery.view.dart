@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/recovery.dart' as rust_recovery;
 import 'package:twonly/core/database/app/contacts/table.dart';
@@ -12,6 +11,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/backup/passwordless_recovery/components/passwordless_recovery_info_sheet.comp.dart';
 import 'package:twonly/src/visual/views/settings/backup/passwordless_recovery/components/second_factor_picker.comp.dart';
 import 'package:twonly/src/visual/views/settings/backup/passwordless_recovery/components/threshold_picker.comp.dart';
@@ -125,7 +125,7 @@ class _PasswordLessRecoverySetupState extends State<PasswordLessRecoverySetup> {
             title: context.lang.passwordlessRecoveryTrustedFriends,
             submitButton: (selected, _) =>
                 context.lang.passwordlessRecoveryDoneBtn(selected),
-            submitIcon: FontAwesomeIcons.check,
+            submitIcon: MyIcons.check,
           ),
           alreadySelected: _selectedContacts.map((c) => c.userId).toList(),
           isAlreadySelectedLocked: false,
@@ -195,7 +195,7 @@ class _PasswordLessRecoverySetupState extends State<PasswordLessRecoverySetup> {
           actions: [
             IconButton(
               onPressed: () => showPasswordlessRecoveryInfoSheet(context),
-              icon: const Icon(Icons.info_outline_rounded),
+              icon: const MyIcon(MyIcons.infoOutlineRounded),
             ),
           ],
         ),
@@ -261,8 +261,8 @@ class _PasswordLessRecoverySetupState extends State<PasswordLessRecoverySetup> {
                         ),
                       )
                     else
-                      const FaIcon(
-                        FontAwesomeIcons.shieldHeart,
+                      const MyIcon(
+                        MyIcons.shieldHeart,
                       ),
                     const SizedBox(width: 8),
                     Text(

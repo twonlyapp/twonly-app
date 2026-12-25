@@ -1,9 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/api.dart' as rust_api;
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// Blocks the app while a large mailbox is caught up.
 ///
@@ -79,8 +80,8 @@ class _MailboxSyncOverlayState extends State<MailboxSyncOverlay> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            Icons.sync_rounded,
+                          MyIcon(
+                            MyIcons.syncRounded,
                             size: 40,
                             color: context.color.primary,
                           ),

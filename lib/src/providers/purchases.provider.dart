@@ -165,7 +165,9 @@ class PurchasesProvider with ChangeNotifier, DiagnosticableTreeMixin {
     Log.info('PurchasesProvider: IAP available: $available');
     if (!available) {
       storeState = StoreState.notAvailable;
-      Log.warn('Store is not available');
+      // Expected wherever in-app purchases are switched off, for example by
+      // Screen Time on a child's iPhone: it repeated on every launch.
+      Log.info('Store is not available');
       notifyListeners();
       return false;
     }
@@ -339,7 +341,14 @@ class PurchasesProvider with ChangeNotifier, DiagnosticableTreeMixin {
     if (purchaseDetails.status == PurchaseStatus.error ||
         purchaseDetails.status == PurchaseStatus.canceled) {
       // An error is not a reason to replay the entire store purchase history.
-      if (purchaseDetails.error != null) Log.error(purchaseDetails.error);
+      final error = purchaseDetails.error;
+      // Google Play also attaches an IAPError when the user backs out.
+      if (error != null &&
+          purchaseDetails.status != PurchaseStatus.canceled &&
+          !(error.source == 'google_play' &&
+              error.message == 'BillingResponse.userCanceled')) {
+        Log.error(error);
+      }
       try {
         if (purchaseDetails.pendingCompletePurchase) {
           await iapConnection.completePurchase(purchaseDetails);

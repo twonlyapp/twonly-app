@@ -279,7 +279,8 @@ fn input(filter: MediaFilter) -> MediaQuery {
 
 #[tokio::test]
 async fn memories_backup_excludes_mock_gallery_entries_including_pending_retries() {
-    use crate::database::app::diagnostics::{table::MockGalleryItem, writes::seed_gallery};
+    use crate::database::app::diagnostics::table::MockGalleryItem;
+    use crate::database::app::diagnostics::writes::seed_gallery;
 
     let directory = tempfile::tempdir().unwrap();
     let database = AppDatabase::new(
@@ -320,7 +321,8 @@ async fn memories_backup_excludes_mock_gallery_entries_including_pending_retries
         (&unstored_id, false, "none"),
     ] {
         sqlx::query(
-            "INSERT INTO media_files(media_id, type, stored, cloud_state) VALUES (?, 'image', ?, ?)",
+            "INSERT INTO media_files(media_id, type, stored, cloud_state) VALUES (?, 'image', ?, \
+             ?)",
         )
         .bind(id)
         .bind(stored)
@@ -669,13 +671,14 @@ async fn deleting_a_memory_keeps_the_chat_messages_that_use_it() {
     let mut tx = database.pool.begin().await.unwrap();
 
     for statement in [
-        "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES ('a', 'A', 1), ('b', 'B', 1)",
-        "INSERT INTO media_files(media_id, type, stored, cloud_state, has_thumbnail, stored_file_hash, \
-         is_favorite) VALUES ('shared', 'image', 1, 'uploaded', 1, X'01', 1), \
+        "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES ('a', 'A', 1), ('b', \
+         'B', 1)",
+        "INSERT INTO media_files(media_id, type, stored, cloud_state, has_thumbnail, \
+         stored_file_hash, is_favorite) VALUES ('shared', 'image', 1, 'uploaded', 1, X'01', 1), \
          ('alone', 'image', 1, 'uploaded', 1, X'02', 0)",
-        "INSERT INTO messages(group_id, message_id, type, media_id, media_stored, opened_at, created_at) \
-         VALUES ('a', 'to-a', 'media', 'shared', 1, 1000, 1000), \
-         ('b', 'to-b', 'media', 'shared', 0, 1000, 1000)",
+        "INSERT INTO messages(group_id, message_id, type, media_id, media_stored, opened_at, \
+         created_at) VALUES ('a', 'to-a', 'media', 'shared', 1, 1000, 1000), ('b', 'to-b', \
+         'media', 'shared', 0, 1000, 1000)",
     ] {
         sqlx::query(statement).execute(&mut *tx).await.unwrap();
     }

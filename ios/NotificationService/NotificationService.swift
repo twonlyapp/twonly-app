@@ -160,8 +160,8 @@ final class NotificationService: UNNotificationServiceExtension {
         // notification filtering entitlement, empty content drops the push
         // instead of showing its "You got a new message" placeholder.
         NSLog("Twonly wake-up had nothing to announce; suppressing the alert")
-        // Without the entitlement iOS shows the placeholder anyway, so older
-        // placeholders are withdrawn and at most this one stays visible.
+        // Placeholders left behind by earlier failed or timed-out wake-ups
+        // are withdrawn here as well.
         // A wake-up without an alert can still change the badge, for example
         // when the sender deleted a message the user had not opened yet.
         Self.removeDeliveredPlaceholders {

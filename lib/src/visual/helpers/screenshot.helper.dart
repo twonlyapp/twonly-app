@@ -3,18 +3,21 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as io;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/api.dart';
 import 'package:twonly/src/utils/log.dart';
 
 class ScreenshotImageHelper {
+  /// [rgbaPixels] are [image]'s straight RGBA pixels when the caller already
+  /// has them, which saves reading a large image back from the GPU.
   ScreenshotImageHelper({
     this.image,
     this.imageBytes,
     this.imageBytesFuture,
     this.file,
-  });
+    ByteData? rgbaPixels,
+  }) : _pixels = rgbaPixels == null ? null : Future.value(rgbaPixels);
 
   io.Image? image;
   Uint8List? imageBytes;

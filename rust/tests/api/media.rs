@@ -38,7 +38,7 @@ async fn deliver_media_envelope(
         .ok_or_else(|| anyhow::anyhow!("no envelope was prepared for {contact_id}"))?;
 
     let ServerResult::Ok(()) =
-        Server::send_text_message(&sender.context, contact_id, body, false).await?
+        Server::send_text_message(&sender.context, contact_id, body, false, false).await?
     else {
         anyhow::bail!("the server refused the media envelope for {contact_id}");
     };
@@ -46,7 +46,7 @@ async fn deliver_media_envelope(
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_media_lifecycle_actions_and_reupload() -> anyhow::Result<()> {
     init_tracing();

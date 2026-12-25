@@ -578,6 +578,12 @@ impl MediaUploadService {
             return Ok(());
         }
 
+        // Developer mock media goes to a made-up contact; it keeps the upload
+        // state it was seeded with, such as `uploadLimitReached`.
+        if media_id.starts_with("mock_gen_") {
+            return Ok(());
+        }
+
         let Some(media) = self.load(media_id).await? else {
             return Ok(());
         };
@@ -1184,7 +1190,16 @@ impl MediaUploadService {
         let config = UserConfig::load_required_from(&self.ctx)?;
 
         if config.store_media_files_in_gallery {
-            if let Err(error) = self.save_to_gallery(media_id).await {
+            if !gallery::available() {
+                // The iOS notification extension stores a Memory when a chat
+                // member saves it, but cannot reach Photos. Without this the
+                // export was dropped for good; the app finishes it instead.
+                self.update_media(sqlx::query!(
+                    "UPDATE media_files SET gallery_export_pending = 1 WHERE media_id = ?",
+                    media_id
+                ))
+                .await?;
+            } else if let Err(error) = self.save_to_gallery(media_id).await {
                 tracing::warn!(media_id, %error, "could not export the media to the gallery");
             }
         }
@@ -2103,6 +2118,18 @@ impl MediaUploadService {
             return Ok(());
         }
 
+        // Without the platform's video decoder, as in the iOS notification
+        // extension, there is no frame to render. The app recreates missing
+        // Memory thumbnails when it shows them, so this is not a failure.
+        if media.media_type == "video" && !video::frame_extraction_available() {
+            tracing::debug!(
+                media_id = media.media_id,
+                "video thumbnail left to the app: no frame decoder in this process"
+            );
+
+            return Ok(());
+        }
+
         let rendered = render_thumbnail(
             &media.media_id,
             stored,
@@ -2273,6 +2300,35 @@ impl MediaUploadService {
         self.export_to_gallery_now(media_id, location).await
     }
 
+    /// Exports the Memories the iOS notification extension stored: it keeps a
+    /// Memory when a chat member saves it, but cannot reach Photos. Exports
+    /// still waiting for their location are `location_metadata::resume`'s.
+    pub async fn finish_deferred_gallery_exports(&self) -> Result<()> {
+        if !gallery::available() {
+            return Ok(());
+        }
+
+        let database = self.ctx.app_db.read().await.clone();
+
+        let pending = sqlx::query_scalar!(
+            r#"SELECT media_id AS "media_id!" FROM media_files
+               WHERE gallery_export_pending = 1 AND stored = 1
+                 AND location_status IS NOT 'pending'"#,
+        )
+        .fetch_all(&database.pool)
+        .await?;
+
+        drop(database);
+
+        for media_id in pending {
+            if let Err(error) = self.finish_pending_gallery_export(&media_id).await {
+                tracing::warn!(media_id, %error, "could not finish a deferred gallery export");
+            }
+        }
+
+        Ok(())
+    }
+
     pub(crate) async fn finish_pending_gallery_export(&self, media_id: &str) -> Result<()> {
         let database = self.ctx.app_db.read().await.clone();
 
@@ -2296,8 +2352,9 @@ impl MediaUploadService {
             return Ok(());
         }
 
-        // This flag represents waiting for location, not a general gallery
-        // retry queue. Clear it before handing the export to the platform.
+        // The flag marks an export that had to wait, for the location or for
+        // the app, not a general retry queue. Clear it before handing the
+        // export to the platform, so a failed export is not repeated forever.
         sqlx::query!(
             "UPDATE media_files SET gallery_export_pending = 0 WHERE media_id = ?",
             media_id
@@ -2699,6 +2756,40 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn developer_mock_media_keeps_its_seeded_upload_state() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+        crate::api::ApiRuntime::close(&ctx).await?;
+        let database = ctx.app_db.read().await.clone();
+        sqlx::raw_sql(
+            "INSERT INTO contacts(user_id, username) VALUES (7, 'mock_media_sender');
+            INSERT INTO groups(group_id, group_name) VALUES ('g', 'g');
+            INSERT INTO group_members(group_id, contact_id) VALUES ('g', 7);
+            INSERT INTO media_files(media_id, type, upload_state) VALUES ('mock_gen_limited', \
+             'image', 'uploadLimitReached');
+            INSERT INTO messages(message_id, group_id, type, media_id) VALUES ('m', 'g', 'media', \
+             'mock_gen_limited');",
+        )
+        .execute(&database.pool)
+        .await?;
+
+        // Neither a direct start nor the startup sweep prepares it for upload.
+        let service = MediaUploadService::new(&ctx);
+        service.start_upload("mock_gen_limited").await?;
+        service.finish_started_uploads().await?;
+
+        let state = sqlx::query_scalar!(
+            "SELECT upload_state FROM media_files WHERE media_id = 'mock_gen_limited'"
+        )
+        .fetch_one(&database.pool)
+        .await?;
+        assert_eq!(state.as_deref(), Some("uploadLimitReached"));
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn unusable_video_stories_fail_instead_of_appearing_uploaded() -> Result<()> {
         let directory = tempfile::tempdir()?;
         let ctx =
@@ -2706,13 +2797,19 @@ mod tests {
                 .await?;
         crate::api::ApiRuntime::close(&ctx).await?;
         let database = ctx.app_db.read().await.clone();
-        sqlx::raw_sql("INSERT INTO contacts(user_id, username) VALUES (7, 'peer');
+        sqlx::raw_sql(
+            "INSERT INTO contacts(user_id, username) VALUES (7, 'peer');
             INSERT INTO groups(group_id, group_name) VALUES ('g', 'g');
             INSERT INTO group_members(group_id, contact_id) VALUES ('g', 7);
-            INSERT INTO media_files(media_id, type, upload_state) VALUES ('broken', 'video', 'preprocessing');
-            INSERT INTO messages(message_id, group_id, type, media_id, is_story) VALUES ('s', 'g', 'media', 'broken', 1);
-            INSERT INTO receipts(receipt_id, contact_id, message_id, message) VALUES ('r', 7, 's', X'00');")
-            .execute(&database.pool).await?;
+            INSERT INTO media_files(media_id, type, upload_state) VALUES ('broken', 'video', \
+             'preprocessing');
+            INSERT INTO messages(message_id, group_id, type, media_id, is_story) VALUES ('s', 'g', \
+             'media', 'broken', 1);
+            INSERT INTO receipts(receipt_id, contact_id, message_id, message) VALUES ('r', 7, 's', \
+             X'00');",
+        )
+        .execute(&database.pool)
+        .await?;
         let temp = MediaFileService::new(&ctx).temp_path("broken", "video");
         MediaFileService::ensure_parent(&temp)?;
         std::fs::write(&temp, [])?;
@@ -2725,8 +2822,15 @@ mod tests {
             .await?,
             "preparationFailed"
         );
-        assert_eq!(sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM message_actions WHERE message_id = 's' AND type = 'sendFailed'")
-            .fetch_one(&database.pool).await?, 1);
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>(
+                "SELECT COUNT(*) FROM message_actions WHERE message_id = 's' AND type = \
+                 'sendFailed'"
+            )
+            .fetch_one(&database.pool)
+            .await?,
+            1
+        );
         assert_eq!(
             sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM receipts")
                 .fetch_one(&database.pool)
@@ -2753,12 +2857,28 @@ mod tests {
         .await?;
         let files = MediaFileService::new(&ctx);
         for id in ["recoverable", "lost"] {
-            sqlx::query("INSERT INTO media_files(media_id, type, upload_state) VALUES (?, 'video', 'storedOnly')")
-                .bind(id).execute(&database.pool).await?;
-            sqlx::query("INSERT INTO messages(message_id, group_id, type, media_id, is_story) VALUES (?, 'g', 'media', ?, 1)")
-                .bind(id).bind(id).execute(&database.pool).await?;
-            sqlx::query("INSERT INTO message_actions(message_id, contact_id, type) VALUES (?, 7, 'sendFailed')")
-                .bind(id).execute(&database.pool).await?;
+            sqlx::query(
+                "INSERT INTO media_files(media_id, type, upload_state) VALUES (?, 'video', \
+                 'storedOnly')",
+            )
+            .bind(id)
+            .execute(&database.pool)
+            .await?;
+            sqlx::query(
+                "INSERT INTO messages(message_id, group_id, type, media_id, is_story) VALUES (?, \
+                 'g', 'media', ?, 1)",
+            )
+            .bind(id)
+            .bind(id)
+            .execute(&database.pool)
+            .await?;
+            sqlx::query(
+                "INSERT INTO message_actions(message_id, contact_id, type) VALUES (?, 7, \
+                 'sendFailed')",
+            )
+            .bind(id)
+            .execute(&database.pool)
+            .await?;
             let temp = files.temp_path(id, "video");
             MediaFileService::ensure_parent(&temp)?;
             std::fs::write(temp, [])?;
@@ -3403,8 +3523,8 @@ mod tests {
         let database = ctx.app_db.read().await.clone();
 
         sqlx::query(
-            "INSERT INTO media_files(media_id, type, stored, cloud_state) VALUES \
-             ('rendered', 'image', 1, 'none'), ('cloud-only', 'image', 1, 'uploaded')",
+            "INSERT INTO media_files(media_id, type, stored, cloud_state) VALUES ('rendered', \
+             'image', 1, 'none'), ('cloud-only', 'image', 1, 'uploaded')",
         )
         .execute(&database.pool)
         .await?;

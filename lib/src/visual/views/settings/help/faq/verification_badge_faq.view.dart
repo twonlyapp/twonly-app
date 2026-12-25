@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/verification_badge_info.comp.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class VerificationBadeFaqView extends StatefulWidget {
   const VerificationBadeFaqView({super.key, this.contact});
@@ -45,7 +45,7 @@ class _VerificationBadeFaqViewState extends State<VerificationBadeFaqView> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const FaIcon(FontAwesomeIcons.fingerprint, size: 20),
+                      const MyIcon(MyIcons.fingerprint, size: 20),
                       const SizedBox(width: 10),
                       Flexible(
                         child: Text(context.lang.manualVerificationOpen),

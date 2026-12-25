@@ -41,6 +41,9 @@ class Contact {
   final PlatformInt64? twonlyScore;
   final PlatformInt64? joinedAtSeconds;
 
+  /// Nothing this contact sends raises a notification on this device.
+  final PlatformInt64 notificationsMutedFlag;
+
   const Contact({
     required this.userId,
     required this.username,
@@ -74,6 +77,7 @@ class Contact {
     required this.widgetSharingGrantedFlag,
     this.twonlyScore,
     this.joinedAtSeconds,
+    required this.notificationsMutedFlag,
   });
 
   @override
@@ -109,7 +113,8 @@ class Contact {
       widgetSharingAllowedFlag.hashCode ^
       widgetSharingGrantedFlag.hashCode ^
       twonlyScore.hashCode ^
-      joinedAtSeconds.hashCode;
+      joinedAtSeconds.hashCode ^
+      notificationsMutedFlag.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -149,7 +154,8 @@ class Contact {
           widgetSharingAllowedFlag == other.widgetSharingAllowedFlag &&
           widgetSharingGrantedFlag == other.widgetSharingGrantedFlag &&
           twonlyScore == other.twonlyScore &&
-          joinedAtSeconds == other.joinedAtSeconds;
+          joinedAtSeconds == other.joinedAtSeconds &&
+          notificationsMutedFlag == other.notificationsMutedFlag;
 }
 
 enum ContactCount {
@@ -200,6 +206,7 @@ class ContactPatch {
   final NullableInt? joinedAt;
   final PlatformInt64? mediaSendCounter;
   final PlatformInt64? mediaReceivedCounter;
+  final bool? notificationsMuted;
 
   const ContactPatch({
     this.userId,
@@ -233,6 +240,7 @@ class ContactPatch {
     this.joinedAt,
     this.mediaSendCounter,
     this.mediaReceivedCounter,
+    this.notificationsMuted,
   });
 
   @override
@@ -267,7 +275,8 @@ class ContactPatch {
       twonlyScore.hashCode ^
       joinedAt.hashCode ^
       mediaSendCounter.hashCode ^
-      mediaReceivedCounter.hashCode;
+      mediaReceivedCounter.hashCode ^
+      notificationsMuted.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -305,7 +314,8 @@ class ContactPatch {
           twonlyScore == other.twonlyScore &&
           joinedAt == other.joinedAt &&
           mediaSendCounter == other.mediaSendCounter &&
-          mediaReceivedCounter == other.mediaReceivedCounter;
+          mediaReceivedCounter == other.mediaReceivedCounter &&
+          notificationsMuted == other.notificationsMuted;
 }
 
 class ContactQuery {

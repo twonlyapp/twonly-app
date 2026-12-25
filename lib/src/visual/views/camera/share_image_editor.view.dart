@@ -3,13 +3,13 @@ import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:fixnum/fixnum.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/bridge/database/stickers.dart' as rust_stickers;
-import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
+import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/keyvalue.keys.dart';
@@ -25,8 +25,10 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/keyvalue.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/media_view_sizing.helper.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
+import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/main_camera_controller.dart';
 import 'package:twonly/src/visual/views/camera/share_image_contact_selection.view.dart';
 import 'package:twonly/src/visual/views/camera/share_image_contact_selection_components/story_target_selector.comp.dart';
@@ -60,13 +62,25 @@ class ShareImageEditorView extends StatefulWidget {
     required this.sharedFromGallery,
     required this.mediaFileService,
     this.screenshotImage,
+    this.hqImage,
+    this.dualCameraInset,
     this.previewLink,
     super.key,
     this.sendToGroup,
     this.mainCameraController,
     this.flashbackLabel,
+    this.bottomBarHeight,
   });
   final ScreenshotImageHelper? screenshotImage;
+
+  /// HQ images: the camera's own photo, while it is being prepared. It
+  /// replaces [screenshotImage] as soon as it is ready; null when there is
+  /// none or it did not match the screenshot.
+  final Future<ScreenshotImageHelper?>? hqImage;
+
+  /// The dual camera's second picture, decoded. Placed on the photo as an
+  /// inset the user can move, resize, delete or swap with the photo.
+  final ScreenshotImageHelper? dualCameraInset;
   final Group? sendToGroup;
   final bool sharedFromGallery;
   final MediaFileService mediaFileService;
@@ -76,9 +90,24 @@ class ShareImageEditorView extends StatefulWidget {
   /// "One year ago", ... when a flashback memory is shared; offered as the
   /// first filter and selected right away.
   final String? flashbackLabel;
+
+  /// The space kept free below the media for the save and send buttons. The
+  /// camera it was taken with passes what lies below its own preview, so the
+  /// picture keeps its size when the editor opens over it.
+  final double? bottomBarHeight;
+
   @override
   State<ShareImageEditorView> createState() => _ShareImageEditorView();
 }
+
+/// Long edge of an edited picture exported at the HQ photo's resolution. The
+/// export is rendered as one texture, which every supported GPU allows at
+/// this size.
+const double _maxHqExportEdge = 4096;
+
+/// How long sending waits for an HQ photo that is not ready yet, before the
+/// picture goes out with the screenshot.
+const Duration _hqImageWait = Duration(seconds: 2);
 
 class _ShareImageEditorView extends State<ShareImageEditorView> {
   final layerStack = EditorLayerStack();
@@ -127,6 +156,17 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
   bool _creatingSticker = false;
   FilterLocation? _sharedLocation;
   bool _loadingLocation = false;
+
+  bool _dualCameraInsetAdded = false;
+
+  /// Completes once the HQ photo replaced the screenshot, or will not.
+  Future<void>? _hqImageApplied;
+  bool _showsHqImage = false;
+  bool _waitingForHqImage = false;
+
+  /// Set once something was exported. A photo arriving after that would
+  /// overwrite the export with the unedited photo, so it is dropped.
+  bool _hqImageClosed = false;
 
   bool get _showWidgetExplainer =>
       _widgetRecipientAvailable &&
@@ -383,15 +423,19 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
       mediaWriter.storeAsDraft(screenshotImage);
       currentImage.load(screenshotImage);
 
+      // Stopped, not closed: going back to the camera only has to start it.
       _closeCameraTimer = Timer(const Duration(milliseconds: 500), () async {
         if (mounted) {
-          await widget.mainCameraController?.closeCamera();
+          await widget.mainCameraController?.suspendCamera();
         }
       });
 
       setState(() {
         layerStack.insertBackgroundLayer(currentImage);
+        _addDualCameraInset();
       });
+      final hqImage = widget.hqImage;
+      if (hqImage != null) _hqImageApplied ??= _applyHqImage(hqImage);
       await _waitUntilBackgroundIsPainted();
     } on Object catch (error, stackTrace) {
       Log.error(
@@ -415,6 +459,81 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
         });
       }
     }
+  }
+
+  /// Adds the dual camera's second picture as an inset. Runs during
+  /// [initState] for a decoded photo, so the layer places itself.
+  void _addDualCameraInset() {
+    final inset = widget.dualCameraInset;
+    if (_dualCameraInsetAdded || inset?.image == null) return;
+    _dualCameraInsetAdded = true;
+    final layer = DualCameraInsetLayerData(
+      key: GlobalKey(),
+      picture: inset!,
+      widthFactor: DualCameraPreviewView.insetWidthFactor,
+    );
+    layer.onTap = () => _swapDualCameraInset(layer);
+    layerStack.add(layer);
+  }
+
+  /// Makes the inset the photo and the photo the inset.
+  void _swapDualCameraInset(DualCameraInsetLayerData inset) {
+    final photo = currentImage.image;
+    if (photo?.image == null || _showsHqImage) return;
+    currentImage.load(inset.picture);
+    mediaWriter.storeAsDraft(inset.picture);
+    inset.picture = photo!;
+    setState(() {});
+  }
+
+  /// Puts the HQ photo in place of the screenshot. Both show the same
+  /// picture at the same aspect ratio, so edits made meanwhile stay where they
+  /// are.
+  Future<void> _applyHqImage(Future<ScreenshotImageHelper?> pending) async {
+    final hq = await pending;
+    final image = hq?.image;
+    if (hq == null || image == null) return;
+    if (!mounted || _hqImageClosed) {
+      image.dispose();
+      return;
+    }
+    currentImage.load(hq);
+    _showsHqImage = true;
+    // A draft is restored after a restart, so it gets the photo as well.
+    mediaWriter.storeAsDraft(hq);
+    setState(() {});
+  }
+
+  /// Gives an HQ photo that is not ready yet a moment, so a quick send does
+  /// not go out with the screenshot. Called before anything is exported.
+  Future<void> _settleHqImage() async {
+    final applying = _hqImageApplied;
+    if (applying != null && !_hqImageClosed) {
+      _waitingForHqImage = true;
+      try {
+        await applying.timeout(_hqImageWait, onTimeout: () {});
+      } finally {
+        _waitingForHqImage = false;
+      }
+    }
+    _hqImageClosed = true;
+  }
+
+  /// With the HQ photo as background, an edited picture is exported at the
+  /// photo's resolution instead of the screen's.
+  double get _exportPixelRatio {
+    final photo = currentImage.image?.image;
+    final canvas = screenshotController.size;
+    if (!_showsHqImage || photo == null || canvas == null || canvas.isEmpty) {
+      return pixelRatio;
+    }
+    final photoRatio = math.max(
+      photo.width / canvas.width,
+      photo.height / canvas.height,
+    );
+    final textureLimit =
+        _maxHqExportEdge / math.max(canvas.width, canvas.height);
+    return math.max(pixelRatio, math.min(photoRatio, textureLimit));
   }
 
   /// Sending is possible once the photo is on screen. The export no longer
@@ -625,8 +744,10 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
     }
   }
 
-  Future<ScreenshotImageHelper?> storeImageAsOriginal() =>
-      mediaWriter.storeImageAsOriginal(pixelRatio);
+  Future<ScreenshotImageHelper?> storeImageAsOriginal() async {
+    await _settleHqImage();
+    return mediaWriter.storeImageAsOriginal(_exportPixelRatio);
+  }
 
   Future<void> _toggleLocation() async {
     if (_loadingLocation) return;
@@ -699,6 +820,10 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
 
   Future<void> pushShareImageView() async {
     if (sendingOrLoadingImage || _loadingLocation || _imageLoadFailed) return;
+    if (_waitingForHqImage) return;
+    // Before the share view covers the editor, which the export captures.
+    await _settleHqImage();
+    if (isDisposed || !mounted) return;
     // Measure the visible filter before the writer hides it for capture.
     final metadata = getAdditionalData();
     final mediaStoreFuture = storeImageAsOriginal();
@@ -732,6 +857,7 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
     setState(() {
       sendingOrLoadingImage = true;
     });
+    await _settleHqImage();
 
     if (!context.mounted) return;
 
@@ -781,7 +907,7 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.broken_image_outlined, size: 48),
+                const MyIcon(MyIcons.brokenImageOutlined, size: 48),
                 const SizedBox(height: 16),
                 Text(context.lang.imageLoadFailed),
                 TextButton(
@@ -835,6 +961,7 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
               },
               onTap: _selectingSticker ? null : _onCanvasTap,
               child: MediaViewSizingHelper.cameraEditor(
+                bottomNavigationHeight: widget.bottomBarHeight ?? 59,
                 bottomNavigation: IgnorePointer(
                   ignoring: _selectingSticker,
                   child: EditorBottomBar(

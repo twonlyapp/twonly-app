@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart' show RenderCache;
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge.dart' show FlameState;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
 import 'package:twonly/core/database/app/groups/table.dart';
+import 'package:twonly/locator.dart';
+import 'package:twonly/src/services/subscription.service.dart';
+import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/visual/components/animate_icon.comp.dart';
@@ -36,6 +39,126 @@ class FlameCounterWidget extends StatefulWidget {
 
   @override
   State<FlameCounterWidget> createState() => _FlameCounterWidgetState();
+}
+
+const defaultStreakEmoji = '🔥';
+
+/// How streaks look, as picked under Settings > Chats > Flames.
+@immutable
+class StreakIconStyle {
+  const StreakIconStyle({
+    this.emoji = defaultStreakEmoji,
+    this.animate = true,
+  });
+
+  /// The style the user picked, or the default before an account exists.
+  /// A picked icon needs a plan with it: after a downgrade streaks show the
+  /// default again, and the pick comes back with the plan.
+  factory StreakIconStyle.current() {
+    if (!_hasUserService || !userService.isUserCreated) {
+      return const StreakIconStyle();
+    }
+    final user = userService.currentUser;
+    final emoji = user.streakEmoji;
+    return StreakIconStyle(
+      emoji: emoji != null && emoji.isNotEmpty && canPickStreakIcon()
+          ? emoji
+          : defaultStreakEmoji,
+      animate: user.animateStreakIcon,
+    );
+  }
+
+  final String emoji;
+  final bool animate;
+
+  @override
+  bool operator ==(Object other) =>
+      other is StreakIconStyle &&
+      other.emoji == emoji &&
+      other.animate == animate;
+
+  @override
+  int get hashCode => Object.hash(emoji, animate);
+}
+
+/// Whether the user's plan lets them pick their own streak icon.
+bool canPickStreakIcon() => isUserAllowed(
+  planFromString(userService.currentUser.subscriptionPlan),
+  PremiumFeatures.StreakIcon,
+);
+
+/// Screens shown before the services start, and tests, have no user.
+bool get _hasUserService => locator.isRegistered<UserService>();
+
+/// Builds with the user's [StreakIconStyle], and again when it changes:
+/// counters already on screen, such as the chat list kept alive behind the
+/// settings, switch at once.
+class StreakIconStyleBuilder extends StatefulWidget {
+  const StreakIconStyleBuilder({required this.builder, super.key});
+
+  final Widget Function(BuildContext context, StreakIconStyle style) builder;
+
+  @override
+  State<StreakIconStyleBuilder> createState() => _StreakIconStyleBuilderState();
+}
+
+class _StreakIconStyleBuilderState extends State<StreakIconStyleBuilder> {
+  StreakIconStyle _style = StreakIconStyle.current();
+  StreamSubscription<void>? _subscription;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_hasUserService) return;
+    _subscription = userService.onUserUpdated.listen((_) {
+      final style = StreakIconStyle.current();
+      // Other settings change far more often: only this one rebuilds.
+      if (mounted && style != _style) setState(() => _style = style);
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_subscription?.cancel());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _style);
+}
+
+/// The user's streak icon on its own, for places that stand for streaks
+/// without a counter, such as restoring lost flames.
+class StreakIcon extends StatelessWidget {
+  const StreakIcon({this.animate = true, super.key});
+
+  /// Off shows it still whatever the user picked, for a mere preview.
+  final bool animate;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreakIconStyleBuilder(
+      builder: (context, style) =>
+          streakEmojiWidget(style.emoji, animate: animate && style.animate),
+    );
+  }
+}
+
+/// An emoji for streaks, scaled to the space it gets: animated when it
+/// should move and there is an animation for it, otherwise as text. Still,
+/// it is text too: the first frame of some animations is empty.
+Widget streakEmojiWidget(
+  String emoji, {
+  bool animate = true,
+  RenderCache renderCache = RenderCache.drawingCommands,
+}) {
+  if (!EmojiAnimationComp.animatedIcons.containsKey(emoji)) {
+    return FittedBox(child: EmojiAnimationComp(emoji: emoji));
+  }
+  if (!animate) {
+    return FittedBox(child: Text(emoji, style: const TextStyle(fontSize: 60)));
+  }
+  return EmojiAnimationComp(emoji: emoji, renderCache: renderCache);
 }
 
 const _defaultVacationIcon = '🏕️';
@@ -142,10 +265,19 @@ class _FlameCounterWidgetState extends State<FlameCounterWidget>
   @override
   Widget build(BuildContext context) {
     final state = widget.state ?? _state;
-    final flameCounter = state.counter;
-    if (flameCounter < 1) return Container();
+    if (state.counter < 1) return Container();
+    return StreakIconStyleBuilder(
+      builder: (context, style) => _buildCounter(state, style),
+    );
+  }
 
-    var flameEmoji = '🔥';
+  Widget _buildCounter(FlameState state, StreakIconStyle style) {
+    final flameCounter = state.counter;
+    final animate = widget.animate && style.animate;
+
+    // The picked icon stands for an ordinary streak. The best friend, the
+    // milestones and a vacation keep their own icons, which say more.
+    var flameEmoji = style.emoji;
 
     if (state.isBestFriend) flameEmoji = '❤️‍🔥';
     if (flameCounter == 100) flameEmoji = '💯';
@@ -173,14 +305,11 @@ class _FlameCounterWidgetState extends State<FlameCounterWidget>
         // animations are drawn from 1024 px vectors down to this size.
         SizedBox(
           height: 15,
-          child: EmojiAnimationComp.animatedIcons.containsKey(flameEmoji)
-              ? EmojiAnimationComp(
-                  emoji: flameEmoji,
-                  renderCache: RenderCache.raster,
-                  stillAt: widget.animate ? null : 0,
-                )
-              // An icon without an animation renders as large text.
-              : FittedBox(child: EmojiAnimationComp(emoji: flameEmoji)),
+          child: streakEmojiWidget(
+            flameEmoji,
+            animate: animate,
+            renderCache: RenderCache.raster,
+          ),
         ),
         if (state.isExpiring)
           SizedBox(
@@ -190,7 +319,7 @@ class _FlameCounterWidgetState extends State<FlameCounterWidget>
               repeat: false,
               renderCache: RenderCache.raster,
               // Where the animation would come to rest.
-              stillAt: widget.animate ? null : 1,
+              stillAt: animate ? null : 1,
             ),
           ),
       ],

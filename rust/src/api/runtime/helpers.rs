@@ -44,6 +44,33 @@ pub(crate) fn response_error_code(bytes: &[u8]) -> Result<Option<i32>> {
     })
 }
 
+/// True once the operation this work runs under was cancelled: the app left
+/// the foreground and its database pools are being closed under it.
+fn shutting_down() -> bool {
+    crate::database::lifecycle::Operation::current().is_some_and(|operation| operation.cancelled())
+}
+
+/// Runs one step of the post-authentication maintenance. Once the app is
+/// shutting down, every later step fails on the closed pool the same way, and
+/// the next connection runs them all again anyway. The sweep then stops with a
+/// single note instead of a warning for each step.
+macro_rules! step {
+    ($work:expr, |$error:ident| $report:expr) => {
+        if let Err($error) = $work {
+            if shutting_down() {
+                tracing::info!(
+                    error = %$error,
+                    "post-authentication maintenance stopped: the app is shutting down"
+                );
+
+                return;
+            }
+
+            $report;
+        }
+    };
+}
+
 pub(crate) fn schedule_post_authentication(ctx: &Arc<Context>, in_background: bool) {
     // Notification workers only drain and commit the mailbox. Media downloads,
     // maintenance, and outbox replay belong to the main application runtime.
@@ -58,11 +85,14 @@ pub(crate) fn schedule_post_authentication(ctx: &Arc<Context>, in_background: bo
         tokio::time::sleep(Duration::from_millis(100)).await;
 
         if ctx.is_flutter_runtime() {
-            if let Err(error) = crate::services::background::wait_for_legacy_import(&ctx).await {
-                tracing::warn!(%error, "post-authentication maintenance cannot read the imported store");
+            step!(
+                crate::services::background::wait_for_legacy_import(&ctx).await,
+                |error| {
+                    tracing::warn!(%error, "post-authentication maintenance cannot read the imported store");
 
-                return;
-            }
+                    return;
+                }
+            );
         }
 
         crate::api::messages::incoming::contact::metadata::schedule(&ctx);
@@ -70,61 +100,76 @@ pub(crate) fn schedule_post_authentication(ctx: &Arc<Context>, in_background: bo
         let replay: Pin<Box<dyn Future<Output = Result<()>> + Send>> =
             Box::pin(ApiRuntime::replay_outbox(&ctx));
 
-        if let Err(error) = replay.await {
-            tracing::warn!("failed to replay API outbox: {error}");
-        }
+        step!(replay.await, |error| tracing::warn!(
+            "failed to replay API outbox: {error}"
+        ));
 
-        if let Err(error) = ApiRuntime::replay_legacy_raw_outbox(&ctx).await {
-            tracing::warn!("failed to replay legacy raw-byte outbox: {error}");
-        }
+        step!(
+            ApiRuntime::replay_legacy_raw_outbox(&ctx).await,
+            |error| tracing::warn!("failed to replay legacy raw-byte outbox: {error}")
+        );
 
         // Runs before the receipt sweep below: without a bundle on the server
         // no peer can open a session with this account, so anything they have
         // queued for us stays stuck.
-        if let Err(error) = Server::ensure_pqc_bundle_published(&ctx).await {
-            tracing::warn!("failed to verify this account's PQC prekey bundle: {error}");
-        }
+        step!(
+            Server::ensure_pqc_bundle_published(&ctx).await,
+            |error| tracing::warn!("failed to verify this account's PQC prekey bundle: {error}")
+        );
 
-        if let Err(error) = Server::maintain_prekeys(&ctx).await {
-            tracing::warn!(%error, "Signal key maintenance failed");
-        }
+        step!(
+            Server::maintain_prekeys(&ctx).await,
+            |error| tracing::warn!(%error, "Signal key maintenance failed")
+        );
 
-        if let Err(error) = crate::services::messages::MessageService::new(&ctx)
-            .recover_unqueued_text()
-            .await
-        {
-            tracing::warn!(%error, "failed to recover text messages without an outbox entry");
-        }
+        step!(
+            crate::services::messages::MessageService::new(&ctx)
+                .recover_unqueued_text()
+                .await,
+            |error| tracing::warn!(%error, "failed to recover text messages without an outbox entry")
+        );
 
         // Direct-media uploads consume Rust-owned slots, so keep their cache
         // warm whenever an authenticated connection becomes available.
-        if let Err(error) = DirectMediaUploadService::new(&ctx).preload_slots().await {
-            tracing::warn!("failed to preload direct-media upload slots: {error}");
-        }
+        step!(
+            DirectMediaUploadService::new(&ctx).preload_slots().await,
+            |error| tracing::warn!("failed to preload direct-media upload slots: {error}")
+        );
 
-        if let Err(error) = messages::retransmit_queued_receipts(&ctx).await {
-            tracing::warn!("failed to retransmit queued receipts: {error}");
-        }
+        step!(
+            messages::retransmit_queued_receipts(&ctx).await,
+            |error| tracing::warn!("failed to retransmit queued receipts: {error}")
+        );
 
         // A preparation that a terminated process left half-finished is only
         // resumed by a sweep like this one; a mid-session reconnect is just as
         // good a moment for it as a cold start, and far more frequent.
-        if let Err(error) = MediaUploadService::new(&ctx).finish_started_uploads().await {
-            tracing::warn!("failed to finish started media uploads: {error}");
-        }
+        step!(
+            MediaUploadService::new(&ctx).finish_started_uploads().await,
+            |error| tracing::warn!("failed to finish started media uploads: {error}")
+        );
 
-        if let Err(error) = MediaFileService::new(&ctx).download_pending().await {
-            tracing::warn!("failed to download pending media: {error}");
-        }
+        step!(
+            MediaFileService::new(&ctx).download_pending().await,
+            |error| tracing::warn!("failed to download pending media: {error}")
+        );
 
         // A save that the end of a background session aborted is only
         // finished by a sweep like this one.
-        if let Err(error) = MediaUploadService::new(&ctx)
-            .store_pending_saves(None)
-            .await
-        {
-            tracing::warn!("failed to finish pending media saves: {error}");
-        }
+        step!(
+            MediaUploadService::new(&ctx)
+                .store_pending_saves(None)
+                .await,
+            |error| tracing::warn!("failed to finish pending media saves: {error}")
+        );
+
+        // Memories the notification extension stored still owe their export.
+        step!(
+            MediaUploadService::new(&ctx)
+                .finish_deferred_gallery_exports()
+                .await,
+            |error| tracing::warn!("failed to finish deferred gallery exports: {error}")
+        );
 
         if in_background {
             return;
@@ -133,34 +178,40 @@ pub(crate) fn schedule_post_authentication(ctx: &Arc<Context>, in_background: bo
         let uploads = ctx.clone();
 
         crate::database::lifecycle::spawn(async move {
-            if let Err(error) = MediaUploadService::new(&uploads).reupload_pending().await {
-                tracing::warn!(%error, "failed to retry pending media reuploads");
-            }
+            step!(
+                MediaUploadService::new(&uploads).reupload_pending().await,
+                |error| tracing::warn!(%error, "failed to retry pending media reuploads")
+            );
         });
 
         let contacts = ctx.clone();
 
         crate::database::lifecycle::spawn(async move {
-            if let Err(error) = Server::refresh_contact_joined_dates(&contacts).await {
-                tracing::warn!(%error, "contact account-date refresh failed");
-            }
+            step!(
+                Server::refresh_contact_joined_dates(&contacts).await,
+                |error| tracing::warn!(%error, "contact account-date refresh failed")
+            );
         });
 
-        if let Err(error) = GroupService::new(&ctx).on_connected().await {
-            tracing::warn!("group post-connection maintenance failed: {error}");
-        }
+        step!(
+            GroupService::new(&ctx).on_connected().await,
+            |error| tracing::warn!("group post-connection maintenance failed: {error}")
+        );
 
-        if let Err(error) = Server::check_for_deleted_usernames(&ctx).await {
-            tracing::warn!("deleted-username refresh failed: {error}");
-        }
+        step!(
+            Server::check_for_deleted_usernames(&ctx).await,
+            |error| tracing::warn!("deleted-username refresh failed: {error}")
+        );
 
-        if let Err(error) = recovery::perform_heartbeat(&ctx).await {
-            tracing::warn!("passwordless recovery heartbeat failed: {error}");
-        }
+        step!(
+            recovery::perform_heartbeat(&ctx).await,
+            |error| tracing::warn!("passwordless recovery heartbeat failed: {error}")
+        );
 
-        if let Err(error) = ctx.user_discovery.get().await.on_connected(&ctx).await {
-            tracing::warn!("user-discovery post-connection refresh failed: {error}");
-        }
+        step!(
+            ctx.user_discovery.get().await.on_connected(&ctx).await,
+            |error| tracing::warn!("user-discovery post-connection refresh failed: {error}")
+        );
     });
 }
 
@@ -233,7 +284,8 @@ pub(crate) fn decode_plan_update_ok(bytes: Vec<u8>) -> Result<ServerResult<()>> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use server_to_client::response::{self, ok::Ok as ResponseOk};
+    use server_to_client::response::ok::Ok as ResponseOk;
+    use server_to_client::response::{self};
 
     fn response(value: response::Response) -> Vec<u8> {
         server_to_client::ServerToClient {

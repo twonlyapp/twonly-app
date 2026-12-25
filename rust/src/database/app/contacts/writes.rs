@@ -44,7 +44,8 @@ pub async fn upsert(tx: &mut Transaction<'_, Sqlite>, patch: ContactPatch) -> Re
                 twonly_score,
                 joined_at,
                 media_send_counter,
-                media_received_counter
+                media_received_counter,
+                notifications_muted
             ) VALUES (
                 ?,
                 ?,
@@ -75,6 +76,7 @@ pub async fn upsert(tx: &mut Transaction<'_, Sqlite>, patch: ContactPatch) -> Re
                 COALESCE(?, 0),
                 ?,
                 ?,
+                COALESCE(?, 0),
                 COALESCE(?, 0),
                 COALESCE(?, 0)
             )
@@ -125,7 +127,9 @@ pub async fn upsert(tx: &mut Transaction<'_, Sqlite>, patch: ContactPatch) -> Re
                 media_send_counter = CASE WHEN ? THEN excluded.media_send_counter ELSE contacts.media_send_counter
                     END,
                 media_received_counter = CASE WHEN ? THEN excluded.media_received_counter
-                    ELSE contacts.media_received_counter END
+                    ELSE contacts.media_received_counter END,
+                notifications_muted = CASE WHEN ? THEN excluded.notifications_muted
+                    ELSE contacts.notifications_muted END
         "#,
         patch.user_id,
         patch.username.as_deref(),
@@ -159,6 +163,7 @@ pub async fn upsert(tx: &mut Transaction<'_, Sqlite>, patch: ContactPatch) -> Re
         patch.joined_at.as_ref().and_then(|value| value.value),
         patch.media_send_counter,
         patch.media_received_counter,
+        patch.notifications_muted,
         patch.username.is_some(),
         patch.display_name.is_some(),
         patch.nick_name.is_some(),
@@ -189,6 +194,7 @@ pub async fn upsert(tx: &mut Transaction<'_, Sqlite>, patch: ContactPatch) -> Re
         patch.joined_at.is_some(),
         patch.media_send_counter.is_some(),
         patch.media_received_counter.is_some(),
+        patch.notifications_muted.is_some(),
     ).execute(&mut **tx).await?;
 
     Ok(id)
@@ -230,7 +236,8 @@ pub async fn update(tx: &mut Transaction<'_, Sqlite>, id: i64, patch: ContactPat
         || patch.twonly_score.is_some()
         || patch.joined_at.is_some()
         || patch.media_send_counter.is_some()
-        || patch.media_received_counter.is_some())
+        || patch.media_received_counter.is_some()
+        || patch.notifications_muted.is_some())
     {
         return Ok(());
     }
@@ -268,7 +275,8 @@ pub async fn update(tx: &mut Transaction<'_, Sqlite>, id: i64, patch: ContactPat
                 twonly_score = CASE WHEN ? THEN ? ELSE twonly_score END,
                 joined_at = CASE WHEN ? THEN ? ELSE joined_at END,
                 media_send_counter = CASE WHEN ? THEN ? ELSE media_send_counter END,
-                media_received_counter = CASE WHEN ? THEN ? ELSE media_received_counter END
+                media_received_counter = CASE WHEN ? THEN ? ELSE media_received_counter END,
+                notifications_muted = CASE WHEN ? THEN ? ELSE notifications_muted END
             WHERE user_id = ?
         "#,
         patch.user_id.is_some(),
@@ -333,6 +341,8 @@ pub async fn update(tx: &mut Transaction<'_, Sqlite>, id: i64, patch: ContactPat
         patch.media_send_counter,
         patch.media_received_counter.is_some(),
         patch.media_received_counter,
+        patch.notifications_muted.is_some(),
+        patch.notifications_muted,
         id,
     ).execute(&mut **tx).await?;
 
@@ -384,6 +394,13 @@ pub async fn update(tx: &mut Transaction<'_, Sqlite>, id: i64, patch: ContactPat
 }
 
 pub async fn delete(tx: &mut Transaction<'_, Sqlite>, id: i64) -> Result<()> {
+    // The delete cascades the contact's promotions away, so withdraw them
+    // from their receivers first; the recall outlives the contact. Deleting
+    // must not depend on it: a broken discovery state only costs the recall.
+    if let Err(error) = crate::user_discovery::UserDiscovery::revoke_promotions_of(id, tx).await {
+        tracing::warn!("Could not recall the promotion of a deleted contact: {error}");
+    }
+
     sqlx::query!(
         r#"
             DELETE FROM contacts WHERE user_id = ?

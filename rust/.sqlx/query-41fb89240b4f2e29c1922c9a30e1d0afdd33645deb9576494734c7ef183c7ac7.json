@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE signal_kyber_pre_keys SET retired_at = ? WHERE retired_at IS NULL AND kyber_pre_key_id NOT IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "41fb89240b4f2e29c1922c9a30e1d0afdd33645deb9576494734c7ef183c7ac7"
+}

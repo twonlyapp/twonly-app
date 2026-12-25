@@ -34,8 +34,8 @@ pub(super) async fn ensure_clean(ctx: &Context) -> Result<()> {
 
 async fn empty_account_tables(pool: &SqlitePool, signal: bool) -> Result<()> {
     let tables = sqlx::query_scalar::<_, String>(
-        "SELECT name FROM sqlite_schema WHERE type = 'table' \
-         AND name NOT GLOB 'sqlite_*' AND name != '_sqlx_migrations'",
+        "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*' AND \
+         name != '_sqlx_migrations'",
     )
     .fetch_all(pool)
     .await?;
@@ -51,12 +51,12 @@ async fn empty_account_tables(pool: &SqlitePool, signal: bool) -> Result<()> {
             // every start before any account exists.
             (false, "app_metadata") => {
                 " WHERE key NOT IN ('legacy_import_complete', 'legacy_schema_version', \
-                  'verification_policy_refresh', 'schema_version', \
-                  'webxdc_notification_content_restored', 'direct_media_api_namespace')"
+                 'verification_policy_refresh', 'schema_version', \
+                 'webxdc_notification_content_restored', 'direct_media_api_namespace')"
             }
             (false, "own_custom_avatar") => {
-                " WHERE webp IS NOT NULL OR sha256 IS NOT NULL OR width IS NOT NULL \
-                  OR height IS NOT NULL OR source_revision != 0 OR accepted_contacts_only != 1"
+                " WHERE webp IS NOT NULL OR sha256 IS NOT NULL OR width IS NOT NULL OR height IS \
+                 NOT NULL OR source_revision != 0 OR accepted_contacts_only != 1"
             }
             (false, "contact_metadata_refresh_budget") => " WHERE next_attempt_at != 0",
             _ => "",

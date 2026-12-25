@@ -1,17 +1,17 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge.dart'
     show FlameImportCandidate, FlameImportStatus;
 import 'package:twonly/core/bridge/groups.dart' as rust_groups;
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
-import 'package:twonly/src/visual/components/animate_icon.comp.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
 
@@ -216,7 +216,7 @@ class _CandidateCard extends StatelessWidget {
           FlameCounterWidget(groupId: candidate.groupId),
           if (available) ...[
             const SizedBox(width: 4),
-            Icon(Icons.chevron_right_rounded, color: colors.onSurfaceVariant),
+            MyIcon(MyIcons.chevronRightRounded, color: colors.onSurfaceVariant),
           ],
         ],
       ),
@@ -333,7 +333,7 @@ class _ImportFlamesSheetState extends State<_ImportFlamesSheet> {
                   child: SizedBox(
                     width: 28,
                     height: 28,
-                    child: EmojiAnimationComp(emoji: '🔥'),
+                    child: StreakIcon(),
                   ),
                 ),
                 errorText: _showError ? lang.importFlamesInvalid(_max) : null,

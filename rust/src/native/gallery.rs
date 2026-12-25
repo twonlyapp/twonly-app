@@ -13,6 +13,25 @@ use crate::error::{Result, TwonlyError};
 use crate::native::location::LocationFix;
 use std::path::Path;
 
+/// Whether this process can hand files to the photo library at all. On iOS the
+/// export lives in the main app target: the notification service extension
+/// runs the same Rust code but cannot reach Photos, so it has to leave the
+/// export to the app.
+#[cfg(target_os = "ios")]
+pub(crate) fn available() -> bool {
+    !unsafe { libc::dlsym(libc::RTLD_DEFAULT, c"twonly_save_to_gallery".as_ptr()) }.is_null()
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn available() -> bool {
+    true
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub(crate) fn available() -> bool {
+    false
+}
+
 #[cfg(target_os = "ios")]
 pub(crate) fn save(
     path: &Path, is_video: bool, _name: &str, created_at_millis: i64, location: Option<LocationFix>,

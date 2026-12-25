@@ -214,7 +214,7 @@ impl Context {
     }
 
     #[doc(hidden)]
-    #[cfg(any(test, debug_assertions))]
+    #[cfg(any(test, debug_assertions, feature = "monitor"))]
     pub async fn inject_test_signal_identity(
         &self, identity_key_pair_structure: Vec<u8>, registration_id: i64,
     ) -> Result<()> {
@@ -229,13 +229,13 @@ impl Context {
     }
 
     #[doc(hidden)]
-    #[cfg(any(test, debug_assertions))]
+    #[cfg(any(test, debug_assertions, feature = "monitor"))]
     pub async fn serialize_test_key_manager(&self) -> Result<Vec<u8>> {
         self.key_manager.lock().await.to_bytes()
     }
 
     #[doc(hidden)]
-    #[cfg(any(test, debug_assertions))]
+    #[cfg(any(test, debug_assertions, feature = "monitor"))]
     pub async fn inject_test_user_id(&self, user_id: i64) -> Result<()> {
         let mut key_manager = self.key_manager.lock().await;
 

@@ -1,6 +1,4 @@
 PODS:
-  - cryptography_flutter_plus (0.2.0):
-    - Flutter
   - Flutter (1.0.0)
   - flutter_sharing_intent (1.0.1):
     - Flutter
@@ -10,7 +8,6 @@ PODS:
   - SwiftProtobuf (1.38.0)
 
 DEPENDENCIES:
-  - cryptography_flutter_plus (from `.symlinks/plugins/cryptography_flutter_plus/ios`)
   - Flutter (from `Flutter`)
   - flutter_sharing_intent (from `.symlinks/plugins/flutter_sharing_intent/ios`)
   - google_mlkit_barcode_scanning (from `.symlinks/plugins/google_mlkit_barcode_scanning/ios`)
@@ -22,8 +19,6 @@ SPEC REPOS:
     - SwiftProtobuf
 
 EXTERNAL SOURCES:
-  cryptography_flutter_plus:
-    :path: ".symlinks/plugins/cryptography_flutter_plus/ios"
   Flutter:
     :path: Flutter
   flutter_sharing_intent:
@@ -34,7 +29,6 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/rust_lib_twonly/ios"
 
 SPEC CHECKSUMS:
-  cryptography_flutter_plus: 44f4e9e4079395fcbb3e7809c0ac2c6ae2d9576f
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
   flutter_sharing_intent: 0c1e53949f09fa8df8ac2268505687bde8ff264c
   google_mlkit_barcode_scanning: 2ed1865c1e8e78f50902d84a576ac3b656abba78

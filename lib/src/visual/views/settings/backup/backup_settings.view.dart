@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/backup/progress.dart';
 import 'package:twonly/core/bridge/wrapper/backup.dart';
 import 'package:twonly/locator.dart';
@@ -12,6 +11,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/backup_archive_subtitle.comp.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/backup_progress.comp.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/backup_schedule.comp.dart';
@@ -130,7 +130,7 @@ class _BackupViewState extends State<BackupView> {
                   ),
                   if (!hasRecovery)
                     BetterListTile(
-                      icon: FontAwesomeIcons.circleExclamation,
+                      icon: MyIcons.errorOutline,
                       text: lang.settingsRecoveryMissing,
                     ),
                   Padding(
@@ -148,7 +148,7 @@ class _BackupViewState extends State<BackupView> {
                 description: lang.backupCloudSectionDesc,
               ),
               BetterListTile(
-                icon: FontAwesomeIcons.comments,
+                icon: MyIcons.chats,
                 text: lang.backupCloudContactsMessages,
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -188,22 +188,22 @@ class _BackupViewState extends State<BackupView> {
                     ),
                   ],
                 ),
-                trailing: Icon(
+                trailing: MyIcon(
                   _backupStatus?.archiveState ==
                               LastBackupUploadState.success &&
                           _backupStatus?.archiveLastSuccessFull != null
-                      ? Icons.check_circle_outline
+                      ? MyIcons.checkCircleOutline
                       : _backupStatus?.archiveState ==
                             LastBackupUploadState.failed
-                      ? Icons.error_outline
-                      : Icons.cloud_outlined,
+                      ? MyIcons.errorOutline
+                      : MyIcons.cloudOutlined,
                 ),
               ),
               BetterListTile(
-                icon: FontAwesomeIcons.photoFilm,
+                icon: MyIcons.mediaLibrary,
                 text: lang.memoriesBackupTitle,
                 subtitle: MemoriesBackupStatusText(key: _memoriesStatusKey),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const MyIcon(MyIcons.chevronRight),
                 onTap: () async {
                   await openMemoriesBackup(context);
                   if (mounted) {

@@ -6,6 +6,7 @@
 import '../api/server/prekeys.dart';
 import '../frb_generated.dart';
 import '../services/avatars.dart';
+import '../services/camera_still.dart';
 import '../services/media_upload.dart';
 import '../services/stickers.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
@@ -13,7 +14,7 @@ import 'stories.dart';
 
 // These functions are ignored because they are not marked as `pub`: `api_result`, `empty_api_response`, `from_rust_state`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ApiConfig`, `ServerResult`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 enum ApiConnectionState {
   stopped,
@@ -58,6 +59,11 @@ enum ApiEventKind {
   appOutdated,
   newDeviceRegistered,
   loginTokenMigrated,
+
+  /// The server no longer accepts this account's login, see
+  /// `api::runtime::reregistration`. Lasts until the app is restarted, like
+  /// `AppOutdated`.
+  reregistrationRequired,
 
   /// An image shared into a home-screen widget finished downloading. The
   /// manifest is already rewritten; only the native widgets still have to be
@@ -421,6 +427,17 @@ class RustApi {
   static Future<ApiConnectionState> connectionState() =>
       RustLib.instance.api.crateBridgeApiRustApiConnectionState();
 
+  /// Path to one version of a contact's avatar, the photo (`photo`) or the
+  /// illustrated one, whatever the contact's avatar preference is. Returns
+  /// `None` when the contact does not share that version.
+  static Future<String?> contactAvatarVariantPath({
+    required PlatformInt64 contactId,
+    required bool photo,
+  }) => RustLib.instance.api.crateBridgeApiRustApiContactAvatarVariantPath(
+    contactId: contactId,
+    photo: photo,
+  );
+
   static Future<CustomAvatarInfo> createCustomAvatar({
     required String imagePath,
     required bool acceptedContactsOnly,
@@ -529,9 +546,6 @@ class RustApi {
   /// flight and resumes any upload a terminated process left behind.
   static Future<void> finishStartedMediaUploads() =>
       RustLib.instance.api.crateBridgeApiRustApiFinishStartedMediaUploads();
-
-  static Future<void> forceIpaCheck() =>
-      RustLib.instance.api.crateBridgeApiRustApiForceIpaCheck();
 
   static Future<CustomAvatarInfo> getCustomAvatar() =>
       RustLib.instance.api.crateBridgeApiRustApiGetCustomAvatar();
@@ -693,9 +707,9 @@ class RustApi {
   );
 
   /// The iOS app icon badge: unread chats as the chat list shows them, not
-  /// counting pending contact requests. iOS cannot derive a badge on its own, so the
-  /// running app pushes this into `UNUserNotificationCenter` whenever the
-  /// chat list's data changes.
+  /// counting pending contact requests. iOS cannot derive a badge on its own,
+  /// so the running app pushes this into `UNUserNotificationCenter`
+  /// whenever the chat list's data changes.
   static Future<PlatformInt64> notificationBadgeCount() =>
       RustLib.instance.api.crateBridgeApiRustApiNotificationBadgeCount();
 
@@ -717,6 +731,22 @@ class RustApi {
   /// read.
   static Future<List<String>> photoCaptureDates({required String path}) =>
       RustLib.instance.api.crateBridgeApiRustApiPhotoCaptureDates(path: path);
+
+  /// HQ images: crops and orients the camera's photo at `path` like the
+  /// preview it replaces. `reference` is the preview screenshot scaled down
+  /// to `reference_width` x `reference_height`, as RGBA. `None` when the
+  /// photo does not show what the preview showed.
+  static Future<CameraStill?> prepareCameraStill({
+    required String path,
+    required List<int> reference,
+    required int referenceWidth,
+    required int referenceHeight,
+  }) => RustLib.instance.api.crateBridgeApiRustApiPrepareCameraStill(
+    path: path,
+    reference: reference,
+    referenceWidth: referenceWidth,
+    referenceHeight: referenceHeight,
+  );
 
   /// Transcodes a captured video while the user is still editing it, so the
   /// send itself only has to encrypt and hand over.
@@ -930,6 +960,11 @@ class RustApi {
       .api
       .crateBridgeApiRustApiSendQueuedMessage(receiptId: receiptId);
 
+  static Future<void> sendRecordingAudio({required String groupId}) => RustLib
+      .instance
+      .api
+      .crateBridgeApiRustApiSendRecordingAudio(groupId: groupId);
+
   static Future<void> sendTextMessage({
     required PlatformInt64 userId,
     required List<int> body,
@@ -966,9 +1001,6 @@ class RustApi {
     platform: platform,
     contactGroupIds: contactGroupIds,
   );
-
-  static Future<void> setLoginToken({required List<int> token}) =>
-      RustLib.instance.api.crateBridgeApiRustApiSetLoginToken(token: token);
 
   static Future<void> setMediaDisplayLimit({
     required String mediaId,
@@ -1043,16 +1075,6 @@ class RustApi {
 
   static Future<void> updateFcmToken({required String token}) =>
       RustLib.instance.api.crateBridgeApiRustApiUpdateFcmToken(token: token);
-
-  static Future<void> updateSignedPreKey({
-    required PlatformInt64 id,
-    required List<int> key,
-    required List<int> signature,
-  }) => RustLib.instance.api.crateBridgeApiRustApiUpdateSignedPreKey(
-    id: id,
-    key: key,
-    signature: signature,
-  );
 
   static Future<void> uploadPqcPreKeys({
     required List<int> publicIdentityKey,

@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:twonly/core/bridge/live_location.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
@@ -10,6 +10,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/location_enabled.dialog.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class ShareLocationView extends StatefulWidget {
   const ShareLocationView({required this.group, super.key});
@@ -193,8 +194,8 @@ class _ShareLocationViewState extends State<ShareLocationView> {
                         ChoiceChip(
                           avatar:
                               LiveLocationService.durations.contains(_duration)
-                              ? Icon(
-                                  Icons.edit_outlined,
+                              ? MyIcon(
+                                  MyIcons.editOutlined,
                                   size: 18,
                                   color: Theme.of(
                                     context,

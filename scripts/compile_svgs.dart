@@ -15,7 +15,10 @@ Future<void> main() async {
   final svgFiles = <File>[];
   try {
     await for (final entity in iconsDir.list(recursive: true)) {
-      if (entity is File && entity.path.endsWith('.svg')) {
+      // Every other icon goes into the font, see generate_icon_font.py.
+      if (entity is File &&
+          entity.uri.pathSegments.last.startsWith('verified_badge') &&
+          entity.path.endsWith('.svg')) {
         svgFiles.add(entity);
       }
     }

@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/visual/components/cached_network_image.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layers/link_preview/parser/base.dart';
 
 class YouTubePostCard extends StatelessWidget {
@@ -39,8 +39,8 @@ class YouTubePostCard extends StatelessWidget {
                           Container(color: Colors.white10),
                       errorWidget: (context, url, error) => const ColoredBox(
                         color: Colors.white10,
-                        child: Icon(
-                          Icons.play_circle_outline,
+                        child: MyIcon(
+                          MyIcons.playCircleOutline,
                           color: ytWhite,
                           size: 50,
                         ),
@@ -55,8 +55,8 @@ class YouTubePostCard extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const FaIcon(
-                    FontAwesomeIcons.youtube,
+                  const MyIcon(
+                    MyIcons.youtube,
                     color: ytRed,
                     size: 20,
                   ),

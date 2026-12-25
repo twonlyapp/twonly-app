@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT blocked != 0 OR notifications_muted != 0 AS \"silenced!: bool\"\n         FROM contacts WHERE user_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "silenced!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "31ce47183a2f826eee8c4dd0c853cf2eb8607a3251b27c3a8f0703a04b5e5704"
+}

@@ -76,9 +76,16 @@ pub(crate) async fn handle_user_discovery_request(
     ctx: &Arc<Context>, t: &mut Transaction<'_, Sqlite>, from_user_id: i64,
     request: encrypted_content::UserDiscoveryRequest,
 ) -> Result<()> {
-    if !UserConfig::load_required_from(ctx)?.is_user_discovery_enabled
-        || !Contact::is_user_discovery_allowed(ctx, t, from_user_id).await?
-    {
+    let answer = if UserConfig::load_required_from(ctx)?.is_user_discovery_enabled {
+        Contact::is_user_discovery_allowed(ctx, t, from_user_id).await?
+    } else {
+        // Off: answered only to retract what they were given.
+        crate::user_discovery::UserDiscovery::retirement_version_for(t, from_user_id)
+            .await?
+            .is_some()
+    };
+
+    if !answer {
         return Ok(());
     }
 
@@ -160,8 +167,8 @@ mod tests {
         )?;
         let database = ctx.app_db.read().await.clone();
         sqlx::query(
-            "INSERT INTO contacts(user_id, username, accepted, blocked, media_send_counter) VALUES \
-             (7, 'stranger', 0, 0, 0), (8, 'blocked', 1, 1, 4), (9, 'friend', 1, 0, 4)",
+            "INSERT INTO contacts(user_id, username, accepted, blocked, media_send_counter) \
+             VALUES (7, 'stranger', 0, 0, 0), (8, 'blocked', 1, 1, 4), (9, 'friend', 1, 0, 4)",
         )
         .execute(&database.pool)
         .await?;

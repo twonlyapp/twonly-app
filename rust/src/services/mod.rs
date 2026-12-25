@@ -5,6 +5,7 @@
 
 pub mod avatars;
 pub mod background;
+pub mod camera_still;
 pub mod contacts;
 pub mod direct_media_upload;
 pub mod groups;

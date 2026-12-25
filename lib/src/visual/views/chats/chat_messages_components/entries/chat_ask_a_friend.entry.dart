@@ -1,10 +1,9 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/user_discovery.dart'
     as rust_user_discovery;
@@ -22,6 +21,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/common.dart';
 
@@ -295,8 +295,8 @@ class _ChatAskAFriendEntryState extends State<ChatAskAFriendEntry> {
                         if (contactInDb != null) ...[
                           Opacity(
                             opacity: 0.5,
-                            child: FaIcon(
-                              FontAwesomeIcons.chevronRight,
+                            child: MyIcon(
+                              MyIcons.chevronRightRounded,
                               size: 10,
                               color: widget.info.textColor,
                             ),

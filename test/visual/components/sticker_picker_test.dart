@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twonly/core/bridge/database/stickers.dart' as rust_stickers;
 import 'package:twonly/core/database/app/messages/table.dart';
@@ -22,10 +22,12 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/visual/components/emoji_picker/emoji_picker.dart';
 import 'package:twonly/src/visual/components/sticker_picker.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/chat_sticker.entry.dart';
 import 'package:twonly/src/visual/views/memories/memories_picker.view.dart';
 
+import '../../helpers/icon_finder.dart';
 import '../../helpers/native_database.dart';
 
 // Rust tests exercise the real WebP codec; here a PNG-backed mock lets us test
@@ -249,7 +251,7 @@ void main() {
     );
     await _settle(tester);
 
-    await tester.tap(find.byIcon(Icons.add_photo_alternate_outlined));
+    await tester.tap(findMyIcon(MyIcons.addPhotoAlternateOutlined));
     await _settle(tester);
 
     expect(find.byType(MemoriesPickerView), findsOneWidget);
@@ -263,7 +265,7 @@ void main() {
   });
 
   Future<void> openDraft(WidgetTester tester) async {
-    await tester.tap(find.byIcon(Icons.add_photo_alternate_outlined));
+    await tester.tap(findMyIcon(MyIcons.addPhotoAlternateOutlined));
     await _settle(tester);
     Navigator.of(tester.element(find.byType(MemoriesPickerView))).pop(
       File('assets/images/default_avatar.png').absolute.path,
@@ -464,13 +466,13 @@ void main() {
     );
     await _settle(tester);
 
-    expect(find.byKey(const Key('stickerPickerEmptyAdd')), findsOneWidget);
+    expect(find.byKey(const Key('stickerPickerAddTile')), findsOneWidget);
     expect(find.byKey(const Key('stickerPickerHeaderAdd')), findsNothing);
 
     await tester.runAsync(() => StickerService.saveReceived(_sticker()));
     await _settle(tester);
 
-    expect(find.byKey(const Key('stickerPickerEmptyAdd')), findsNothing);
+    expect(find.byKey(const Key('stickerPickerAddTile')), findsNothing);
     expect(find.byKey(const Key('stickerPickerHeaderAdd')), findsOneWidget);
   });
 

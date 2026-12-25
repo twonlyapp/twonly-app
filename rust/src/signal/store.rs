@@ -5,10 +5,10 @@
 
 use async_trait::async_trait;
 use libsignal_protocol::{
-    Direction, GenericSignedPreKey, IdentityChange, IdentityKey, IdentityKeyPair, IdentityKeyStore,
-    KyberPreKeyId, KyberPreKeyRecord, KyberPreKeyStore, PreKeyId, PreKeyRecord, PreKeyStore,
-    ProtocolAddress, PublicKey, SessionRecord, SessionStore, SignalProtocolError, SignedPreKeyId,
-    SignedPreKeyRecord, SignedPreKeyStore,
+    CiphertextMessageType, Direction, GenericSignedPreKey, IdentityChange, IdentityKey,
+    IdentityKeyPair, IdentityKeyStore, KyberPreKeyId, KyberPreKeyRecord, KyberPreKeyStore,
+    PreKeyId, PreKeyRecord, PreKeyStore, ProtocolAddress, PublicKey, SessionRecord, SessionStore,
+    SignalProtocolError, SignedPreKeyId, SignedPreKeyRecord, SignedPreKeyStore,
 };
 use sqlx::SqlitePool;
 
@@ -42,7 +42,10 @@ impl DbSignalProtocolStore {
             },
             pre_key_store: DbPreKeyStore { pool: pool.clone() },
             signed_pre_key_store: DbSignedPreKeyStore { pool: pool.clone() },
-            kyber_pre_key_store: DbKyberPreKeyStore { pool: pool.clone() },
+            kyber_pre_key_store: DbKyberPreKeyStore {
+                pool: pool.clone(),
+                used: None,
+            },
             session_store: DbSessionStore { pool },
         }
     }
@@ -307,8 +310,101 @@ impl SignedPreKeyStore for DbSignedPreKeyStore {
     }
 }
 
+/// The Kyber key a prekey message opened its session with.
+struct KyberPreKeyUse {
+    kyber_pre_key_id: u32,
+    signed_pre_key_id: u32,
+    base_key: Vec<u8>,
+}
+
 pub struct DbKyberPreKeyStore {
     pool: SqlitePool,
+    /// Set by libsignal before it stores the new session, and only acted on by
+    /// [`Self::finish_use`] after that. Deleting the key any earlier would make
+    /// the message unreadable if the app dies in between.
+    used: Option<KyberPreKeyUse>,
+}
+
+impl DbKyberPreKeyStore {
+    /// Forgets a use whose decryption did not complete.
+    pub(crate) fn discard_use(&mut self) {
+        self.used = None;
+    }
+
+    /// Call once the session opened by the last prekey message is stored: a
+    /// one-time key is deleted, for a reusable one the base key is remembered.
+    pub(crate) async fn finish_use(&mut self, name: &str) -> crate::error::Result<()> {
+        let Some(used) = self.used.take() else {
+            return Ok(());
+        };
+
+        let deleted = sqlx::query!(
+            "DELETE FROM signal_kyber_pre_keys WHERE kyber_pre_key_id = ? AND one_time = 1",
+            used.kyber_pre_key_id,
+        )
+        .execute(&self.pool)
+        .await?
+        .rows_affected();
+
+        if deleted == 0 {
+            sqlx::query!(
+                r#"INSERT INTO signal_kyber_base_keys(
+                       kyber_pre_key_id, signed_pre_key_id, base_key, name
+                   )
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT(kyber_pre_key_id, signed_pre_key_id, base_key) DO NOTHING"#,
+                used.kyber_pre_key_id,
+                used.signed_pre_key_id,
+                used.base_key,
+                name,
+            )
+            .execute(&self.pool)
+            .await?;
+        }
+
+        Ok(())
+    }
+
+    /// Like `save_kyber_pre_key`, for a key that is deleted after its first use.
+    pub(crate) async fn save_one_time_kyber_pre_key(
+        &mut self, kyber_prekey_id: KyberPreKeyId, record: &KyberPreKeyRecord,
+    ) -> Result<(), SignalProtocolError> {
+        self.insert(kyber_prekey_id, record, true).await
+    }
+
+    async fn insert(
+        &mut self, kyber_prekey_id: KyberPreKeyId, record: &KyberPreKeyRecord, one_time: bool,
+    ) -> Result<(), SignalProtocolError> {
+        let id: u32 = kyber_prekey_id.into();
+
+        let bytes = record
+            .serialize()
+            .map_err(|_| SignalProtocolError::InvalidKyberPreKeyId)?;
+
+        let stored = sqlx::query!(
+            r#"
+            INSERT INTO signal_kyber_pre_keys(kyber_pre_key_id, record_bytes, one_time)
+            VALUES (?, ?, ?)
+            ON CONFLICT(kyber_pre_key_id)
+            DO UPDATE SET record_bytes = excluded.record_bytes
+            WHERE signal_kyber_pre_keys.record_bytes = excluded.record_bytes
+            "#,
+            id,
+            bytes,
+            one_time,
+        )
+        .execute(&self.pool)
+        .await
+        .map_err(|error| storage_error("save_kyber_pre_key", error))?;
+
+        if stored.rows_affected() == 0 {
+            return Err(storage_error(
+                "save_kyber_pre_key",
+                "refusing to replace an existing private prekey",
+            ));
+        }
+        Ok(())
+    }
 }
 
 #[async_trait(?Send)]
@@ -348,40 +444,45 @@ impl KyberPreKeyStore for DbKyberPreKeyStore {
     async fn save_kyber_pre_key(
         &mut self, kyber_prekey_id: KyberPreKeyId, record: &KyberPreKeyRecord,
     ) -> Result<(), SignalProtocolError> {
-        let id: u32 = kyber_prekey_id.into();
-
-        let bytes = record
-            .serialize()
-            .map_err(|_| SignalProtocolError::InvalidKyberPreKeyId)?;
-
-        let stored = sqlx::query!(
-            r#"
-            INSERT INTO signal_kyber_pre_keys(kyber_pre_key_id, record_bytes)
-            VALUES (?, ?)
-            ON CONFLICT(kyber_pre_key_id)
-            DO UPDATE SET record_bytes = excluded.record_bytes
-            WHERE signal_kyber_pre_keys.record_bytes = excluded.record_bytes
-            "#,
-            id,
-            bytes,
-        )
-        .execute(&self.pool)
-        .await
-        .map_err(|error| storage_error("save_kyber_pre_key", error))?;
-
-        if stored.rows_affected() == 0 {
-            return Err(storage_error(
-                "save_kyber_pre_key",
-                "refusing to replace an existing private prekey",
-            ));
-        }
-        Ok(())
+        self.insert(kyber_prekey_id, record, false).await
     }
 
     async fn mark_kyber_pre_key_used(
-        &mut self, _kyber_prekey_id: KyberPreKeyId, _ec_prekey_id: SignedPreKeyId,
-        _base_key: &PublicKey,
+        &mut self, kyber_prekey_id: KyberPreKeyId, ec_prekey_id: SignedPreKeyId,
+        base_key: &PublicKey,
     ) -> Result<(), SignalProtocolError> {
+        let kyber_pre_key_id: u32 = kyber_prekey_id.into();
+
+        let signed_pre_key_id: u32 = ec_prekey_id.into();
+
+        let base_key = base_key.serialize().to_vec();
+
+        let replayed = sqlx::query_scalar!(
+            r#"SELECT EXISTS(
+                   SELECT 1 FROM signal_kyber_base_keys
+                   WHERE kyber_pre_key_id = ? AND signed_pre_key_id = ? AND base_key = ?
+               ) AS "replayed!: bool""#,
+            kyber_pre_key_id,
+            signed_pre_key_id,
+            base_key,
+        )
+        .fetch_one(&self.pool)
+        .await
+        .map_err(|error| storage_error("mark_kyber_pre_key_used", error))?;
+
+        if replayed {
+            return Err(SignalProtocolError::InvalidMessage(
+                CiphertextMessageType::PreKey,
+                "reused base key".to_owned(),
+            ));
+        }
+
+        self.used = Some(KyberPreKeyUse {
+            kyber_pre_key_id,
+            signed_pre_key_id,
+            base_key,
+        });
+
         Ok(())
     }
 }

@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 void showPasswordlessRecoveryInfoSheet(BuildContext context) {
   // ignore: inference_failure_on_function_invocation
@@ -32,8 +33,8 @@ class PasswordlessRecoveryInfoSheet extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.info_outline_rounded,
+                MyIcon(
+                  MyIcons.infoOutlineRounded,
                   color: context.color.primary,
                   size: 28,
                 ),

@@ -6,7 +6,7 @@
  * Copyright (c) 2024 Stefan Humm
  */
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/visual/components/emoji_picker/emoji_picker.dart';
 import 'package:twonly/src/visual/components/emoji_picker/locales/default_emoji_set_locale.dart';
 
@@ -63,10 +63,10 @@ class Config {
   final TextStyle? emojiTextStyle;
 
   ///  Custom backspace icon
-  final Icon? customBackspaceIcon;
+  final Widget? customBackspaceIcon;
 
   /// Custom search icon
-  final Icon? customSearchIcon;
+  final Widget? customSearchIcon;
 
   /// Config the order of the views displayed in the UI
   /// (category bar, emoji view, search bar)

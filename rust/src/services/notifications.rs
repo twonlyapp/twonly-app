@@ -35,6 +35,18 @@ const DE_ARB: &str = include_str!("../../../lib/src/localization/translations/de
 
 const AR_ARB: &str = include_str!("../../../lib/src/localization/translations/ar.arb");
 
+const FR_ARB: &str = include_str!("../../../lib/src/localization/translations/fr.arb");
+
+const DA_ARB: &str = include_str!("../../../lib/src/localization/translations/da.arb");
+
+const PL_ARB: &str = include_str!("../../../lib/src/localization/translations/pl.arb");
+
+const ES_ARB: &str = include_str!("../../../lib/src/localization/translations/es.arb");
+
+const PT_ARB: &str = include_str!("../../../lib/src/localization/translations/pt.arb");
+
+const HI_ARB: &str = include_str!("../../../lib/src/localization/translations/hi.arb");
+
 static EN_TRANSLATIONS: LazyLock<HashMap<String, String>> =
     LazyLock::new(|| parse_arb(EN_ARB, "en"));
 
@@ -43,6 +55,24 @@ static DE_TRANSLATIONS: LazyLock<HashMap<String, String>> =
 
 static AR_TRANSLATIONS: LazyLock<HashMap<String, String>> =
     LazyLock::new(|| parse_arb(AR_ARB, "ar"));
+
+static FR_TRANSLATIONS: LazyLock<HashMap<String, String>> =
+    LazyLock::new(|| parse_arb(FR_ARB, "fr"));
+
+static DA_TRANSLATIONS: LazyLock<HashMap<String, String>> =
+    LazyLock::new(|| parse_arb(DA_ARB, "da"));
+
+static PL_TRANSLATIONS: LazyLock<HashMap<String, String>> =
+    LazyLock::new(|| parse_arb(PL_ARB, "pl"));
+
+static ES_TRANSLATIONS: LazyLock<HashMap<String, String>> =
+    LazyLock::new(|| parse_arb(ES_ARB, "es"));
+
+static PT_TRANSLATIONS: LazyLock<HashMap<String, String>> =
+    LazyLock::new(|| parse_arb(PT_ARB, "pt"));
+
+static HI_TRANSLATIONS: LazyLock<HashMap<String, String>> =
+    LazyLock::new(|| parse_arb(HI_ARB, "hi"));
 
 /// The announcement a webxdc update carries, if it has one.
 ///
@@ -410,16 +440,19 @@ pub(crate) async fn record_incoming_event(
         return Ok(());
     }
 
-    let blocked = sqlx::query_scalar!(
-        "SELECT blocked FROM contacts WHERE user_id = ?",
+    // A muted contact's messages arrive like any other, they only raise no
+    // alert. Recording nothing is what keeps them quiet: iOS silences a
+    // wake-up that leaves nothing to show, and Android renders the outbox.
+    let silenced = sqlx::query_scalar!(
+        "SELECT blocked != 0 OR notifications_muted != 0 AS \"silenced!: bool\"
+         FROM contacts WHERE user_id = ?",
         from_user_id
     )
     .fetch_optional(&mut **transaction)
     .await?
-    .unwrap_or(0)
-        != 0;
+    .unwrap_or(false);
 
-    if blocked {
+    if silenced {
         return Ok(());
     }
 
@@ -738,11 +771,42 @@ pub(crate) async fn record_incoming_event(
             })
     };
 
-    if let Some(draft) = draft {
-        draft.insert(transaction).await?;
+    let Some(draft) = draft else {
+        return Ok(());
+    };
+
+    // A muted group keeps everything posted in it quiet, except a message
+    // that mentions the user: being called by name is worth hearing about.
+    // The chat is the one the draft resolved, which media updates only learn
+    // from their message.
+    if let Some(group_id) = draft
+        .conversation_id
+        .as_deref()
+        .filter(|_| draft.kind != "mention")
+    {
+        let group_muted = sqlx::query_scalar!(
+            "SELECT notifications_muted AS \"muted!: bool\" FROM groups WHERE group_id = ?",
+            group_id
+        )
+        .fetch_optional(&mut **transaction)
+        .await?
+        .unwrap_or(false);
+
+        if group_muted {
+            return Ok(());
+        }
     }
 
-    Ok(())
+    // The user's own choices are read only once there is something to
+    // announce, so messages that would raise no alert cost no settings read.
+    // A device without a configuration yet keeps every notification.
+    let config = UserConfig::load_from(ctx)?.unwrap_or_default();
+
+    if !config.allows_notification(draft.kind) {
+        return Ok(());
+    }
+
+    draft.insert(transaction).await
 }
 
 /// Reconcile old outbox rows and events recorded after their message was
@@ -812,8 +876,8 @@ async fn clear_visible_webxdc(ctx: &Context, database: &Arc<AppDatabase>) -> Res
 }
 
 /// The iOS app icon badge: the chats the chat list shows as unread. Pending
-/// contact requests do not count. iOS has no way to derive a badge on its own, so
-/// the notification service extension and the running app both write this
+/// contact requests do not count. iOS has no way to derive a badge on its own,
+/// so the notification service extension and the running app both write this
 /// value into `UNUserNotificationCenter`.
 ///
 /// It deliberately ignores the notification outbox. Outbox events are only
@@ -1513,6 +1577,12 @@ fn translation(locale: &str, key: &str) -> &'static str {
     let translations = match language.as_str() {
         "de" => &*DE_TRANSLATIONS,
         "ar" => &*AR_TRANSLATIONS,
+        "fr" => &*FR_TRANSLATIONS,
+        "da" => &*DA_TRANSLATIONS,
+        "pl" => &*PL_TRANSLATIONS,
+        "es" => &*ES_TRANSLATIONS,
+        "pt" => &*PT_TRANSLATIONS,
+        "hi" => &*HI_TRANSLATIONS,
         _ => &*EN_TRANSLATIONS,
     };
 
@@ -1706,9 +1776,10 @@ mod tests {
         let db = ctx.app_db.read().await.clone();
 
         for statement in [
-            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (8, 'bob', 1)",
-            "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES \
-             ('alice', 'alice', 1), ('bob', 'bob', 1), ('friends', 'Friends', 0)",
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (8, 'bob', \
+             1)",
+            "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES ('alice', 'alice', \
+             1), ('bob', 'bob', 1), ('friends', 'Friends', 0)",
         ] {
             sqlx::query(statement).execute(&db.pool).await?;
         }
@@ -1726,9 +1797,9 @@ mod tests {
 
         // Three unread messages in one chat and one in another: two chats.
         sqlx::query(
-            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES \
-             ('a1', 'alice', 7, 'text', 'hi'), ('a2', 'alice', 7, 'text', 'there'), \
-             ('a3', 'alice', 7, 'text', '!'), ('f1', 'friends', 8, 'text', 'yo')",
+            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES ('a1', \
+             'alice', 7, 'text', 'hi'), ('a2', 'alice', 7, 'text', 'there'), ('a3', 'alice', 7, \
+             'text', '!'), ('f1', 'friends', 8, 'text', 'yo')",
         )
         .execute(&db.pool)
         .await?;
@@ -1738,8 +1809,8 @@ mod tests {
         // Messages the user sent are unopened until the other side opens them,
         // which is not unread for the user.
         sqlx::query(
-            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES \
-             ('mine', 'bob', NULL, 'text', 'sent by me')",
+            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES ('mine', \
+             'bob', NULL, 'text', 'sent by me')",
         )
         .execute(&db.pool)
         .await?;
@@ -1824,8 +1895,8 @@ mod tests {
         let db = ctx.app_db.read().await.clone();
 
         sqlx::query(
-            "INSERT INTO contacts(user_id, username, requested, accepted) VALUES \
-             (9, 'carol', 1, 0), (10, 'dave', 1, 0)",
+            "INSERT INTO contacts(user_id, username, requested, accepted) VALUES (9, 'carol', 1, \
+             0), (10, 'dave', 1, 0)",
         )
         .execute(&db.pool)
         .await?;
@@ -2089,8 +2160,8 @@ mod tests {
         let db = ctx.app_db.read().await.clone();
         let mut tx = db.pool.begin().await?;
         sqlx::query(
-            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (8, \
-             'bob', 1)",
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'alice', 1), (8, 'bob', \
+             1)",
         )
         .execute(&mut *tx)
         .await?;
@@ -2101,9 +2172,9 @@ mod tests {
         .execute(&mut *tx)
         .await?;
         sqlx::query(
-            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES \
-             ('mine', 'group', NULL, 'text', 'a'), ('bobs', 'group', 8, 'text', 'b'), \
-             ('alices', 'group', 7, 'text', 'c')",
+            "INSERT INTO messages(message_id, group_id, sender_id, type, content) VALUES ('mine', \
+             'group', NULL, 'text', 'a'), ('bobs', 'group', 8, 'text', 'b'), ('alices', 'group', \
+             7, 'text', 'c')",
         )
         .execute(&mut *tx)
         .await?;
@@ -2339,7 +2410,7 @@ mod tests {
             ("vacation", "notificationVacation"),
             ("vacation_end", "notificationVacationEnd"),
         ] {
-            for locale in ["en", "de", "ar"] {
+            for locale in ["en", "de", "ar", "fr", "da", "pl", "es", "pt", "hi"] {
                 assert_eq!(
                     localized_body(locale, &pending_row(kind)),
                     translation(locale, key)
@@ -3211,7 +3282,7 @@ mod tests {
         for (locale, expected) in [
             ("en", "sent {count} messages in Friends."),
             ("de", "hat {count} Nachrichten in Friends gesendet."),
-            ("ar", "{count} رسائل جديدة في Friends."),
+            ("ar", "أرسل رسائل جديدة ({count}) في Friends."),
         ] {
             let batch = pending_batch(&ctx, locale).await?;
 
@@ -3525,10 +3596,13 @@ mod tests {
                     card.additional_message_data.as_deref().unwrap(),
                 )?;
                 old.webxdc_origin.as_mut().unwrap().notification_content = None;
-                sqlx::query("UPDATE messages SET additional_message_data = ? WHERE message_id = 'turn-info'")
-                    .bind(prost::Message::encode_to_vec(&old))
-                    .execute(&mut *tx)
-                    .await?;
+                sqlx::query(
+                    "UPDATE messages SET additional_message_data = ? WHERE message_id = \
+                     'turn-info'",
+                )
+                .bind(prost::Message::encode_to_vec(&old))
+                .execute(&mut *tx)
+                .await?;
             }
             let data = proto::AdditionalMessageData {
                 webxdc_update: Some(update),
@@ -3864,7 +3938,7 @@ mod tests {
             "möchte sich mit dir vernetzen."
         );
 
-        assert_eq!(localized_body("fr-FR", &row), "wants to connect with you.");
+        assert_eq!(localized_body("it-IT", &row), "wants to connect with you.");
     }
 
     #[test]
@@ -4065,6 +4139,149 @@ mod tests {
         Ok(())
     }
 
+    /// Muting a contact, turning reactions off and turning notifications off
+    /// altogether each keep events out of the outbox, and nothing else.
+    #[tokio::test]
+
+    async fn user_choices_decide_which_events_are_announced() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+
+        let database = ctx.app_db.read().await.clone();
+
+        for statement in [
+            "INSERT INTO contacts(user_id, username, accepted, notifications_muted) VALUES (7, \
+             'anna', 1, 1), (8, 'ben', 1, 0)",
+            "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES ('d', 'Ben', 1)",
+            "INSERT INTO messages(message_id, group_id, type) VALUES ('mine', 'd', 'text')",
+        ] {
+            sqlx::query(sqlx::AssertSqlSafe(statement))
+                .execute(&database.pool)
+                .await?;
+        }
+
+        let text = |id: &str| proto::EncryptedContent {
+            group_id: Some("d".into()),
+            text_message: Some(encrypted_content::TextMessage {
+                sender_message_id: id.into(),
+                text: "hi".into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+
+        let reaction = proto::EncryptedContent {
+            group_id: Some("d".into()),
+            reaction: Some(encrypted_content::Reaction {
+                target_message_id: "mine".into(),
+                emoji: "🔥".into(),
+                remove: false,
+            }),
+            ..Default::default()
+        };
+
+        // Records one round of events and returns what reached the outbox.
+        let round = |round: &'static str| {
+            let ctx = ctx.clone();
+            let database = database.clone();
+            let (text, reaction) = (text.clone(), reaction.clone());
+
+            async move {
+                let mut tx = database.pool.begin().await?;
+
+                let muted = text(&format!("{round}-muted"));
+                let heard = text(&format!("{round}-text"));
+
+                record_incoming_event(&ctx, &mut tx, 7, &format!("{round}-1"), &muted).await?;
+                record_incoming_event(&ctx, &mut tx, 8, &format!("{round}-2"), &heard).await?;
+                record_incoming_event(&ctx, &mut tx, 8, &format!("{round}-3"), &reaction).await?;
+
+                let kinds: Vec<(String, i64)> = sqlx::query_as(
+                    "SELECT kind, sender_id FROM notification_outbox
+                     WHERE event_id LIKE ? ORDER BY event_id",
+                )
+                .bind(format!("{round}-%"))
+                .fetch_all(&mut *tx)
+                .await?;
+
+                tx.commit().await?;
+
+                Result::<_>::Ok(kinds)
+            }
+        };
+
+        let save = |json: &str| UserConfig::save_json(&ctx, json).map(|_| ());
+
+        save(r#"{"userId":42,"username":"me","displayName":"Me"}"#)?;
+
+        // Mentions are recognised by the local user's ID.
+        ctx.inject_test_user_id(42).await?;
+
+        assert_eq!(
+            round("a").await?,
+            vec![("text".into(), 8), ("reaction".into(), 8)],
+            "the muted contact stays quiet, everybody else is heard",
+        );
+
+        // Ben is heard in his direct chat, but not in a group that is muted,
+        // unless he mentions the user.
+        sqlx::query(
+            "INSERT INTO groups(group_id, group_name, is_direct_chat, notifications_muted) VALUES \
+             ('g', 'Friends', 0, 1)",
+        )
+        .execute(&database.pool)
+        .await?;
+
+        let mut tx = database.pool.begin().await?;
+
+        let in_group = proto::EncryptedContent {
+            group_id: Some("g".into()),
+            ..text("in-group")
+        };
+
+        let mention = proto::EncryptedContent {
+            group_id: Some("g".into()),
+            text_message: Some(encrypted_content::TextMessage {
+                sender_message_id: "mention".into(),
+                text: "Hi @[user:42]".into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+
+        record_incoming_event(&ctx, &mut tx, 8, "g-1", &in_group).await?;
+        record_incoming_event(&ctx, &mut tx, 8, "g-2", &mention).await?;
+
+        let recorded: Vec<(String, String)> = sqlx::query_as(
+            "SELECT event_id, kind FROM notification_outbox WHERE event_id LIKE 'g-%'",
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+
+        tx.commit().await?;
+
+        assert_eq!(
+            recorded,
+            vec![("g-2".into(), "mention".into())],
+            "a muted group stays quiet unless the user is mentioned",
+        );
+
+        save(
+            r#"{"userId":42,"username":"me","displayName":"Me","reactionNotificationsDisabled":true}"#,
+        )?;
+
+        assert_eq!(round("b").await?, vec![("text".into(), 8)]);
+
+        save(r#"{"userId":42,"username":"me","displayName":"Me","notificationsDisabled":true}"#)?;
+
+        assert_eq!(round("c").await?, Vec::<(String, i64)>::new());
+
+        Ok(())
+    }
+
     /// Someone reacting to the user's story has opened it first, so the story
     /// row is already marked opened when the reaction lands. That mark is the
     /// viewer's, not the user's, and must not swallow the reaction's alert.
@@ -4149,7 +4366,7 @@ mod tests {
 
         assert_eq!(localized_body("de", &row), "hat eine Story gepostet.");
 
-        assert_eq!(localized_body("ar", &row), "قصة جديدة.");
+        assert_eq!(localized_body("ar", &row), "نشر قصة جديدة.");
     }
 
     #[test]
@@ -4199,7 +4416,7 @@ mod tests {
 
         assert_eq!(localized_body("en", &group), "sent a message in Friends.");
 
-        assert_eq!(localized_body("ar", &group), "رسالة جديدة في Friends.");
+        assert_eq!(localized_body("ar", &group), "أرسل رسالة في Friends.");
 
         let mut reaction = pending_row("reaction");
 

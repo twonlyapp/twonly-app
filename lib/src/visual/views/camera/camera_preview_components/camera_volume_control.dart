@@ -5,7 +5,7 @@ import 'package:twonly/src/utils/log.dart';
 
 /// Lets the volume buttons work as the camera shutter.
 ///
-/// The native side (MainActivity on Android, CameraVolumeKeys on iOS) speaks
+/// The native side (TwonlyActivity on Android, CameraVolumeKeys on iOS) speaks
 /// the EventChannel protocol, but this drives it as a MethodChannel so setup
 /// and cleanup failures can be awaited: EventChannel reports them through
 /// FlutterError instead, which does not suit an optional camera shortcut.

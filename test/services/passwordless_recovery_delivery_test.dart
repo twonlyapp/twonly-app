@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:cryptography_plus/cryptography_plus.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
 import 'package:twonly/core/database/app/contacts/table.dart';
@@ -479,6 +479,15 @@ void _recoveredKeyTests(_RecoveryApi api) {
   test('recovered keys are not accepted on a connection error', () async {
     api.verifyRecoveredIdentity = () async =>
         throw StateError('connection closed');
+    await expectLater(
+      PasswordlessRecoveryService.recoveredKeysBelongTo(1, keys),
+      throwsStateError,
+    );
+  });
+
+  test('a deleted account is not mistaken for wrong keys', () async {
+    api.verifyRecoveredIdentity = () async =>
+        throw StateError('API error code ${ErrorCode.UserIdNotFound.value}');
     await expectLater(
       PasswordlessRecoveryService.recoveredKeysBelongTo(1, keys),
       throwsStateError,

@@ -1,10 +1,8 @@
 import 'dart:async';
-import 'dart:math' show pi;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
@@ -17,42 +15,35 @@ import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
+import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
+import 'package:twonly/src/visual/views/chats/chat_messages_components/bottom_sheets/share_additional.bottom_sheet.dart'
+    show pickAndShareContacts;
 
 class AskForFriendPromotionsComp extends StatefulWidget {
   const AskForFriendPromotionsComp({
     required this.group,
-    this.onHighlightChanged,
     super.key,
   });
 
   final Group group;
-  final ValueChanged<bool>? onHighlightChanged;
 
   @override
   State<AskForFriendPromotionsComp> createState() =>
       _AskForFriendPromotionsCompState();
 }
 
-class _AskForFriendPromotionsCompState extends State<AskForFriendPromotionsComp>
-    with SingleTickerProviderStateMixin {
+class _AskForFriendPromotionsCompState
+    extends State<AskForFriendPromotionsComp> {
   Contact? _contact;
+  int _watchGeneration = 0;
   StreamSubscription<Contact?>? _subscription;
-  late final AnimationController _arrowController;
-  late final Animation<double> _arrowAnimation;
 
   @override
   void initState() {
     super.initState();
     _initContactWatcher();
-
-    _arrowController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1000),
-    )..repeat(reverse: true);
-
-    _arrowAnimation = Tween<double>(begin: -2, end: 3).animate(
-      CurvedAnimation(parent: _arrowController, curve: Curves.easeInOut),
-    );
   }
 
   @override
@@ -66,22 +57,17 @@ class _AskForFriendPromotionsCompState extends State<AskForFriendPromotionsComp>
   @override
   void dispose() {
     _subscription?.cancel();
-    _arrowController.dispose();
-    // Schedule state callback outside of dispose to avoid setState call during build/dispose issues
-    final callback = widget.onHighlightChanged;
-    if (callback != null) {
-      scheduleMicrotask(() => callback(false));
-    }
     super.dispose();
   }
 
   Future<void> _initContactWatcher() async {
+    final generation = ++_watchGeneration;
     await _subscription?.cancel();
+    if (!mounted || generation != _watchGeneration) return;
     if (!widget.group.isDirectChat) {
       setState(() {
         _contact = null;
       });
-      widget.onHighlightChanged?.call(false);
       return;
     }
 
@@ -96,12 +82,11 @@ class _AskForFriendPromotionsCompState extends State<AskForFriendPromotionsComp>
         ),
       ).first,
     ).map((row) => row.$1).toList(growable: false);
-    if (!mounted) return;
+    if (!mounted || generation != _watchGeneration) return;
     if (members.isEmpty) {
       setState(() {
         _contact = null;
       });
-      widget.onHighlightChanged?.call(false);
       return;
     }
 
@@ -118,95 +103,126 @@ class _AskForFriendPromotionsCompState extends State<AskForFriendPromotionsComp>
         ).map((rows) => rows.isEmpty ? null : rows.single).listen((
           contact,
         ) {
-          if (mounted) {
+          if (mounted && generation == _watchGeneration) {
             setState(() {
               _contact = contact;
             });
-            final shouldHighlight = contact?.askForFriendPromotions == true;
-            widget.onHighlightChanged?.call(shouldHighlight);
           }
         });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (_contact == null || _contact!.askForFriendPromotions != true) {
-      return const SizedBox.shrink();
-    }
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primaryContainer.withAlpha(40),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.primary.withAlpha(60),
-          width: 0.8,
+  Future<void> _dismiss(Contact contact) async {
+    await rust_contacts.updateContact(
+      id: contact.userId,
+      patch: ContactPatch(
+        askForFriendPromotions: NullableInt(
+          value: databaseNullableFlag(false),
         ),
       ),
+      transaction: currentDatabaseSession(),
+    );
+  }
+
+  /// Settles the hint as soon as the button is used, shared or not, then
+  /// opens the contact picker.
+  Future<void> _share(Contact contact) async {
+    final group = widget.group;
+    final pickerContext = context;
+    unawaited(_dismiss(contact));
+    await pickAndShareContacts(pickerContext, group);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final contact = _contact;
+    final show = contact != null && contact.askForFriendPromotions == true;
+    // Slides in once when it appears and folds away when settled, without
+    // any motion in between.
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 320),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) => SizeTransition(
+        sizeFactor: animation,
+        alignment: Alignment.bottomCenter,
+        child: FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, 0.2),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+      ),
+      child: show
+          ? _buildCard(context, contact)
+          : const SizedBox(key: ValueKey('hidden'), width: double.infinity),
+    );
+  }
+
+  Widget _buildCard(BuildContext context, Contact contact) {
+    return Container(
+      key: ValueKey(contact.userId),
+      // Lines up with the composer below it.
+      margin: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        // A soft wash of the brand colour instead of grey, so the card and
+        // its button read as one suggestion.
+        color: Color.alphaBlend(
+          context.color.primary.withAlpha(22),
+          context.color.surface,
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () async {
-              await rust_contacts.updateContact(
-                id: _contact!.userId,
-                patch: ContactPatch(
-                  askForFriendPromotions: NullableInt(
-                    value: databaseNullableFlag(false),
-                  ),
-                ),
-                transaction: currentDatabaseSession(),
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: FaIcon(
-                FontAwesomeIcons.xmark,
-                size: 13,
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurfaceVariant.withAlpha(150),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
+          AvatarIcon(contactId: contact.userId, fontSize: 18),
+          const SizedBox(width: 12),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(
-                context.lang.askForFriendPromotionsPrompt(
-                  _contact!.displayName ?? _contact!.username,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.lang.askForFriendPromotionsTitle(
+                    contact.displayName ?? contact.username,
+                  ),
+                  style: TextStyle(
+                    color: context.color.onSurface,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  height: 1.35,
+                const SizedBox(height: 2),
+                Text(
+                  context.lang.askForFriendPromotionsSubtitle,
+                  style: TextStyle(
+                    color: context.color.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
                 ),
-              ),
+                const SizedBox(height: 10),
+                // Starts where the text does, so it sits on the same edge.
+                MyButton(
+                  variant: MyButtonVariant.primaryDense,
+                  onPressed: () => _share(contact),
+                  child: Text(context.lang.askForFriendPromotionsButton),
+                ),
+              ],
             ),
           ),
           const SizedBox(width: 8),
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: AnimatedBuilder(
-              animation: _arrowAnimation,
-              builder: (context, child) {
-                return Transform.rotate(
-                  angle: -pi / 10,
-                  child: Transform.translate(
-                    offset: Offset(0, _arrowAnimation.value),
-                    child: child,
-                  ),
-                );
-              },
-              child: FaIcon(
-                FontAwesomeIcons.anglesDown,
-                color: Theme.of(context).colorScheme.primary,
-                size: 15,
-              ),
+          IconButton(
+            onPressed: () => _dismiss(contact),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+            icon: MyIcon(
+              MyIcons.close,
+              size: 14,
+              color: context.color.onSurfaceVariant,
             ),
           ),
         ],

@@ -6,8 +6,9 @@
  * Copyright (c) 2024 Stefan Humm
  */
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/visual/components/emoji_picker/emoji_picker.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// Container for a category and its emoji.
 class CategoryEmoji {
@@ -48,7 +49,7 @@ class CategoryIcon {
   });
 
   /// Category icon.
-  final IconData icon;
+  final MyIcons icon;
 
   /// Default icon color.
   final Color color;
@@ -61,26 +62,26 @@ class CategoryIcon {
 class CategoryIcons {
   /// Constructor.
   const CategoryIcons({
-    this.recentIcon = Icons.access_time,
-    this.smileyIcon = Icons.tag_faces,
-    this.animalIcon = Icons.pets,
-    this.foodIcon = Icons.fastfood,
-    this.activityIcon = Icons.directions_run,
-    this.travelIcon = Icons.location_city,
-    this.objectIcon = Icons.lightbulb_outline,
-    this.symbolIcon = Icons.emoji_symbols,
-    this.flagIcon = Icons.flag,
+    this.recentIcon = MyIcons.accessTime,
+    this.smileyIcon = MyIcons.tagFaces,
+    this.animalIcon = MyIcons.pets,
+    this.foodIcon = MyIcons.fastfood,
+    this.activityIcon = MyIcons.directionsRun,
+    this.travelIcon = MyIcons.locationCity,
+    this.objectIcon = MyIcons.lightbulbOutline,
+    this.symbolIcon = MyIcons.emojiSymbols,
+    this.flagIcon = MyIcons.flag,
   });
 
-  final IconData recentIcon;
-  final IconData smileyIcon;
-  final IconData animalIcon;
-  final IconData foodIcon;
-  final IconData activityIcon;
-  final IconData travelIcon;
-  final IconData objectIcon;
-  final IconData symbolIcon;
-  final IconData flagIcon;
+  final MyIcons recentIcon;
+  final MyIcons smileyIcon;
+  final MyIcons animalIcon;
+  final MyIcons foodIcon;
+  final MyIcons activityIcon;
+  final MyIcons travelIcon;
+  final MyIcons objectIcon;
+  final MyIcons symbolIcon;
+  final MyIcons flagIcon;
 }
 
 /// Behavior of the recent category.

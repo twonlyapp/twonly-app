@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/views/camera/media_icons.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/action_button.dart';
 
 enum _SelectionDragMode {
@@ -198,7 +198,7 @@ class _StickerCutoutSelectorState extends State<StickerCutoutSelector> {
               child: Row(
                 children: [
                   ActionButton(
-                    FontAwesomeIcons.xmark,
+                    MediaIcons.close,
                     key: const Key('stickerCutoutCancel'),
                     tooltipText: context.lang.cancel,
                     disable: widget.busy,
@@ -206,7 +206,7 @@ class _StickerCutoutSelectorState extends State<StickerCutoutSelector> {
                   ),
                   const Spacer(),
                   ActionButton(
-                    FontAwesomeIcons.check,
+                    MediaIcons.confirm,
                     key: const Key('stickerCutoutConfirm'),
                     tooltipText: context.lang.createStickerFromImage,
                     disable: widget.busy,

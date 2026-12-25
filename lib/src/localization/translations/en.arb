@@ -1,5 +1,6 @@
 {
   "subscriptionAllApps": "Access to all apps",
+  "subscriptionHqImages": "HQ photos straight from the camera",
   "@@locale": "en",
   "onboardingHeadline": "Share moments",
   "onboardingHeadlineHighlight": "privately.",
@@ -51,6 +52,7 @@
   "contextMenuOpenChat": "Open chat",
   "contextMenuPin": "Pin",
   "contextMenuUnpin": "Unpin",
+  "contextMenuUnmute": "Unmute",
   "contextMenuViewAgain": "View again",
   "mediaViewerAuthReason": "Please authenticate to see this twonly!",
   "mediaViewerTwonlyTapToOpen": "Tap to open your twonly!",
@@ -65,7 +67,7 @@
   "messageReopened": "Re-opened",
   "imageEditorDrawOk": "Take drawing",
   "settingsTitle": "Settings",
-  "settingsChats": "Chats & camera",
+  "settingsChats": "Chats, flames & camera",
   "settingsPreSelectedReactions": "Quick reactions",
   "settingsAutomaticallyMarkEqualMediaFilesAsOpenedTitle": "Mark duplicates as opened",
   "settingsAutomaticallyMarkEqualMediaFilesAsOpenedSubtitle": "If you receive the same media in multiple chats, opening one marks all others as opened.",
@@ -92,6 +94,10 @@
   "memoryLocationSubtitle": "Capture coordinates for Memories and gallery exports. These coordinates are never sent to contacts.",
   "liveLocationMenu": "Location",
   "memoriesMenu": "Memories",
+  "homeNavChats": "Chats",
+  "homeNavCamera": "Camera",
+  "homeNavMemories": "Memories",
+  "homeNewChat": "New chat",
   "memoriesLoadFailed": "The memory could not be loaded.",
   "liveLocationTitle": "Live location",
   "liveLocationExplanation": "Share your current location in this chat. Everyone in this group can see it and your last few positions, so they can tell which way you are heading. When sharing ends, only your last location is kept.",
@@ -242,6 +248,8 @@
   "publicProfilePrivacyDescription": "Choose who can see information about your profile.",
   "publicProfileTwonlyScore": "twonly Score",
   "contactTwonlyScoreDescription": "The twonly Score reflects a person's activity on twonly. It is calculated from several factors, such as how many photos and videos they send and receive.",
+  "twonlyScoreRankLabel": "among your contacts",
+  "twonlyScoreRankHint": "The rank compares this score with your other contacts.",
   "contactJoinedToday": "Joined today",
   "contactJoinedDaysAgo": "{days, plural, =1{Joined 1 day ago} other{Joined {days} days ago}}",
   "contactJoinedMonthsAgo": "{months, plural, =1{Joined 1 month ago} other{Joined {months} months ago}}",
@@ -349,6 +357,7 @@
   "contactNickname": "Nickname",
   "contactNicknameNew": "New nickname",
   "contactBlock": "Block",
+  "contactMuteNotifications": "Mute",
   "contactTroubleshoot": "Troubleshoot connection",
   "contactResetSessionTitle": "Reset connection with {username}?",
   "@contactResetSessionTitle": {
@@ -410,6 +419,9 @@
   "stickerSelectionHint": "Move or resize the frame around the part you want as a sticker.",
   "stickerCreating": "Creating sticker…",
   "toggleFlashLight": "Toggle the flash light",
+  "toggleHqImages": "Toggle HQ photos",
+  "toggleDualCamera": "Toggle dual camera",
+  "dualCameraFailed": "The dual camera could not start, so one camera is used.",
   "userFoundBody": "Do you want to connect with {username}?",
   "@userFoundBody": {
     "placeholders": {
@@ -469,20 +481,12 @@
   "errorPlanLimitReached": "You have reached your plans limit. Please upgrade your plan.",
   "errorPlanNotAllowed": "This feature is not available in your current plan.",
   "errorPlanUpgradeNotYearly": "The plan upgrade must be paid for annually, as the current plan is also billed annually.",
-  "upgradeToPaidPlanButton": "Upgrade to {planId}{sufix}",
   "partOfPaidPlanFrom": "Part of the paid plan of",
   "subscriptionCurrentPlanBadge": "Current",
   "year": "year",
   "yearly": "Yearly",
   "month": "month",
   "monthly": "Monthly",
-  "proFeature2": "1 additional Plus user",
-  "proFeature3": "25GB Memories storage",
-  "proFeature4": "Restore flames",
-  "familyFeature2": "4 additional Plus user",
-  "familyFeature3": "50GB Memories storage",
-  "familyFeature4": "Restore flames",
-  "freeFeature1": "10 Media file uploads per day",
   "manageAdditionalUsers": "Manage additional users",
   "open": "Open",
   "buy": "Buy",
@@ -496,6 +500,7 @@
   "memoriesDeleteSnackbarSuccess": "{count, plural, =1 {Deleted 1 item successfully} other {Deleted {count} items successfully}}",
   "deleteOkBtnForMe": "Delete for me",
   "deleteOnlyForMe": "Delete only for me",
+  "messageDeleteFailed": "The message could not be deleted. Please try again.",
   "deleteImageTitle": "Are you sure?",
   "deleteMemoriesBody": "{count, plural, =1 {The image will be irrevocably deleted.} other {The {count} images will be irrevocably deleted.}}",
   "@deleteMemoriesBody": {
@@ -533,6 +538,13 @@
   "passwordRepeated": "Repeat password",
   "passwordRepeatedNotEqual": "Passwords do not match.",
   "backupPasswordRequirement": "Password must be at least 10 characters long.",
+  "backupPasswordBreachCheck": "Check for known data breaches",
+  "backupPasswordBreachCheckInfo": "About the data breach check",
+  "backupPasswordBreachCheckDesc": "twonly checks whether your password appears in known data breaches. Attackers try leaked passwords first.\n\nThe check uses the service Have I Been Pwned. Your password never leaves your device: only the first 5 characters of its SHA-1 hash are sent, and the comparison happens on your device. The service also sees your IP address.\n\nThe check is optional. Uncheck the box if you do not want to use it.",
+  "backupPasswordBreached": "Password found in a data breach",
+  "backupPasswordBreachedDesc": "This password appears in a known data breach and is therefore easy for attackers to guess. Please choose a different password.",
+  "backupPasswordBreachCheckFailed": "Data breach check failed",
+  "backupPasswordBreachCheckFailedDesc": "Your password could not be checked for known data breaches. Check your internet connection and try again, or continue without the check.",
   "backupEnableBackup": "Enable Password Backup",
   "backupProgressPreparing": "Preparing backup…",
   "backupProgressSnapshotting": "Copying databases…",
@@ -572,11 +584,13 @@
   "appOutdatedBtn": "Update Now",
   "doubleClickToReopen": "Double-click\nto open again",
   "uploadLimitReached": "The upload limit has\nbeen reached. Upgrade to Pro\nor wait until tomorrow.",
+  "uploadStorageFull": "Upload storage full.\nFrees up once friends\nreceive your media.",
   "fileLimitReached": "Maximum file size\nexceeded",
   "retransmissionRequested": "Retransmission requested",
   "reportUserTitle": "Report {username}",
   "reportUserReason": "Reporting reason",
   "reportUser": "Report contact",
+  "reportUserConfirm": "Report",
   "newDeviceRegistered": "You have logged in on another device. You have therefore been logged out here.",
   "tabToRemoveEmoji": "Tab to remove",
   "quotedMessageWasDeleted": "The quoted message has been deleted.",
@@ -674,12 +688,15 @@
   "leaveGroupSureOkBtn": "Leave group",
   "changeDisplayMaxTime": "Chats will now be deleted after {time} ({username}).",
   "youChangedDisplayMaxTime": "Chats will now be deleted after {time}.",
+  "changeDisplayMaxTimeNever": "Chats will no longer be deleted automatically ({username}).",
+  "youChangedDisplayMaxTimeNever": "Chats will no longer be deleted automatically.",
   "userGotReported": "User has been reported.",
   "chatDeletionPresetHour": "1 hour",
   "chatDeletionPresetDay": "1 day",
   "chatDeletionPresetWeek": "1 week",
   "chatDeletionPresetMonth": "1 month",
   "chatDeletionPresetYear": "1 year",
+  "chatDeletionPresetNever": "Never",
   "chatDeletionCustomChoice": "Custom",
   "customChatDeletionTimer": "Custom timer",
   "chatDeletionDuration": "Duration",
@@ -706,6 +723,8 @@
   "contactAvatarTitle": "Avatar",
   "customAvatarSvgTab": "Public avatar",
   "customAvatarCustomize": "Customize",
+  "customAvatarSvgExplanation": "Everyone on twonly sees this avatar.",
+  "customAvatarCreateSvg": "Create avatar",
   "customAvatarPhotoTab": "Personal avatar",
   "customAvatarExplanation": "Replaces your public avatar for the selected audience.",
   "customAvatarCreate": "Choose photo",
@@ -865,12 +884,34 @@
       "username": {}
     }
   },
-  "askForFriendPromotionsPrompt": "Help {username} find familiar faces on twonly by sharing mutual friends.",
-  "@askForFriendPromotionsPrompt": {
+  "askForFriendPromotionsTitle": "Help {username} get started",
+  "@askForFriendPromotionsTitle": {
     "placeholders": {
       "username": {}
     }
   },
+  "askForFriendPromotionsSubtitle": "Share friends you both know.",
+  "askForFriendPromotionsButton": "Share friends",
+  "chatMenuViewProfile": "View profile",
+  "chatMenuGroupInfo": "Group info",
+  "chatMenuClearChat": "Clear chat",
+  "chatMenuSearch": "Search",
+  "chatSearchHint": "Search messages",
+  "chatSearchNoResults": "No results",
+  "chatSearchResultCount": "{current} of {total}",
+  "@chatSearchResultCount": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSearchPrevious": "Previous result",
+  "chatSearchNext": "Next result",
+  "chatSearchClose": "Close search",
   "mutualGroupsTitle": "{count, plural, =1{1 mutual group} other{{count} mutual groups}}",
   "@mutualGroupsTitle": {
     "placeholders": {
@@ -1001,7 +1042,8 @@
     }
   },
   "recoverErrorNoInternet": "No internet connection. Please check your network and try again.",
-  "recoverErrorUsernameNotValid": "The username provided is not valid or does not exist.",
+  "recoverErrorUsernameNotValid": "There is no account with this username. Check the spelling. The account may also have been deleted.",
+  "recoverErrorAccountDeleted": "This account no longer exists on the server, so its backup can't be restored. Please register a new account.",
   "recoverErrorPasswordInvalid": "The password provided is incorrect.",
   "recoverErrorTryAgainLater": "The server is currently unavailable. Please try again later.",
   "recoverErrorUnknown": "An unknown error occurred. Please try again.",
@@ -1026,14 +1068,92 @@
   "registerNewAccount": "Register New Account",
   "tryRestoreAgain": "Try Restore Again",
   "registeringNewAccount": "Registering new account",
+  "reregistrationRequiredTitle": "Please register again",
+  "reregistrationRequiredBody": "The twonly server no longer accepts this account, so you can't send or receive messages anymore. Your chats, photos and videos are still on this device. Save the ones you want to keep, then register a new account. Registering again deletes everything on this device.",
+  "reregistrationRequiredBar": "This account no longer works. Save your media, then register again.",
+  "reregistrationRequiredButton": "Register again",
+  "reregistrationRequiredConfirmTitle": "Delete this account on this device?",
+  "reregistrationRequiredConfirmBody": "All chats, photos and videos on this device will be deleted. Save everything you want to keep before you continue.",
   "selectEmoji": "Select Emoji",
-  "subscriptionPledgeSecureTitle": "Secure by Design",
-  "subscriptionPledgeSecureDesc": "Your messages and shared moments are fully end-to-end encrypted.",
-  "subscriptionPledgeNoAdsTitle": "No Ads or Data selling",
-  "subscriptionPledgeNoAdsDesc": "twonly will never show advertisements or sell your private data.",
-  "subscriptionPledgeSubtitle": "Zero ads. Total privacy.",
   "subscriptionManage": "Manage subscription",
   "subscriptionPlanUnavailable": "This plan is currently not available in your App Store or Play Store country.",
+  "subscriptionBenefitsTitleUpgrade": "Get more out of twonly",
+  "subscriptionBenefitsTitleCurrent": "Everything in your plan",
+  "subscriptionPlanMemories": "Memories storage",
+  "subscriptionPlanPlusUsers": "{count, plural, =1{friend gets Plus} other{friends get Plus}}",
+  "@subscriptionPlanPlusUsers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subscriptionBenefitMemoriesBackup": "Encrypted Memories backup",
+  "subscriptionBenefitRestoreFlames": "Restore lost flames",
+  "subscriptionBenefitOnVacation": "Vacation mode for your flames",
+  "subscriptionBenefitStreakIcon": "Your own streak icon",
+  "subscriptionBenefitChatDesign": "Your own design for every chat",
+  "subscriptionBenefitSupport": "Support twonly",
+  "subscriptionCompareTitle": "Pro or Family?",
+  "subscriptionPlusNote": "Plus users get everything above, but only {size} of Memories storage.",
+  "@subscriptionPlusNote": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "subscriptionPlanForFriends": "{count, plural, =1{For you and 1 friend} other{For you and {count} friends}}",
+  "@subscriptionPlanForFriends": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subscriptionHeroSupport": "No ads, and your data is never sold. Subscriptions are what keep twonly running and independent.",
+  "subscriptionHeroThanks": "Thank you! Your plan keeps twonly free of ads and independent.",
+  "subscriptionCompareSubtitle": "Every plan includes Plus spots: friends you add get everything above too, at no cost to them.",
+  "subscriptionOwnPlanTitle": "Get your own plan",
+  "subscriptionOwnPlanSubtitle": "With your own plan you get more Memories storage and can give Plus to your friends yourself.",
+  "subscriptionBestValue": "Best value",
+  "subscriptionPricePerMonth": "{price} / month",
+  "@subscriptionPricePerMonth": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "subscriptionPricePerPerson": "{price} per person / month",
+  "@subscriptionPricePerPerson": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "subscriptionYearlySave": "save {percent}%",
+  "@subscriptionYearlySave": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "subscriptionLimitFileSize": "File size",
+  "subscriptionBenefitFileSizeDesc": "The largest single photo or video you can send. A higher limit lets you record longer videos.",
+  "subscriptionBenefitInTransitDesc": "Media you send stays on the server until every recipient has downloaded it, and counts toward this limit until then.",
+  "subscriptionLimitInTransit": "Media in transit",
+  "subscriptionPlusSpotsFree": "{count, plural, =1{1 Plus spot free} other{{count} Plus spots free}}",
+  "@subscriptionPlusSpotsFree": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subscriptionPlusSpotsFull": "All Plus spots in use",
   "dragToZoom": "Drag to Zoom",
   "onboardingProfileSelectionTitle": "Choose your\nsetup path",
   "onboardingProfileSelectionSubtitle": "Choose how you want to configure your security and privacy settings.",
@@ -1344,6 +1464,21 @@
     }
   },
   "settingsShowRestoreFlameTitle": "Offer restore",
+  "settingsStreakIconTitle": "Streak icon",
+  "settingsAnimateStreakIcon": "Animate streak icon",
+  "streakIconExplanation": "Shown next to your streaks. Only you see it. Best friends, milestones and vacations keep their own icons.",
+  "streakIconMoreEmoji": "More emoji",
+  "streakIconNoAnimation": "This emoji has no animation.",
+  "chatDesignTitle": "Chat design",
+  "chatDesignSentBubbles": "Your bubbles",
+  "chatDesignReceivedBubbles": "Their bubbles",
+  "chatDesignBackground": "Background",
+  "chatDesignDefault": "Default",
+  "chatDesignImage": "Choose an image",
+  "chatDesignBlurImage": "Blur image",
+  "chatDesignApply": "Apply to this chat",
+  "chatDesignPreviewReceived": "Pick a color you like. Nothing changes until you apply it.",
+  "chatDesignPreviewSent": "Only you will see this design.",
   "contactGroupsTitle": "Contact Groups",
   "contactGroupsSubtitleEmpty": "No visible contact groups selected",
   "createContactGroup": "Create contact group",
@@ -1378,6 +1513,11 @@
   "saturation": "Saturation",
   "brightness": "Brightness",
   "settingsAppearancePrimaryColor": "Primary Color",
+  "settingsAppIcon": "App icon",
+  "appIconGreen": "Green",
+  "appIconDark": "Dark",
+  "appIconWhite": "White",
+  "appIconMint": "Mint",
   "themeSystemDefault": "System default",
   "themeLight": "Light",
   "themeDark": "Dark",
@@ -1461,6 +1601,13 @@
   "notificationStory": "posted a story.",
   "settingsNotifyStories": "Story notifications",
   "settingsNotifyStoriesSubtitle": "Be notified of the first story of the day from contacts you've written with in the last two weeks.",
+  "settingsNotifyEnabled": "Show notifications",
+  "settingsNotifyReactions": "Reaction notifications",
+  "settingsNotifyReactionsSubtitle": "Be notified when someone reacts to your messages or stories.",
+  "settingsNotifySounds": "Sounds",
+  "settingsNotifySoundsChange": "Change sound and vibration",
+  "settingsNotifySoundsChangeSubtitle": "Opens your phone’s notification settings.",
+  "settingsNotifyTroubleshooting": "Troubleshooting",
   "contactGroupShareStories": "Share stories",
   "contactGroupShareStoriesSubtitle": "Offer this group as an audience when you post a story.",
   "contactGroupStoriesFeature": "Stories",
@@ -1505,6 +1652,7 @@
   },
   "storyStatusUploading": "Uploading",
   "storyStatusUploadLimit": "Upload limit reached",
+  "storyStatusStorageFull": "Upload storage full",
   "storyStatusFileLimit": "File too large",
   "storyStatusSent": "Sent, not received yet",
   "storyStatusReceived": "Received by {received} of {count}",
@@ -1630,7 +1778,7 @@
   "memoriesBackupReminderHide": "Don't show again",
   "settingsProfileSubtitle": "Edit profile · QR code",
   "settingsChatsSubtitle": "Reactions, stories, camera & sending",
-  "settingsNotificationsSubtitle": "Story alerts & notification problems",
+  "settingsNotificationsSubtitle": "Reactions, stories, sounds & problems",
   "settingsAppearanceSubtitle": "Light / dark mode, colors & app language",
   "settingsPrivacySubtitle": "Profile visibility, friends & app lock",
   "settingsBackupSubtitle": "Account access, messages & Memories",

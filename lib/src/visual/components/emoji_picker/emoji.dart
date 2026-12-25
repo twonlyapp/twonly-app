@@ -6,7 +6,7 @@
  * Copyright (c) 2024 Stefan Humm
  */
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Delimiter for keywords
 const _keywordDelimiter = ' | ';

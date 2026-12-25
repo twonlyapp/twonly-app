@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 typedef TextLabelBuilder = Widget Function(String label);
 
@@ -206,8 +206,8 @@ class _DraggableScrollbarState extends State<DraggableScrollbar>
                                             padding: const EdgeInsets.only(
                                               top: 4,
                                             ),
-                                            child: FaIcon(
-                                              FontAwesomeIcons.angleUp,
+                                            child: MyIcon(
+                                              MyIcons.chevronUp,
                                               size: 14,
                                               color: iconColor,
                                             ),
@@ -216,8 +216,8 @@ class _DraggableScrollbarState extends State<DraggableScrollbar>
                                             padding: const EdgeInsets.only(
                                               bottom: 4,
                                             ),
-                                            child: FaIcon(
-                                              FontAwesomeIcons.angleDown,
+                                            child: MyIcon(
+                                              MyIcons.chevronDown,
                                               size: 14,
                                               color: iconColor,
                                             ),

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT announcement_share FROM user_discovery_other_promotions WHERE public_id = ? AND from_contact_id != ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "announcement_share",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "user_discovery_other_promotions",
+            "name": "announcement_share"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "71a1ec49e3ea4709d1bc5ba44f4f7b949582dbbe0ca0ff949cd8d6fde5323751"
+}

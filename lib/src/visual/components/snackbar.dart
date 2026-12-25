@@ -1,7 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 enum SnackbarLevel {
   info,
@@ -19,22 +20,22 @@ void showSnackbar(
     SnackbarLevel.info => (
       context.appColor(AppColor.info),
       context.appColor(AppColor.onInfo),
-      Icons.info_outline,
+      MyIcons.infoOutline,
     ),
     SnackbarLevel.success => (
       context.appColor(AppColor.success),
       context.appColor(AppColor.onSuccess),
-      Icons.check_circle_outline,
+      MyIcons.checkCircleOutline,
     ),
     SnackbarLevel.warning => (
       context.appColor(AppColor.warning),
       context.appColor(AppColor.onWarning),
-      Icons.warning_amber_rounded,
+      MyIcons.warningAmberRounded,
     ),
     SnackbarLevel.error => (
       context.color.error,
       context.color.onError,
-      Icons.error_outline,
+      MyIcons.errorOutline,
     ),
   };
 
@@ -51,7 +52,7 @@ void showSnackbar(
       message: message,
       backgroundColor: backgroundColor,
       foregroundColor: foregroundColor,
-      icon: Icon(iconData, color: foregroundColor, size: 28),
+      icon: MyIcon(iconData, color: foregroundColor, size: 28),
       onCloseClick: () {
         localAnimationController?.reverse();
       },
@@ -115,7 +116,7 @@ class _SnackbarWidget extends StatelessWidget {
   final String message;
   final Color backgroundColor;
   final Color foregroundColor;
-  final Icon icon;
+  final MyIcon icon;
   final VoidCallback onCloseClick;
 
   @override
@@ -162,8 +163,8 @@ class _SnackbarWidget extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Icon(
-                Icons.close,
+              child: MyIcon(
+                MyIcons.close,
                 color: foregroundColor.withValues(alpha: 0.75),
                 size: 20,
               ),

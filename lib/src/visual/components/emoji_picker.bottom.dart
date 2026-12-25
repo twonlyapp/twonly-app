@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/stickers.dart' as rust_stickers;
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/utils/database/session.dart';

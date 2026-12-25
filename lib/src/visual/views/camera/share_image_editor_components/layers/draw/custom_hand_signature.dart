@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:hand_signature/signature.dart';
 // ignore: implementation_imports
 import 'package:hand_signature/src/utils.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CustomHandSignature extends StatelessWidget {
   const CustomHandSignature({

@@ -2,9 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:twonly/core/bridge/wrapper/signal.dart';
 import 'package:twonly/locator.dart';
@@ -13,6 +12,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/contact_request_badge.comp.dart';
 import 'package:twonly/src/visual/components/profile_qr_code.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class PublicProfileView extends StatefulWidget {
   const PublicProfileView({super.key});
@@ -64,7 +64,7 @@ class _PublicProfileViewState extends State<PublicProfileView> {
                     child: Text(context.lang.verificationBadgeNote),
                   ),
                   const SizedBox(width: 10),
-                  const FaIcon(FontAwesomeIcons.angleRight),
+                  const MyIcon(MyIcons.chevronRight),
                 ],
               ),
             ),
@@ -81,7 +81,7 @@ class _PublicProfileViewState extends State<PublicProfileView> {
           const Divider(),
           const SizedBox(height: 20),
           BetterListTile(
-            leading: const FaIcon(FontAwesomeIcons.qrcode),
+            icon: MyIcons.qrCodeScannerRounded,
             text: context.lang.scanOtherProfile,
             onTap: () => context.push(
               Routes.cameraQRScanner,
@@ -91,10 +91,7 @@ class _PublicProfileViewState extends State<PublicProfileView> {
             ),
           ),
           BetterListTile(
-            leading: const FaIcon(
-              FontAwesomeIcons.shareFromSquare,
-              size: 18,
-            ),
+            icon: MyIcons.iosShareRounded,
             text: context.lang.shareYourProfile,
             subtitle: (_publicKey == null)
                 ? null

@@ -419,6 +419,110 @@ pub async fn purge(tx: &mut Transaction<'_, Sqlite>, now_ms: i64) -> Result<()> 
     )
     .execute(&mut **tx).await?;
 
+    purge_settled_failed_media(tx, now_ms).await?;
+
+    Ok(())
+}
+
+/// Deletes this device's own media once every recipient is done with it and
+/// the chat's deletion timer has run out since the last of them was.
+///
+/// `opened_by_all` only counts recipients who opened the media, so a send that
+/// failed for good for even one of them, for example a reupload whose source
+/// was already gone, kept the message and its file forever. A recipient with
+/// a `sendFailed` action will never open it either, so here both count as
+/// done. Returns how many messages were deleted.
+pub async fn purge_settled_failed_media(
+    tx: &mut Transaction<'_, Sqlite>, now_ms: i64,
+) -> Result<u64> {
+    let settled = sqlx::query!(
+        r#"
+            SELECT m.message_id AS "message_id!", m.media_id
+            FROM messages m
+            JOIN groups g ON g.group_id = m.group_id
+            WHERE m.sender_id IS NULL
+                AND m.type = 'media'
+                AND m.is_story = 0
+                AND m.media_stored = 0
+                AND m.is_deleted_from_sender = 0
+                AND m.opened_by_all IS NULL
+                AND EXISTS (
+                    SELECT 1 FROM message_actions a
+                    WHERE a.message_id = m.message_id AND a.type = 'sendFailed'
+                )
+                AND NOT EXISTS (
+                    SELECT 1 FROM group_members gm
+                    WHERE gm.group_id = m.group_id
+                        AND NOT EXISTS (
+                            SELECT 1 FROM message_actions a
+                            WHERE a.message_id = m.message_id
+                                AND a.contact_id = gm.contact_id
+                                AND a.type IN ('openedAt', 'sendFailed')
+                        )
+                )
+                AND (
+                    SELECT MAX(a.action_at) FROM message_actions a
+                    WHERE a.message_id = m.message_id AND a.type IN ('openedAt', 'sendFailed')
+                ) < CAST((? - g.delete_messages_after_milliseconds) / 1000 AS INTEGER)
+        "#,
+        now_ms,
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+
+    for message in &settled {
+        // Receipts, actions and histories go with the row.
+        delete(tx, &message.message_id).await?;
+
+        if let Some(media) = message.media_id.as_deref() {
+            release_unreferenced_media(tx, media).await?;
+        }
+    }
+
+    Ok(settled.len() as u64)
+}
+
+/// Lets go of a media file that no message references any more. A Memory, a
+/// draft or a cloud backup of it still owns the file, so those keep their row
+/// and their bytes: auto-stored sends are Memories as well.
+async fn release_unreferenced_media(tx: &mut Transaction<'_, Sqlite>, media: &str) -> Result<()> {
+    let removable: bool = sqlx::query_scalar!(
+        r#"
+            SELECT EXISTS(
+                SELECT 1 FROM media_files f
+                WHERE f.media_id = ?
+                    AND f.stored = 0
+                    AND f.is_draft_media = 0
+                    AND f.cloud_state != 'uploaded'
+                    AND NOT EXISTS (SELECT 1 FROM messages WHERE media_id = f.media_id)
+            ) AS "value!: bool"
+        "#,
+        media,
+    )
+    .fetch_one(&mut **tx)
+    .await?;
+
+    if !removable {
+        return Ok(());
+    }
+
+    sqlx::query!(
+        r#"
+            INSERT INTO pending_media_file_removals(media_id, media_type)
+            SELECT media_id, type
+            FROM media_files
+            WHERE media_id = ?
+            ON CONFLICT(media_id) DO UPDATE SET media_type = excluded.media_type
+        "#,
+        media,
+    )
+    .execute(&mut **tx)
+    .await?;
+
+    sqlx::query!("DELETE FROM media_files WHERE media_id = ?", media)
+        .execute(&mut **tx)
+        .await?;
+
     Ok(())
 }
 
@@ -470,42 +574,69 @@ pub async fn purge_undelivered_media(tx: &mut Transaction<'_, Sqlite>, cutoff: i
         // Receipts, actions and histories go with the row.
         delete(tx, &message.message_id).await?;
 
-        let Some(media) = message.media_id.as_deref() else {
-            continue;
-        };
-
-        let referenced: bool = sqlx::query_scalar!(
-            r#"
-                SELECT EXISTS(SELECT 1 FROM messages WHERE media_id = ?) AS "value!: bool"
-            "#,
-            media,
-        )
-        .fetch_one(&mut **tx)
-        .await?;
-
-        if referenced {
-            continue;
+        if let Some(media) = message.media_id.as_deref() {
+            release_unreferenced_media(tx, media).await?;
         }
-
-        sqlx::query!(
-            r#"
-                INSERT INTO pending_media_file_removals(media_id, media_type)
-                SELECT media_id, type
-                FROM media_files
-                WHERE media_id = ?
-                ON CONFLICT(media_id) DO UPDATE SET media_type = excluded.media_type
-            "#,
-            media,
-        )
-        .execute(&mut **tx)
-        .await?;
-
-        sqlx::query!("DELETE FROM media_files WHERE media_id = ?", media)
-            .execute(&mut **tx)
-            .await?;
     }
 
     Ok(undelivered.len() as u64)
+}
+
+/// How long a sent message waits to be opened before
+/// [`purge_skipped_messages`] may delete it, on top of the chat's timer.
+const SKIPPED_MESSAGE_AGE_MS: i64 = 60 * 24 * 60 * 60 * 1000;
+
+/// Deletes this device's own messages that a recipient will not open any more.
+///
+/// The deletion timer only starts once everybody opened a message. A recipient
+/// who lost it, for example by restoring an older backup, never does, and the
+/// message stayed with its sender for good. Age alone does not tell that from
+/// somebody who was away for long, so every member who did not open the
+/// message must have opened a newer one since. Returns how many messages were
+/// deleted.
+pub async fn purge_skipped_messages(tx: &mut Transaction<'_, Sqlite>, now_ms: i64) -> Result<u64> {
+    let latest_ms = now_ms - SKIPPED_MESSAGE_AGE_MS;
+
+    let skipped = sqlx::query!(
+        r#"
+            SELECT m.message_id AS "message_id!", m.media_id
+            FROM messages m
+            JOIN groups g ON g.group_id = m.group_id
+            WHERE m.sender_id IS NULL
+                AND m.type != 'webxdcApp'
+                AND m.is_story = 0
+                AND m.media_stored = 0
+                AND m.is_deleted_from_sender = 0
+                AND m.opened_by_all IS NULL
+                AND m.created_at < CAST((? - g.delete_messages_after_milliseconds) / 1000 AS INTEGER)
+                AND EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id = m.group_id)
+                AND NOT EXISTS (
+                    SELECT 1 FROM group_members gm
+                    WHERE gm.group_id = m.group_id
+                        AND COALESCE(gm.newest_opened_message_at, 0) <= m.created_at
+                        AND NOT EXISTS (
+                            SELECT 1 FROM message_actions a
+                            WHERE a.message_id = m.message_id
+                                AND a.contact_id = gm.contact_id
+                                AND a.type IN ('openedAt', 'sendFailed')
+                        )
+                )
+        "#,
+        latest_ms,
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+
+    for message in &skipped {
+        // Receipts, actions and histories go with the row.
+        delete(tx, &message.message_id).await?;
+
+        if let Some(media) = message.media_id.as_deref() {
+            release_unreferenced_media(tx, media).await?;
+        }
+    }
+
+    Ok(skipped.len() as u64)
 }
 
 pub async fn delete_from_sender(

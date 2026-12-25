@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE user_discovery_announced_users SET verified_shares = ? WHERE announced_user_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "9e6fbd5df3ef8708a7207d4911ccdb4624e7e61501d5a54f442a04da914b4f2e"
+}

@@ -505,6 +505,7 @@ pub(crate) struct PreparedQueuedReceipt {
     pub contact_will_sends_receipt: i64,
     pub message: proto::Message,
     pub wake_receiver: bool,
+    pub online_only: bool,
 }
 
 struct PreparedQueuedReceiptRow {
@@ -513,6 +514,7 @@ struct PreparedQueuedReceiptRow {
     message_id: Option<String>,
     contact_will_sends_receipt: i64,
     wake_receiver: i64,
+    online_only: i64,
     account_deleted: i64,
     signal_version: String,
     ack_by_server_at: Option<i64>,
@@ -526,7 +528,7 @@ async fn load_queued_receipt_row(
         PreparedQueuedReceiptRow,
         r#"
         SELECT r.contact_id, r.message, r.message_id, r.contact_will_sends_receipt,
-               r.wake_receiver, c.account_deleted, c.signal_version,
+               r.wake_receiver, r.online_only, c.account_deleted, c.signal_version,
                r.ack_by_server_at, r.last_retry
         FROM receipts r
         JOIN contacts c ON c.user_id = r.contact_id
@@ -671,6 +673,7 @@ async fn prepare_queued_receipt_from_row(
         contact_will_sends_receipt: row.contact_will_sends_receipt,
         message,
         wake_receiver: row.wake_receiver != 0,
+        online_only: row.online_only != 0,
     })
 }
 
@@ -798,6 +801,7 @@ pub(crate) async fn send_queued_receipt(ctx: &Arc<Context>, receipt_id: &str) ->
         receipt.contact_id,
         receipt.message.encode_to_vec(),
         receipt.wake_receiver,
+        receipt.online_only,
     )
     .await?
     {
@@ -1041,6 +1045,8 @@ async fn flush_queued_receipts(ctx: &Arc<Context>) -> Result<()> {
         }
     }
 
+    discard_stale_online_only_receipts(&database.pool, now).await?;
+
     let receipt_ids = due_receipt_ids(&database.pool, now).await?;
 
     for receipt_id in receipt_ids {
@@ -1052,6 +1058,39 @@ async fn flush_queued_receipts(ctx: &Arc<Context>) -> Result<()> {
     Ok(())
 }
 
+/// How long an online-only receipt may exist before a flush deletes it. Its
+/// one send attempt deletes it right away; only an app stopped in the middle of
+/// that attempt leaves one behind.
+const ONLINE_ONLY_RECEIPT_MAX_AGE_SECONDS: i64 = 60;
+
+/// Deletes an online-only receipt after its one send attempt, whatever the
+/// outcome. Retrying it later would deliver something no longer true.
+pub(crate) async fn discard_online_only_receipt(
+    pool: &sqlx::SqlitePool, receipt_id: &str,
+) -> Result<()> {
+    sqlx::query!(
+        "DELETE FROM receipts WHERE receipt_id = ? AND online_only = 1",
+        receipt_id
+    )
+    .execute(pool)
+    .await?;
+
+    Ok(())
+}
+
+async fn discard_stale_online_only_receipts(pool: &sqlx::SqlitePool, now: i64) -> Result<()> {
+    let created_before = now - ONLINE_ONLY_RECEIPT_MAX_AGE_SECONDS;
+
+    sqlx::query!(
+        "DELETE FROM receipts WHERE online_only = 1 AND created_at < ?",
+        created_before
+    )
+    .execute(pool)
+    .await?;
+
+    Ok(())
+}
+
 async fn due_receipt_ids(pool: &sqlx::SqlitePool, now: i64) -> Result<Vec<String>> {
     let retry_before = now - RESEND_SUPPRESSION_SECONDS;
 
@@ -1059,6 +1098,7 @@ async fn due_receipt_ids(pool: &sqlx::SqlitePool, now: i64) -> Result<Vec<String
         r#"
         SELECT receipt_id FROM receipts
         WHERE will_be_retried_by_media_upload = 0
+          AND online_only = 0
           AND deferred_until_session IS NULL
           AND (ack_by_server_at IS NULL OR mark_for_retry IS NOT NULL)
           AND (ack_by_server_at IS NULL OR COALESCE(last_retry, ack_by_server_at) <= ?)
@@ -1083,6 +1123,7 @@ pub(crate) async fn has_pending_receipts(ctx: &Arc<Context>) -> Result<bool> {
     Ok(sqlx::query_scalar!(
         r#"SELECT EXISTS(SELECT 1 FROM receipts
            WHERE will_be_retried_by_media_upload = 0
+             AND online_only = 0
              AND deferred_until_session IS NULL
              AND (ack_by_server_at IS NULL OR mark_for_retry IS NOT NULL)
              AND mark_for_retry_after_accepted IS NULL)"#,
@@ -1497,8 +1538,11 @@ mod tests {
         .execute(&database.pool)
         .await?;
         let failed: (i64, Option<i64>, Option<i64>) = sqlx::query_as(
-            "SELECT will_be_retried_by_media_upload, deferred_until_session, ack_by_server_at FROM receipts WHERE receipt_id = 'failed'",
-        ).fetch_one(&database.pool).await?;
+            "SELECT will_be_retried_by_media_upload, deferred_until_session, ack_by_server_at \
+             FROM receipts WHERE receipt_id = 'failed'",
+        )
+        .fetch_one(&database.pool)
+        .await?;
         assert_eq!(failed, (0, Some(123), Some(456)));
         let uploading: i64 = sqlx::query_scalar(
             "SELECT will_be_retried_by_media_upload FROM receipts WHERE receipt_id = 'uploading'",

@@ -2,14 +2,15 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:twonly/src/services/android_photo_picker.service.dart';
 import 'package:twonly/src/services/mediafiles/gallery_import.service.dart';
 import 'package:twonly/src/utils/misc.dart' show AppColor, ShortCutsExtension;
 import 'package:twonly/src/visual/components/selectable_thumbnail.comp.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 
 class ImportFromGalleryView extends StatefulWidget {
@@ -190,8 +191,8 @@ class _ImportFromGalleryViewState extends State<ImportFromGalleryView> {
           actions: [
             if (!_isLoading && _assets.isNotEmpty && !_isImporting)
               IconButton(
-                icon: Icon(
-                  isAllSelected ? Icons.deselect : Icons.select_all,
+                icon: MyIcon(
+                  isAllSelected ? MyIcons.deselect : MyIcons.selectAll,
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 tooltip: isAllSelected
@@ -293,8 +294,8 @@ class _ImportFromGalleryViewState extends State<ImportFromGalleryView> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.photo_library_outlined,
+              MyIcon(
+                MyIcons.photoLibraryOutlined,
                 size: 64,
                 color: context.color.onSurfaceVariant,
               ),
@@ -327,8 +328,8 @@ class _ImportFromGalleryViewState extends State<ImportFromGalleryView> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.error_outline,
+              MyIcon(
+                MyIcons.errorOutline,
                 size: 64,
                 color: context.color.error,
               ),
@@ -356,8 +357,8 @@ class _ImportFromGalleryViewState extends State<ImportFromGalleryView> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.photo_album_outlined,
+              MyIcon(
+                MyIcons.photoAlbumOutlined,
                 size: 64,
                 color: context.color.onSurfaceVariant,
               ),
@@ -493,14 +494,14 @@ class _ImportProgressView extends StatelessWidget {
             Row(
               children: [
                 _StatTile(
-                  icon: Icons.check_circle_rounded,
+                  icon: MyIcons.checkCircleRounded,
                   color: colors.primary,
                   value: progress.imported,
                   label: lang.importGalleryImportedLabel,
                 ),
                 const SizedBox(width: 12),
                 _StatTile(
-                  icon: Icons.error_rounded,
+                  icon: MyIcons.errorRounded,
                   color: progress.failed > 0
                       ? colors.error
                       : colors.onSurfaceVariant,
@@ -509,7 +510,7 @@ class _ImportProgressView extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 _StatTile(
-                  icon: Icons.hourglass_bottom_rounded,
+                  icon: MyIcons.hourglassBottomRounded,
                   color: colors.onSurfaceVariant,
                   value: progress.total - progress.processed,
                   label: lang.importGalleryRemainingLabel,
@@ -580,8 +581,8 @@ class _ProgressRing extends StatelessWidget {
                     child: FadeTransition(opacity: animation, child: child),
                   ),
                   child: done
-                      ? Icon(
-                          Icons.check_rounded,
+                      ? MyIcon(
+                          MyIcons.checkRounded,
                           key: const ValueKey('done'),
                           size: 88,
                           color: colors.primary,
@@ -632,7 +633,7 @@ class _StatTile extends StatelessWidget {
     required this.label,
   });
 
-  final IconData icon;
+  final MyIcons icon;
   final Color color;
   final int value;
   final String label;
@@ -648,7 +649,7 @@ class _StatTile extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Icon(icon, color: color, size: 22),
+            MyIcon(icon, color: color, size: 22),
             const SizedBox(height: 6),
             Text(
               '$value',
@@ -732,8 +733,8 @@ class _GalleryThumbnailWidgetState extends State<GalleryThumbnailWidget> {
             if (widget.asset.type == AssetType.video)
               Positioned.fill(
                 child: Center(
-                  child: Icon(
-                    Icons.play_circle_outline,
+                  child: MyIcon(
+                    MyIcons.playCircleOutline,
                     color: context.appColor(AppColor.mediaForeground),
                     size: 32,
                     shadows: [

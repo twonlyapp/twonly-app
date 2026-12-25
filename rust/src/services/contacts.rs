@@ -475,10 +475,10 @@ mod tests {
 
         let flags: (i64, i64, i64) = sqlx::query_as(
             "SELECT (SELECT account_deleted FROM contacts WHERE user_id = 7),
-                    (SELECT account_deleted FROM user_discovery_announced_users \
-             WHERE announced_user_id = 7),
-                    (SELECT account_deleted FROM user_discovery_announced_users \
-             WHERE announced_user_id = 9)",
+                    (SELECT account_deleted FROM user_discovery_announced_users WHERE \
+             announced_user_id = 7),
+                    (SELECT account_deleted FROM user_discovery_announced_users WHERE \
+             announced_user_id = 9)",
         )
         .fetch_one(&database.pool)
         .await?;

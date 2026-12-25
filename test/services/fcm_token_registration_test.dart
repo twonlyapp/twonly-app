@@ -32,6 +32,7 @@ void main() {
         subscriptions++;
         return updates.stream;
       },
+      savedToken: () => saved.lastOrNull,
       saveToken: (token) async => saved.add(token),
       isAuthenticated: () async => authenticated,
       uploadToken: (token) => upload(token),
@@ -55,6 +56,28 @@ void main() {
       expect(subscriptions, 1);
     },
   );
+
+  test('a read that reports its token again settles', () async {
+    // register() reports the installation ID on every call.
+    read = () async {
+      updates.add(currentToken);
+      return currentToken;
+    };
+    await registration.refresh();
+    expect(uploaded, ['current', 'current']);
+
+    uploaded.clear();
+    await registration.refresh();
+    updates.add('current');
+    await pumpEventQueue();
+    expect(uploaded, ['current']);
+
+    currentToken = 'rotated';
+    updates.add('rotated');
+    await pumpEventQueue();
+    expect(saved.last, 'rotated');
+    expect(uploaded.last, 'rotated');
+  });
 
   test('a reset discards the token read that started before it', () async {
     final reading = Completer<void>();

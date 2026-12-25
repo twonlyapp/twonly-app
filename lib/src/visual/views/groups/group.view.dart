@@ -1,9 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/groups.dart' as rust_groups;
 import 'package:twonly/core/database/app/contacts/table.dart';
@@ -14,16 +13,22 @@ import 'package:twonly/src/model/group_enums.dart';
 import 'package:twonly/src/services/webxdc/webxdc.service.dart';
 import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
+import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/contact_groups.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
+import 'package:twonly/src/visual/components/muted_icon.comp.dart';
 import 'package:twonly/src/visual/components/select_chat_deletion_time.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/components/text_input_sheet.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
+import 'package:twonly/src/visual/elements/pro_badge.element.dart';
+import 'package:twonly/src/visual/views/chats/chat_design.view.dart';
 import 'package:twonly/src/visual/views/contact/contact.view.dart';
 import 'package:twonly/src/visual/views/contact/select_contact_groups.view.dart';
 import 'package:twonly/src/visual/views/groups/group_create_select_members.view.dart';
@@ -119,6 +124,14 @@ class _GroupViewState extends State<GroupView> {
         );
       });
     });
+  }
+
+  Future<void> _setNotificationsMuted(bool muted) async {
+    await rust_groups.updateGroup(
+      id: widget.groupId,
+      patch: GroupPatch(notificationsMuted: muted),
+      transaction: currentDatabaseSession(),
+    );
   }
 
   Future<void> _updateGroupName() async {
@@ -232,6 +245,11 @@ class _GroupViewState extends State<GroupView> {
                   group: _group,
                 ),
               ),
+              if (_group!.notificationsMuted)
+                const Padding(
+                  padding: EdgeInsets.only(right: 8),
+                  child: MutedIcon(),
+                ),
               FlameCounterWidget(
                 groupId: _group?.groupId,
               ),
@@ -240,17 +258,34 @@ class _GroupViewState extends State<GroupView> {
           const SizedBox(height: 50),
           if (_group!.isGroupAdmin && !_group!.leftGroup)
             BetterListTile(
-              icon: FontAwesomeIcons.pencil,
+              icon: MyIcons.editOutlined,
               text: context.lang.groupNameInput,
               onTap: _updateGroupName,
             ),
+          BetterListTile(
+            icon: _group!.notificationsMuted
+                ? MyIcons.notificationsOffOutlined
+                : MyIcons.notifications,
+            text: context.lang.contactMuteNotifications,
+            trailing: Switch.adaptive(
+              value: _group!.notificationsMuted,
+              onChanged: _setNotificationsMuted,
+            ),
+            onTap: () => _setNotificationsMuted(!_group!.notificationsMuted),
+          ),
           SelectChatDeletionTimeListTitle(
             groupId: widget.groupId,
             disabled: !_group!.isGroupAdmin,
           ),
+          BetterListTile(
+            icon: MyIcons.paletteOutlined,
+            text: context.lang.chatDesignTitle,
+            trailing: const ProBadge(),
+            onTap: () => context.navPush(ChatDesignView(group: _group!)),
+          ),
           if (_hasChatApps!)
             BetterListTile(
-              icon: FontAwesomeIcons.layerGroup,
+              icon: MyIcons.layers,
               text: context.lang.webxdcChatApps,
               onTap: () => context.navPush(
                 WebxdcChatAppsView(groupId: widget.groupId),
@@ -260,7 +295,7 @@ class _GroupViewState extends State<GroupView> {
             groupId: widget.groupId,
             builder: (context, subtitleWidget) {
               return BetterListTile(
-                icon: FontAwesomeIcons.tag,
+                icon: MyIcons.tag,
                 text: context.lang.contactGroupsTitle,
                 subtitle: subtitleWidget,
                 onTap: () {
@@ -286,7 +321,7 @@ class _GroupViewState extends State<GroupView> {
           ),
           if (_group!.isGroupAdmin && !_group!.leftGroup)
             BetterListTile(
-              icon: FontAwesomeIcons.plus,
+              icon: MyIcons.add,
               text: context.lang.addMember,
               onTap: _addNewGroupMembers,
             ),
@@ -356,7 +391,7 @@ class _GroupViewState extends State<GroupView> {
           const SizedBox(height: 10),
           if (!_group!.leftGroup)
             BetterListTile(
-              icon: FontAwesomeIcons.rightFromBracket,
+              icon: MyIcons.logOut,
               color: context.color.error,
               text: context.lang.leaveGroup,
               onTap: _leaveGroup,
@@ -383,35 +418,14 @@ Future<String?> showGroupNameChangeDialog(
   BuildContext context,
   Group group,
 ) {
-  final controller = TextEditingController(text: group.groupName);
-
-  return showDialog<String>(
-    context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: Text(context.lang.groupNameInput),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: InputDecoration(hintText: context.lang.groupNameInput),
-        ),
-        actions: <Widget>[
-          TextButton(
-            child: Text(context.lang.cancel),
-            onPressed: () {
-              Navigator.of(context).pop();
-            },
-          ),
-          TextButton(
-            child: Text(context.lang.ok),
-            onPressed: () {
-              Navigator.of(context).pop(controller.text);
-            },
-          ),
-        ],
-      );
-    },
+  return showTextInputSheet(
+    context,
+    leading: AvatarIcon(group: group, fontSize: 32),
+    title: context.lang.groupNameInput,
+    confirmLabel: context.lang.save,
+    initialText: group.groupName,
+    hintText: context.lang.groupNameInput,
+    textCapitalization: TextCapitalization.words,
   );
 }
 

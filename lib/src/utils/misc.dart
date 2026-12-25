@@ -5,10 +5,10 @@ import 'dart:math';
 import 'package:clock/clock.dart';
 import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:twonly/src/localization/generated/app_localizations.dart';
 import 'package:twonly/src/model/error_code.dart';
@@ -420,6 +420,8 @@ extension RecoveryErrorLocalization on RecoveryError {
         return context.lang.recoverErrorNoInternet;
       case RecoveryError.usernameNotValid:
         return context.lang.recoverErrorUsernameNotValid;
+      case RecoveryError.accountDeleted:
+        return context.lang.recoverErrorAccountDeleted;
       case RecoveryError.passwordInvalid:
         return context.lang.recoverErrorPasswordInvalid;
       case RecoveryError.tryAgainLater:

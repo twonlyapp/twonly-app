@@ -1,7 +1,6 @@
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/key_verifications.dart'
     as rust_key_verifications;
 import 'package:twonly/core/bridge/wrapper/signal.dart';
@@ -14,6 +13,7 @@ import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/verification_success_dialog.comp.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class ManualVerificationView extends StatefulWidget {
   const ManualVerificationView({required this.contact, super.key});
@@ -147,8 +147,8 @@ class _SafetyNumberContent extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 32, 20, 20),
                 child: Column(
                   children: [
-                    FaIcon(
-                      FontAwesomeIcons.fingerprint,
+                    MyIcon(
+                      MyIcons.fingerprint,
                       size: 42,
                       color: context.color.onPrimaryContainer,
                     ),
@@ -243,8 +243,8 @@ class _SafetyNumberError extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.key_off_rounded,
+              MyIcon(
+                MyIcons.keyOffRounded,
                 size: 54,
                 color: context.color.onSurfaceVariant,
               ),

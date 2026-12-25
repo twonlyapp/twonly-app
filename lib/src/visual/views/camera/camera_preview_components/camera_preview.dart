@@ -1,8 +1,10 @@
 import 'package:camera/camera.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/helpers/media_view_sizing.helper.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
+import 'package:twonly/src/visual/views/camera/camera_preview_components/dual_camera.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/main_camera_controller.dart';
 
 class MainCameraPreview extends StatelessWidget {
@@ -15,6 +17,13 @@ class MainCameraPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dualPreview = mainCameraController.dualCameraPreview;
+    if (dualPreview != null) {
+      return DualCameraPreviewView(
+        mainCameraController: mainCameraController,
+        preview: dualPreview,
+      );
+    }
     if (mainCameraController.cameraController == null ||
         !mainCameraController.cameraController!.value.isInitialized) {
       return Container();
@@ -102,7 +111,124 @@ class MainCameraPreview extends StatelessWidget {
                   ),
                 ),
               ),
+            // Outside the screenshot, so it is never in a photo.
+            AspectRatio(
+              aspectRatio: 9 / 16,
+              child: IgnorePointer(
+                child: _StoppedPreviewCover(
+                  livePreview: mainCameraController.livePreview,
+                  // The editor lies over the paused preview meanwhile.
+                  hidden: mainCameraController.isSharePreviewIsShown,
+                ),
+              ),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Hides the preview's old frame behind the page's own color while the camera
+/// starts, so the preview looks empty until live frames arrive.
+class _StoppedPreviewCover extends StatelessWidget {
+  const _StoppedPreviewCover({required this.livePreview, required this.hidden});
+
+  final ValueListenable<bool> livePreview;
+  final bool hidden;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: livePreview,
+      builder: (context, live, child) => AnimatedOpacity(
+        opacity: live || hidden ? 0 : 1,
+        duration: live ? const Duration(milliseconds: 220) : Duration.zero,
+        curve: Curves.easeOut,
+        child: child,
+      ),
+      child: ColoredBox(
+        color: context.color.surface,
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+}
+
+/// Both cameras at once: one fills the preview, the other sits small in the
+/// top left corner. Each photo is taken from the large one, one shutter press
+/// per camera, so both are taken at the full preview size.
+class DualCameraPreviewView extends StatelessWidget {
+  const DualCameraPreviewView({
+    required this.mainCameraController,
+    required this.preview,
+    super.key,
+  });
+
+  /// Share of the preview's width the inset camera takes.
+  static const insetWidthFactor = 0.3;
+
+  final MainCameraController mainCameraController;
+  final DualCameraPreview preview;
+
+  @override
+  Widget build(BuildContext context) {
+    final mc = mainCameraController;
+    final main = mc.dualFrontIsMain ? preview.front : preview.back;
+    final inset = mc.dualFrontIsMain ? preview.back : preview.front;
+    return Positioned.fill(
+      child: MediaViewSizingHelper(
+        bottomNavigation: const SizedBox.shrink(),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final insetWidth = constraints.maxWidth * insetWidthFactor;
+            return Stack(
+              children: [
+                Screenshot(
+                  controller: mc.screenshotController,
+                  child: AspectRatio(
+                    aspectRatio: 9 / 16,
+                    child: _CoveredStream(stream: main),
+                  ),
+                ),
+                // Between the two photos the first one takes this corner.
+                if (mc.dualFirstShot == null)
+                  Positioned(
+                    left: 12,
+                    top: 12,
+                    child: SizedBox(
+                      key: mc.dualInsetKey,
+                      width: insetWidth,
+                      height: insetWidth * 16 / 9,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: _CoveredStream(stream: inset),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// A camera stream filling its box, cut to the box's aspect ratio.
+class _CoveredStream extends StatelessWidget {
+  const _CoveredStream({required this.stream});
+
+  final DualCameraStream stream;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: FittedBox(
+        fit: BoxFit.cover,
+        child: SizedBox.fromSize(
+          size: stream.uprightSize,
+          child: stream.build(),
         ),
       ),
     );

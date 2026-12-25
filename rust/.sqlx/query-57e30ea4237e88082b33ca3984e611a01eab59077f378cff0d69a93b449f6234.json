@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT upload_state FROM media_files WHERE media_id = 'original'",
+  "describe": {
+    "columns": [
+      {
+        "name": "upload_state",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "upload_state"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "57e30ea4237e88082b33ca3984e611a01eab59077f378cff0d69a93b449f6234"
+}

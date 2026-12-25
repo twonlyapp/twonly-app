@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
 import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/messages.dart' as rust_messages;
 import 'package:twonly/core/database/app/contacts/table.dart';
@@ -23,6 +23,7 @@ import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/location_enabled.dialog.dart';
 import 'package:twonly/src/visual/components/location_map.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// A fix older than this no longer counts as live.
 const _staleAfter = Duration(minutes: 2);
@@ -252,8 +253,8 @@ class _LiveLocationMapViewState extends State<LiveLocationMapView> {
             if (hasPoint)
               _MapIconButton(
                 icon: _following
-                    ? Icons.my_location
-                    : Icons.person_pin_circle_outlined,
+                    ? MyIcons.myLocation
+                    : MyIcons.personPinCircleOutlined,
                 tooltip: _following
                     ? context.lang.liveLocationShowOwn
                     : context.lang.liveLocationFollow,
@@ -678,7 +679,7 @@ class _MapIconButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final MyIcons icon;
   final String tooltip;
   final VoidCallback onPressed;
 
@@ -689,7 +690,7 @@ class _MapIconButton extends StatelessWidget {
     child: SizedBox.square(
       dimension: 44,
       child: IconButton(
-        icon: Icon(icon, size: 22),
+        icon: MyIcon(icon, size: 22),
         tooltip: tooltip,
         padding: EdgeInsets.zero,
         onPressed: onPressed,

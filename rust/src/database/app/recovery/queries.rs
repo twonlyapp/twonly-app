@@ -108,7 +108,8 @@ pub async fn contacts(
             widget_sharing_allowed AS "widget_sharing_allowed!",
             widget_sharing_granted AS "widget_sharing_granted!",
             twonly_score AS "twonly_score?",
-            joined_at AS "joined_at?" FROM contacts WHERE recovery_is_trusted_friend = 1 ORDER BY user_id LIMIT ?
+            joined_at AS "joined_at?",
+            notifications_muted AS "notifications_muted!" FROM contacts WHERE recovery_is_trusted_friend = 1 ORDER BY user_id LIMIT ?
         "#,
         limit.unwrap_or(-1),
     ).fetch_all(connection).await?,
@@ -146,7 +147,8 @@ pub async fn contacts(
                        widget_sharing_allowed AS "widget_sharing_allowed!",
                        widget_sharing_granted AS "widget_sharing_granted!",
                        twonly_score AS "twonly_score?",
-                       joined_at AS "joined_at?" FROM contacts WHERE
+                       joined_at AS "joined_at?",
+                       notifications_muted AS "notifications_muted!" FROM contacts WHERE
                accepted = 1 AND blocked = 0 AND account_deleted = 0 AND deleted_by_user = 0
                AND (
                    EXISTS (

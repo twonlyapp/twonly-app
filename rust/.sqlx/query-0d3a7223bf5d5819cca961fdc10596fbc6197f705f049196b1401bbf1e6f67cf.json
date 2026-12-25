@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM user_discovery_announced_users\n               WHERE announced_user_id = ?\n                 AND NOT EXISTS (SELECT 1 FROM user_discovery_user_relations\n                                 WHERE announced_user_id = ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "0d3a7223bf5d5819cca961fdc10596fbc6197f705f049196b1401bbf1e6f67cf"
+}

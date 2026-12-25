@@ -47,6 +47,16 @@ dependencies:
   flutter_sharing_intent:
     git: https://github.com/bhagat-techind/flutter_sharing_intent.git
     commit: aa1672f547d6579585fa27df0b28ffa2a2544aaa
+  flutter_widgets:
+    git: https://github.com/google/flutter.widgets.git
+    commit: eb38a4d22b56680afe31694b6dd99e7721a08fd4
+    custom_changes: true
+    custom_changes_description: Let items keep their element when their index
+      changes (findChildIndexCallback), so inserting a chat message does not
+      rebuild every message bubble after it.
+    subpackages:
+    - name: scrollable_positioned_list
+      path: packages/scrollable_positioned_list
   google_ml_kit_flutter:
     git: https://github.com/flutter-ml/google_ml_kit_flutter.git
     custom_changes: true

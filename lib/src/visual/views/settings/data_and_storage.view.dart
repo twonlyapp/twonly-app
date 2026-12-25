@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
@@ -13,6 +13,7 @@ import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
 
 class DataAndStorageView extends StatefulWidget {
@@ -84,7 +85,7 @@ class _DataAndStorageViewState extends State<DataAndStorageView> {
                     title: Text(context.lang.settingsStorageManageTitle),
                     subtitle: Text(sizeStr),
                     onTap: () => context.push(Routes.settingsStorageManage),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const MyIcon(MyIcons.chevronRight),
                   );
                 },
               ),

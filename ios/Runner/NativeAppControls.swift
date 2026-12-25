@@ -281,3 +281,47 @@ enum AppInfoChannel {
     }
   }
 }
+
+/// Switches the home screen icon. iOS remembers the choice across updates, so
+/// it is not stored anywhere else. The alternate icons are in Assets.xcassets
+/// and listed in ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES.
+enum AppIconChannel {
+  private static let alternates = [
+    "dark": "AppIconDark", "white": "AppIconWhite", "mint": "AppIconMint",
+  ]
+
+  static func register(with registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "TwonlyAppIcon") else { return }
+    FlutterMethodChannel(
+      name: "eu.twonly/app_icon",
+      binaryMessenger: registrar.messenger()
+    ).setMethodCallHandler { call, result in
+      switch call.method {
+      case "get":
+        let name = UIApplication.shared.alternateIconName
+        result(alternates.first { $0.value == name }?.key ?? "green")
+      case "set":
+        let icon = (call.arguments as? [String: Any])?["icon"] as? String ?? ""
+        guard icon == "green" || alternates[icon] != nil else {
+          result(FlutterError(
+            code: "unknown_icon", message: "Unknown app icon: \(icon)", details: nil))
+          return
+        }
+        let name = alternates[icon]
+        UIApplication.shared.setAlternateIconName(name) { error in
+          DispatchQueue.main.async {
+            // iOS also reports an error when only its confirmation alert could
+            // not be shown, with the icon already changed.
+            let changed = UIApplication.shared.alternateIconName == name
+            result(changed ? nil : error.map {
+              FlutterError(
+                code: "app_icon_failed", message: $0.localizedDescription, details: nil)
+            })
+          }
+        }
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+}

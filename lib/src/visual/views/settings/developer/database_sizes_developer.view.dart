@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/backup/backup_archive.dart';
 import 'package:twonly/core/bridge/wrapper/backup.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class DatabaseSizesDeveloperView extends StatefulWidget {
   const DatabaseSizesDeveloperView({super.key});
@@ -37,7 +38,7 @@ class _DatabaseSizesDeveloperViewState
         title: const Text('Database & Backup Sizes'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const MyIcon(MyIcons.refresh),
             tooltip: 'Refresh sizes',
             onPressed: _reload,
           ),

@@ -4,9 +4,8 @@ import 'dart:convert';
 import 'package:clock/clock.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/database/webxdc.dart' as rust_webxdc;
 import 'package:twonly/core/bridge/webxdc.dart' as rust_webxdc;
@@ -19,6 +18,7 @@ import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/shared/select_contacts.view.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -474,7 +474,7 @@ class WebxdcHost {
                 text: SelectedContactView(
                   title: context.lang.shareContactsTitle,
                   submitButton: (_, _) => context.lang.shareContactsSubmit,
-                  submitIcon: FontAwesomeIcons.shareNodes,
+                  submitIcon: MyIcons.shareOutlined,
                 ),
               ),
             )

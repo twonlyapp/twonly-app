@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One segment per item of a story, filled for those already shown and the
 /// one showing now. A playing video fills its segment as it plays.

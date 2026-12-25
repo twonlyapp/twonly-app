@@ -3,7 +3,7 @@ description: "Open-source, end-to-end encrypted Snapchat alternative."
 
 publish_to: 'none'
 
-version: 0.8.4+234
+version: 0.9.3+254
 
 environment:
   sdk: ^3.11.0
@@ -30,46 +30,44 @@ dependencies:
   
   # Trusted publisher flutter.dev 
   camera: ^0.12.0+1
+  cupertino_ui: ^1.1.8
   flutter_svg: ^2.0.17
   image_picker: ^1.2.2
   local_auth: ^3.0.0
+  material_ui: ^1.14.0
   path_provider: ^2.1.5
   url_launcher: ^6.3.2
   vector_graphics: ^1.1.19
   in_app_purchase: ^3.3.0
-  go_router: ^17.1.0
+  go_router: ^18.2.1
   shared_preferences: ^2.5.5
 
 
   # Trusted publisher fluttercommunity.dev
   connectivity_plus: ^7.0.0
-  font_awesome_flutter: ^11.0.0
   share_plus: ^13.1.0
 
 
   # Trustworthy publishers
-  firebase_core: ^4.3.0 # firebase.google.com
-  firebase_messaging: ^16.1.0  # firebase.google.com
+  firebase_core: ^5.3.0 # firebase.google.com
+  firebase_messaging: ^17.2.0  # firebase.google.com
   json_annotation: ^4.9.0 # google.dev
   protobuf: ^6.0.0 # google.dev
-  scrollable_positioned_list: ^0.3.8 # google.dev
   get_it: ^9.2.1
-  maplibre_gl: ^0.27.1 # maplibre.org
+  maplibre_gl: ^0.28.1 # maplibre.org
 
 
   # Flutter Favorite 
   provider: ^6.1.2
-  flutter_local_notifications: ^19.1.0
+  flutter_local_notifications: ^23.2.0
   sentry_flutter: ^10.3.0
 
   # With high download. (But should be checked nonetheless.)
   app_links: ^7.0.0 # 1.6 mio
-  permission_handler: ^12.0.0+1 # 2 mio
+  permission_handler: ^13.1.1 # 2 mio
 
   # Not yet checked 
-  # 3.1.0 has a broken AGP 9 build script: it skips the Kotlin plugin but still
-  # configures the missing `kotlin` extension.
-  cryptography_flutter_plus: 3.0.0
+  cryptography_flutter_plus: ^3.2.0
   cryptography_plus: ^3.0.0
   photo_manager: ^3.9.0
   rust_lib_twonly:
@@ -86,6 +84,7 @@ dependencies:
   video_player_avfoundation: ^2.11.0
   camera_android_camerax: ^0.7.4+6
   flutter_sharing_intent: ^2.0.4
+  scrollable_positioned_list: ^0.3.8
   google_mlkit_barcode_scanning: ^0.14.2
   google_mlkit_commons: ^0.11.1
   hand_signature: ^3.1.0+2
@@ -115,6 +114,8 @@ dependency_overrides:
     path: ./dependencies/camera_android_camerax
   flutter_sharing_intent:
     path: ./dependencies/flutter_sharing_intent
+  scrollable_positioned_list:
+    path: ./dependencies/scrollable_positioned_list
   google_mlkit_barcode_scanning:
     path: ./dependencies/google_mlkit_barcode_scanning
   google_mlkit_commons:
@@ -137,27 +138,20 @@ dev_dependencies:
   # Only the tests decode and build images in Dart; the app uses Rust.
   # Vendored like the managed dependencies (dev_only in dependencies.yaml).
   image: ^4.9.2
-  flutter_launcher_icons: ^0.14.1
   flutter_lints: ^6.0.0
   vector_graphics_compiler: ^1.2.0
   flutter_test:
     sdk: flutter
   json_serializable: ^6.8.0
-  very_good_analysis: ^10.0.0
+  very_good_analysis: ^11.1.0
   in_app_purchase_platform_interface: ^1.4.0
   integration_test:
     sdk: flutter
   freezed: ^4.0.0
 
-flutter_launcher_icons:
-  android: true
-  ios: false
-  image_path: "assets/images/logo.png"
-  adaptive_icon_foreground: "assets/images/logo.png"
-  adaptive_icon_monochrome: "assets/images/logo.png"
-  min_sdk_android: 21 # android min sdk min:16, default 21
-  remove_alpha_ios: true
-  adaptive_icon_background: "#FF57CC99"
+  local_auth_platform_interface: any
+  video_player_platform_interface: any
+  image_picker_platform_interface: any
 
 flutter:
   uses-material-design: true
@@ -176,14 +170,43 @@ flutter:
       platforms: [android]
     - path: assets/licenses/noto_emoji.txt
       platforms: [android]
-    - assets/icons/
-    - assets/icons/verification_badge_numeric/
+    - assets/licenses/figtree.txt
+    # The other icons are in the MyIcons font, so their SVGs are not bundled.
+    - assets/icons/verification_badge_numeric/verified_badge_1.svg.vec
+    - assets/icons/verification_badge_numeric/verified_badge_2.svg.vec
+    - assets/icons/verification_badge_numeric/verified_badge_3.svg.vec
+    - assets/icons/verified_badge_green.svg.vec
+    - assets/icons/verified_badge_red.svg.vec
     - assets/animated_icons/
     - assets/animations/
     - assets/passwords/
     - CHANGELOG.md
 
   fonts:
+    # The app's typeface on every platform, see assets/fonts/README.md.
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/Figtree-Light.ttf
+          weight: 300
+        - asset: assets/fonts/Figtree-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Figtree-Italic.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/Figtree-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Figtree-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Figtree-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Figtree-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/Figtree-Black.ttf
+          weight: 900
+    # Generated from assets/icons by scripts/generate_icon_font.py.
+    - family: MyIcons
+      fonts:
+        - asset: assets/fonts/MyIcons.ttf
     # Scalable color emoji shared by Android text, pickers, and the editor.
     - family: NotoColorEmoji
       fonts:

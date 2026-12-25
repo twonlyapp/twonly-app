@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/visual/components/release_notes.comp.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 const _releaseNotes = ReleaseNotesData(
   version: '1.2.3',
@@ -11,7 +12,7 @@ const _releaseNotes = ReleaseNotesData(
   closeLabel: 'Close',
   features: [
     ReleaseNoteFeature(
-      icon: Icon(Icons.star_rounded),
+      icon: MyIcon(MyIcons.starRounded),
       title: 'First feature',
       description: 'A short feature description.',
     ),

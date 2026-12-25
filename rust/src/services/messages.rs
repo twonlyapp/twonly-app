@@ -127,6 +127,22 @@ impl MessageService {
         &self, group_id: String, encrypted_content: Vec<u8>, message_id: Option<String>,
         only_send_if_no_receipts_are_open: bool,
     ) -> Result<()> {
+        self.send_to_group_members(
+            group_id,
+            encrypted_content,
+            message_id,
+            only_send_if_no_receipts_are_open,
+            false,
+        )
+        .await
+    }
+
+    /// [`Self::send_to_group`], optionally online-only, see
+    /// [`send_c2c_message_to_contact`].
+    async fn send_to_group_members(
+        &self, group_id: String, encrypted_content: Vec<u8>, message_id: Option<String>,
+        only_send_if_no_receipts_are_open: bool, online_only: bool,
+    ) -> Result<()> {
         let mut content = proto::EncryptedContent::decode(encrypted_content.as_slice())?;
 
         content.group_id = Some(group_id.clone());
@@ -176,6 +192,7 @@ impl MessageService {
                 .encrypted_content(bytes.clone())
                 .maybe_message_id(message_id.clone())
                 .only_send_if_no_receipts_are_open(only_send_if_no_receipts_are_open)
+                .online_only(online_only)
                 .call()
                 .await?;
         }
@@ -627,34 +644,44 @@ impl MessageService {
     }
 
     pub async fn send_typing(&self, group_id: String, is_typing: bool) -> Result<()> {
-        self.send_typing_indicator(group_id, is_typing, false).await
+        self.send_typing_indicator(group_id, is_typing, false, false).await
+    }
+
+    /// Announces that a voice message is being recorded. Like typing, it has
+    /// to be repeated to stay alive and is withdrawn with `send_typing(false)`.
+    pub async fn send_recording_audio(&self, group_id: String) -> Result<()> {
+        self.send_typing_indicator(group_id, true, true, false).await
     }
 
     /// Tells the group that the chat was left, so their indicator goes away
     /// now instead of when the last announcement expires.
     pub async fn send_chat_closed(&self, group_id: String) -> Result<()> {
-        self.send_typing_indicator(group_id, false, true).await
+        self.send_typing_indicator(group_id, false, false, true).await
     }
 
     async fn send_typing_indicator(
-        &self, group_id: String, is_typing: bool, chat_closed: bool,
+        &self, group_id: String, is_typing: bool, is_recording_audio: bool, chat_closed: bool,
     ) -> Result<()> {
         if !UserConfig::load_from(&self.ctx)?.is_some_and(|config| config.typing_indicators) {
             return Ok(());
         }
 
-        self.send_to_group(
+        // Online-only: an indicator that cannot be delivered right now is
+        // stale by the time it could be, so it is never queued or retried.
+        self.send_to_group_members(
             group_id,
             proto::EncryptedContent {
                 typing_indicator: Some(encrypted_content::TypingIndicator {
                     is_typing,
                     created_at: chrono::Utc::now().timestamp_millis(),
                     chat_closed,
+                    is_recording_audio,
                 }),
                 ..Default::default()
             }
             .encode_to_vec(),
             None,
+            true,
             true,
         )
         .await

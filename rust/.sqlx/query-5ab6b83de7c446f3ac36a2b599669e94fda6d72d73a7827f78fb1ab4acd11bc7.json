@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM signal_kyber_base_keys WHERE kyber_pre_key_id NOT IN (SELECT kyber_pre_key_id FROM signal_kyber_pre_keys)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "5ab6b83de7c446f3ac36a2b599669e94fda6d72d73a7827f78fb1ab4acd11bc7"
+}

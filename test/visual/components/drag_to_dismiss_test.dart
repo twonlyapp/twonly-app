@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/visual/components/drag_to_dismiss.comp.dart';
 
 void main() {
@@ -90,5 +90,25 @@ void main() {
     );
     expect(dismissals, 0);
     expect(contentOffset(tester), Offset.zero);
+  });
+
+  testWidgets('springs back when disabled in the middle of a drag', (
+    tester,
+  ) async {
+    await show(tester);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('content'))),
+    );
+    for (var i = 0; i < 6; i++) {
+      await gesture.moveBy(const Offset(0, 10));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(contentOffset(tester).dy, greaterThan(20));
+
+    await show(tester, enabled: false);
+    await tester.pumpAndSettle();
+    expect(contentOffset(tester), Offset.zero);
+    await gesture.up();
+    expect(dismissals, 0);
   });
 }

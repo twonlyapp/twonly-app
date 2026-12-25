@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT attachment_id, expires_at, maximum_object_bytes, upload_url,\n                      upload_fields_json, capability\n               FROM direct_media_upload_slots WHERE state = 'cached'",
+  "describe": {
+    "columns": [
+      {
+        "name": "attachment_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "direct_media_upload_slots",
+            "name": "attachment_id"
+          }
+        }
+      },
+      {
+        "name": "expires_at",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "direct_media_upload_slots",
+            "name": "expires_at"
+          }
+        }
+      },
+      {
+        "name": "maximum_object_bytes",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "direct_media_upload_slots",
+            "name": "maximum_object_bytes"
+          }
+        }
+      },
+      {
+        "name": "upload_url",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "direct_media_upload_slots",
+            "name": "upload_url"
+          }
+        }
+      },
+      {
+        "name": "upload_fields_json",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "direct_media_upload_slots",
+            "name": "upload_fields_json"
+          }
+        }
+      },
+      {
+        "name": "capability",
+        "ordinal": 5,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "direct_media_upload_slots",
+            "name": "capability"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "0bb8d87d84c371e75a0ede411393cc0c76f8f78ec58a73d7c5a07b2637e0e3b5"
+}

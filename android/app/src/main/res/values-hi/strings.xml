@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">आपके दोस्तों की भेजी फ़ोटो</string>
+    <string name="widget_choose_groups">लोग और ग्रुप चुनें</string>
+    <string name="widget_choose_groups_description">वे लोग या संपर्क ग्रुप चुनें जो इस विजेट पर फ़ोटो भेज सकते हैं.</string>
+    <string name="widget_people">लोग</string>
+    <string name="widget_contact_groups">संपर्क ग्रुप</string>
+    <string name="widget_open_app_first">अपने संपर्क और संपर्क ग्रुप लोड करने के लिए twonly को एक बार खोलें.</string>
+    <string name="widget_save">विजेट जोड़ें</string>
+    <string name="widget_image_description">आपके विजेट की सबसे नई फ़ोटो</string>
+    <string name="notification_sync_channel">बैकग्राउंड सिंक</string>
+    <string name="notification_sync_title">नए मैसेज देखे जा रहे हैं</string>
+</resources>

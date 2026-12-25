@@ -6,6 +6,7 @@ class FcmTokenRegistration {
     required this.readToken,
     required this.deleteToken,
     required this.tokenRefreshes,
+    required this.savedToken,
     required this.saveToken,
     required this.isAuthenticated,
     required this.uploadToken,
@@ -17,6 +18,7 @@ class FcmTokenRegistration {
   final Future<String?> Function() readToken;
   final Future<void> Function() deleteToken;
   final Stream<String> Function() tokenRefreshes;
+  final String? Function() savedToken;
   final Future<void> Function(String) saveToken;
   final Future<bool> Function() isAuthenticated;
   final Future<void> Function(String) uploadToken;
@@ -32,12 +34,16 @@ class FcmTokenRegistration {
   bool _refreshAgain = false;
 
   void start() {
-    _subscription ??= tokenRefreshes().listen(
-      // Re-read the SDK instead of trusting an event that may have been queued
-      // before a reset or a newer token refresh.
-      (_) => unawaited(refresh().catchError(onError)),
-      onError: onError,
-    );
+    // Reading the token makes the SDK report it again, even when unchanged.
+    // Only a different token may start a refresh, or it would never end.
+    _subscription ??= tokenRefreshes()
+        .where((token) => token != savedToken())
+        .listen(
+          // Re-read the SDK instead of trusting an event that may have been
+          // queued before a reset or a newer token refresh.
+          (_) => unawaited(refresh().catchError(onError)),
+          onError: onError,
+        );
   }
 
   Future<void> refresh() {

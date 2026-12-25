@@ -868,6 +868,24 @@ mod tests {
         Arc::new(WebSocketClient::builder("ws://127.0.0.1:1").build())
     }
 
+    /// Every test context connects as soon as it is made. If that reached a
+    /// real server, the made-up account a test installs next would be refused,
+    /// and the refusal rejects the API for every later test in the process.
+    #[tokio::test]
+    async fn test_contexts_never_connect_to_a_real_server() {
+        let directory = tempfile::tempdir().unwrap();
+        let ctx = Context::init_for_testing(
+            directory.path().join("database"),
+            directory.path().join("data"),
+        )
+        .await
+        .unwrap();
+
+        let client = crate::api::ApiRuntime::client(&ctx).await.unwrap();
+
+        assert_eq!(client.config.websocket_url, "wss://127.0.0.1:1/api/client");
+    }
+
     #[tokio::test]
     async fn cancelling_database_owner_closes_the_transport_and_peer_socket() {
         use futures_util::StreamExt;

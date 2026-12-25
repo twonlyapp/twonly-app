@@ -4,9 +4,9 @@
 use crate::context::Context;
 use crate::error::Result;
 use crate::user_config::UserConfig;
+use sentry::protocol::SpanStatus;
 use sentry::{
-    protocol::SpanStatus, Client, ClientOptions, Envelope, Hub, Scope, TransactionContext,
-    TransactionOrSpan, Transport,
+    Client, ClientOptions, Envelope, Hub, Scope, TransactionContext, TransactionOrSpan, Transport,
 };
 use std::future::Future;
 use std::path::{Path, PathBuf};

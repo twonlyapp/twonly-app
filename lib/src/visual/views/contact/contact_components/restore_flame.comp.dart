@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/groups.dart' as rust_groups;
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
@@ -13,7 +13,7 @@ import 'package:twonly/src/services/subscription.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
-import 'package:twonly/src/visual/components/animate_icon.comp.dart';
+import 'package:twonly/src/visual/components/flame_counter.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 
 class RestoreFlameComp extends StatefulWidget {
@@ -116,22 +116,12 @@ class _RestoreFlameCompState extends State<RestoreFlameComp> {
           context.lang.restoreLostFlames(_group!.maxFlameCounter),
           style: const TextStyle(fontWeight: FontWeight.w500),
         ),
-        trailing: const SizedBox(
-          width: 24,
-          child: EmojiAnimationComp(
-            emoji: '🔥',
-          ),
-        ),
+        trailing: const SizedBox(width: 24, height: 24, child: StreakIcon()),
       );
     }
     return BetterListTile(
       onTap: _restoreFlames,
-      leading: const SizedBox(
-        width: 24,
-        child: EmojiAnimationComp(
-          emoji: '🔥',
-        ),
-      ),
+      leading: const SizedBox(width: 24, height: 24, child: StreakIcon()),
       text: context.lang.restoreLostFlames(_group!.maxFlameCounter),
     );
   }

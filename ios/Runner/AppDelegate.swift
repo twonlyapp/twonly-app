@@ -69,9 +69,11 @@ import flutter_sharing_intent
     NativeAudioSessionChannel.register(with: engineBridge.pluginRegistry)
     NativeVoiceRecorderChannel.register(with: engineBridge.pluginRegistry)
     CameraVolumeKeys.register(with: engineBridge.pluginRegistry)
+    NativeDualCamera.register(with: engineBridge.pluginRegistry)
     ScreenProtectionChannel.register(with: engineBridge.pluginRegistry)
     AppRestartChannel.register(with: engineBridge.pluginRegistry)
     AppInfoChannel.register(with: engineBridge.pluginRegistry)
+    AppIconChannel.register(with: engineBridge.pluginRegistry)
   }
 
   override func userNotificationCenter(
@@ -123,8 +125,9 @@ class NativeNotificationChannel {
   private static var activationObserver: NSObjectProtocol?
 
   /// A push iOS shows with its original "You got a new message" text, because
-  /// the notification service extension had nothing to announce (we lack the
-  /// notification filtering entitlement) or failed. Real alerts always carry
+  /// the notification service extension failed or timed out (or, on builds
+  /// without the notification filtering entitlement, had nothing to announce).
+  /// Real alerts always carry
   /// `notification_group`; locally scheduled ones have no push trigger. Keep
   /// in sync with `NotificationService.isPlaceholder`.
   static func isPlaceholder(_ request: UNNotificationRequest) -> Bool {

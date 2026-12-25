@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/services/backup.service.dart';
 import 'package:twonly/src/utils/app_restart.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/utils/storage.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class RecoveryView extends StatefulWidget {
   const RecoveryView({super.key});
@@ -81,8 +81,8 @@ class _RecoveryViewState extends State<RecoveryView> {
             children: [
               const SizedBox(height: 100),
               Center(
-                child: FaIcon(
-                  FontAwesomeIcons.cloudArrowDown,
+                child: MyIcon(
+                  MyIcons.cloudDownload,
                   size: 80,
                   color: context.color.primary,
                 ),
@@ -117,7 +117,7 @@ class _RecoveryViewState extends State<RecoveryView> {
                             strokeWidth: 2,
                           ),
                         )
-                      : const Icon(Icons.restore_rounded),
+                      : const MyIcon(MyIcons.restoreRounded),
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 32,
@@ -137,7 +137,7 @@ class _RecoveryViewState extends State<RecoveryView> {
               ] else ...[
                 FilledButton.icon(
                   onPressed: _registerNewAccount,
-                  icon: const Icon(Icons.person_add_rounded),
+                  icon: const MyIcon(MyIcons.personAddRounded),
                   style: FilledButton.styleFrom(
                     backgroundColor: context.color.error,
                     foregroundColor: context.color.onError,
@@ -154,7 +154,7 @@ class _RecoveryViewState extends State<RecoveryView> {
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
                   onPressed: _startRestore,
-                  icon: const Icon(Icons.refresh_rounded),
+                  icon: const MyIcon(MyIcons.refreshRounded),
                   label: Text(context.lang.tryRestoreAgain),
                 ),
               ],

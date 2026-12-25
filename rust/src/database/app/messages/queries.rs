@@ -314,6 +314,46 @@ pub async fn list(
     }).await
 }
 
+/// The IDs of a chat's text messages that contain `query`, newest first.
+///
+/// Only messages the chat shows are searched, by the same rules as
+/// [`MessageFilter::Page`], so every result can be scrolled to. Matching
+/// ignores case for every script: SQLite's `LIKE` folds only ASCII, so the
+/// texts are compared here instead.
+pub async fn search(
+    connection: &mut SqliteConnection, group_id: &str, query: &str, now_ms: i64,
+) -> Result<Vec<String>> {
+    let needle = query.trim().to_lowercase();
+    if needle.is_empty() {
+        return Ok(Vec::new());
+    }
+    crate::performance::rows("sqlite.messages.search", async {
+        let rows = sqlx::query!(
+            r#"
+                SELECT m.message_id AS "message_id!", m.content AS "content!"
+                FROM chat_messages m
+                JOIN groups g ON g.group_id = m.group_id
+                WHERE m.group_id = ? AND m.type = 'text' AND m.content IS NOT NULL
+                    AND m.is_deleted_from_sender = 0
+                    AND (m.is_story = 0 OR m.media_stored = 1)
+                    AND (m.opened_at IS NULL OR m.media_stored = 1
+                        OR m.opened_at > CAST((? - g.delete_messages_after_milliseconds) / 1000 AS INTEGER))
+                ORDER BY m.created_at DESC, m.message_id DESC
+            "#,
+            group_id,
+            now_ms,
+        )
+        .fetch_all(connection)
+        .await?;
+        Ok(rows
+            .into_iter()
+            .filter(|row| row.content.to_lowercase().contains(&needle))
+            .map(|row| row.message_id)
+            .collect())
+    })
+    .await
+}
+
 pub async fn unopened_media(connection: &mut SqliteConnection) -> Result<Vec<MediaFile>> {
     Ok(sqlx::query_as!(
         MediaFile,

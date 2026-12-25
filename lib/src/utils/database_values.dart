@@ -51,6 +51,7 @@ extension ContactValues on Contact {
   bool get widgetSharingAllowed => widgetSharingAllowedFlag != 0;
   bool get widgetSharingGranted => widgetSharingGrantedFlag != 0;
   DateTime? get joinedAt => databaseDate(joinedAtSeconds);
+  bool get notificationsMuted => notificationsMutedFlag != 0;
 }
 
 extension GroupValues on Group {

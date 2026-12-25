@@ -242,6 +242,7 @@ Object? _decode(raw.SqlValue value) => switch (value.kind) {
         'max_flame_counter_from': value.maxFlameCounterFrom!.value,
       if (value.lastMessageExchange != null)
         'last_message_exchange': value.lastMessageExchange,
+      if (value.chatDesign != null) 'chat_design': value.chatDesign!.value,
     },
   ),
   GroupMemberPatch() => (

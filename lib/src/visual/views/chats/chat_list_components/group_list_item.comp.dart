@@ -1,9 +1,8 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge.dart' show FlameState;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
@@ -12,14 +11,14 @@ import 'package:twonly/core/bridge/database/reactions.dart' as rust_reactions;
 import 'package:twonly/core/bridge/database/stories.dart' as rust_stories;
 import 'package:twonly/core/database/app/contact_groups/table.dart';
 import 'package:twonly/core/database/app/contacts/table.dart';
-import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
+import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/key_verifications/table.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
-import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/core/database/app/messages/table.dart' as db_messages;
+import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/core/database/app/reactions/table.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
@@ -33,9 +32,11 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/contact_groups.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart';
+import 'package:twonly/src/visual/components/muted_icon.comp.dart';
 import 'package:twonly/src/visual/components/story_preview.comp.dart';
 import 'package:twonly/src/visual/components/verification_badge.comp.dart';
 import 'package:twonly/src/visual/context_menu/group.context_menu.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/chats/chat_list_components/last_message_time.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_list_components/typing_indicator_subtitle.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/message_send_state_icon.dart';
@@ -45,6 +46,7 @@ class GroupListItemComp extends StatefulWidget {
   const GroupListItemComp({
     required this.group,
     this.isTyping,
+    this.isRecordingAudio,
     this.contacts,
     this.chatContacts,
     this.flameState,
@@ -60,6 +62,7 @@ class GroupListItemComp extends StatefulWidget {
   });
   final Group group;
   final bool? isTyping;
+  final bool? isRecordingAudio;
   final List<Contact>? contacts;
   final List<ChatListContact>? chatContacts;
   final FlameState? flameState;
@@ -90,6 +93,7 @@ class _UserListItem extends State<GroupListItemComp> {
   StreamSubscription<StoredReaction?>? _lastReactionStream;
   StreamSubscription<List<MediaFile>>? _lastMediaFilesStream;
   int? _directContactId;
+  bool _directContactMuted = false;
   StreamSubscription<List<Contact>>? _directContactStream;
   List<StoryItem> _storyItems = const [];
   StreamSubscription<List<StoryItem>>? _storyItemsStream;
@@ -144,6 +148,9 @@ class _UserListItem extends State<GroupListItemComp> {
       _directContactId = widget.group.isDirectChat
           ? shared.firstOrNull?.userId
           : null;
+      _directContactMuted =
+          widget.group.isDirectChat &&
+          (shared.firstOrNull?.notificationsMuted ?? false);
       _receiverDeletedAccount =
           shared.length == 1 && shared.first.accountDeleted;
       return;
@@ -152,6 +159,9 @@ class _UserListItem extends State<GroupListItemComp> {
     _directContactId = widget.group.isDirectChat
         ? widget.contacts!.firstOrNull?.userId
         : null;
+    _directContactMuted =
+        widget.group.isDirectChat &&
+        (widget.contacts!.firstOrNull?.notificationsMuted ?? false);
     _receiverDeletedAccount =
         widget.contacts!.length == 1 && widget.contacts!.first.accountDeleted;
   }
@@ -297,6 +307,7 @@ class _UserListItem extends State<GroupListItemComp> {
                 if (contacts.isNotEmpty) {
                   setState(() {
                     _directContactId = contacts.first.userId;
+                    _directContactMuted = contacts.first.notificationsMuted;
                     _receiverDeletedAccount = contacts.first.accountDeleted;
                   });
                 }
@@ -535,8 +546,13 @@ class _UserListItem extends State<GroupListItemComp> {
 
   @override
   Widget build(BuildContext context) {
+    final muted = widget.group.isDirectChat
+        ? _directContactMuted
+        : widget.group.notificationsMuted;
     return GroupContextMenu(
       group: widget.group,
+      directContactId: _directContactId,
+      muted: muted,
       child: ListTile(
         title: LayoutBuilder(
           builder: (context, constraints) {
@@ -566,6 +582,10 @@ class _UserListItem extends State<GroupListItemComp> {
                   clickable: false,
                   size: 12,
                 ),
+                if (muted) ...[
+                  const SizedBox(width: 4),
+                  const MutedIcon(size: 12),
+                ],
                 if (showBadges) ...[
                   const SizedBox(width: 6),
                   Expanded(
@@ -605,6 +625,7 @@ class _UserListItem extends State<GroupListItemComp> {
                   TypingIndicatorSubtitleComp(
                     groupId: widget.group.groupId,
                     isTyping: widget.isTyping,
+                    isRecordingAudio: widget.isRecordingAudio,
                   ),
                   MessageSendStateIcon(
                     _previewMessages,
@@ -647,10 +668,8 @@ class _UserListItem extends State<GroupListItemComp> {
                     );
                   }
                 },
-                icon: FaIcon(
-                  _hasNonOpenedMediaFile
-                      ? FontAwesomeIcons.solidComments
-                      : FontAwesomeIcons.camera,
+                icon: MyIcon(
+                  _hasNonOpenedMediaFile ? MyIcons.chatsFilled : MyIcons.camera,
                   color: context.color.outline.withAlpha(150),
                 ),
               ),

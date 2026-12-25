@@ -2,13 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
-import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/messages/table.dart';
@@ -24,20 +21,26 @@ import 'package:twonly/src/services/stickers/sticker.service.dart';
 import 'package:twonly/src/services/voice_recorder.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
-import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/emoji_picker/emoji_picker.dart';
+import 'package:twonly/src/visual/components/glass_circle.comp.dart';
+import 'package:twonly/src/visual/components/height_reporter.comp.dart';
+import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart'
+    show FrostedBackground, selectedIconColor;
 import 'package:twonly/src/visual/components/mention_decoration.dart';
 import 'package:twonly/src/visual/components/mention_editing_controller.dart';
 import 'package:twonly/src/visual/components/mention_suggestions.dart';
+import 'package:twonly/src/visual/components/spring_press.comp.dart';
 import 'package:twonly/src/visual/components/sticker_picker.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/camera/camera_send_to.view.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/bottom_sheets/share_additional.bottom_sheet.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/chat_audio_entry.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/message_input_components/ask_for_friend_promotions.comp.dart';
-import 'package:twonly/src/visual/views/chats/chat_messages_components/message_input_components/sparks.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/message_input_components/user_discovery_manual_approval.comp.dart';
+import 'package:twonly/src/visual/views/chats/chat_messages_components/response_container.dart'
+    show ResponsePreview;
 import 'package:twonly/src/visual/views/chats/chat_messages_components/typing_indicator.dart';
 import 'package:twonly/src/visual/views/contact/contact_components/restore_flame.comp.dart';
 
@@ -59,6 +62,10 @@ class MessageInput extends StatefulWidget {
     required this.onPanelChanged,
     required this.panel,
     required this.composing,
+    required this.body,
+    required this.floatingInset,
+    required this.onQuoteDismissed,
+    this.replacement,
     super.key,
   });
 
@@ -72,6 +79,22 @@ class MessageInput extends StatefulWidget {
   /// Published so the chat-open heartbeat can stay quiet while the typing
   /// announcement is already covering this conversation.
   final ValueNotifier<bool> composing;
+
+  /// What the composer floats over, usually the message list. It is laid
+  /// out behind the composer, so it scrolls on beneath the frosted controls.
+  final Widget body;
+
+  /// Set to how much of [body]'s bottom the floating part covers, so the
+  /// list can pad its end by as much and still show its newest message.
+  final ValueNotifier<double> floatingInset;
+
+  /// Drops [quotesMessage], from the close button on its preview in the
+  /// input field.
+  final VoidCallback onQuoteDismissed;
+
+  /// Shown in the composer's place while set, for example the chat search.
+  /// The composer keeps its draft and comes back once this is null again.
+  final Widget? replacement;
 
   @override
   State<MessageInput> createState() => _MessageInputState();
@@ -93,7 +116,7 @@ const _lockOffset = 100.0;
 enum RecordingState { none, recording, finished }
 
 class _MessageInputState extends State<MessageInput>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late final MentionEditingController _textFieldController;
   final VoiceRecorder _voiceRecorder = VoiceRecorder();
   final bool isApple = Platform.isIOS;
@@ -105,11 +128,13 @@ class _MessageInputState extends State<MessageInput>
   /// which cost a long frame on every chat open. It is built the first time
   /// it is shown and then kept, so its tab and scroll position still survive.
   bool _emojiPickerBuilt = false;
-  bool _showSparks = false;
   bool _audioRecordingLock = false;
   bool _overLockIcon = false;
   int _currentDuration = 0;
   double _cancelSlideOffset = 0;
+
+  /// How far the finger has travelled towards the lock, from 0 to 1.
+  double _lockProgress = 0;
   Offset _recordingOffset = Offset.zero;
   RecordingState _recordingState = RecordingState.none;
   Timer? _nextTypingIndicator;
@@ -122,6 +147,13 @@ class _MessageInputState extends State<MessageInput>
   /// Pulses the microphone icon while a recording is running so the composer
   /// reads as live even when the waveform is off screen.
   late final AnimationController _recordingBlink;
+
+  /// Drives the share panel in and out.
+  late final AnimationController _panelController;
+  late final Animation<double> _panelAnimation;
+
+  // Keep the composer in place when swapping from the keyboard or emoji picker.
+  bool _replacingPicker = false;
 
   void _sendMessage() {
     final text = _textFieldController.messageText;
@@ -154,6 +186,10 @@ class _MessageInputState extends State<MessageInput>
     widget.textFieldFocus.addListener(_handleTextFocusChange);
     if (userService.currentUser.typingIndicators) {
       _nextTypingIndicator = Timer.periodic(typingIndicatorInterval, (_) {
+        if (_isRecording) {
+          _announceRecording();
+          return;
+        }
         final composing = _isComposing;
         widget.composing.value = composing;
         if (composing) {
@@ -175,6 +211,21 @@ class _MessageInputState extends State<MessageInput>
   void didUpdateWidget(MessageInput oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.panel == ChatInputPanel.emoji) _emojiPickerBuilt = true;
+    if (oldWidget.panel != widget.panel) {
+      if (widget.panel == ChatInputPanel.additional) {
+        _panelController.forward(from: 0);
+      } else if (oldWidget.panel == ChatInputPanel.additional) {
+        if (widget.panel == ChatInputPanel.none &&
+            !widget.textFieldFocus.hasFocus) {
+          // Closed for good: sinks back down.
+          _replacingPicker = false;
+          _panelController.reverse();
+        } else {
+          // The keyboard or emoji picker takes its place at the same height.
+          _panelController.value = 0;
+        }
+      }
+    }
     if (widget.panel == ChatInputPanel.none) {
       _keyboardTransitionTimer?.cancel();
       _switchingToSystemKeyboard = false;
@@ -189,6 +240,7 @@ class _MessageInputState extends State<MessageInput>
     _recordingTimer?.cancel();
     _keyboardTransitionTimer?.cancel();
     _recordingBlink.dispose();
+    _panelController.dispose();
     if (_recordingState == RecordingState.recording) {
       unawaited(_discardRecording());
     }
@@ -219,6 +271,15 @@ class _MessageInputState extends State<MessageInput>
       duration: const Duration(milliseconds: 700),
       lowerBound: 0.25,
     );
+    _panelController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+    );
+    _panelAnimation = CurvedAnimation(
+      parent: _panelController,
+      curve: const SpringCurve(),
+      reverseCurve: Curves.easeInCubic,
+    );
   }
 
   /// Whether the composer counts as being typed in right now.
@@ -229,6 +290,34 @@ class _MessageInputState extends State<MessageInput>
       widget.textFieldFocus.hasFocus &&
       _lastTextChangeTime != null &&
       clock.now().difference(_lastTextChangeTime!) <= _composingIdleTimeout;
+
+  bool get _isRecording => _recordingState == RecordingState.recording;
+
+  /// Tells the chat that a voice message is being recorded. The periodic
+  /// typing tick repeats this for as long as the recording runs.
+  void _announceRecording() {
+    if (!userService.currentUser.typingIndicators) return;
+    // Keeps the chat-open heartbeat from clearing the indicator meanwhile.
+    widget.composing.value = true;
+    unawaitedRustCall(
+      RustApi.sendRecordingAudio(groupId: widget.group.groupId),
+      'sendRecordingAudio',
+    );
+  }
+
+  /// Ends the recording announcement, falling back to plain typing if the
+  /// text field is still being written in.
+  void _withdrawRecording() {
+    if (!userService.currentUser.typingIndicators) return;
+    final composing = _isComposing;
+    widget.composing.value = composing;
+    // While the chat is being closed its close message covers this.
+    if (!mounted || !(ModalRoute.of(context)?.isActive ?? false)) return;
+    unawaitedRustCall(
+      RustApi.sendTyping(groupId: widget.group.groupId, isTyping: composing),
+      'sendTyping',
+    );
+  }
 
   void _handleTextChange() {
     final now = clock.now();
@@ -253,6 +342,8 @@ class _MessageInputState extends State<MessageInput>
   /// Withdraws the typing announcement as soon as the composer is put away,
   /// so the other side does not keep showing it until it expires.
   void _stopTyping() {
+    // The keyboard may go away while recording; that announcement stays.
+    if (_isRecording) return;
     if (!widget.composing.value) return;
     widget.composing.value = false;
     // Without this the next periodic tick would announce typing again.
@@ -266,6 +357,7 @@ class _MessageInputState extends State<MessageInput>
   }
 
   void _handleTextFocusChange() {
+    if (mounted) setState(() {});
     if (!widget.textFieldFocus.hasFocus) {
       _stopTyping();
     }
@@ -314,6 +406,10 @@ class _MessageInputState extends State<MessageInput>
         _emojiPickerHeight = keyboardHeight;
       }
       _stickerShowing = false;
+      if (panel == ChatInputPanel.additional) {
+        _replacingPicker =
+            keyboardHeight > 0 || widget.panel != ChatInputPanel.none;
+      }
     });
     widget.onPanelChanged(panel);
     widget.textFieldFocus.unfocus();
@@ -369,7 +465,10 @@ class _MessageInputState extends State<MessageInput>
       _recordingState = RecordingState.recording;
       _currentDuration = 0;
       _overLockIcon = false;
+      _lockProgress = 0;
+      _cancelSlideOffset = 0;
     });
+    _announceRecording();
     _recordingBlink.repeat(reverse: true);
     _recordingStartTime = clock.now();
     _recordingTimer?.cancel();
@@ -405,8 +504,10 @@ class _MessageInputState extends State<MessageInput>
       _audioRecordingLock = false;
       _overLockIcon = false;
       _cancelSlideOffset = 0;
+      _lockProgress = 0;
       _recordingState = RecordingState.none;
     });
+    _withdrawRecording();
 
     final audioTmpPath = await _voiceRecorder.stop();
 
@@ -439,8 +540,10 @@ class _MessageInputState extends State<MessageInput>
       _audioRecordingLock = false;
       _overLockIcon = false;
       _cancelSlideOffset = 0;
+      _lockProgress = 0;
       _recordingState = RecordingState.none;
     });
+    _withdrawRecording();
     await _discardRecording();
   }
 
@@ -458,33 +561,6 @@ class _MessageInputState extends State<MessageInput>
       return;
     }
     _showPicker(ChatInputPanel.additional);
-    setState(() {
-      _showSparks = false;
-    });
-    if (widget.group.isDirectChat) {
-      final members = joinedGroupContacts(
-        await watchRustDatabase(
-          (control) => rust_groups.watchGroupContacts(
-            input: db_groups.GroupMembersQuery(
-              groupId: widget.group.groupId,
-              orderForChats: true,
-            ),
-            control: control,
-          ),
-        ).first,
-      ).map((row) => row.$1).toList(growable: false);
-      if (members.isNotEmpty) {
-        await rust_contacts.updateContact(
-          id: members.first.userId,
-          patch: ContactPatch(
-            askForFriendPromotions: NullableInt(
-              value: databaseNullableFlag(false),
-            ),
-          ),
-          transaction: currentDatabaseSession(),
-        );
-      }
-    }
   }
 
   Future<void> _loadContactId() async {
@@ -508,174 +584,272 @@ class _MessageInputState extends State<MessageInput>
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        UserDiscoveryManualApprovalComp(group: widget.group),
-        AskForFriendPromotionsComp(
-          group: widget.group,
-          onHighlightChanged: (highlight) {
-            if (!mounted) return;
-            setState(() {
-              _showSparks = highlight;
-            });
-          },
+  /// The plus button, the input pill and the send button share this height,
+  /// and every slot in the pill is exactly this tall, so the row lines up to
+  /// the pixel and the pill only grows upwards for multi-line text.
+  static const _controlSize = 44.0;
+
+  /// Diameter of the red circle the microphone grows into while recording.
+  static const _recordCircleSize = 36.0;
+  static const _iconSize = 24.0;
+
+  /// One line of text plus its padding is exactly [_controlSize]. The strut
+  /// is forced so emoji, whose glyphs are taller, cannot stretch the line.
+  static const _lineHeight = 24.0;
+  static const _fontSize = 17.0;
+  static const _animDuration = Duration(milliseconds: 260);
+
+  Widget _buildComposer(BuildContext context) {
+    final hasText = _textFieldController.text.isNotEmpty;
+    final recording = _recordingState == RecordingState.recording;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          // Folds away while recording, so the timer gets the full width.
+          // While typing it stays, so the pill keeps its width even once the
+          // text runs onto more lines.
+          _Fold(
+            visible: !recording,
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: _buildPlusButton(context),
+            ),
+          ),
+          Expanded(
+            child: _buildInputPill(
+              context,
+              hasText: hasText,
+              recording: recording,
+            ),
+          ),
+          // Always there, so the pill keeps its width while typing: the
+          // microphone turns into the send button in place.
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 8),
+            child: _buildActionButton(context, hasText: hasText),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPlusButton(BuildContext context) {
+    final open = widget.panel == ChatInputPanel.additional;
+    return GestureDetector(
+      onTap: _toggleAdditionalPicker,
+      child: GlassPress(
+        child: _glassCircle(
+          context,
+          selected: open,
+          // Spins into a close cross while the share panel is open.
+          icon: AnimatedRotation(
+            turns: open ? 0.375 : 0,
+            duration: const Duration(milliseconds: 420),
+            curve: const SpringCurve(),
+            child: TweenAnimationBuilder<Color?>(
+              tween: ColorTween(
+                end: open
+                    ? selectedIconColor(context)
+                    : context.color.onSurface,
+              ),
+              duration: _animDuration,
+              builder: (context, color, _) => MyIcon(
+                MyIcons.add,
+                size: _iconSize,
+                color: color,
+              ),
+            ),
+          ),
         ),
-        if (_contactId != null)
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            decoration: BoxDecoration(
-              color: context.color.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: RestoreFlameComp(
-              contactId: _contactId!,
-              flameOnRightSide: true,
-            ),
+      ),
+    );
+  }
+
+  /// A round button of the menu bar's frosted glass, tinted like its
+  /// selection pill while [selected].
+  Widget _glassCircle(
+    BuildContext context, {
+    required Widget icon,
+    bool selected = false,
+  }) {
+    return GlassCircle(icon: icon, selected: selected);
+  }
+
+  Widget _buildInlineIcon({
+    required Widget icon,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        width: 40,
+        height: _controlSize,
+        child: Center(
+          child: SpringPress(
+            swell: 0,
+            glow: false,
+            builder: popIcon,
+            child: icon,
           ),
-        if (_recordingState != RecordingState.recording)
-          MentionSuggestions(
-            group: widget.group,
-            controller: _textFieldController,
-            focusNode: widget.textFieldFocus,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInputPill(
+    BuildContext context, {
+    required bool hasText,
+    required bool recording,
+  }) {
+    final emojiOpen = widget.panel == ChatInputPanel.emoji;
+    return SpringPress(
+      glow: false,
+      swell: 0.02,
+      // Holding the microphone is a recording, not a press on the pill.
+      enabled: !recording,
+      child: Stack(
+        children: [
+          const Positioned.fill(
+            child: FrostedBackground(radius: _controlSize / 2),
           ),
-        Padding(
-          padding: const EdgeInsets.only(left: 10, bottom: 10),
-          child: Row(
+          Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: context.color.surfaceContainer,
-                    borderRadius: BorderRadius.circular(20),
+              _buildQuote(context),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: _controlSize),
+                child: _buildPillContent(
+                  context,
+                  hasText: hasText,
+                  recording: recording,
+                  emojiOpen: emojiOpen,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The message being answered, inside the input field above the text, so
+  /// the two read as one. Unfolds when a reply starts and folds away when it
+  /// is sent or dropped.
+  Widget _buildQuote(BuildContext context) {
+    final quote = widget.quotesMessage;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 420),
+      reverseDuration: _animDuration,
+      switchInCurve: const SpringCurve(),
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) => SizeTransition(
+        sizeFactor: animation,
+        alignment: Alignment.bottomCenter,
+        child: FadeTransition(opacity: animation, child: child),
+      ),
+      child: quote == null
+          ? const SizedBox(key: ValueKey('no-quote'), width: double.infinity)
+          : Padding(
+              key: ValueKey(quote.messageId),
+              // Far enough in that the preview's corners stay clear of the
+              // pill's rounded ones.
+              padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 2, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    // A faint inset, so the quote reads as its own bubble
+                    // inside the field.
+                    child: Container(
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: context.color.onSurface.withAlpha(12),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      // The bubble sets it apart, so it needs no side bar;
+                      // without one the preview pads only 4, so the text
+                      // gets the rest here.
+                      padding: const EdgeInsetsDirectional.only(start: 6),
+                      child: ResponsePreview(
+                        message: quote,
+                        showBorder: true,
+                        showLeftBorder: false,
+                        group: widget.group,
+                      ),
+                    ),
                   ),
+                  IconButton(
+                    onPressed: widget.onQuoteDismissed,
+                    visualDensity: VisualDensity.compact,
+                    icon: MyIcon(
+                      MyIcons.close,
+                      size: 14,
+                      color: context.color.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _buildPillContent(
+    BuildContext context, {
+    required bool hasText,
+    required bool recording,
+    required bool emojiOpen,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // The text field stays mounted while recording, so the draft
+              // and focus survive; it only fades out behind the timer.
+              AnimatedOpacity(
+                opacity: recording ? 0 : 1,
+                duration: _animDuration,
+                child: IgnorePointer(
+                  ignoring: recording,
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      if (_recordingState != RecordingState.recording)
-                        GestureDetector(
-                          onTap: _toggleKeyboard,
-                          child: ColoredBox(
-                            color: Colors.transparent,
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                top: 8,
-                                bottom: 8,
-                                left: 12,
-                                right: 8,
+                      const SizedBox(width: 16),
+                      Expanded(child: _buildTextField(context, recording)),
+                      _buildInlineIcon(
+                        onTap: _toggleKeyboard,
+                        icon: AnimatedSwitcher(
+                          duration: _animDuration,
+                          transitionBuilder: (child, animation) =>
+                              RotationTransition(
+                                turns: Tween<double>(
+                                  begin: 0.75,
+                                  end: 1,
+                                ).animate(animation),
+                                child: ScaleTransition(
+                                  scale: animation,
+                                  child: child,
+                                ),
                               ),
-                              child: FaIcon(
-                                size: widget.panel == ChatInputPanel.emoji
-                                    ? 18
-                                    : 20,
-                                widget.panel == ChatInputPanel.emoji
-                                    ? FontAwesomeIcons.keyboard
-                                    : FontAwesomeIcons.faceSmile,
-                              ),
-                            ),
+                          child: MyIcon(
+                            emojiOpen ? MyIcons.keyboard : MyIcons.tagFaces,
+                            key: ValueKey(emojiOpen),
+                            size: _iconSize,
+                            color: emojiOpen
+                                ? selectedIconColor(context)
+                                : context.color.onSurfaceVariant,
                           ),
                         ),
-                      Expanded(
-                        child: Stack(
-                          children: [
-                            MentionInputBackground(
-                              controller: _textFieldController,
-                              child: TextField(
-                                controller: _textFieldController,
-                                focusNode: widget.textFieldFocus,
-                                textCapitalization:
-                                    TextCapitalization.sentences,
-                                keyboardType: TextInputType.multiline,
-                                showCursor:
-                                    _recordingState != RecordingState.recording,
-                                maxLines: 4,
-                                minLines: 1,
-                                onChanged: (value) {
-                                  setState(() {});
-                                },
-                                onSubmitted: (_) {
-                                  _sendMessage();
-                                },
-                                style: const TextStyle(fontSize: 17),
-                                decoration: InputDecoration(
-                                  hintText: context.lang.chatListDetailInput,
-                                  contentPadding: EdgeInsets.zero,
-                                  border: InputBorder.none,
-                                ),
-                              ),
-                            ),
-                            if (_recordingState == RecordingState.recording)
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: context.color.surfaceContainer,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        top: 14,
-                                        bottom: 14,
-                                        left: 12,
-                                        right: 8,
-                                      ),
-                                      child: FadeTransition(
-                                        opacity: _recordingBlink,
-                                        child: FaIcon(
-                                          FontAwesomeIcons.microphone,
-                                          size: 20,
-                                          color: context.appColor(
-                                            AppColor.recording,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      formatMsToMinSec(
-                                        _currentDuration,
-                                      ),
-                                      style: TextStyle(
-                                        color: context.color.onSurface,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                    if (!_audioRecordingLock) ...[
-                                      SizedBox(
-                                        width: (100 - _cancelSlideOffset) % 101,
-                                      ),
-                                      Text(
-                                        context.lang.voiceMessageSlideToCancel,
-                                      ),
-                                    ] else ...[
-                                      Expanded(
-                                        child: Container(),
-                                      ),
-                                      GestureDetector(
-                                        onTap: _cancelAudioRecording,
-                                        child: Text(
-                                          context.lang.voiceMessageCancel,
-                                          style: TextStyle(
-                                            color: context.appColor(
-                                              AppColor.recording,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 20),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
                       ),
-                      if (_textFieldController.text == '' &&
-                          _recordingState == RecordingState.none)
-                        IconButton(
-                          icon: const FaIcon(FontAwesomeIcons.camera),
-                          onPressed: () {
+                      _Fold(
+                        visible: !hasText,
+                        child: _buildInlineIcon(
+                          onTap: () {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -685,241 +859,645 @@ class _MessageInputState extends State<MessageInput>
                               ),
                             );
                           },
-                        ),
-                      if (_textFieldController.text == '')
-                        GestureDetector(
-                          onLongPressMoveUpdate: (details) {
-                            if (_audioRecordingLock) return;
-                            final upwards =
-                                _recordingOffset.dy - details.localPosition.dy;
-                            // Nudge once when the finger reaches the lock, so
-                            // it is clear the gesture will latch before the
-                            // user commits to it.
-                            if (upwards >= _lockHintOffset && !_overLockIcon) {
-                              _overLockIcon = true;
-                              HapticFeedback.selectionClick();
-                            } else if (upwards < _lockHintOffset &&
-                                _overLockIcon) {
-                              _overLockIcon = false;
-                            }
-                            if (upwards >= _lockOffset) {
-                              HapticFeedback.heavyImpact();
-                              setState(() {
-                                _audioRecordingLock = true;
-                              });
-                            }
-                            if (_recordingOffset.dx -
-                                        details.localPosition.dx >=
-                                    90 &&
-                                _recordingState == RecordingState.recording) {
-                              _recordingState = RecordingState.none;
-                              HapticFeedback.heavyImpact();
-                              _cancelAudioRecording();
-                            }
-
-                            setState(() {
-                              final a =
-                                  _recordingOffset.dx -
-                                  details.localPosition.dx;
-                              if (a > 0 && a <= 90) {
-                                _cancelSlideOffset =
-                                    _recordingOffset.dx -
-                                    details.localPosition.dx;
-                              }
-                            });
-                          },
-                          onLongPressStart: (a) {
-                            _recordingOffset = a.localPosition;
-                            _startAudioRecording();
-                          },
-                          onLongPressCancel: _cancelAudioRecording,
-                          onLongPressEnd: (a) {
-                            if (_recordingState != RecordingState.recording) {
-                              return;
-                            }
-                            if (!_audioRecordingLock) {
-                              _stopAudioRecording();
-                            }
-                          },
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              if (_recordingState == RecordingState.recording &&
-                                  !_audioRecordingLock)
-                                Positioned.fill(
-                                  top: -120,
-                                  left: -5,
-                                  child: Align(
-                                    alignment: AlignmentGeometry.topCenter,
-                                    child: Container(
-                                      padding: const EdgeInsets.only(top: 13),
-                                      height: 60,
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(
-                                          90,
-                                        ),
-                                        color: context.color.surface,
-                                      ),
-                                      child: const Center(
-                                        child: Column(
-                                          children: [
-                                            FaIcon(
-                                              FontAwesomeIcons.lock,
-                                              size: 16,
-                                            ),
-                                            SizedBox(height: 5),
-                                            FaIcon(
-                                              FontAwesomeIcons.angleUp,
-                                              size: 16,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              if (_recordingState == RecordingState.recording &&
-                                  !_audioRecordingLock)
-                                Positioned.fill(
-                                  top: -20,
-                                  left: -25,
-                                  bottom: -20,
-                                  right: -20,
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: context.appColor(
-                                        AppColor.recording,
-                                      ),
-                                      borderRadius: BorderRadius.circular(90),
-                                    ),
-                                    width: 60,
-                                    height: 60,
-                                  ),
-                                ),
-                              if (!_audioRecordingLock)
-                                ColoredBox(
-                                  color: Colors.transparent,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(
-                                      top: 8,
-                                      bottom: 8,
-                                      left: 8,
-                                      right: 12,
-                                    ),
-                                    child: FaIcon(
-                                      size: 20,
-                                      color:
-                                          (_recordingState ==
-                                              RecordingState.recording)
-                                          ? context.color.onError
-                                          : null,
-                                      (_recordingState == RecordingState.none)
-                                          ? FontAwesomeIcons.microphone
-                                          : (_recordingState ==
-                                                RecordingState.recording)
-                                          ? FontAwesomeIcons.stop
-                                          : FontAwesomeIcons.play,
-                                    ),
-                                  ),
-                                ),
-                            ],
+                          icon: MyIcon(
+                            MyIcons.camera,
+                            size: _iconSize,
+                            color: context.color.onSurfaceVariant,
                           ),
                         ),
+                      ),
                     ],
                   ),
                 ),
               ),
-              if (_textFieldController.text != '' || _audioRecordingLock)
-                IconButton(
-                  padding: const EdgeInsets.all(15),
-                  icon: FaIcon(
-                    color: context.color.primary,
-                    FontAwesomeIcons.solidPaperPlane,
+              Positioned.fill(
+                child: AnimatedSwitcher(
+                  duration: _animDuration,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween(
+                        begin: const Offset(0.1, 0),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
                   ),
-                  onPressed: _audioRecordingLock
-                      ? _stopAudioRecording
-                      : _sendMessage,
-                )
-              else
-                SparksWidget(
-                  animate: _showSparks,
-                  child: IconButton(
-                    icon: const FaIcon(FontAwesomeIcons.plus),
-                    padding: const EdgeInsets.all(15),
-                    color: widget.panel == ChatInputPanel.additional
-                        ? context.color.primary
-                        : null,
-                    onPressed: _toggleAdditionalPicker,
-                  ),
+                  child: recording
+                      ? _buildRecordingRow(context)
+                      : const SizedBox.shrink(),
                 ),
+              ),
             ],
           ),
         ),
-        if (widget.panel == ChatInputPanel.additional)
-          ShareAdditionalView(
-            group: widget.group,
-            onDismiss: () => widget.onPanelChanged(ChatInputPanel.none),
+        const SizedBox(width: 4),
+      ],
+    );
+  }
+
+  Widget _buildTextField(BuildContext context, bool recording) {
+    return MentionInputBackground(
+      controller: _textFieldController,
+      child: TextField(
+        controller: _textFieldController,
+        focusNode: widget.textFieldFocus,
+        textCapitalization: TextCapitalization.sentences,
+        keyboardType: TextInputType.multiline,
+        showCursor: !recording,
+        cursorColor: context.color.onSurface,
+        maxLines: 5,
+        minLines: 1,
+        onChanged: (value) {
+          setState(() {});
+        },
+        onSubmitted: (_) {
+          _sendMessage();
+        },
+        style: const TextStyle(
+          fontSize: _fontSize,
+          height: _lineHeight / _fontSize,
+        ),
+        strutStyle: const StrutStyle(
+          fontSize: _fontSize,
+          height: _lineHeight / _fontSize,
+          forceStrutHeight: true,
+        ),
+        decoration: InputDecoration(
+          hintText: context.lang.chatListDetailInput,
+          // The hint is laid out on its own, without the strut, and would
+          // otherwise make the empty field taller than the buttons.
+          hintStyle: const TextStyle(height: _lineHeight / _fontSize),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: (_controlSize - _lineHeight) / 2,
           ),
-        if (_emojiPickerBuilt || widget.panel == ChatInputPanel.emoji)
-          Offstage(
-            offstage: widget.panel != ChatInputPanel.emoji,
-            child: EmojiPicker(
-              alternateView: _stickerShowing
-                  ? StickerPicker(
-                      onEmojiPressed: () {
-                        setState(() => _stickerShowing = false);
-                      },
-                      onStickerSelected: _sendSticker,
+          border: InputBorder.none,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecordingRow(BuildContext context) {
+    final red = context.appColor(AppColor.recording);
+    return Padding(
+      key: const ValueKey('recording-row'),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          FadeTransition(
+            opacity: _recordingBlink,
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(color: red, shape: BoxShape.circle),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            formatMsToMinSec(_currentDuration),
+            style: TextStyle(
+              color: context.color.onSurface,
+              fontSize: 15,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: _animDuration,
+              child: _audioRecordingLock
+                  ? Align(
+                      key: const ValueKey('cancel'),
+                      alignment: Alignment.centerRight,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _cancelAudioRecording,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            context.lang.voiceMessageCancel,
+                            style: TextStyle(
+                              color: red,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
                     )
-                  : null,
-              textEditingController: _textFieldController,
-              onEmojiSelected: (category, emoji) {
-                setState(() {});
-              },
-              onBackspacePressed: () {
-                setState(() {});
-              },
-              config: Config(
-                height: _emojiPickerHeight.clamp(
-                  0,
-                  MediaQuery.sizeOf(context).height * 0.6,
+                  : Center(
+                      key: const ValueKey('slide'),
+                      // Follows the finger and fades towards the cancel point.
+                      child: Transform.translate(
+                        offset: Offset(-_cancelSlideOffset, 0),
+                        child: Opacity(
+                          opacity: (1 - _cancelSlideOffset / 90).clamp(0, 1),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              MyIcon(
+                                MyIcons.chevronLeft,
+                                size: 12,
+                                color: context.color.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  context.lang.voiceMessageSlideToCancel,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: context.color.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLockPill(BuildContext context) {
+    final latched = _lockProgress >= _lockHintOffset / _lockOffset;
+    return Transform.translate(
+      offset: Offset(0, -12 * _lockProgress),
+      child: Stack(
+        children: [
+          const Positioned.fill(
+            child: FrostedBackground(radius: 20),
+          ),
+          _buildLockPillContent(context, latched: latched),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLockPillContent(BuildContext context, {required bool latched}) {
+    return Container(
+      width: 40,
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 150),
+            transitionBuilder: (child, animation) =>
+                ScaleTransition(scale: animation, child: child),
+            child: MyIcon(
+              latched ? MyIcons.lockOutlineRounded : MyIcons.lockOpenRounded,
+              key: ValueKey(latched),
+              size: 14,
+              color: latched
+                  ? selectedIconColor(context)
+                  : context.color.onSurface,
+            ),
+          ),
+          // The chevron climbs towards the lock as the finger does.
+          SizedBox(height: 4 + 10 * (1 - _lockProgress)),
+          MyIcon(
+            MyIcons.chevronUp,
+            size: 12,
+            color: context.color.onSurfaceVariant,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The button beside the pill: the microphone while there is nothing to
+  /// send, the send button once there is. Both stay mounted, so a recording
+  /// that latches keeps its gesture on the microphone until the finger lifts.
+  Widget _buildActionButton(BuildContext context, {required bool hasText}) {
+    final sending = hasText || _audioRecordingLock;
+    return SizedBox(
+      width: _controlSize,
+      height: _controlSize,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          _Swap(
+            visible: !sending,
+            child: _buildMicButton(context, enabled: !hasText),
+          ),
+          _Swap(
+            visible: sending,
+            child: _buildSendButton(context, visible: hasText),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The microphone: records while held, latches when dragged up onto the
+  /// lock and cancels when dragged to the left.
+  Widget _buildMicButton(BuildContext context, {required bool enabled}) {
+    final recording = _recordingState == RecordingState.recording;
+    final holding = recording && !_audioRecordingLock;
+    // Transparent red while idle rather than plain transparent, so the fill
+    // fades in from the right hue instead of through grey.
+    final fill = holding
+        ? context.appColor(AppColor.recording)
+        : const Color(0x00FF5252);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPressStart: enabled
+          ? (details) {
+              if (_recordingState != RecordingState.none) return;
+              _recordingOffset = details.localPosition;
+              _startAudioRecording();
+            }
+          : null,
+      onLongPressMoveUpdate: enabled ? _handleRecordingDrag : null,
+      onLongPressCancel: enabled
+          ? () {
+              if (_recordingState == RecordingState.recording &&
+                  !_audioRecordingLock) {
+                _cancelAudioRecording();
+              }
+            }
+          : null,
+      onLongPressEnd: enabled
+          ? (_) {
+              if (_recordingState != RecordingState.recording) return;
+              if (!_audioRecordingLock) _stopAudioRecording();
+            }
+          : null,
+      // Once recording, the growing red circle is the feedback.
+      child: GlassPress(
+        enabled: !recording,
+        child: SizedBox(
+          width: _controlSize,
+          height: _controlSize,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              const Positioned.fill(
+                child: FrostedBackground(radius: _controlSize / 2),
+              ),
+              Positioned(
+                bottom: _controlSize + 22,
+                child: IgnorePointer(
+                  child: AnimatedSlide(
+                    offset: holding ? Offset.zero : const Offset(0, 0.4),
+                    duration: _animDuration,
+                    curve: Curves.easeOutBack,
+                    child: AnimatedOpacity(
+                      opacity: holding ? 1 : 0,
+                      duration: _animDuration,
+                      child: _buildLockPill(context),
+                    ),
+                  ),
                 ),
-                resizeConfig: ResizeConfig(
-                  expandOnScroll: true,
-                  // Leaves the app bar, the input and a few messages visible.
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+              ),
+              AnimatedScale(
+                scale: holding ? 1.6 : 1,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutBack,
+                child: AnimatedContainer(
+                  duration: _animDuration,
+                  curve: Curves.easeOutCubic,
+                  width: _recordCircleSize,
+                  height: _recordCircleSize,
+                  decoration: BoxDecoration(
+                    color: fill,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: TweenAnimationBuilder<Color?>(
+                      tween: ColorTween(
+                        end: holding ? Colors.white : context.color.onSurface,
+                      ),
+                      duration: _animDuration,
+                      builder: (context, color, _) => MyIcon(
+                        MyIcons.microphone,
+                        size: _iconSize,
+                        color: color,
+                      ),
+                    ),
+                  ),
                 ),
-                locale: Localizations.localeOf(context),
-                emojiTextStyle: TextStyle(
-                  fontSize: 24 * (Platform.isIOS ? 1.2 : 1),
-                ),
-                emojiViewConfig: EmojiViewConfig(
-                  backgroundColor: context.color.surfaceContainer,
-                  recentsLimit: 40,
-                ),
-                searchViewConfig: SearchViewConfig(
-                  backgroundColor: context.color.surfaceContainer,
-                  buttonIconColor: context.color.onSurface,
-                ),
-                categoryViewConfig: CategoryViewConfig(
-                  backgroundColor: context.color.surfaceContainer,
-                  indicatorColor: context.color.primary,
-                  iconColorSelected: context.color.primary,
-                  iconColor: context.color.secondary,
-                ),
-                bottomActionBarConfig: BottomActionBarConfig(
-                  backgroundColor: context.color.surfaceContainer,
-                  buttonColor: context.color.surfaceContainer,
-                  buttonIconColor: context.color.secondary,
-                  stickerButtonLabel: context.lang.sticker,
-                  onStickerButtonPressed: () {
-                    setState(() => _stickerShowing = true);
-                  },
-                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Sends the typed text, or a recording that was latched with the lock.
+  Widget _buildSendButton(BuildContext context, {required bool visible}) {
+    final shown = visible || _audioRecordingLock;
+    return GestureDetector(
+      onTap: () {
+        if (_audioRecordingLock) {
+          _stopAudioRecording();
+        } else if (_textFieldController.text.isNotEmpty) {
+          _sendMessage();
+        }
+      },
+      child: GlassPress(
+        child: _glassCircle(
+          context,
+          selected: true,
+          // Swings into place as the button slides in.
+          icon: AnimatedRotation(
+            turns: shown ? 0 : -0.2,
+            duration: const Duration(milliseconds: 420),
+            curve: const SpringCurve(),
+            child: MyIcon(
+              MyIcons.send,
+              size: 22,
+              color: selectedIconColor(context),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Both panels start at keyboard height and leave the app bar, input and
+  // a few messages visible when fully expanded.
+  double get _maxPickerHeight => MediaQuery.sizeOf(context).height * 0.6;
+  double get _initialPickerHeight =>
+      _emojiPickerHeight.clamp(0, _maxPickerHeight);
+  ResizeConfig get _pickerResizeConfig => ResizeConfig(
+    expandOnScroll: true,
+    maxHeight: _maxPickerHeight,
+  );
+
+  Widget _buildAdditionalPanel(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _panelAnimation,
+      child: ShareAdditionalView(
+        group: widget.group,
+        initialHeight: _initialPickerHeight,
+        resizeConfig: _pickerResizeConfig,
+        onStickerSelected: _sendSticker,
+        onDismiss: () => widget.onPanelChanged(ChatInputPanel.none),
+      ),
+      builder: (context, child) {
+        final open = widget.panel == ChatInputPanel.additional;
+        if (!open && _panelController.isDismissed) {
+          return const SizedBox.shrink();
+        }
+        // Reveal a fraction of the actual drawer so closing it also works
+        // after the user has expanded it beyond the keyboard height.
+        return ClipRect(
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: _replacingPicker
+                ? 1
+                : _panelAnimation.value.clamp(0.0, 1.0),
+            child: FadeTransition(
+              opacity: _panelAnimation,
+              child: SlideTransition(
+                position: Tween(
+                  begin: const Offset(0, 0.06),
+                  end: Offset.zero,
+                ).animate(_panelAnimation),
+                child: child,
               ),
             ),
           ),
+        );
+      },
+    );
+  }
+
+  void _handleRecordingDrag(LongPressMoveUpdateDetails details) {
+    if (_audioRecordingLock) return;
+    final upwards = _recordingOffset.dy - details.localPosition.dy;
+    // Nudge once when the finger reaches the lock, so it is clear the gesture
+    // will latch before the user commits to it.
+    if (upwards >= _lockHintOffset && !_overLockIcon) {
+      _overLockIcon = true;
+      HapticFeedback.selectionClick();
+    } else if (upwards < _lockHintOffset && _overLockIcon) {
+      _overLockIcon = false;
+    }
+    if (upwards >= _lockOffset) {
+      HapticFeedback.heavyImpact();
+      setState(() {
+        _audioRecordingLock = true;
+        _lockProgress = 0;
+        _cancelSlideOffset = 0;
+      });
+      return;
+    }
+    final leftwards = _recordingOffset.dx - details.localPosition.dx;
+    if (leftwards >= 90 && _recordingState == RecordingState.recording) {
+      _recordingState = RecordingState.none;
+      HapticFeedback.heavyImpact();
+      _cancelAudioRecording();
+      return;
+    }
+    setState(() {
+      _lockProgress = (upwards / _lockOffset).clamp(0, 1);
+      _cancelSlideOffset = leftwards.clamp(0, 90);
+    });
+  }
+
+  void _reportFloatingHeight(double height) {
+    if (!mounted) return;
+    widget.floatingInset.value = height;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(
+          child: Stack(
+            children: [
+              Positioned.fill(child: widget.body),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: HeightReporter(
+                  onHeight: _reportFloatingHeight,
+                  // One shared backdrop for every frosted control, as in the
+                  // menu bar.
+                  child: BackdropGroup(child: _buildFloating(context)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        _buildAdditionalPanel(context),
+        if (_emojiPickerBuilt || widget.panel == ChatInputPanel.emoji)
+          _buildEmojiPicker(context),
       ],
+    );
+  }
+
+  /// Everything that floats over the messages: hints, the answered message,
+  /// mention suggestions and the composer itself.
+  Widget _buildFloating(BuildContext context) {
+    return Padding(
+      // The body reaches under the system navigation while no panel is
+      // open; the composer keeps clear of it here. With a panel open, or the
+      // keyboard up, this is zero.
+      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        child: widget.replacement ?? _buildComposerColumn(context),
+      ),
+    );
+  }
+
+  Widget _buildComposerColumn(BuildContext context) {
+    return Column(
+      key: const ValueKey('composer'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        UserDiscoveryManualApprovalComp(group: widget.group),
+        AskForFriendPromotionsComp(group: widget.group),
+        if (_contactId != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Material(
+              color: context.color.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: RestoreFlameComp(
+                contactId: _contactId!,
+                flameOnRightSide: true,
+              ),
+            ),
+          ),
+        if (_recordingState != RecordingState.recording)
+          MentionSuggestions(
+            group: widget.group,
+            controller: _textFieldController,
+            focusNode: widget.textFieldFocus,
+          ),
+        _buildComposer(context),
+      ],
+    );
+  }
+
+  Widget _buildEmojiPicker(BuildContext context) {
+    return Offstage(
+      offstage: widget.panel != ChatInputPanel.emoji,
+      child: EmojiPicker(
+        alternateView: _stickerShowing
+            ? StickerPicker(
+                onEmojiPressed: () {
+                  setState(() => _stickerShowing = false);
+                },
+                onStickerSelected: _sendSticker,
+              )
+            : null,
+        textEditingController: _textFieldController,
+        onEmojiSelected: (category, emoji) {
+          setState(() {});
+        },
+        onBackspacePressed: () {
+          setState(() {});
+        },
+        config: Config(
+          height: _initialPickerHeight,
+          resizeConfig: _pickerResizeConfig,
+          locale: Localizations.localeOf(context),
+          emojiTextStyle: TextStyle(
+            fontSize: 24 * (Platform.isIOS ? 1.2 : 1),
+          ),
+          emojiViewConfig: EmojiViewConfig(
+            backgroundColor: context.color.surfaceContainer,
+            recentsLimit: 40,
+          ),
+          searchViewConfig: SearchViewConfig(
+            backgroundColor: context.color.surfaceContainer,
+            buttonIconColor: context.color.onSurface,
+          ),
+          categoryViewConfig: CategoryViewConfig(
+            backgroundColor: context.color.surfaceContainer,
+            indicatorColor: context.color.primary,
+            iconColorSelected: context.color.primary,
+            iconColor: context.color.secondary,
+          ),
+          bottomActionBarConfig: BottomActionBarConfig(
+            backgroundColor: context.color.surfaceContainer,
+            buttonColor: context.color.surfaceContainer,
+            buttonIconColor: context.color.secondary,
+            stickerButtonLabel: context.lang.sticker,
+            onStickerButtonPressed: () {
+              setState(() => _stickerShowing = true);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Swaps its child in and out in place, with the same spring as [_Fold] but
+/// without giving up its space. It stays mounted, like [_Fold]'s child.
+class _Swap extends StatelessWidget {
+  const _Swap({required this.visible, required this.child});
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: visible ? 1 : 0),
+      duration: const Duration(milliseconds: 420),
+      curve: const SpringCurve(),
+      child: child,
+      builder: (context, t, child) => IgnorePointer(
+        ignoring: !visible,
+        child: Opacity(
+          opacity: t.clamp(0, 1),
+          child: Transform.scale(scale: 0.4 + 0.6 * t, child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// Folds its child in and out sideways: it takes its width back as it
+/// shrinks and fades, so its neighbours glide into the freed space. The child
+/// stays mounted, so a gesture that started on it keeps running while folded.
+class _Fold extends StatelessWidget {
+  const _Fold({
+    required this.visible,
+    required this.child,
+    this.alignment = AlignmentDirectional.centerEnd,
+  });
+
+  final bool visible;
+  final Widget child;
+  final AlignmentDirectional alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: visible ? 1 : 0),
+      duration: const Duration(milliseconds: 420),
+      curve: const SpringCurve(),
+      child: child,
+      builder: (context, t, child) => IgnorePointer(
+        ignoring: !visible,
+        child: Align(
+          alignment: alignment,
+          // The spring swings a little past both ends. Only the scale may
+          // follow it: a width below zero is invalid, and one above full
+          // would push the row past the screen.
+          widthFactor: t.clamp(0.0, 1.0),
+          child: Opacity(
+            opacity: t.clamp(0, 1),
+            child: Transform.scale(scale: 0.4 + 0.6 * t, child: child),
+          ),
+        ),
+      ),
     );
   }
 }

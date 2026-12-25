@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class BetterListTile extends StatelessWidget {
   const BetterListTile({
@@ -12,10 +12,10 @@ class BetterListTile extends StatelessWidget {
     this.color,
     this.subtitle,
     this.trailing,
-    this.iconSize = 20,
+    this.iconSize = 24,
     this.padding,
   });
-  final dynamic icon;
+  final MyIcons? icon;
   final Widget? leading;
   final Widget? trailing;
   final String? text;
@@ -32,19 +32,11 @@ class BetterListTile extends StatelessWidget {
       leading: SizedBox(
         width: 50,
         child: Center(
-          child: (leading != null)
-              ? leading
-              : (icon is IconData)
-              ? Icon(
-                  icon as IconData,
-                  size: iconSize,
-                  color: color,
-                )
-              : FaIcon(
-                  icon as FaIconData?,
-                  size: iconSize,
-                  color: color,
-                ),
+          child:
+              leading ??
+              (icon == null
+                  ? SizedBox.square(dimension: iconSize)
+                  : MyIcon(icon!, size: iconSize, color: color)),
         ),
       ),
       trailing: trailing,

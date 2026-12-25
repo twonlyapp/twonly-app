@@ -63,6 +63,7 @@ import 'keys/backup_password_keys.dart';
 import 'lib.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 import 'services/avatars.dart';
+import 'services/camera_still.dart';
 import 'services/media_upload.dart';
 import 'services/stickers.dart';
 import 'signal/engine.dart';
@@ -399,6 +400,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_box_autoadd_bool(dynamic raw);
 
   @protected
+  CameraStill dco_decode_box_autoadd_camera_still(dynamic raw);
+
+  @protected
   Contact dco_decode_box_autoadd_contact(dynamic raw);
 
   @protected
@@ -529,6 +533,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   WebxdcInstanceInfo dco_decode_box_autoadd_webxdc_instance_info(dynamic raw);
+
+  @protected
+  CameraStill dco_decode_camera_still(dynamic raw);
 
   @protected
   ChatListContact dco_decode_chat_list_contact(dynamic raw);
@@ -1005,6 +1012,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
+
+  @protected
+  CameraStill? dco_decode_opt_box_autoadd_camera_still(dynamic raw);
 
   @protected
   Contact? dco_decode_opt_box_autoadd_contact(dynamic raw);
@@ -1687,6 +1697,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
+  CameraStill sse_decode_box_autoadd_camera_still(SseDeserializer deserializer);
+
+  @protected
   Contact sse_decode_box_autoadd_contact(SseDeserializer deserializer);
 
   @protected
@@ -1877,6 +1890,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   WebxdcInstanceInfo sse_decode_box_autoadd_webxdc_instance_info(
     SseDeserializer deserializer,
   );
+
+  @protected
+  CameraStill sse_decode_camera_still(SseDeserializer deserializer);
 
   @protected
   ChatListContact sse_decode_chat_list_contact(SseDeserializer deserializer);
@@ -2467,6 +2483,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
+  CameraStill? sse_decode_opt_box_autoadd_camera_still(
+    SseDeserializer deserializer,
+  );
 
   @protected
   Contact? sse_decode_opt_box_autoadd_contact(SseDeserializer deserializer);
@@ -3308,6 +3329,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_camera_still(
+    CameraStill self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_contact(Contact self, SseSerializer serializer);
 
   @protected
@@ -3549,6 +3576,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     WebxdcInstanceInfo self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_camera_still(CameraStill self, SseSerializer serializer);
 
   @protected
   void sse_encode_chat_list_contact(
@@ -4290,6 +4320,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_camera_still(
+    CameraStill? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_contact(

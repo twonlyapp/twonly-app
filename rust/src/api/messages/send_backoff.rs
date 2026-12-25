@@ -7,10 +7,11 @@
 //!
 //! The server refuses new envelopes when the contact's mailbox already holds
 //! too many of ours (`MailboxFull`) or when too many different mailboxes hold
-//! undelivered messages from us (`RecipientLimitReached`). Neither clears within seconds, so retrying
-//! on every flush would only repeat the same refusal. Instead every queued
-//! envelope for that contact waits for `retry_at`, and each further refusal
-//! roughly doubles the wait, up to [`MAX_DELAY_SECONDS`].
+//! undelivered messages from us (`RecipientLimitReached`). Neither clears
+//! within seconds, so retrying on every flush would only repeat the same
+//! refusal. Instead every queued envelope for that contact waits for
+//! `retry_at`, and each further refusal roughly doubles the wait, up to
+//! [`MAX_DELAY_SECONDS`].
 //!
 //! The receipts themselves stay queued untouched; the messages they carry are
 //! marked `sendDeferred` so the chat can say they will be retried later. A

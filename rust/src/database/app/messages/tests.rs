@@ -1032,7 +1032,9 @@ async fn a_late_opener_does_not_bring_back_a_message_that_already_disappeared() 
     .await
     .unwrap();
 
-    Message::record_opened(&mut tx, "sent", 2, 2000).await.unwrap();
+    Message::record_opened(&mut tx, "sent", 2, 2000)
+        .await
+        .unwrap();
 
     // An hour after the first open the message is gone from the chat, but its
     // row stays until the late member has opened it too.
@@ -1040,7 +1042,9 @@ async fn a_late_opener_does_not_bring_back_a_message_that_already_disappeared() 
 
     writes::purge(&mut tx, 6_000_000).await.unwrap();
 
-    Message::record_opened(&mut tx, "sent", 3, 5900).await.unwrap();
+    Message::record_opened(&mut tx, "sent", 3, 5900)
+        .await
+        .unwrap();
 
     let row = queries::get(&mut tx, "sent").await.unwrap().unwrap();
 
@@ -1106,7 +1110,10 @@ async fn raising_the_deletion_timer_does_not_bring_back_disappeared_messages() {
 
     let now_ms = now * 1000;
 
-    assert_eq!(visible(&mut tx, "group", now_ms).await, vec!["unopened", "visible"]);
+    assert_eq!(
+        visible(&mut tx, "group", now_ms).await,
+        vec!["unopened", "visible"]
+    );
 
     sqlx::query(
         "UPDATE groups SET delete_messages_after_milliseconds = 86400000 WHERE group_id = 'group'",
@@ -1115,10 +1122,17 @@ async fn raising_the_deletion_timer_does_not_bring_back_disappeared_messages() {
     .await
     .unwrap();
 
-    assert_eq!(visible(&mut tx, "group", now_ms).await, vec!["unopened", "visible"]);
+    assert_eq!(
+        visible(&mut tx, "group", now_ms).await,
+        vec!["unopened", "visible"]
+    );
 
     assert_eq!(
-        queries::get(&mut tx, "other-gone").await.unwrap().unwrap().opened_at,
+        queries::get(&mut tx, "other-gone")
+            .await
+            .unwrap()
+            .unwrap()
+            .opened_at,
         Some(now - 7200)
     );
 
@@ -1135,7 +1149,11 @@ async fn raising_the_deletion_timer_does_not_bring_back_disappeared_messages() {
     // A message that disappeared keeps waiting for the member who has not
     // opened it, and stays gone once they do.
     assert_eq!(
-        queries::get(&mut tx, "gone-waiting").await.unwrap().unwrap().opened_by_all,
+        queries::get(&mut tx, "gone-waiting")
+            .await
+            .unwrap()
+            .unwrap()
+            .opened_by_all,
         None
     );
 
@@ -1148,6 +1166,377 @@ async fn raising_the_deletion_timer_does_not_bring_back_disappeared_messages() {
     .unwrap();
 
     assert_eq!(visible(&mut tx, "group", now_ms).await, vec!["unopened"]);
+
+    tx.commit().await.unwrap();
+
+    database.pool.close().await;
+}
+
+#[tokio::test]
+
+async fn a_chat_without_automatic_deletion_keeps_old_messages() {
+    // The app's "Never" timer: 100 years, see
+    // unlimitedDeleteMessagesAfterMilliseconds in lib/src/model/group_enums.dart.
+    const NEVER_MS: i64 = 100 * 365 * 86_400_000;
+
+    let directory = tempfile::tempdir().unwrap();
+
+    let database = open(directory.path().join("app.sqlite").to_str().unwrap()).await;
+
+    let mut tx = database.pool.begin().await.unwrap();
+
+    let now = chrono::Utc::now().timestamp();
+
+    let ten_years = 10 * 365 * 86_400;
+
+    sqlx::query(
+        "INSERT INTO groups(group_id, group_name, delete_messages_after_milliseconds)
+            VALUES ('group', 'Group', ?)",
+    )
+    .bind(NEVER_MS)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    for id in ["old", "recent"] {
+        let opened_at = if id == "old" {
+            now - ten_years
+        } else {
+            now - 60
+        };
+
+        sqlx::query(
+            r#"
+                INSERT INTO messages(message_id, group_id, type, content, opened_at,
+                    opened_by_all, created_at)
+                VALUES (?, 'group', 'text', 'text', ?, ?, ?)
+            "#,
+        )
+        .bind(id)
+        .bind(opened_at)
+        .bind(opened_at)
+        .bind(opened_at)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    }
+
+    let now_ms = now * 1000;
+
+    writes::purge(&mut tx, now_ms).await.unwrap();
+
+    assert_eq!(
+        visible(&mut tx, "group", now_ms).await,
+        vec!["old", "recent"]
+    );
+
+    // Turning a timer back on removes what is older than it.
+    sqlx::query(
+        "UPDATE groups SET delete_messages_after_milliseconds = 86400000 WHERE group_id = 'group'",
+    )
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    writes::purge(&mut tx, now_ms).await.unwrap();
+
+    assert_eq!(visible(&mut tx, "group", now_ms).await, vec!["recent"]);
+
+    tx.commit().await.unwrap();
+
+    database.pool.close().await;
+}
+
+#[tokio::test]
+
+async fn own_media_every_recipient_failed_or_opened_leaves_after_the_chat_timer() {
+    let directory = tempfile::tempdir().unwrap();
+
+    let database = open(directory.path().join("app.sqlite").to_str().unwrap()).await;
+
+    let now = chrono::Utc::now().timestamp();
+
+    // The chats delete after a day; `old` is past that, `recent` is not.
+    let (old, recent) = (now - 2 * 86_400, now - 60);
+
+    let mut tx = database.pool.begin().await.unwrap();
+
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO contacts(user_id, username) VALUES (7, 'alice'), (8, 'bob');
+         INSERT INTO groups(group_id, group_name, delete_messages_after_milliseconds) VALUES
+             ('direct', 'Alice', 86400000), ('group', 'Friends', 86400000);
+         INSERT INTO group_members(group_id, contact_id) VALUES
+             ('direct', 7), ('group', 7), ('group', 8);
+         INSERT INTO media_files(media_id, type, stored) VALUES
+             ('failed', 'image', 0), ('failed-recently', 'image', 0), ('waiting', 'image', 0),
+             ('settled', 'image', 0), ('memory', 'image', 1), ('incoming', 'image', 0);
+         INSERT INTO messages(message_id, group_id, sender_id, type, media_id, ack_by_user,
+                              created_at) VALUES
+             ('failed', 'direct', NULL, 'media', 'failed', {old}, {old}),
+             ('failed-recently', 'direct', NULL, 'media', 'failed-recently', {old}, {old}),
+             ('waiting', 'group', NULL, 'media', 'waiting', {old}, {old}),
+             ('settled', 'group', NULL, 'media', 'settled', {old}, {old}),
+             ('memory', 'direct', NULL, 'media', 'memory', {old}, {old}),
+             ('incoming', 'direct', 7, 'media', 'incoming', NULL, {old});
+         INSERT INTO message_actions(message_id, contact_id, type, action_at) VALUES
+             ('failed', 7, 'ackByUserAt', {old}), ('failed', 7, 'sendFailed', {old}),
+             ('failed-recently', 7, 'sendFailed', {recent}),
+             ('waiting', 7, 'sendFailed', {old}),
+             ('settled', 7, 'sendFailed', {old}), ('settled', 8, 'openedAt', {old}),
+             ('memory', 7, 'sendFailed', {old});"
+    )))
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    writes::purge(&mut tx, now * 1000).await.unwrap();
+
+    tx.commit().await.unwrap();
+
+    let messages: Vec<String> =
+        sqlx::query_scalar("SELECT message_id FROM messages ORDER BY message_id")
+            .fetch_all(&database.pool)
+            .await
+            .unwrap();
+
+    // A reupload whose source was gone used to stay in the chat for good.
+    // Bob can still open `waiting`, and the timer for `failed-recently` only
+    // started when it failed.
+    assert_eq!(messages, vec!["failed-recently", "incoming", "waiting"]);
+
+    let media: Vec<String> =
+        sqlx::query_scalar("SELECT media_id FROM media_files ORDER BY media_id")
+            .fetch_all(&database.pool)
+            .await
+            .unwrap();
+
+    // An auto-stored send is a Memory: it outlives its message.
+    assert_eq!(
+        media,
+        vec!["failed-recently", "incoming", "memory", "waiting"]
+    );
+
+    let removals: Vec<String> =
+        sqlx::query_scalar("SELECT media_id FROM pending_media_file_removals ORDER BY media_id")
+            .fetch_all(&database.pool)
+            .await
+            .unwrap();
+
+    assert_eq!(removals, vec!["failed", "settled"]);
+}
+
+#[tokio::test]
+
+async fn an_undelivered_send_that_was_auto_stored_keeps_its_memory() {
+    let directory = tempfile::tempdir().unwrap();
+
+    let database = open(directory.path().join("app.sqlite").to_str().unwrap()).await;
+
+    let cutoff = 1_000_000;
+
+    let old = cutoff - 10;
+
+    let mut tx = database.pool.begin().await.unwrap();
+
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO groups(group_id, group_name) VALUES ('g', 'G');
+         INSERT INTO media_files(media_id, type, stored) VALUES ('memory', 'image', 1);
+         INSERT INTO messages(message_id, group_id, sender_id, type, media_id, created_at)
+             VALUES ('lost', 'g', NULL, 'media', 'memory', {old});"
+    )))
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    assert_eq!(
+        writes::purge_undelivered_media(&mut tx, cutoff)
+            .await
+            .unwrap(),
+        1
+    );
+
+    tx.commit().await.unwrap();
+
+    let media: Vec<String> = sqlx::query_scalar("SELECT media_id FROM media_files")
+        .fetch_all(&database.pool)
+        .await
+        .unwrap();
+
+    assert_eq!(media, vec!["memory"]);
+
+    let removals: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pending_media_file_removals")
+        .fetch_one(&database.pool)
+        .await
+        .unwrap();
+
+    assert_eq!(removals, 0);
+}
+
+#[tokio::test]
+
+async fn search_finds_shown_text_messages_ignoring_case_newest_first() {
+    let directory = tempfile::tempdir().unwrap();
+
+    let path = directory.path().join("app.sqlite");
+
+    let database = open(path.to_str().unwrap()).await;
+
+    let mut tx = database.pool.begin().await.unwrap();
+
+    seed(&mut tx).await;
+
+    sqlx::query("INSERT INTO groups(group_id,group_name) VALUES ('other','O')")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+    sqlx::query(
+        r#"
+            INSERT INTO messages(message_id,group_id,sender_id,type,content,created_at,is_deleted_from_sender)
+            VALUES ('older','g',7,'text','Über den Fluss',20,0),
+                ('newer','g',7,'text','über alles',21,0),
+                ('deleted','g',7,'text','über',22,1),
+                ('elsewhere','other',7,'text','über',23,0)
+        "#,
+    )
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    assert_eq!(
+        queries::search(&mut tx, "g", "ÜBER", 100000).await.unwrap(),
+        vec!["newer", "older"]
+    );
+
+    assert_eq!(
+        queries::search(&mut tx, "g", "  fluss ", 100000).await.unwrap(),
+        vec!["older"]
+    );
+
+    assert!(queries::search(&mut tx, "g", "   ", 100000)
+        .await
+        .unwrap()
+        .is_empty());
+}
+
+/// A recipient who lost a message never opens it, so its timer never starts.
+/// Newer messages they did open tell that from somebody who was only away.
+#[tokio::test]
+
+async fn own_messages_skipped_for_newer_ones_are_deleted_after_sixty_days() {
+    use crate::database::app::messages::native::Message;
+
+    let directory = tempfile::tempdir().unwrap();
+
+    let database = open(directory.path().join("app.sqlite").to_str().unwrap()).await;
+
+    let day = 86_400;
+
+    let now = chrono::Utc::now().timestamp();
+
+    // The chats delete after a day, so a skipped message goes after 61 days.
+    let (old, waiting, newer) = (now - 62 * day, now - 60 * day - 60, now - 50 * day);
+
+    let mut tx = database.pool.begin().await.unwrap();
+
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO contacts(user_id, username) VALUES (7, 'alice'), (8, 'bob');
+         INSERT INTO groups(group_id, group_name, delete_messages_after_milliseconds) VALUES
+             ('active', 'Alice', 86400000), ('away', 'Bob', 86400000),
+             ('forever', 'Kept', 3153600000000), ('group', 'Friends', 86400000),
+             ('widget', 'Widget', 86400000);
+         INSERT INTO group_members(group_id, contact_id) VALUES
+             ('active', 7), ('away', 8), ('forever', 7), ('group', 7), ('group', 8),
+             ('widget', 7);
+         INSERT INTO media_files(media_id, type) VALUES ('image', 'image');
+         INSERT INTO messages(message_id, group_id, sender_id, type, media_id, media_stored,
+                              is_widget_media, created_at) VALUES
+             ('active-text', 'active', NULL, 'text', NULL, 0, 0, {old}),
+             ('active-image', 'active', NULL, 'media', 'image', 0, 0, {old}),
+             ('active-saved', 'active', NULL, 'media', NULL, 1, 0, {old}),
+             ('active-incoming', 'active', 7, 'text', NULL, 0, 0, {old}),
+             ('active-waiting', 'active', NULL, 'text', NULL, 0, 0, {waiting}),
+             ('active-newer', 'active', NULL, 'text', NULL, 0, 0, {newer}),
+             ('active-newest', 'active', NULL, 'text', NULL, 0, 0, {now}),
+             ('away-text', 'away', NULL, 'text', NULL, 0, 0, {old}),
+             ('away-newer', 'away', NULL, 'text', NULL, 0, 0, {newer}),
+             ('forever-text', 'forever', NULL, 'text', NULL, 0, 0, {old}),
+             ('forever-newer', 'forever', NULL, 'text', NULL, 0, 0, {newer}),
+             ('group-text', 'group', NULL, 'text', NULL, 0, 0, {old}),
+             ('group-newer', 'group', NULL, 'text', NULL, 0, 0, {newer}),
+             ('widget-text', 'widget', NULL, 'text', NULL, 0, 0, {old}),
+             ('widget-newer', 'widget', NULL, 'media', NULL, 0, 1, {newer});"
+    )))
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    for (message, contact) in [
+        ("active-newer", 7),
+        ("forever-newer", 7),
+        ("group-newer", 7),
+        ("widget-newer", 7),
+    ] {
+        Message::record_opened(&mut tx, message, contact, newer)
+            .await
+            .unwrap();
+    }
+
+    // The timer takes the opened message first; that must not matter.
+    writes::delete(&mut tx, "active-newer").await.unwrap();
+
+    let now_ms = now * 1000;
+
+    assert_eq!(
+        writes::purge_skipped_messages(&mut tx, now_ms)
+            .await
+            .unwrap(),
+        2
+    );
+
+    let remaining: Vec<String> =
+        sqlx::query_scalar("SELECT message_id FROM messages ORDER BY message_id")
+            .fetch_all(&mut *tx)
+            .await
+            .unwrap();
+
+    assert_eq!(
+        remaining,
+        vec![
+            "active-incoming",
+            "active-newest",
+            "active-saved",
+            "active-waiting",
+            "away-newer",
+            "away-text",
+            "forever-newer",
+            "forever-text",
+            "group-newer",
+            "group-text",
+            "widget-newer",
+            "widget-text",
+        ]
+    );
+
+    let removals: Vec<String> =
+        sqlx::query_scalar("SELECT media_id FROM pending_media_file_removals")
+            .fetch_all(&mut *tx)
+            .await
+            .unwrap();
+
+    assert_eq!(removals, vec!["image"]);
+
+    // The group's message waits for Bob too.
+    Message::record_opened(&mut tx, "group-newer", 8, newer)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        writes::purge_skipped_messages(&mut tx, now_ms)
+            .await
+            .unwrap(),
+        1
+    );
 
     tx.commit().await.unwrap();
 

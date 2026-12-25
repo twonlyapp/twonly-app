@@ -5,11 +5,13 @@
  */
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twonly/src/visual/components/emoji_picker/emoji_picker.dart';
 import 'package:twonly/src/visual/components/emoji_picker/emoji_picker_internal_utils.dart';
+
+import '../../../helpers/icon_finder.dart';
 
 List<CategoryEmoji> _duplicatedEmojiSet(Locale _) => [
   ...defaultEmojiSet,
@@ -132,7 +134,7 @@ void main() {
       await tester.tap(find.text('Sticker'));
       expect(stickerPressed, isTrue);
 
-      await tester.tap(find.byIcon(const CategoryIcons().flagIcon));
+      await tester.tap(findMyIcon(const CategoryIcons().flagIcon));
       await tester.pumpAndSettle();
 
       expect(controller.currentCategory, Category.FLAGS);

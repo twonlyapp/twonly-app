@@ -257,7 +257,7 @@ const STORY_OUTBOX: &str =
 
 /// A posts to B and to C, who muted story notifications. Everything below
 /// crosses the dev server between three real clients.
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 
 async fn test_story_lifecycle_between_clients() -> anyhow::Result<()> {
     init_tracing();

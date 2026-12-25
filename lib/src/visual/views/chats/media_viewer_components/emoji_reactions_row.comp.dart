@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/reactions.dart' as rust_reactions;
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/model/protobuf/client/generated/messages.pb.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
-import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/animate_icon.comp.dart';
+import 'package:twonly/src/visual/components/home_navigation_bar.comp.dart'
+    show FrostedBackground;
 import 'package:twonly/src/visual/views/chats/media_viewer_components/reaction_buttons.comp.dart';
 
 Offset getGlobalOffset(GlobalKey targetKey) {
@@ -94,6 +95,7 @@ class EmojiReactionWidget extends StatefulWidget {
     required this.emoji,
     required this.emojiKey,
     this.selected = false,
+    this.compact = false,
     super.key,
   });
   final String messageId;
@@ -107,6 +109,10 @@ class EmojiReactionWidget extends StatefulWidget {
   /// reaction back.
   final bool selected;
 
+  /// Smaller, for the row over the reply field, where the keyboard leaves
+  /// less room.
+  final bool compact;
+
   @override
   State<EmojiReactionWidget> createState() => _EmojiReactionWidgetState();
 }
@@ -116,6 +122,8 @@ class _EmojiReactionWidgetState extends State<EmojiReactionWidget> {
 
   @override
   Widget build(BuildContext context) {
+    // The tap target, also the glass circle behind a chosen reaction.
+    final size = widget.compact ? 38.0 : 44.0;
     return GestureDetector(
       key: _targetKey,
       onTap: () async {
@@ -134,27 +142,38 @@ class _EmojiReactionWidgetState extends State<EmojiReactionWidget> {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: widget.selected && widget.show
-              ? context.color.primary.withAlpha(110)
-              : Colors.transparent,
-        ),
-        child: Center(
-          child: AnimatedOpacity(
-            opacity: widget.show ? 1.0 : 0.0,
-            duration: widget.show
-                ? const Duration(milliseconds: 150)
-                : Duration.zero,
-            child: Offstage(
-              offstage: !widget.show,
-              child: EmojiAnimationComp(
-                emoji: widget.emoji,
+        width: size,
+        height: size,
+        child: Stack(
+          children: [
+            // A chosen reaction sits on the reply field's frosted glass,
+            // which stays readable over any photo.
+            Positioned.fill(
+              child: AnimatedOpacity(
+                opacity: widget.selected && widget.show ? 1 : 0,
+                duration: const Duration(milliseconds: 150),
+                child: FrostedBackground(radius: size / 2),
               ),
             ),
-          ),
+            Positioned.fill(
+              child: AnimatedPadding(
+                duration: const Duration(milliseconds: 150),
+                padding: EdgeInsets.all(widget.compact ? 5 : 3),
+                child: AnimatedOpacity(
+                  opacity: widget.show ? 1.0 : 0.0,
+                  duration: widget.show
+                      ? const Duration(milliseconds: 150)
+                      : Duration.zero,
+                  child: Offstage(
+                    offstage: !widget.show,
+                    child: EmojiAnimationComp(
+                      emoji: widget.emoji,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

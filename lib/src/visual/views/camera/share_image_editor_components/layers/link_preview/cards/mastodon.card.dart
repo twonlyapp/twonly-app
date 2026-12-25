@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/visual/components/cached_network_image.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layers/link_preview/parser/base.dart';
 
@@ -29,8 +29,8 @@ class MastodonPostCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const FaIcon(
-                  FontAwesomeIcons.mastodon,
+                const MyIcon(
+                  MyIcons.mastodon,
                   color: accentColor,
                   size: 20,
                 ),
@@ -81,13 +81,13 @@ class MastodonPostCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _buildAction(
-                  Icons.repeat,
+                  MyIcons.repeat,
                   '${info.shareAction ?? 0}',
                   secondaryTextColor,
                 ),
                 const SizedBox(width: 20),
                 _buildAction(
-                  Icons.star_border,
+                  MyIcons.starBorder,
                   '${info.likeAction ?? 0}',
                   secondaryTextColor,
                 ),
@@ -99,10 +99,10 @@ class MastodonPostCard extends StatelessWidget {
     );
   }
 
-  Widget _buildAction(IconData icon, String count, Color color) {
+  Widget _buildAction(MyIcons icon, String count, Color color) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: color),
+        MyIcon(icon, size: 18, color: color),
         if (count.isNotEmpty && count != '0') ...[
           const SizedBox(width: 5),
           Text(count, style: TextStyle(color: color, fontSize: 13)),

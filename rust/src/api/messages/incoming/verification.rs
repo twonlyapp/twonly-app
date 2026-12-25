@@ -67,8 +67,8 @@ pub(crate) async fn handle_key_verification_proof(
     let now = chrono::Utc::now().timestamp();
 
     let tokens = sqlx::query!(
-        "SELECT token_id, token, created_at FROM verification_tokens WHERE created_at >= ? AND created_at \
-         <= ? AND length(token) = 16 AND proof_version = 1",
+        "SELECT token_id, token, created_at FROM verification_tokens WHERE created_at >= ? AND \
+         created_at <= ? AND length(token) = 16 AND proof_version = 1",
         now - 60 * 60,
         now
     )
@@ -170,6 +170,18 @@ async fn accept_recent_qr_contact(
 
     super::errors::release_after_contact_acceptance(transaction, from_user_id).await?;
 
+    // The scanner sends its request right before this proof, so both arrive
+    // in the same mailbox drain and the request's alert is not rendered yet.
+    // The contact is accepted now: there is nothing left for the user to answer.
+    sqlx::query!(
+        "UPDATE notification_outbox SET cleared_at = ? WHERE sender_id = ? AND kind = \
+         'contact_request' AND cleared_at IS NULL",
+        now,
+        from_user_id,
+    )
+    .execute(&mut **transaction)
+    .await?;
+
     queue_encrypted_content(
         transaction,
         from_user_id,
@@ -250,12 +262,21 @@ mod tests {
             .bind(blocked)
             .execute(&mut *t)
             .await?;
-            sqlx::query("INSERT INTO verification_tokens(token, created_at, proof_version) VALUES (?, ?, ?)")
-                .bind(&token)
-                .bind(chrono::Utc::now().timestamp() - age)
-                .bind(proof_version)
-                .execute(&mut *t)
-                .await?;
+            sqlx::query(
+                "INSERT INTO verification_tokens(token, created_at, proof_version) VALUES (?, ?, \
+                 ?)",
+            )
+            .bind(&token)
+            .bind(chrono::Utc::now().timestamp() - age)
+            .bind(proof_version)
+            .execute(&mut *t)
+            .await?;
+            sqlx::query(
+                "INSERT INTO notification_outbox(event_id, notification_id, sender_id, kind, \
+                 created_at) VALUES ('request', 'request', 7, 'contact_request', 0)",
+            )
+            .execute(&mut *t)
+            .await?;
 
             let incoming_proof = encrypted_content::KeyVerificationProof {
                 calculated_mac: if valid { proof.clone() } else { vec![0; 32] },
@@ -281,6 +302,15 @@ mod tests {
             .fetch_one(&mut *t)
             .await?;
             assert_eq!(verified, i64::from(verifies));
+            // An accepted scanner has nothing left to answer, so the request
+            // that arrived just before the proof must not raise an alert.
+            let pending_requests: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM notification_outbox WHERE kind = 'contact_request' AND \
+                 cleared_at IS NULL",
+            )
+            .fetch_one(&mut *t)
+            .await?;
+            assert_eq!(pending_requests, i64::from(!accepts));
 
             if accepts {
                 // Replaying the proof must not queue another acceptance.

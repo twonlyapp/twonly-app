@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class ProBadge extends StatelessWidget {
   const ProBadge({super.key});
@@ -16,8 +16,8 @@ class ProBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          FaIcon(
-            FontAwesomeIcons.star,
+          MyIcon(
+            MyIcons.starBorder,
             size: 10,
             color: context.appColor(AppColor.onWarning),
           ),

@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            SELECT EXISTS(\n                SELECT 1 FROM media_files f\n                WHERE f.media_id = ?\n                    AND f.stored = 0\n                    AND f.is_draft_media = 0\n                    AND f.cloud_state != 'uploaded'\n                    AND NOT EXISTS (SELECT 1 FROM messages WHERE media_id = f.media_id)\n            ) AS \"value!: bool\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "name": "value!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9f4bc156ec1945abf529ddfd3c78162298b83a14c2e7a0d4a9600e75931b4228"
+}

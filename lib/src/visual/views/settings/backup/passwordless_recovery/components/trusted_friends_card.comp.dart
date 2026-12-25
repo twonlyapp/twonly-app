@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/contact_chip.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class TrustedFriendsCard extends StatelessWidget {
   const TrustedFriendsCard({
@@ -57,7 +58,7 @@ class TrustedFriendsCard extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.add_moderator_rounded, size: 18),
+                const MyIcon(MyIcons.addModeratorRounded, size: 18),
                 const SizedBox(width: 8),
                 Text(
                   needsMoreFriends
@@ -79,8 +80,8 @@ class TrustedFriendsCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 24),
       child: Column(
         children: [
-          Icon(
-            Icons.people_outline_rounded,
+          MyIcon(
+            MyIcons.peopleOutlineRounded,
             size: 48,
             color: context.color.onSurfaceVariant.withValues(alpha: 0.6),
           ),

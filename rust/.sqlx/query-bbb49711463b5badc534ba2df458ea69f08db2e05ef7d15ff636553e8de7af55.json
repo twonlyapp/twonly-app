@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "\n                SELECT m.message_id AS \"message_id!\", m.content AS \"content!\"\n                FROM chat_messages m\n                JOIN groups g ON g.group_id = m.group_id\n                WHERE m.group_id = ? AND m.type = 'text' AND m.content IS NOT NULL\n                    AND m.is_deleted_from_sender = 0\n                    AND (m.is_story = 0 OR m.media_stored = 1)\n                    AND (m.opened_at IS NULL OR m.media_stored = 1\n                        OR m.opened_at > CAST((? - g.delete_messages_after_milliseconds) / 1000 AS INTEGER))\n                ORDER BY m.created_at DESC, m.message_id DESC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "name": "message_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "messages",
+            "name": "message_id"
+          }
+        }
+      },
+      {
+        "name": "content!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "bbb49711463b5badc534ba2df458ea69f08db2e05ef7d15ff636553e8de7af55"
+}

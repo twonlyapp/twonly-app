@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// The bottom bar of the viewer while watching flashbacks: jump to the memory
 /// in the memories timeline or share it.
@@ -22,8 +22,8 @@ class FlashbackViewerActionsComp extends StatelessWidget {
         children: [
           Expanded(
             child: _FlashbackAction(
-              icon: Icon(
-                Icons.grid_view_rounded,
+              icon: MyIcon(
+                MyIcons.gridViewRounded,
                 color: context.appColor(AppColor.mediaForeground),
                 size: 20,
               ),
@@ -34,8 +34,8 @@ class FlashbackViewerActionsComp extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: _FlashbackAction(
-              icon: FaIcon(
-                FontAwesomeIcons.paperPlane,
+              icon: MyIcon(
+                MyIcons.sendOutlined,
                 color: context.appColor(AppColor.mediaForeground),
                 size: 17,
               ),

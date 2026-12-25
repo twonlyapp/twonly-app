@@ -19,6 +19,7 @@ use flutter_rust_bridge::frb;
 use std::collections::HashMap;
 use std::path::Path;
 
+pub use crate::services::camera_still::CameraStill;
 pub use crate::services::stickers::StickerOutput;
 
 #[frb(ignore)]
@@ -122,6 +123,10 @@ pub enum ApiEventKind {
     AppOutdated,
     NewDeviceRegistered,
     LoginTokenMigrated,
+    /// The server no longer accepts this account's login, see
+    /// `api::runtime::reregistration`. Lasts until the app is restarted, like
+    /// `AppOutdated`.
+    ReregistrationRequired,
     /// An image shared into a home-screen widget finished downloading. The
     /// manifest is already rewritten; only the native widgets still have to be
     /// told to redraw, which is something Flutter has to ask for.
@@ -226,6 +231,25 @@ impl RustApi {
         .map_err(|error| TwonlyError::Generic(format!("png encoding task failed: {error}")))?
     }
 
+    /// HQ images: crops and orients the camera's photo at `path` like the
+    /// preview it replaces. `reference` is the preview screenshot scaled down
+    /// to `reference_width` x `reference_height`, as RGBA. `None` when the
+    /// photo does not show what the preview showed.
+    pub async fn prepare_camera_still(
+        path: String, reference: Vec<u8>, reference_width: u32, reference_height: u32,
+    ) -> Result<Option<CameraStill>> {
+        crate::database::lifecycle::spawn_blocking(move || {
+            crate::services::camera_still::prepare(
+                Path::new(&path),
+                &reference,
+                reference_width,
+                reference_height,
+            )
+        })
+        .await
+        .map_err(|error| TwonlyError::Generic(format!("camera still task failed: {error}")))?
+    }
+
     /// The capture dates in a photo's EXIF data, as EXIF's "YYYY:MM:DD
     /// HH:MM:SS" wall-clock text. Empty when the file has none or cannot be
     /// read.
@@ -270,6 +294,23 @@ impl RustApi {
 
         let path = ctx
             .foreground_database_call(|| avatars::ensure_contact_avatar_png(ctx, contact_id))
+            .await?;
+
+        Ok(path.map(|path| path.display().to_string()))
+    }
+
+    /// Path to one version of a contact's avatar, the photo (`photo`) or the
+    /// illustrated one, whatever the contact's avatar preference is. Returns
+    /// `None` when the contact does not share that version.
+    pub async fn contact_avatar_variant_path(
+        contact_id: i64, photo: bool,
+    ) -> Result<Option<String>> {
+        let ctx = Context::get_static()?;
+
+        let path = ctx
+            .foreground_database_call(|| {
+                avatars::ensure_contact_avatar_variant(ctx, contact_id, Some(photo))
+            })
             .await?;
 
         Ok(path.map(|path| path.display().to_string()))
@@ -628,13 +669,26 @@ impl RustApi {
     #[frb(sync)]
 
     pub fn api_base_url(protocol: String) -> String {
+        // Unit tests never talk to a real server, not even a local one named
+        // by `TWONLY_TEST_API_ORIGIN`: every test context connects on its own,
+        // and an account a test made up would be refused there, which rejects
+        // the API for the whole test process (`reject_permanently`). Tests that
+        // need a server start a fake one and point their client at it. Nothing
+        // listens on port 1, so these connections fail right away.
+        if cfg!(test) {
+            return format!("{protocol}://127.0.0.1:1/api/");
+        }
+
         // Integration tests may target the local Docker API. This override is
         // excluded from release builds and never changes store-build routing.
-        #[cfg(debug_assertions)]
+        // The `monitor` feature, never part of an app build, also lets it name
+        // any server, so the monitor can watch the production API.
+        #[cfg(any(debug_assertions, feature = "monitor"))]
         if let Ok(origin) = std::env::var("TWONLY_TEST_API_ORIGIN") {
             let mut url = reqwest::Url::parse(&origin).expect("invalid TWONLY_TEST_API_ORIGIN");
             assert!(
-                matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]")),
+                cfg!(feature = "monitor")
+                    || matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]")),
                 "test API origin must be loopback"
             );
             let scheme = if protocol == "wss" || protocol == "ws" {
@@ -923,14 +977,6 @@ impl RustApi {
             .await
     }
 
-    pub async fn set_login_token(token: Vec<u8>) -> Result<()> {
-        let ctx = Context::get_static()?;
-
-        Server::set_login_token(ctx, token)
-            .await
-            .and_then(api_result)
-    }
-
     pub async fn request_memories_upload(
         size: i64, original_date: i64, media_id: String,
     ) -> Result<FrbMemoriesUploadUrls> {
@@ -1182,18 +1228,6 @@ impl RustApi {
             .and_then(api_result)
     }
 
-    pub async fn force_ipa_check() -> Result<()> {
-        let ctx = Context::get_static()?;
-
-        Server::force_ipa_check(ctx).await.and_then(api_result)
-    }
-
-    pub async fn update_signed_pre_key(id: i64, key: Vec<u8>, signature: Vec<u8>) -> Result<()> {
-        let ctx = Context::get_static()?;
-
-        empty_api_response(Server::update_signed_pre_key(ctx, id, key, signature).await?)
-    }
-
     #[allow(clippy::too_many_arguments)]
     pub async fn upload_pqc_pre_keys(
         public_identity_key: Vec<u8>, registration_id: i64, ecc_signed_prekey_id: i64,
@@ -1222,7 +1256,7 @@ impl RustApi {
     pub async fn send_text_message(user_id: i64, body: Vec<u8>) -> Result<()> {
         let ctx = Context::get_static()?;
 
-        Server::send_text_message(ctx, user_id, body, false)
+        Server::send_text_message(ctx, user_id, body, false, false)
             .await
             .and_then(api_result)
     }
@@ -1319,6 +1353,14 @@ impl RustApi {
             .await
     }
 
+    pub async fn send_recording_audio(group_id: String) -> Result<()> {
+        let ctx = Context::get_static()?;
+
+        crate::services::messages::MessageService::new(ctx)
+            .send_recording_audio(group_id)
+            .await
+    }
+
     pub async fn send_chat_closed(group_id: String) -> Result<()> {
         let ctx = Context::get_static()?;
 
@@ -1352,9 +1394,9 @@ impl RustApi {
     }
 
     /// The iOS app icon badge: unread chats as the chat list shows them, not
-    /// counting pending contact requests. iOS cannot derive a badge on its own, so the
-    /// running app pushes this into `UNUserNotificationCenter` whenever the
-    /// chat list's data changes.
+    /// counting pending contact requests. iOS cannot derive a badge on its own,
+    /// so the running app pushes this into `UNUserNotificationCenter`
+    /// whenever the chat list's data changes.
     pub async fn notification_badge_count() -> Result<i64> {
         let ctx = Context::get_static()?;
 

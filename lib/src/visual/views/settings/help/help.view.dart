@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/services/subscription.service.dart';
@@ -8,6 +7,7 @@ import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/app_info.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -102,8 +102,8 @@ class _HelpViewState extends State<HelpView> {
                   Uri.parse('https://github.com/twonlyapp/twonly-app'),
                   mode: LaunchMode.externalApplication,
                 ),
-                trailing: const FaIcon(
-                  FontAwesomeIcons.arrowUpRightFromSquare,
+                trailing: const MyIcon(
+                  MyIcons.openInNew,
                   size: 15,
                 ),
               ),
@@ -113,8 +113,8 @@ class _HelpViewState extends State<HelpView> {
                   Uri.parse('https://twonly.eu/de/legal/'),
                   mode: LaunchMode.externalApplication,
                 ),
-                trailing: const FaIcon(
-                  FontAwesomeIcons.arrowUpRightFromSquare,
+                trailing: const MyIcon(
+                  MyIcons.openInNew,
                   size: 15,
                 ),
               ),
@@ -124,8 +124,8 @@ class _HelpViewState extends State<HelpView> {
                   Uri.parse('https://twonly.eu/de/legal/agb.html'),
                   mode: LaunchMode.externalApplication,
                 ),
-                trailing: const FaIcon(
-                  FontAwesomeIcons.arrowUpRightFromSquare,
+                trailing: const MyIcon(
+                  MyIcons.openInNew,
                   size: 15,
                 ),
               ),

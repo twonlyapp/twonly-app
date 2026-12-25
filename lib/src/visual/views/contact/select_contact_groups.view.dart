@@ -1,9 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contact_groups.dart'
     as rust_contact_groups;
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
@@ -22,6 +21,7 @@ import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
 import 'package:twonly/src/visual/components/contact_groups.comp.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/contact/contact_group_settings.view.dart';
 
 class SelectContactGroupsView extends StatefulWidget {
@@ -227,7 +227,7 @@ class _SelectContactGroupsViewState extends State<SelectContactGroupsView> {
         title: Text(context.lang.contactGroupsTitle),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add),
+            icon: const MyIcon(MyIcons.add),
             tooltip: context.lang.createContactGroup,
             onPressed: _openSettings,
           ),
@@ -245,7 +245,7 @@ class _SelectContactGroupsViewState extends State<SelectContactGroupsView> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.add),
+                          const MyIcon(MyIcons.add),
                           const SizedBox(width: 8),
                           Text(context.lang.createContactGroup),
                         ],
@@ -294,7 +294,10 @@ class _SelectContactGroupsViewState extends State<SelectContactGroupsView> {
                         trailing: IconButton(
                           tooltip: context.lang.contactGroupSettings,
                           onPressed: () => _openSettings(contactGroup),
-                          icon: const FaIcon(FontAwesomeIcons.gear, size: 17),
+                          icon: const MyIcon(
+                            MyIcons.settingsOutlined,
+                            size: 17,
+                          ),
                         ),
                         onTap: () => _toggle(contactGroup),
                       );

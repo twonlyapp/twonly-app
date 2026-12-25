@@ -7,12 +7,12 @@
 //!
 //! - Pairing: the page shows `https://me.twonly.eu/i/#v1/<pairing_id>/<key>`.
 //!   [`claim`] seals a grant (an import-scoped wrap key, the id key, a fresh
-//!   upload token and this account's name) to the page's X25519 key and
-//!   claims the pairing on the server, which hands the envelope to the page.
+//!   upload token and this account's name) to the page's X25519 key and claims
+//!   the pairing on the server, which hands the envelope to the page.
 //! - Discovery: [`reconcile_imported_memories`] pages through the server's
-//!   memories list, and for every imported memory this device does not know
-//!   yet downloads the thumbnail, checks it like any untrusted upload,
-//!   decrypts its metadata and adds it to the gallery.
+//!   memories list, and for every imported memory this device does not know yet
+//!   downloads the thumbnail, checks it like any untrusted upload, decrypts its
+//!   metadata and adds it to the gallery.
 //!
 //! Every imported payload must carry `addition = "import_<importer_id>"` for
 //! the importer the server lists it under, unwrap under this account's main
@@ -770,9 +770,10 @@ async fn record_failure(
     let database = ctx.app_db.read().await.clone();
     let now = chrono::Utc::now().timestamp();
     sqlx::query(
-        "INSERT INTO imported_memory_failures (media_id, importer_id, reason, permanent, attempts, \
-         next_attempt_at) VALUES (?, ?, ?, 1, 1, ?) ON CONFLICT(media_id) DO UPDATE SET reason = \
-         excluded.reason, attempts = attempts + 1, next_attempt_at = excluded.next_attempt_at",
+        "INSERT INTO imported_memory_failures (media_id, importer_id, reason, permanent, \
+         attempts, next_attempt_at) VALUES (?, ?, ?, 1, 1, ?) ON CONFLICT(media_id) DO UPDATE SET \
+         reason = excluded.reason, attempts = attempts + 1, next_attempt_at = \
+         excluded.next_attempt_at",
     )
     .bind(media_id)
     .bind(importer_id)

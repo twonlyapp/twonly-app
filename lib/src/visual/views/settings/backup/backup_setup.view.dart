@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/backup/progress.dart';
 import 'package:twonly/core/bridge/wrapper/backup.dart';
 import 'package:twonly/locator.dart';
@@ -10,9 +9,9 @@ import 'package:twonly/src/services/backup.service.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
-import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/backup_progress.comp.dart';
 import 'package:twonly/src/visual/views/settings/backup/components/backup_setup.comp.dart';
 
@@ -32,6 +31,7 @@ class SetupBackupView extends StatefulWidget {
 
 class _SetupBackupViewState extends State<SetupBackupView> {
   bool _isLoading = false;
+  bool _checkBreaches = true;
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _repeatedController = TextEditingController();
   StreamSubscription<BackupProgress>? _progressSub;
@@ -55,24 +55,19 @@ class _SetupBackupViewState extends State<SetupBackupView> {
   }
 
   Future<void> _updateBackupPassword() async {
-    if (!await isSecurePassword(_passwordController.text)) {
-      if (!mounted) return;
-      final ignore = await showAlertDialog(
-        context,
-        context.lang.backupInsecurePassword,
-        context.lang.backupInsecurePasswordDesc,
-        customCancel: context.lang.backupInsecurePasswordOk,
-        customOk: context.lang.backupInsecurePasswordCancel,
-      );
-      if (ignore) {
-        return;
-      }
-    }
-    setState(() {
-      _isLoading = true;
-    });
-
+    final password = _passwordController.text;
+    setState(() => _isLoading = true);
+    final confirmed = await confirmBackupPassword(
+      context,
+      password,
+      checkBreaches: _checkBreaches,
+    );
     if (!mounted) return;
+    if (!confirmed) {
+      setState(() => _isLoading = false);
+      return;
+    }
+
     final verified = await authenticateUser(
       context.lang.backupChangePasswordAuthReason,
     );
@@ -87,7 +82,7 @@ class _SetupBackupViewState extends State<SetupBackupView> {
     }
 
     try {
-      await BackupService.updateBackupPassword(_passwordController.text);
+      await BackupService.updateBackupPassword(password);
     } catch (error, stackTrace) {
       Log.warn('Could not change the backup password.', error, stackTrace);
       if (!mounted) return;
@@ -119,7 +114,7 @@ class _SetupBackupViewState extends State<SetupBackupView> {
           actions: [
             IconButton(
               onPressed: () => showBackupExplanation(context),
-              icon: const FaIcon(FontAwesomeIcons.circleInfo),
+              icon: const MyIcon(MyIcons.infoOutline),
               iconSize: 18,
             ),
           ],
@@ -144,7 +139,7 @@ class _SetupBackupViewState extends State<SetupBackupView> {
               PasswordRequirementText(
                 text: context.lang.backupPasswordRequirement,
                 showError:
-                    _passwordController.text.length < 8 &&
+                    _passwordController.text.length < minBackupPasswordLength &&
                     _passwordController.text.isNotEmpty,
               ),
               const SizedBox(height: 5),
@@ -159,6 +154,13 @@ class _SetupBackupViewState extends State<SetupBackupView> {
                     _passwordController.text != _repeatedController.text &&
                     _repeatedController.text.isNotEmpty,
               ),
+              const SizedBox(height: 5),
+              PasswordBreachCheckbox(
+                value: _checkBreaches,
+                onChanged: _isLoading
+                    ? null
+                    : (value) => setState(() => _checkBreaches = value),
+              ),
               const SizedBox(height: 10),
               Center(
                 child: MyButton(
@@ -167,7 +169,8 @@ class _SetupBackupViewState extends State<SetupBackupView> {
                       (!_isLoading &&
                           (_passwordController.text ==
                                       _repeatedController.text &&
-                                  _passwordController.text.length >= 8 ||
+                                  _passwordController.text.length >=
+                                      minBackupPasswordLength ||
                               !kReleaseMode))
                       ? _updateBackupPassword
                       : null,
@@ -183,7 +186,7 @@ class _SetupBackupViewState extends State<SetupBackupView> {
                           ),
                         )
                       else
-                        const Icon(Icons.lock_clock_rounded),
+                        const MyIcon(MyIcons.lockClockRounded),
                       const SizedBox(width: 8),
                       Text(
                         userService.currentUser.isBackupEnabled

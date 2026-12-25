@@ -11,11 +11,12 @@ message ServerToClient {
 
 message V0 {
   uint64 seq = 1;
-  reserved 9, 10;
+  // 3 newMessage and 7 newMessages carried the mailbox before
+  // pendingMessagesV2, which every client since app 0.6.1 asks for.
+  reserved 3, 7, 9, 10;
+  reserved "newMessage", "newMessages";
   oneof Kind {
     Response response = 2;
-    NewMessage newMessage = 3;
-    NewMessages newMessages = 7;
     bool RequestNewPreKeys = 4;
     bool RequestNewPqcPreKeys = 8;
     error.ErrorCode error = 6;
@@ -23,15 +24,6 @@ message V0 {
     PendingMessagesV2 pendingMessagesV2 = 12;
     bool memoriesImported = 13;
   }
-}
-
-message NewMessage {
-  int64 from_user_id = 2;
-  bytes body = 1;
-}
-
-message NewMessages {
-    repeated NewMessage newMessages = 1;
 }
 
 // Reliable mailbox delivery. `delivery_id` is a server-generated mailbox row
@@ -70,10 +62,6 @@ message Response {
     int64 memories_size_limit = 11;
   }
 
-  message Plans {
-    repeated Plan plans = 1;
-  }
-
   message AddAccountsInvite {
     string plan_id = 1;
     string invite_code = 2;
@@ -103,12 +91,6 @@ message Response {
   message PreKey {
     int64 id = 1;
     bytes prekey = 2;
-  }
-
-  message SignedPreKey {
-    int64 signed_prekey_id = 1;
-    bytes signed_prekey = 2;
-    bytes signed_prekey_signature = 3;
   }
 
   message PqcPreKey {
@@ -214,20 +196,18 @@ message Response {
   }
 
   message Ok {
-    reserved 7, 11, 22, 23;
+    // 3 authchallenge, 6 authtoken, 9 plans and 14 signedprekey answered
+    // operations that were removed with app 0.8.1 as the minimum version.
+    reserved 3, 6, 7, 9, 11, 14, 22, 23;
     oneof Ok {
       bool None = 1;
       int64 userid = 2;
-      bytes authchallenge = 3;
       UploadToken uploadtoken = 4;
       UserData userdata = 5;
-      bytes authtoken = 6;
       Authenticated authenticated = 8;
-      Plans plans = 9;
       PlanBallance planballance = 10;
       AddAccountsInvites addaccountsinvites = 12;
       DownloadTokens downloadtokens = 13;
-      SignedPreKey signedprekey = 14;
       ProofOfWork proofOfWork = 15;
       bytes passwordless_recovery_server_key = 16;
       PasswordlessNotificationMessages passwordless_notification_messages = 17;

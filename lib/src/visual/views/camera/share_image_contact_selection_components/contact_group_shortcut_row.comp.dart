@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contact_groups.dart'
     as rust_contact_groups;
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
@@ -13,6 +13,7 @@ import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_chip.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/camera/share_image_contact_selection_components/first_seen_order.dart';
 import 'package:twonly/src/visual/views/contact/contact_group_settings.view.dart';
 
@@ -182,7 +183,7 @@ class _ContactGroupShortcutRowState extends State<ContactGroupShortcutRow> {
             onTap: _openSettings,
             label: _contactGroups.isEmpty
                 ? Text(context.lang.createShortcut)
-                : const Icon(Icons.add_reaction_outlined),
+                : const MyIcon(MyIcons.addReactionOutlined),
           ),
           for (final contactGroup in _contactGroups) ...[
             const SizedBox(width: 8),

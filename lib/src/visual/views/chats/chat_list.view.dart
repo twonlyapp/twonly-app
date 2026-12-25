@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart' show listEquals, mapEquals, setEquals;
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:flutter/foundation.dart'
+    show ValueListenable, listEquals, mapEquals, setEquals;
 import 'package:go_router/go_router.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart' show SpanStatus;
 import 'package:twonly/core/bridge.dart' show FlameState;
@@ -24,14 +24,14 @@ import 'package:twonly/core/bridge/database/user_discovery.dart'
     as rust_user_discovery;
 import 'package:twonly/core/database/app/contact_groups/table.dart';
 import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
-import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
+import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/key_verifications/table.dart';
 import 'package:twonly/core/database/app/mediafiles/table.dart'
     as db_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
-import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/core/database/app/messages/table.dart' as db_messages;
+import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/core/database/app/reactions/table.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
@@ -45,11 +45,15 @@ import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
+import 'package:twonly/src/visual/components/chain_refresh.comp.dart';
 import 'package:twonly/src/visual/components/connection_status.comp.dart';
 import 'package:twonly/src/visual/components/flame_counter.comp.dart'
     show emptyFlameState;
+import 'package:twonly/src/visual/components/floating_header.comp.dart';
 import 'package:twonly/src/visual/components/notification_badge.comp.dart';
+import 'package:twonly/src/visual/components/spring_press.comp.dart';
 import 'package:twonly/src/visual/components/story_preview.comp.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/viewer_image.dart';
 import 'package:twonly/src/visual/views/chats/chat_list_components/empty_chat_list.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_list_components/group_list_item.comp.dart';
@@ -60,14 +64,39 @@ import 'package:twonly/src/visual/views/chats/media_viewer_components/story_expi
 import 'package:twonly/src/visual/views/chats/stories_map.view.dart';
 import 'package:twonly/src/visual/views/onboarding/setup/components/finish_setup.comp.dart';
 
-class ChatListView extends StatefulWidget {
-  const ChatListView({this.active = true, this.settled = true, super.key});
-  final bool active;
+/// Where the home view's pages are, as far as the chat list cares.
+enum ChatListPresence {
+  /// Another page fills the screen.
+  hidden,
 
-  /// Whether the home view rests on this page rather than sliding to it.
-  final bool settled;
+  /// The pages slide and part of the list shows.
+  sliding,
+
+  /// The home view rests on the list.
+  settled,
+}
+
+class ChatListView extends StatefulWidget {
+  const ChatListView({this.presence, super.key});
+
+  /// Null when the list is always shown. A listenable instead of a field: a
+  /// new widget for every change rebuilt the list, and every row in it, on
+  /// the first frame of each swipe to it and again when it settled.
+  final ValueListenable<ChatListPresence>? presence;
+
+  /// Scrolls the list back to its top, where the chats just sent to move,
+  /// such as after sending media. The list is behind the editor then, so
+  /// it already rests at the top when it shows again.
+  static void scrollToTop() => _scrollToTopRequests.fire();
+  static final _ScrollToTopRequests _scrollToTopRequests =
+      _ScrollToTopRequests();
+
   @override
   State<ChatListView> createState() => _ChatListViewState();
+}
+
+class _ScrollToTopRequests extends ChangeNotifier {
+  void fire() => notifyListeners();
 }
 
 class _ChatListViewState extends State<ChatListView>
@@ -80,6 +109,9 @@ class _ChatListViewState extends State<ChatListView>
   /// While the watches (re)start, results only collect until the main ones
   /// are in, so one rebuild shows them all instead of one rebuild each.
   bool _collecting = false;
+
+  /// Whether a result changed anything while they collected.
+  bool _collectedChange = false;
   Timer? _collectTimeout;
   bool _appVisible = true;
   final _flameRefresh = StreamController<void>.broadcast();
@@ -92,7 +124,6 @@ class _ChatListViewState extends State<ChatListView>
   Timer? _flameDayTimer;
   final Map<String, Map<String, MediaFile>> _mediaByGroup = {};
   StreamSubscription<List<Group>>? _contactsSub;
-  StreamSubscription<int>? _contactsCountSub;
   StreamSubscription<List<MediaFile>>? _precacheSub;
   StreamSubscription<List<GroupMember>>? _typingMembersSub;
   StreamSubscription<List<ChatListContact>>? _groupMembersSub;
@@ -114,6 +145,9 @@ class _ChatListViewState extends State<ChatListView>
   List<Group> _groupsPinned = [];
   List<Group> _groupsArchived = [];
   Set<String> _typingGroupIds = {};
+
+  /// The subset of [_typingGroupIds] where a voice message is being recorded.
+  Set<String> _recordingGroupIds = {};
   List<GroupMember> _typingMembers = [];
   Map<String, List<ChatListContact>> _contactsByGroup = {};
   Map<String, List<StoredMessage>> _unopenedMessagesByGroup = {};
@@ -129,7 +163,6 @@ class _ChatListViewState extends State<ChatListView>
   /// Keeps stories that were seen completely in the strip, see Appearance.
   bool _alwaysShowStories = false;
 
-  final ValueNotifier<bool> _hasContacts = ValueNotifier(false);
   bool _loading = true;
   bool get _hasOpenGroup =>
       _groupsNotPinned.isNotEmpty ||
@@ -142,6 +175,9 @@ class _ChatListViewState extends State<ChatListView>
   int _countContactRequest = 0;
   int _countAnnouncedUsers = 0;
   final ValueNotifier<int> _badgeCount = ValueNotifier(0);
+
+  /// Lets the header turn to glass once the list scrolls beneath it.
+  final ScrollController _listScroll = ScrollController();
   StreamSubscription<int>? _countContactRequestStream;
   StreamSubscription<int>? _countAnnouncedStream;
 
@@ -154,17 +190,28 @@ class _ChatListViewState extends State<ChatListView>
         lifecycle != AppLifecycleState.paused &&
         lifecycle != AppLifecycleState.hidden &&
         lifecycle != AppLifecycleState.detached;
+    widget.presence?.addListener(_syncWatchActivity);
+    ChatListView._scrollToTopRequests.addListener(_scrollToTop);
     _syncWatchActivity();
+  }
+
+  void _scrollToTop() {
+    if (!_listScroll.hasClients) return;
+    _listScroll.jumpTo(_listScroll.position.minScrollExtent);
   }
 
   @override
   void didUpdateWidget(ChatListView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active != oldWidget.active ||
-        widget.settled != oldWidget.settled) {
+    if (widget.presence != oldWidget.presence) {
+      oldWidget.presence?.removeListener(_syncWatchActivity);
+      widget.presence?.addListener(_syncWatchActivity);
       _syncWatchActivity();
     }
   }
+
+  ChatListPresence get _presence =>
+      widget.presence?.value ?? ChatListPresence.settled;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -187,13 +234,18 @@ class _ChatListViewState extends State<ChatListView>
   }
 
   void _syncWatchActivity() {
-    if (!widget.active) {
+    final presence = _presence;
+    if (presence == ChatListPresence.hidden && !_loading) {
       _stopWatches();
-    } else if (!_watching && _appVisible && (widget.settled || _loading)) {
+    } else if (!_watching &&
+        _appVisible &&
+        (presence == ChatListPresence.settled || _loading)) {
       // Restarting while the list slides in would rerun every summary query
       // and rebuild the list during the swipe, so the last state stays on
-      // screen until it settles. A list that never loaded starts right away
-      // so it does not slide in empty.
+      // screen until it settles. A list that never loaded starts right away,
+      // even hidden: the home view builds it offscreen shortly after start,
+      // so its rows are ready before the first swipe instead of loading and
+      // building during it. It stops again once loaded, see _initialSnapshot.
       _startWatches();
     }
   }
@@ -221,29 +273,38 @@ class _ChatListViewState extends State<ChatListView>
     if (_initialSnapshots.length != 5) return;
     _finishCollecting();
     final trace = _loadTrace;
-    if (trace == null) return;
-    _loadTrace = null;
-    _loadTimeout?.cancel();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(trace.finish());
-    });
+    if (trace != null) {
+      _loadTrace = null;
+      _loadTimeout?.cancel();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(trace.finish());
+      });
+    }
+    if (_presence == ChatListPresence.hidden) {
+      // Loaded while hidden: the caller still applies its result, the rest
+      // waits until the list is shown.
+      scheduleMicrotask(_syncWatchActivity);
+    }
   }
 
   void _finishCollecting() {
     _collectTimeout?.cancel();
     _collectTimeout = null;
     if (!_collecting) return;
-    if (mounted) {
-      setState(() => _collecting = false);
-    } else {
-      _collecting = false;
-    }
+    _collecting = false;
+    // Coming back to the list restarts every watch. When they bring what is
+    // already shown, nothing rebuilds: a rebuild of every row cost a dropped
+    // frame right after the swipe settled.
+    if (mounted && (_collectedChange || _loading)) setState(() {});
+    _collectedChange = false;
   }
 
-  /// Applies a watch result, rebuilding unless results still collect.
+  /// Applies a watch result that changed something, rebuilding unless
+  /// results still collect.
   void _apply(VoidCallback change) {
     if (_collecting) {
       change();
+      _collectedChange = true;
     } else {
       setState(change);
     }
@@ -292,26 +353,22 @@ class _ChatListViewState extends State<ChatListView>
     _contactsSub = stream.listen((groups) {
       if (!mounted || !_watching) return;
       _initialSnapshot('groups');
+      final notPinned = groups.where((x) => !x.pinned && !x.archived).toList();
+      final pinned = groups.where((x) => x.pinned && !x.archived).toList();
+      final archived = groups.where((x) => x.archived).toList();
+      if (!_loading &&
+          listEquals(notPinned, _groupsNotPinned) &&
+          listEquals(pinned, _groupsPinned) &&
+          listEquals(archived, _groupsArchived)) {
+        return;
+      }
       _apply(() {
-        _groupsNotPinned = groups
-            .where((x) => !x.pinned && !x.archived)
-            .toList();
-        _groupsPinned = groups.where((x) => x.pinned && !x.archived).toList();
-        _groupsArchived = groups.where((x) => x.archived).toList();
+        _groupsNotPinned = notPinned;
+        _groupsPinned = pinned;
+        _groupsArchived = archived;
         _loading = false;
       });
     });
-
-    _contactsCountSub =
-        watchRustDatabase(
-          (control) => rust_contacts.watchContactsCount(
-            metric: db_contacts.ContactCount.accepted,
-            control: control,
-          ),
-        ).listen((count) {
-          if (!mounted || !_watching) return;
-          _hasContacts.value = count > 0;
-        });
 
     _countContactRequestStream =
         watchRustDatabase(
@@ -426,7 +483,9 @@ class _ChatListViewState extends State<ChatListView>
             byGroup.putIfAbsent(message.groupId, () => []).add(message);
           }
           _initialSnapshot('unopened');
-          _apply(() => _unopenedMessagesByGroup = byGroup);
+          final next = _reuseUnchanged(_unopenedMessagesByGroup, byGroup);
+          if (next == null) return;
+          _apply(() => _unopenedMessagesByGroup = next);
         });
     _reactionsSub =
         watchRustDatabase(
@@ -462,11 +521,11 @@ class _ChatListViewState extends State<ChatListView>
         ) {
           if (!mounted || !_watching) return;
           _initialSnapshot('latest');
-          _apply(
-            () => _lastMessageByGroup = {
-              for (final message in messages) message.groupId: message,
-            },
-          );
+          final latest = {
+            for (final message in messages) message.groupId: message,
+          };
+          if (mapEquals(_lastMessageByGroup, latest)) return;
+          _apply(() => _lastMessageByGroup = latest);
         });
     _chatListMediaSub =
         watchRustDatabase(
@@ -482,12 +541,11 @@ class _ChatListViewState extends State<ChatListView>
           (mediaFiles) {
             if (!mounted || !_watching) return;
             _initialSnapshot('media');
-            _apply(
-              () => _chatListMediaById = {
-                for (final mediaFile in mediaFiles)
-                  mediaFile.mediaId: mediaFile,
-              },
-            );
+            final media = {
+              for (final mediaFile in mediaFiles) mediaFile.mediaId: mediaFile,
+            };
+            if (mapEquals(_chatListMediaById, media)) return;
+            _apply(() => _chatListMediaById = media);
           },
         );
     _verificationSub =
@@ -568,7 +626,8 @@ class _ChatListViewState extends State<ChatListView>
           for (final item in items) {
             byGroup.putIfAbsent(item.message.groupId, () => []).add(item);
           }
-          _apply(() => _storiesByGroup = byGroup);
+          final next = _reuseUnchanged(_storiesByGroup, byGroup);
+          if (next != null) _apply(() => _storiesByGroup = next);
           _scheduleReceivedStoryExpiry();
         });
     _alwaysShowStories = userService.currentUser.alwaysShowStories;
@@ -589,7 +648,9 @@ class _ChatListViewState extends State<ChatListView>
           );
         }, _clockRefresh.stream).listen((items) {
           if (!mounted || !_watching) return;
-          _apply(() => _ownStories = items);
+          if (!listEquals(_ownStories, items)) {
+            _apply(() => _ownStories = items);
+          }
           _scheduleOwnStoryExpiry();
         });
   }
@@ -722,7 +783,6 @@ class _ChatListViewState extends State<ChatListView>
     _flamesSub?.cancel();
     _flameDayTimer?.cancel();
     _contactsSub?.cancel();
-    _contactsCountSub?.cancel();
     _countContactRequestStream?.cancel();
     _countAnnouncedStream?.cancel();
     _precacheSub?.cancel();
@@ -746,11 +806,13 @@ class _ChatListViewState extends State<ChatListView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.presence?.removeListener(_syncWatchActivity);
+    ChatListView._scrollToTopRequests.removeListener(_scrollToTop);
     _stopWatches();
     unawaited(_flameRefresh.close());
     unawaited(_clockRefresh.close());
-    _hasContacts.dispose();
     _badgeCount.dispose();
+    _listScroll.dispose();
     super.dispose();
   }
 
@@ -760,8 +822,18 @@ class _ChatListViewState extends State<ChatListView>
         .where(isTyping)
         .map((member) => member.groupId)
         .toSet();
-    if (setEquals(_typingGroupIds, typingGroupIds)) return;
-    setState(() => _typingGroupIds = typingGroupIds);
+    final recordingGroupIds = _typingMembers
+        .where(isRecordingAudio)
+        .map((member) => member.groupId)
+        .toSet();
+    if (setEquals(_typingGroupIds, typingGroupIds) &&
+        setEquals(_recordingGroupIds, recordingGroupIds)) {
+      return;
+    }
+    setState(() {
+      _typingGroupIds = typingGroupIds;
+      _recordingGroupIds = recordingGroupIds;
+    });
   }
 
   Map<String, MediaFile> _mediaForGroup(String groupId) {
@@ -813,7 +885,8 @@ class _ChatListViewState extends State<ChatListView>
     // row whose index shifted (a chat jumping to the top, the story strip or
     // the pinned divider appearing). Rebuilt rows decoded their avatars again,
     // which made all of them flicker.
-    final firstChatRow = hasStoryStrip ? 1 : 0;
+    // The setup reminder comes first, then the stories.
+    final firstChatRow = 1 + (hasStoryStrip ? 1 : 0);
     final firstUnpinnedRow =
         firstChatRow +
         _groupsPinned.length +
@@ -824,269 +897,326 @@ class _ChatListViewState extends State<ChatListView>
       for (final (i, group) in _groupsNotPinned.indexed)
         group.groupId: firstUnpinnedRow + i,
     };
+    final headerExtent = FloatingHeader.extentOf(context);
+    // Clear of the floating header at the top and of the menu bar below.
+    final listPadding = EdgeInsets.only(
+      top: headerExtent,
+      bottom: MediaQuery.paddingOf(context).bottom,
+    );
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            ConnectionStatusComp(
-              child: GestureDetector(
-                // The profile is where the user's own story is followed.
-                onTap: () => context.push(Routes.settingsProfile),
-                child: switch (activeOwnStories.lastOrNull) {
-                  // While the user has a story, it replaces their avatar.
-                  final OwnStoryItem newest => StoryPreview(
-                    mediaFile: newest.mediaFile,
-                    width: 28,
-                    height: 28,
-                    circle: true,
-                  ),
-                  null => AvatarIcon(
-                    myAvatar: true,
-                    fontSize: 14,
-                    color: context.color.onSurface.withAlpha(20),
-                  ),
-                },
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Text('twonly '),
-            if (plan != SubscriptionPlan.Free)
-              GestureDetector(
-                onTap: () => context.push(Routes.settingsSubscription),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: context.color.primary,
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 3,
-                  ),
-                  child: Text(
-                    plan.name,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: context.color.onPrimary,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        actions: [
-          const NewsIconButtonComp(),
-          ValueListenableBuilder<int>(
-            valueListenable: _badgeCount,
-            builder: (context, badgeCount, child) {
-              return Stack(
-                children: [
-                  if (badgeCount > 0)
-                    Positioned.fill(
-                      child: Center(
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: context.color.primary,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                    ),
-                  Center(
-                    child: NotificationBadgeComp(
-                      backgroundColor: context.color.inverseSurface,
-                      textColor: context.color.onInverseSurface,
-                      count: badgeCount.toString(),
-                      child: IconButton(
-                        color: badgeCount > 0 ? context.color.onPrimary : null,
-                        key: searchForOtherUsers,
-                        icon: const FaIcon(FontAwesomeIcons.userPlus, size: 18),
-                        onPressed: () => context.push(Routes.chatsAddNewUser),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: ChainRefresh(
+              edgeOffset: headerExtent,
+              onRefresh: () async {
+                await RustApi.close();
+                await RustApi.connect();
+                await Future.delayed(const Duration(seconds: 1));
+              },
+              child: _loading
+                  ? ListView(
+                      controller: _listScroll,
+                      padding: listPadding,
+                      physics: ChainRefresh.physics,
+                      children: const [FinishSetupComp()],
+                    )
+                  : !_hasOpenGroup && !hasStoryStrip
+                  ? ListView(
+                      controller: _listScroll,
+                      padding: listPadding,
+                      physics: ChainRefresh.physics,
+                      children: const [
+                        FinishSetupComp(),
+                        EmptyChatListComp(),
+                      ],
+                    )
+                  : ListView.builder(
+                      key: const PageStorageKey('chat-list'),
+                      controller: _listScroll,
+                      physics: ChainRefresh.physics,
+                      padding: listPadding,
+                      findChildIndexCallback: (key) => key is ValueKey<String>
+                          ? rowByGroupId[key.value]
+                          : null,
+                      itemCount:
+                          1 +
+                          (hasStoryStrip ? 1 : 0) +
+                          _groupsPinned.length +
+                          (_groupsPinned.isNotEmpty ? 1 : 0) +
+                          _groupsNotPinned.length +
+                          (_groupsArchived.isNotEmpty ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return const FinishSetupComp();
+                        }
+                        index -= 1;
+                        if (hasStoryStrip) {
+                          if (index == 0) {
+                            return StoryBubbleStrip(
+                              items: storyBubbles,
+                              ownStory: activeOwnStories.lastOrNull,
+                              ownStoryStatus: _pendingOwnStoryStatus(
+                                activeOwnStories,
+                              ),
+                              onOwnStoryTap: () =>
+                                  context.push(Routes.chatsOwnStory),
+                              mapPoints: storyMapPoints,
+                              onMapTap: hasStoryMap
+                                  ? () => Navigator.push<void>(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const StoriesMapView(),
+                                      ),
+                                    )
+                                  : null,
+                              onTap: (item) => context.push(
+                                Routes.chatsStory(item.story.senderId),
+                              ),
+                            );
+                          }
+                          index -= 1;
+                        }
+                        if (index >=
+                            _groupsNotPinned.length +
+                                _groupsPinned.length +
+                                (_groupsPinned.isNotEmpty ? 1 : 0)) {
+                          if (_groupsArchived.isEmpty) return Container();
+                          return ListTile(
+                            title: Text(
+                              '${context.lang.archivedChats} (${_groupsArchived.length})',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                            onTap: () => context.push(Routes.chatsArchived),
+                          );
+                        }
+                        // Check if the index is for the pinned users
+                        if (index < _groupsPinned.length) {
+                          final group = _groupsPinned[index];
+                          return GroupListItemComp(
+                            key: ValueKey(group.groupId),
+                            group: group,
+                            isTyping: _typingGroupIds.contains(group.groupId),
+                            isRecordingAudio: _recordingGroupIds.contains(
+                              group.groupId,
+                            ),
+                            chatContacts:
+                                _contactsByGroup[group.groupId] ?? const [],
+                            flameState:
+                                _flamesByGroup[group.groupId] ??
+                                emptyFlameState,
+                            unopenedMessages:
+                                _unopenedMessagesByGroup[group.groupId] ??
+                                const [],
+                            lastReaction: _lastReactionByGroup[group.groupId],
+                            lastMessage: _lastMessageByGroup[group.groupId],
+                            mediaFiles: _mediaForGroup(group.groupId),
+                            useSharedSummary: true,
+                            verificationStatus:
+                                _verificationByGroup[group.groupId],
+                            contactGroups: _contactGroupsFor(group),
+                            storyItems:
+                                _storiesByGroup[group.groupId] ?? const [],
+                          );
+                        }
 
-          IconButton(
-            onPressed: () => context.push(Routes.settings),
-            icon: const FaIcon(FontAwesomeIcons.gear, size: 19),
+                        // If there are pinned users, account for the Divider
+                        var adjustedIndex = index - _groupsPinned.length;
+                        if (_groupsPinned.isNotEmpty && adjustedIndex == 0) {
+                          return const Divider();
+                        }
+
+                        // Adjust the index for the contacts list
+                        adjustedIndex -= (_groupsPinned.isNotEmpty ? 1 : 0);
+
+                        // Get the contacts that are not pinned
+                        final group = _groupsNotPinned.elementAt(
+                          adjustedIndex,
+                        );
+                        return GroupListItemComp(
+                          key: ValueKey(group.groupId),
+                          group: group,
+                          isTyping: _typingGroupIds.contains(group.groupId),
+                          isRecordingAudio: _recordingGroupIds.contains(
+                            group.groupId,
+                          ),
+                          chatContacts:
+                              _contactsByGroup[group.groupId] ?? const [],
+                          flameState:
+                              _flamesByGroup[group.groupId] ?? emptyFlameState,
+                          unopenedMessages:
+                              _unopenedMessagesByGroup[group.groupId] ??
+                              const [],
+                          lastReaction: _lastReactionByGroup[group.groupId],
+                          lastMessage: _lastMessageByGroup[group.groupId],
+                          mediaFiles: _mediaForGroup(group.groupId),
+                          useSharedSummary: true,
+                          verificationStatus:
+                              _verificationByGroup[group.groupId],
+                          contactGroups: _contactGroupsFor(group),
+                          storyItems:
+                              _storiesByGroup[group.groupId] ?? const [],
+                        );
+                      },
+                    ),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: FloatingHeader(
+              scroll: _listScroll,
+              child: _buildHeaderRow(plan, activeOwnStories.lastOrNull),
+            ),
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          await RustApi.close();
-          await RustApi.connect();
-          await Future.delayed(const Duration(seconds: 1));
-        },
-        child: Column(
-          children: [
-            const FinishSetupComp(),
-            if (_loading)
-              const Expanded(
-                child: SizedBox.shrink(),
-              )
-            else if (!_hasOpenGroup && !hasStoryStrip)
-              Expanded(
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: const [EmptyChatListComp()],
-                ),
-              )
-            else
-              Expanded(
-                child: ListView.builder(
-                  key: const PageStorageKey('chat-list'),
-                  findChildIndexCallback: (key) =>
-                      key is ValueKey<String> ? rowByGroupId[key.value] : null,
-                  itemCount:
-                      (hasStoryStrip ? 1 : 0) +
-                      _groupsPinned.length +
-                      (_groupsPinned.isNotEmpty ? 1 : 0) +
-                      _groupsNotPinned.length +
-                      (_groupsArchived.isNotEmpty ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (hasStoryStrip) {
-                      if (index == 0) {
-                        return StoryBubbleStrip(
-                          items: storyBubbles,
-                          ownStory: activeOwnStories.lastOrNull,
-                          ownStoryStatus: _pendingOwnStoryStatus(
-                            activeOwnStories,
-                          ),
-                          onOwnStoryTap: () =>
-                              context.push(Routes.chatsOwnStory),
-                          mapPoints: storyMapPoints,
-                          onMapTap: hasStoryMap
-                              ? () => Navigator.push<void>(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => const StoriesMapView(),
-                                  ),
-                                )
-                              : null,
-                          onTap: (item) => context.push(
-                            Routes.chatsStory(item.story.senderId),
-                          ),
-                        );
-                      }
-                      index -= 1;
-                    }
-                    if (index >=
-                        _groupsNotPinned.length +
-                            _groupsPinned.length +
-                            (_groupsPinned.isNotEmpty ? 1 : 0)) {
-                      if (_groupsArchived.isEmpty) return Container();
-                      return ListTile(
-                        title: Text(
-                          '${context.lang.archivedChats} (${_groupsArchived.length})',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                        onTap: () => context.push(Routes.chatsArchived),
-                      );
-                    }
-                    // Check if the index is for the pinned users
-                    if (index < _groupsPinned.length) {
-                      final group = _groupsPinned[index];
-                      return GroupListItemComp(
-                        key: ValueKey(group.groupId),
-                        group: group,
-                        isTyping: _typingGroupIds.contains(group.groupId),
-                        chatContacts:
-                            _contactsByGroup[group.groupId] ?? const [],
-                        flameState:
-                            _flamesByGroup[group.groupId] ?? emptyFlameState,
-                        unopenedMessages:
-                            _unopenedMessagesByGroup[group.groupId] ?? const [],
-                        lastReaction: _lastReactionByGroup[group.groupId],
-                        lastMessage: _lastMessageByGroup[group.groupId],
-                        mediaFiles: _mediaForGroup(group.groupId),
-                        useSharedSummary: true,
-                        verificationStatus: _verificationByGroup[group.groupId],
-                        contactGroups: _contactGroupsFor(group),
-                        storyItems: _storiesByGroup[group.groupId] ?? const [],
-                      );
-                    }
+    );
+  }
 
-                    // If there are pinned users, account for the Divider
-                    var adjustedIndex = index - _groupsPinned.length;
-                    if (_groupsPinned.isNotEmpty && adjustedIndex == 0) {
-                      return const Divider();
-                    }
+  /// The user's avatar and the app's name on the left, which open their
+  /// profile, and the actions on the right, each a round glass button.
+  Widget _buildHeaderRow(SubscriptionPlan plan, OwnStoryItem? ownStory) {
+    return Row(
+      children: [
+        _ProfileButton(
+          tooltip: context.lang.settingsProfile,
+          onTap: () => context.push(Routes.settingsProfile),
+          ownStory: ownStory,
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: _buildTitle(plan)),
+        const NewsIconButtonComp(),
+        const SizedBox(width: FloatingHeader.gap),
+        ValueListenableBuilder<int>(
+          valueListenable: _badgeCount,
+          builder: (context, badgeCount, _) => NotificationBadgeComp(
+            backgroundColor: context.color.inverseSurface,
+            textColor: context.color.onInverseSurface,
+            count: badgeCount.toString(),
+            child: GlassIconButton(
+              key: searchForOtherUsers,
+              filled: badgeCount > 0,
+              tooltip: context.lang.addFriendTitle,
+              icon: const MyIcon(MyIcons.personAddAlt1Outlined),
+              onTap: () => context.push(Routes.chatsAddNewUser),
+            ),
+          ),
+        ),
+        const SizedBox(width: FloatingHeader.gap),
+        GlassIconButton(
+          tooltip: context.lang.settingsTitle,
+          icon: const MyIcon(MyIcons.settingsOutlined),
+          onTap: () => context.push(Routes.settings),
+        ),
+      ],
+    );
+  }
 
-                    // Adjust the index for the contacts list
-                    adjustedIndex -= (_groupsPinned.isNotEmpty ? 1 : 0);
-
-                    // Get the contacts that are not pinned
-                    final group = _groupsNotPinned.elementAt(
-                      adjustedIndex,
-                    );
-                    return GroupListItemComp(
-                      key: ValueKey(group.groupId),
-                      group: group,
-                      isTyping: _typingGroupIds.contains(group.groupId),
-                      chatContacts: _contactsByGroup[group.groupId] ?? const [],
-                      flameState:
-                          _flamesByGroup[group.groupId] ?? emptyFlameState,
-                      unopenedMessages:
-                          _unopenedMessagesByGroup[group.groupId] ?? const [],
-                      lastReaction: _lastReactionByGroup[group.groupId],
-                      lastMessage: _lastMessageByGroup[group.groupId],
-                      mediaFiles: _mediaForGroup(group.groupId),
-                      useSharedSummary: true,
-                      verificationStatus: _verificationByGroup[group.groupId],
-                      contactGroups: _contactGroupsFor(group),
-                      storyItems: _storiesByGroup[group.groupId] ?? const [],
-                    );
-                  },
+  Widget _buildTitle(SubscriptionPlan plan) {
+    return Row(
+      children: [
+        Flexible(
+          child: GestureDetector(
+            onTap: () => context.push(Routes.settingsProfile),
+            child: const Text(
+              'twonly',
+              maxLines: 1,
+              overflow: TextOverflow.fade,
+              softWrap: false,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+              ),
+            ),
+          ),
+        ),
+        if (plan != SubscriptionPlan.Free) ...[
+          const SizedBox(width: 6),
+          GestureDetector(
+            onTap: () => context.push(Routes.settingsSubscription),
+            child: Container(
+              decoration: BoxDecoration(
+                color: context.color.primary,
+                borderRadius: BorderRadius.circular(15),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              child: Text(
+                plan.name,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: context.color.onPrimary,
                 ),
               ),
-          ],
-        ),
-      ),
-      floatingActionButtonAnimator: FloatingActionButtonAnimator.noAnimation,
-      floatingActionButton: ValueListenableBuilder<bool>(
-        valueListenable: _hasContacts,
-        builder: (context, hasContacts, child) {
-          if (!hasContacts) return const SizedBox.shrink();
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 30),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                FloatingActionButton(
-                  heroTag: 'qrcode_fab',
-                  elevation: 2,
-                  backgroundColor: context.color.surfaceContainerHigh,
-                  foregroundColor: context.color.onSurface,
-                  onPressed: () => context.push(Routes.settingsPublicProfile),
-                  child: FaIcon(
-                    FontAwesomeIcons.qrcode,
-                    color: context.color.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FloatingActionButton(
-                  heroTag: 'new_chat_fab',
-                  elevation: 2,
-                  backgroundColor: context.color.primary,
-                  foregroundColor: context.color.onPrimary,
-                  onPressed: () => context.push(Routes.chatsStartNewChat),
-                  child: FaIcon(
-                    FontAwesomeIcons.penToSquare,
-                    color: context.color.onPrimary,
-                  ),
-                ),
-              ],
             ),
-          );
-        },
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The user's avatar as a header button of its own, without the glass
+/// circle the other buttons have.
+class _ProfileButton extends StatelessWidget {
+  const _ProfileButton({
+    required this.tooltip,
+    required this.onTap,
+    required this.ownStory,
+  });
+
+  final String tooltip;
+  final VoidCallback onTap;
+  final OwnStoryItem? ownStory;
+
+  @override
+  Widget build(BuildContext context) {
+    const avatar = 26.0;
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        // As tall as the other header buttons, so it is as easy to hit,
+        // and only as wide as the avatar, so the title follows right after.
+        child: SizedBox(
+          width: avatar + 3,
+          height: FloatingHeader.controlSize,
+          child: Center(
+            child: GlassPress(
+              // The connection ring hugs the avatar.
+              child: SizedBox.square(
+                dimension: avatar + 3,
+                child: ConnectionStatusComp(
+                  child: ClipOval(
+                    child: SizedBox.square(
+                      dimension: avatar,
+                      child: switch (ownStory) {
+                        // While the user has a story, it replaces their avatar.
+                        final OwnStoryItem story => StoryPreview(
+                          mediaFile: story.mediaFile,
+                          width: avatar,
+                          height: avatar,
+                          circle: true,
+                        ),
+                        null => AvatarIcon(
+                          myAvatar: true,
+                          fontSize: avatar / 2,
+                          color: context.color.onSurface.withAlpha(20),
+                        ),
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

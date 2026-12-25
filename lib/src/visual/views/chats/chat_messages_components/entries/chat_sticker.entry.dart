@@ -1,10 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/src/model/protobuf/client/generated/data.pb.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/sticker_preview.dialog.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/friendly_message_time.comp.dart';
 
 class ChatStickerEntry extends StatelessWidget {
@@ -44,8 +45,8 @@ class ChatStickerEntry extends StatelessWidget {
                   Uint8List.fromList(sticker.webp),
                   fit: BoxFit.contain,
                   gaplessPlayback: true,
-                  errorBuilder: (context, error, stackTrace) => Icon(
-                    Icons.broken_image_outlined,
+                  errorBuilder: (context, error, stackTrace) => MyIcon(
+                    MyIcons.brokenImageOutlined,
                     color: context.color.onSurfaceVariant,
                     size: 44,
                   ),

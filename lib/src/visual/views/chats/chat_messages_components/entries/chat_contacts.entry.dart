@@ -1,10 +1,9 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/database/app/contacts/table.dart' as db_contacts;
 import 'package:twonly/core/database/app/contacts/table.dart';
@@ -20,6 +19,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/visual/components/add_contact_sheet.comp.dart';
 import 'package:twonly/src/visual/elements/better_text.element.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/chat_unknown.entry.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/common.dart';
 
@@ -259,8 +259,8 @@ class _ContactRowState extends State<_ContactRow> {
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
           child: Row(
             children: [
-              FaIcon(
-                FontAwesomeIcons.user,
+              MyIcon(
+                MyIcons.personOutline,
                 color: widget.foregroundColor,
                 size: 16,
               ),
@@ -286,8 +286,8 @@ class _ContactRowState extends State<_ContactRow> {
                     ),
                   )
                 else
-                  FaIcon(
-                    FontAwesomeIcons.userPlus,
+                  MyIcon(
+                    MyIcons.personAddAlt1Outlined,
                     color: widget.foregroundColor,
                     size: 16,
                   ),

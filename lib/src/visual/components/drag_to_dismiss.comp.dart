@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Lets the user pull a full screen viewer down to close it, as in the
 /// memories viewer: the content follows the finger and shrinks a little while
@@ -48,6 +48,16 @@ class _DragToDismissCompState extends State<DragToDismissComp>
   bool _dismissed = false;
 
   @override
+  void didUpdateWidget(covariant DragToDismissComp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Turned off in the middle of a drag, which then never ends: a second
+    // finger started to zoom.
+    if (oldWidget.enabled && !widget.enabled && _offset > 0 && !_dismissed) {
+      _startSpringBack();
+    }
+  }
+
+  @override
   void dispose() {
     _springBack.dispose();
     super.dispose();
@@ -81,6 +91,10 @@ class _DragToDismissCompState extends State<DragToDismissComp>
       widget.onDismissed();
       return;
     }
+    _startSpringBack();
+  }
+
+  void _startSpringBack() {
     _springBackFrom = _offset;
     _springBack.forward(from: 0);
   }

@@ -161,7 +161,7 @@ fn main_file<'a>(files: &'a HashMap<String, Vec<u8>>, mid: &str) -> &'a [u8] {
         .expect("the export holds every expected memory")
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn memories_importer_end_to_end() -> anyhow::Result<()> {
     crate::init_tracing();
     let (Some(page_url), Some(fixture), Some(driver_path)) = (

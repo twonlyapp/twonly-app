@@ -6,8 +6,9 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/visual/components/emoji_picker/emoji_picker.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 /// Backspace Button Widget
 class BackspaceButton extends StatefulWidget {
@@ -50,7 +51,7 @@ class _BackspaceButtonState extends State<BackspaceButton> {
           padding: const EdgeInsets.only(bottom: 2),
           icon:
               widget.config.customBackspaceIcon ??
-              Icon(Icons.backspace, color: widget.iconColor),
+              MyIcon(MyIcons.backspace, color: widget.iconColor),
           onPressed: () {
             widget.onBackspacePressed?.call();
           },
@@ -135,7 +136,8 @@ class SearchButton extends StatelessWidget {
     return IconButton(
       onPressed: showSearchView,
       icon:
-          config.customSearchIcon ?? Icon(Icons.search, color: buttonIconColor),
+          config.customSearchIcon ??
+          MyIcon(MyIcons.search, color: buttonIconColor),
     );
   }
 }

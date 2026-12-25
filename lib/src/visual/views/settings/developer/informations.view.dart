@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/user_config.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
 class DeveloperInformationsView extends StatefulWidget {
   const DeveloperInformationsView({super.key});
@@ -62,7 +63,7 @@ class _DeveloperInformationsViewState extends State<DeveloperInformationsView> {
         title: const Text('Informations'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const MyIcon(MyIcons.refresh),
             onPressed: () => _loadInformations(showFeedback: true),
           ),
         ],
@@ -73,7 +74,7 @@ class _DeveloperInformationsViewState extends State<DeveloperInformationsView> {
             title: const Text('User ID'),
             subtitle: Text(userId),
             trailing: IconButton(
-              icon: const Icon(Icons.copy),
+              icon: const MyIcon(MyIcons.copy),
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: userId));
                 showSnackbar(context, 'User ID copied to clipboard');

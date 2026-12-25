@@ -1,6 +1,5 @@
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/recovery.dart' as rust_recovery;
 import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/core/database/app/recovery/table.dart' as db_recovery;
@@ -8,6 +7,7 @@ import 'package:twonly/locator.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/backup/passwordless_recovery/settings.passwordless_recovery.view.dart';
 
 class PasswordLessRecoveryStatus extends StatelessWidget {
@@ -66,8 +66,8 @@ class PasswordLessRecoveryStatus extends StatelessWidget {
                       color: context.color.primary.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
-                    child: FaIcon(
-                      FontAwesomeIcons.shieldHeart,
+                    child: MyIcon(
+                      MyIcons.shieldHeart,
                       color: context.color.primary,
                       size: 24,
                     ),
@@ -91,8 +91,8 @@ class PasswordLessRecoveryStatus extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Icon(
-                    Icons.chevron_right_rounded,
+                  MyIcon(
+                    MyIcons.chevronRightRounded,
                     color: context.color.onSurfaceVariant,
                   ),
                 ],

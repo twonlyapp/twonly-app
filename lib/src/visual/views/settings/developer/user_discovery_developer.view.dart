@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
+import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/user_discovery.dart'
     as rust_user_discovery;
@@ -50,7 +50,7 @@ class _UserDiscoveryDeveloperViewState
             children: [
               _TableExpansionTile<UserDiscoveryAnnouncedUser>(
                 title: 'Announced Users',
-                stream: watchRustDatabase(
+                watch: () => watchRustDatabase(
                   (control) => rust_user_discovery.watchDiscoveryAnnouncements(
                     control: control,
                   ),
@@ -67,7 +67,7 @@ class _UserDiscoveryDeveloperViewState
               ),
               _TableExpansionTile<UserDiscoveryUserRelation>(
                 title: 'User Relations',
-                stream: watchRustDatabase(
+                watch: () => watchRustDatabase(
                   (control) => rust_user_discovery.watchDiscoveryRelations(
                     control: control,
                   ),
@@ -83,7 +83,7 @@ class _UserDiscoveryDeveloperViewState
               ),
               _TableExpansionTile<UserDiscoveryOtherPromotion>(
                 title: 'Other Promotions',
-                stream: watchRustDatabase(
+                watch: () => watchRustDatabase(
                   (control) => rust_user_discovery
                       .watchDiscoveryOtherPromotions(control: control),
                 ),
@@ -100,7 +100,7 @@ class _UserDiscoveryDeveloperViewState
               ),
               _TableExpansionTile<UserDiscoveryOwnPromotion>(
                 title: 'Own Promotions',
-                stream: watchRustDatabase(
+                watch: () => watchRustDatabase(
                   (control) => rust_user_discovery.watchDiscoveryOwnPromotions(
                     control: control,
                   ),
@@ -112,7 +112,7 @@ class _UserDiscoveryDeveloperViewState
               ),
               _TableExpansionTile<UserDiscoveryShare>(
                 title: 'Shares',
-                stream: watchRustDatabase(
+                watch: () => watchRustDatabase(
                   (control) => rust_user_discovery.watchDiscoveryShares(
                     control: control,
                   ),
@@ -130,29 +130,38 @@ class _UserDiscoveryDeveloperViewState
   }
 }
 
-class _TableExpansionTile<T> extends StatelessWidget {
+class _TableExpansionTile<T> extends StatefulWidget {
   const _TableExpansionTile({
     required this.title,
-    required this.stream,
+    required this.watch,
     required this.itemBuilder,
   });
   final String title;
-  final Stream<List<T>> stream;
+  final Stream<List<T>> Function() watch;
   final Widget Function(BuildContext, T) itemBuilder;
+
+  @override
+  State<_TableExpansionTile<T>> createState() => _TableExpansionTileState<T>();
+}
+
+class _TableExpansionTileState<T> extends State<_TableExpansionTile<T>> {
+  // ListView can mount the same tile again after it leaves the viewport.
+  // Each mount needs its own single-subscription database watch.
+  late final Stream<List<T>> _stream = widget.watch();
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<T>>(
-      stream: stream,
+      stream: _stream,
       builder: (context, snapshot) {
         final data = snapshot.data ?? [];
         return ExpansionTile(
           title: Text(
-            '$title (${data.length})',
+            '${widget.title} (${data.length})',
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           children: data.isNotEmpty
-              ? data.map((item) => itemBuilder(context, item)).toList()
+              ? data.map((item) => widget.itemBuilder(context, item)).toList()
               : [
                   ListTile(
                     title: Text(

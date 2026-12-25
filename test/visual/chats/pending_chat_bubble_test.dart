@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twonly/core/bridge.dart' show FlameState;
 import 'package:twonly/core/bridge/database.dart';
@@ -25,6 +25,7 @@ import 'package:twonly/src/providers/settings.provider.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/loader/three_rotating_dots.loader.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages.view.dart';
@@ -34,6 +35,7 @@ import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/c
 import 'package:twonly/src/visual/views/chats/chat_messages_components/entries/friendly_message_time.comp.dart';
 import 'package:twonly/src/visual/views/chats/chat_messages_components/message_input.dart';
 
+import '../../helpers/icon_finder.dart';
 import '../../helpers/native_database.dart';
 import '../../mocks/user_config.dart';
 
@@ -340,7 +342,7 @@ void main() {
       until: () => find
           .descendant(
             of: card,
-            matching: find.byIcon(FontAwesomeIcons.check.data),
+            matching: findMyIcon(MyIcons.check),
           )
           .evaluate()
           .isNotEmpty,
@@ -356,7 +358,7 @@ void main() {
       until: () => find
           .descendant(
             of: card,
-            matching: find.byIcon(FontAwesomeIcons.checkDouble.data),
+            matching: findMyIcon(MyIcons.doubleCheck),
           )
           .evaluate()
           .isNotEmpty,
@@ -377,7 +379,7 @@ void main() {
       until: () => find
           .descendant(
             of: card,
-            matching: find.byIcon(FontAwesomeIcons.solidEye.data),
+            matching: findMyIcon(MyIcons.eyeFilled),
           )
           .evaluate()
           .isNotEmpty,
@@ -394,7 +396,7 @@ void main() {
     expect(
       find.descendant(
         of: card,
-        matching: find.byIcon(FontAwesomeIcons.solidEye.data),
+        matching: findMyIcon(MyIcons.eyeFilled),
       ),
       findsNothing,
     );
@@ -437,7 +439,7 @@ void main() {
     expect(entry.message.createdAtSeconds, start + 30);
     expect(gameTime, findsOneWidget);
     expect(
-      find.descendant(of: gameTime, matching: find.byType(FaIcon)),
+      find.descendant(of: gameTime, matching: find.byType(MyIcon)),
       findsNothing,
     );
     await runNative(
@@ -560,6 +562,123 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
     },
   );
+
+  testWidgets('a message deleted on an older page leaves the open chat', (
+    tester,
+  ) async {
+    // One page holds 100 messages, so the first 30 are only loaded by
+    // scrolling up.
+    final start = databaseSeconds(DateTime.now()) - 130 * 120;
+    await runNative(
+      tester,
+      () => withDatabaseTransaction(() async {
+        for (var i = 0; i < 130; i++) {
+          await testDatabase.customStatement(
+            "INSERT INTO messages(message_id,group_id,type,content,created_at) VALUES (?,'chat','text',?,?)",
+            ['old-$i', 'Old message $i', start + i * 120],
+          );
+        }
+      }),
+    );
+    await openChat(tester);
+    await pumpNative(
+      tester,
+      until: () => find.byKey(const Key('old-129')).evaluate().isNotEmpty,
+    );
+    final forMe = find.byKey(const Key('old-5'));
+    final forAll = find.byKey(const Key('old-6'));
+    for (var i = 0; i < 100 && forMe.evaluate().isEmpty; i++) {
+      await tester.drag(
+        find.byType(ScrollablePositionedList),
+        const Offset(0, 400),
+      );
+      await pumpNative(tester, until: () => true);
+    }
+    expect(tester.takeException(), isNull);
+    expect(forMe, findsOneWidget);
+    expect(forAll, findsOneWidget);
+
+    await runNative(
+      tester,
+      () => rust_messages.deleteMessage(
+        id: 'old-5',
+        transaction: currentDatabaseSession(),
+      ),
+    );
+    await pumpNative(tester, until: () => forMe.evaluate().isEmpty);
+
+    await runNative(
+      tester,
+      () => rust_messages.deleteMessageFromSender(
+        id: 'old-6',
+        transaction: currentDatabaseSession(),
+      ),
+    );
+    await pumpNative(
+      tester,
+      until: () =>
+          tester.widget<ChatListEntry>(forAll).message.isDeletedFromSender,
+    );
+
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await flush(tester);
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  for (final arriving in [1, 150]) {
+    testWidgets('$arriving new messages leave no hole above the newest page', (
+      tester,
+    ) async {
+      final start = databaseSeconds(DateTime.now()) - 300 * 120;
+      Future<void> insert(String prefix, int count, int from) => runNative(
+        tester,
+        () => withDatabaseTransaction(() async {
+          for (var i = 0; i < count; i++) {
+            await testDatabase.customStatement(
+              "INSERT INTO messages(message_id,group_id,type,content,created_at) VALUES (?,'chat','text',?,?)",
+              ['$prefix-$i', 'Message $prefix $i', from + i * 120],
+            );
+          }
+        }),
+      );
+      Future<void> scrollUpTo(Finder target) async {
+        for (var i = 0; i < 100 && target.evaluate().isEmpty; i++) {
+          await tester.drag(
+            find.byType(ScrollablePositionedList),
+            const Offset(0, 300),
+          );
+          await pumpNative(tester, until: () => true);
+        }
+        expect(tester.takeException(), isNull);
+        expect(target, findsOneWidget);
+      }
+
+      await insert('old', 130, start);
+      await openChat(tester);
+      await pumpNative(
+        tester,
+        until: () => find.byKey(const Key('old-129')).evaluate().isNotEmpty,
+      );
+      // old-30 is the oldest message of the newest page, old-28 is on the
+      // page above it.
+      await scrollUpTo(find.byKey(const Key('old-28')));
+
+      await insert('new', arriving, start + 130 * 120);
+      for (var i = 0; i < 5; i++) {
+        await flush(tester);
+      }
+      // The message right above the new newest page.
+      await scrollUpTo(
+        find.byKey(Key(arriving == 1 ? 'old-30' : 'new-49')),
+      );
+
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await flush(tester);
+      await tester.pump(const Duration(milliseconds: 1));
+    });
+  }
 
   testWidgets('a missing conversation has no composer or retry error', (
     tester,
@@ -774,6 +893,66 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'sending from far up scrolls the new message above the composer',
+    (tester) async {
+      final now = databaseSeconds(DateTime.now()) - 600;
+      await runNative(tester, () async {
+        for (var i = 0; i < 40; i++) {
+          await testDatabase.insert(
+            StoredMessage(
+              groupId: 'chat',
+              messageId: 'older-$i',
+              type: 'text',
+              content: 'Older message $i',
+              mediaStored: false,
+              mediaReopened: false,
+              isDeletedFromSender: false,
+              isWidgetMedia: false,
+              isStory: false,
+              createdAtSeconds: now + i,
+            ),
+          );
+        }
+      });
+      await openChat(tester);
+      await pumpNative(
+        tester,
+        until: () => find.byKey(const Key('older-39')).evaluate().isNotEmpty,
+      );
+      // Far enough up that the newest end is no longer laid out.
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(find.text('Older message 30'), const Offset(0, 400));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const Key('older-39')), findsNothing);
+
+      final composer = tester.widget<TextField>(find.byType(TextField));
+      composer.controller!.text = 'Newest message';
+      composer.onSubmitted!('Newest message');
+      await tester.pump();
+      final message = api.requests.single;
+      // The stored row arrives while the first scroll still runs and asks
+      // for a second one.
+      await tester.pump(const Duration(milliseconds: 100));
+      await runNative(tester, () => testDatabase.insert(message));
+      api.completions.single.complete(message.messageId);
+      await flush(tester);
+      await tester.pump(const Duration(seconds: 1));
+
+      final bubble = tester.getRect(find.byKey(Key(message.messageId)));
+      // The text field spans the pill's full height.
+      final pillTop = tester.getRect(find.byType(TextField)).top;
+      expect(bubble.bottom, lessThanOrEqualTo(pillTop));
+      // Right above it: at the very bottom, not just somewhere in view.
+      expect(bubble.bottom, greaterThan(pillTop - 24));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await flush(tester);
+    },
+  );
 
   testWidgets('a persistence failure offers retry with the original identity', (
     tester,

@@ -56,4 +56,8 @@ enum ErrorCode {
     // The sender already has undelivered messages waiting in too many
     // different mailboxes. Retry once some of them have been fetched.
     RecipientLimitReached = 1045;
+    // The account exists but never stored a login token, so it cannot log in:
+    // only the old challenge login could add one, and it was removed with app
+    // 0.8.1 as the minimum version. The app has to register a new account.
+    LoginTokenNotRegistered = 1046;
 }

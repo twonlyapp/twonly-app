@@ -149,6 +149,10 @@ class UserConfig {
   /// Offers a camera filter that shows the current location on a map. The
   /// coordinates leave the device only with media sent with that filter.
   bool locationFilter;
+
+  /// Takes the camera's own photo in place of a screenshot of the preview.
+  /// Switched on in the camera; used only while the plan includes it.
+  bool hqImages;
   bool autoStoreAllSendUnlimitedMediaFiles;
   bool typingIndicators;
 
@@ -156,10 +160,25 @@ class UserConfig {
   /// device, where the notification is created; senders always wake.
   bool storyNotifications;
 
+  /// Turns off every notification twonly would raise on this device.
+  /// Messages still arrive; only the alerts are dropped. Named so that the
+  /// derived `Default` keeps notifications on.
+  bool notificationsDisabled;
+
+  /// Turns off alerts for reactions to the user's messages and stories.
+  bool reactionNotificationsDisabled;
+
   /// Keeps a contact's story above the chats after all of it was seen.
   /// Enabled by default.
   bool alwaysShowStories;
   bool showRestoreFlame;
+
+  /// Emoji shown with every streak counter in place of the default flame.
+  /// `None` shows 🔥. Only this device sees it.
+  String? streakEmoji;
+
+  /// Plays the streak icons' animations; off shows them still.
+  bool animateStreakIcon;
 
   /// Unused: the best friend is derived from `total_media_counter` whenever
   /// it is needed (`Group::best_friend_group_id`). Kept so configurations
@@ -252,11 +271,16 @@ class UserConfig {
     required this.storeMediaFilesInGallery,
     required this.storeLocationInMemories,
     required this.locationFilter,
+    required this.hqImages,
     required this.autoStoreAllSendUnlimitedMediaFiles,
     required this.typingIndicators,
     required this.storyNotifications,
+    required this.notificationsDisabled,
+    required this.reactionNotificationsDisabled,
     required this.alwaysShowStories,
     required this.showRestoreFlame,
+    this.streakEmoji,
+    required this.animateStreakIcon,
     this.myBestFriendGroupId,
     this.signalLastSignedPreKeyUpdated,
     this.signalLastPqcPreKeysUploaded,
@@ -326,11 +350,16 @@ class UserConfig {
       storeMediaFilesInGallery.hashCode ^
       storeLocationInMemories.hashCode ^
       locationFilter.hashCode ^
+      hqImages.hashCode ^
       autoStoreAllSendUnlimitedMediaFiles.hashCode ^
       typingIndicators.hashCode ^
       storyNotifications.hashCode ^
+      notificationsDisabled.hashCode ^
+      reactionNotificationsDisabled.hashCode ^
       alwaysShowStories.hashCode ^
       showRestoreFlame.hashCode ^
+      streakEmoji.hashCode ^
+      animateStreakIcon.hashCode ^
       myBestFriendGroupId.hashCode ^
       signalLastSignedPreKeyUpdated.hashCode ^
       signalLastPqcPreKeysUploaded.hashCode ^
@@ -404,12 +433,18 @@ class UserConfig {
           storeMediaFilesInGallery == other.storeMediaFilesInGallery &&
           storeLocationInMemories == other.storeLocationInMemories &&
           locationFilter == other.locationFilter &&
+          hqImages == other.hqImages &&
           autoStoreAllSendUnlimitedMediaFiles ==
               other.autoStoreAllSendUnlimitedMediaFiles &&
           typingIndicators == other.typingIndicators &&
           storyNotifications == other.storyNotifications &&
+          notificationsDisabled == other.notificationsDisabled &&
+          reactionNotificationsDisabled ==
+              other.reactionNotificationsDisabled &&
           alwaysShowStories == other.alwaysShowStories &&
           showRestoreFlame == other.showRestoreFlame &&
+          streakEmoji == other.streakEmoji &&
+          animateStreakIcon == other.animateStreakIcon &&
           myBestFriendGroupId == other.myBestFriendGroupId &&
           signalLastSignedPreKeyUpdated ==
               other.signalLastSignedPreKeyUpdated &&

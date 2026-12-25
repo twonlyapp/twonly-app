@@ -32,7 +32,9 @@ pub async fn get(connection: &mut SqliteConnection, id: &str) -> Result<Option<G
                     flame_counter AS "flame_counter!",
                     max_flame_counter AS "max_flame_counter!",
                     max_flame_counter_from AS "max_flame_counter_from?",
-                    last_message_exchange AS "last_message_exchange!"
+                    last_message_exchange AS "last_message_exchange!",
+                    notifications_muted AS "notifications_muted!: bool",
+                    chat_design AS "chat_design?"
                 FROM groups WHERE group_id = ?
         "#,
         id,
@@ -73,7 +75,9 @@ pub async fn list(connection: &mut SqliteConnection, input: &GroupQuery) -> Resu
                         g.flame_counter AS "flame_counter!",
                         g.max_flame_counter AS "max_flame_counter!",
                         g.max_flame_counter_from AS "max_flame_counter_from?",
-                        g.last_message_exchange AS "last_message_exchange!"
+                        g.last_message_exchange AS "last_message_exchange!",
+                        g.notifications_muted AS "notifications_muted!: bool",
+                        g.chat_design AS "chat_design?"
                     FROM groups g
                 "# + $tail,
                 $($arg),*
@@ -151,6 +155,7 @@ pub async fn members(
                     group_public_key AS "group_public_key?",
                     last_chat_opened AS "last_chat_opened?",
                     last_type_indicator AS "last_type_indicator?",
+                    recording_audio AS "recording_audio!: bool",
                     last_message AS "last_message?",
                     created_at AS "created_at!" FROM group_members WHERE
                 "# + $predicate + r#"
@@ -165,6 +170,7 @@ pub async fn members(
                     group_public_key AS "group_public_key?",
                     last_chat_opened AS "last_chat_opened?",
                     last_type_indicator AS "last_type_indicator?",
+                    recording_audio AS "recording_audio!: bool",
                     last_message AS "last_message?",
                     created_at AS "created_at!" FROM group_members WHERE
                 "# + $predicate + r#"
@@ -257,7 +263,8 @@ pub async fn chat_list_contacts(connection: &mut SqliteConnection) -> Result<Vec
                   (c.avatar_svg_compressed IS NOT NULL AND length(c.avatar_svg_compressed) > 0)
                     AS "has_svg_avatar!: bool",
                   c.sender_profile_counter, c.prefer_photo_avatar AS "prefer_photo_avatar?: bool",
-                  c.account_deleted AS "account_deleted!: bool"
+                  c.account_deleted AS "account_deleted!: bool",
+                  c.notifications_muted AS "notifications_muted!: bool"
            FROM group_members gm JOIN contacts c ON c.user_id = gm.contact_id
            ORDER BY gm.group_id, gm.last_message DESC, gm.contact_id"#,
         )
