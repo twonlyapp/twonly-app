@@ -2208,10 +2208,6 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get authRequestReopenImage =>
-      'इमेज फिर से खोलने के लिए आपको अपनी पहचान की पुष्टि करनी होगी.';
-
-  @override
   String get shareContactsMenu => 'संपर्क';
 
   @override

@@ -825,7 +825,6 @@
   "storeAsDefault": "Store as default",
   "deleteUserErrorMessage": "You can only delete the contact once the direct chat has been deleted and the contact is no longer a member of a group.",
   "groupSizeLimitError": "Currently, group size is limited to {size} people!",
-  "authRequestReopenImage": "You must authenticate to reopen the image.",
   "shareContactsMenu": "Contact",
   "shareContactsTitle": "Select contacts",
   "shareContactsSubmit": "Share now",

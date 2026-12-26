@@ -63,14 +63,6 @@ class MessageContextMenu extends StatelessWidget {
   final Set<String> ownReactions;
 
   Future<void> reopenMediaFile(BuildContext context) async {
-    if (message.senderId == null) {
-      final isAuth = await authenticateUser(
-        context.lang.authRequestReopenImage,
-        force: false,
-      );
-      if (!isAuth) return;
-    }
-
     if (!context.mounted || mediaFileService == null) return;
 
     if (message.senderId != null) {

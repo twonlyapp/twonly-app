@@ -3787,12 +3787,6 @@ abstract class AppLocalizations {
   /// **'Currently, group size is limited to {size} people!'**
   String groupSizeLimitError(Object size);
 
-  /// No description provided for @authRequestReopenImage.
-  ///
-  /// In en, this message translates to:
-  /// **'You must authenticate to reopen the image.'**
-  String get authRequestReopenImage;
-
   /// No description provided for @shareContactsMenu.
   ///
   /// In en, this message translates to:

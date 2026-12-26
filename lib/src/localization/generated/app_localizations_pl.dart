@@ -2246,10 +2246,6 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get authRequestReopenImage =>
-      'Musisz się uwierzytelnić, aby ponownie otworzyć obraz.';
-
-  @override
   String get shareContactsMenu => 'Kontakt';
 
   @override

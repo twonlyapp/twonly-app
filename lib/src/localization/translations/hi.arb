@@ -613,7 +613,6 @@
   "storeAsDefault": "डिफ़ॉल्ट के रूप में सेव करें",
   "deleteUserErrorMessage": "आप संपर्क को तभी डिलीट कर सकते हैं जब सीधी चैट डिलीट हो चुकी हो और संपर्क किसी ग्रुप का सदस्य न हो.",
   "groupSizeLimitError": "फ़िलहाल ग्रुप में ज़्यादा से ज़्यादा {size} लोग हो सकते हैं!",
-  "authRequestReopenImage": "इमेज फिर से खोलने के लिए आपको अपनी पहचान की पुष्टि करनी होगी.",
   "shareContactsMenu": "संपर्क",
   "shareContactsTitle": "संपर्क चुनें",
   "shareContactsSubmit": "अभी शेयर करें",

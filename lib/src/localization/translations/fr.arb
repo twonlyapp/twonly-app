@@ -613,7 +613,6 @@
   "storeAsDefault": "Définir par défaut",
   "deleteUserErrorMessage": "Tu ne peux supprimer le contact qu’une fois la discussion directe supprimée et s’il n’est plus membre d’aucun groupe.",
   "groupSizeLimitError": "Actuellement, la taille des groupes est limitée à {size} personnes !",
-  "authRequestReopenImage": "Tu dois t’authentifier pour rouvrir l’image.",
   "shareContactsMenu": "Contact",
   "shareContactsTitle": "Sélectionner des contacts",
   "shareContactsSubmit": "Partager maintenant",

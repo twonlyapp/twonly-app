@@ -2243,9 +2243,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get authRequestReopenImage => 'يجب عليك المصادقة لإعادة فتح الصورة.';
-
-  @override
   String get shareContactsMenu => 'جهة اتصال';
 
   @override

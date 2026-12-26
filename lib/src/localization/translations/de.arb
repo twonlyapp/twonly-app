@@ -721,7 +721,6 @@
   "storeAsDefault": "Als Standard speichern",
   "deleteUserErrorMessage": "Du kannst den Kontakt erst löschen, wenn der direkte Chat gelöscht wurde und der Kontakt nicht mehr Mitglied einer Gruppe ist.",
   "groupSizeLimitError": "Derzeit ist die Gruppengröße auf {size} Personen begrenzt!",
-  "authRequestReopenImage": "Um das Bild erneut zu öffnen, musst du dich authentifizieren.",
   "shareContactsMenu": "Kontakt",
   "shareContactsTitle": "Kontakte auswählen",
   "shareContactsSubmit": "Jetzt teilen",

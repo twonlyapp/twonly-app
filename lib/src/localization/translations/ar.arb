@@ -632,7 +632,6 @@
   "storeAsDefault": "حفظ كافتراضي",
   "deleteUserErrorMessage": "لا يمكنك إزالة جهة الاتصال إلا بعد حذف المحادثة المباشرة وعدم بقاء جهة الاتصال عضوًا في أي مجموعة.",
   "groupSizeLimitError": "الحد الأقصى لعدد أعضاء المجموعة حاليًا: {size}!",
-  "authRequestReopenImage": "يجب عليك المصادقة لإعادة فتح الصورة.",
   "shareContactsMenu": "جهة اتصال",
   "shareContactsTitle": "اختر جهات الاتصال",
   "shareContactsSubmit": "شارك الآن",

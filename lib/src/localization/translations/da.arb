@@ -613,7 +613,6 @@
   "storeAsDefault": "Gem som standard",
   "deleteUserErrorMessage": "Du kan først slette kontakten, når den direkte chat er slettet, og kontakten ikke længere er medlem af en gruppe.",
   "groupSizeLimitError": "I øjeblikket er gruppestørrelsen begrænset til {size} personer!",
-  "authRequestReopenImage": "Du skal godkende for at åbne billedet igen.",
   "shareContactsMenu": "Kontakt",
   "shareContactsTitle": "Vælg kontakter",
   "shareContactsSubmit": "Del nu",

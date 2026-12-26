@@ -2233,10 +2233,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get authRequestReopenImage =>
-      'Tu dois t’authentifier pour rouvrir l’image.';
-
-  @override
   String get shareContactsMenu => 'Contact';
 
   @override

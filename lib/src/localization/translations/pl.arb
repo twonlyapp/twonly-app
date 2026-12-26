@@ -613,7 +613,6 @@
   "storeAsDefault": "Zapisz jako domyślne",
   "deleteUserErrorMessage": "Kontakt możesz usunąć dopiero po usunięciu czatu bezpośredniego i gdy kontakt nie należy już do żadnej grupy.",
   "groupSizeLimitError": "Obecnie maksymalna liczba osób w grupie to {size}!",
-  "authRequestReopenImage": "Musisz się uwierzytelnić, aby ponownie otworzyć obraz.",
   "shareContactsMenu": "Kontakt",
   "shareContactsTitle": "Wybierz kontakty",
   "shareContactsSubmit": "Udostępnij teraz",

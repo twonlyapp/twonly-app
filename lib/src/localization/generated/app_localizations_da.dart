@@ -2205,10 +2205,6 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
-  String get authRequestReopenImage =>
-      'Du skal godkende for at åbne billedet igen.';
-
-  @override
   String get shareContactsMenu => 'Kontakt';
 
   @override

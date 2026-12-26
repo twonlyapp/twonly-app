@@ -613,7 +613,6 @@
   "storeAsDefault": "Guardar como predeterminado",
   "deleteUserErrorMessage": "Solo puedes eliminar el contacto cuando se haya eliminado el chat directo y el contacto ya no pertenezca a ningún grupo.",
   "groupSizeLimitError": "¡Actualmente, el tamaño de los grupos está limitado a {size} personas!",
-  "authRequestReopenImage": "Debes autenticarte para volver a abrir la imagen.",
   "shareContactsMenu": "Contacto",
   "shareContactsTitle": "Seleccionar contactos",
   "shareContactsSubmit": "Compartir ahora",
