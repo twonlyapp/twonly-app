@@ -882,7 +882,12 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get contactRemoveBody =>
-      'Fjern kontakten permanent. Hvis kontakten forsøger at sende dig en ny besked, skal du først acceptere kontakten igen.';
+      'Kontakten og jeres direkte chat slettes permanent. Hvis kontakten sender dig en ny besked, skal du først acceptere kontakten igen.';
+
+  @override
+  String contactRemoveSharedGroups(Object groups) {
+    return 'I er stadig sammen i disse grupper: $groups. Kontakten er fortsat synlig der.';
+  }
 
   @override
   String get undo => 'Fortryd';
@@ -2205,10 +2210,6 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get storeAsDefault => 'Gem som standard';
-
-  @override
-  String get deleteUserErrorMessage =>
-      'Du kan først slette kontakten, når den direkte chat er slettet, og kontakten ikke længere er medlem af en gruppe.';
 
   @override
   String groupSizeLimitError(Object size) {

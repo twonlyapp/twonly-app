@@ -464,6 +464,10 @@ pub struct UserConfig {
     #[serde(default)]
     #[frb(non_final)]
     pub has_zoomed: bool,
+    /// Live face filters in the camera, switched on in the developer settings.
+    #[serde(default)]
+    #[frb(non_final)]
+    pub face_filters: bool,
 }
 
 impl UserConfig {

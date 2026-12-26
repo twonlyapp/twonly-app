@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT upload_state, download_state, stored AS \"stored: bool\"\n           FROM media_files WHERE media_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "upload_state",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "upload_state"
+          }
+        }
+      },
+      {
+        "name": "download_state",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "download_state"
+          }
+        }
+      },
+      {
+        "name": "stored: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "stored"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "97f88e1669b00998dd95e808e75a70c07bc893da51a310afc588b051a87a0692"
+}

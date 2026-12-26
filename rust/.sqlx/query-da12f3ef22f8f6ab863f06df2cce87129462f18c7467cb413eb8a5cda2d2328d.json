@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            SELECT DISTINCT f.media_id AS \"media_id!\"\n            FROM messages m\n            JOIN media_files f ON f.media_id = m.media_id\n            WHERE m.group_id = ?\n                AND COALESCE(f.upload_state, '') NOT IN\n                    ('initialized', 'preprocessing', 'uploading', 'uploadLimitReached')\n        ",
+  "describe": {
+    "columns": [
+      {
+        "name": "media_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "media_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "da12f3ef22f8f6ab863f06df2cce87129462f18c7467cb413eb8a5cda2d2328d"
+}

@@ -899,7 +899,12 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get contactRemoveBody =>
-      'Trwale usuń kontakt. Jeśli kontakt spróbuje wysłać Ci nową wiadomość, najpierw trzeba będzie go ponownie zaakceptować.';
+      'Kontakt i wasz czat bezpośredni zostaną trwale usunięte. Jeśli kontakt wyśle Ci nową wiadomość, najpierw trzeba będzie go ponownie zaakceptować.';
+
+  @override
+  String contactRemoveSharedGroups(Object groups) {
+    return 'Nadal jesteście razem w tych grupach: $groups. Kontakt pozostanie tam widoczny.';
+  }
 
   @override
   String get undo => 'Cofnij';
@@ -2246,10 +2251,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get storeAsDefault => 'Zapisz jako domyślne';
-
-  @override
-  String get deleteUserErrorMessage =>
-      'Kontakt możesz usunąć dopiero po usunięciu czatu bezpośredniego i gdy kontakt nie należy już do żadnej grupy.';
 
   @override
   String groupSizeLimitError(Object size) {

@@ -62,4 +62,5 @@ UserConfig testUserConfig({
   currentSetupPage: currentSetupPage,
   skipSetupPages: false,
   hasZoomed: false,
+  faceFilters: false,
 );

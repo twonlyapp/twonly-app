@@ -19026,8 +19026,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   UserConfig dco_decode_user_config(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 75)
-      throw Exception('unexpected arr length: expect 75 but see ${arr.length}');
+    if (arr.length != 76)
+      throw Exception('unexpected arr length: expect 76 but see ${arr.length}');
     return UserConfig(
       userId: dco_decode_i_64(arr[0]),
       username: dco_decode_String(arr[1]),
@@ -19109,6 +19109,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       currentSetupPage: dco_decode_opt_String(arr[72]),
       skipSetupPages: dco_decode_bool(arr[73]),
       hasZoomed: dco_decode_bool(arr[74]),
+      faceFilters: dco_decode_bool(arr[75]),
     );
   }
 
@@ -23994,6 +23995,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_currentSetupPage = sse_decode_opt_String(deserializer);
     var var_skipSetupPages = sse_decode_bool(deserializer);
     var var_hasZoomed = sse_decode_bool(deserializer);
+    var var_faceFilters = sse_decode_bool(deserializer);
     return UserConfig(
       userId: var_userId,
       username: var_username,
@@ -24073,6 +24075,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       currentSetupPage: var_currentSetupPage,
       skipSetupPages: var_skipSetupPages,
       hasZoomed: var_hasZoomed,
+      faceFilters: var_faceFilters,
     );
   }
 
@@ -28718,6 +28721,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.currentSetupPage, serializer);
     sse_encode_bool(self.skipSetupPages, serializer);
     sse_encode_bool(self.hasZoomed, serializer);
+    sse_encode_bool(self.faceFilters, serializer);
   }
 
   @protected

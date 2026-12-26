@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'sender', 1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "af57fd3a43784c09990f229b1da2a89d29f08c0e74a95256b87ba75608f36da3"
+}

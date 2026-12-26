@@ -132,6 +132,10 @@ class TwonlyActivity : FlutterFragmentActivity() {
             flutterEngine.plugins.add(eu.twonly.camera.DualCameraChannel())
         }
 
+        if (!flutterEngine.plugins.has(eu.twonly.camera.FaceFilterChannel::class.java)) {
+            flutterEngine.plugins.add(eu.twonly.camera.FaceFilterChannel())
+        }
+
         if (!flutterEngine.plugins.has(eu.twonly.notifications.PlayServicesChannel::class.java)) {
             flutterEngine.plugins.add(eu.twonly.notifications.PlayServicesChannel())
         }

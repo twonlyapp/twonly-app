@@ -1588,8 +1588,14 @@ abstract class AppLocalizations {
   /// No description provided for @contactRemoveBody.
   ///
   /// In en, this message translates to:
-  /// **'Permanently remove the contact. If the contact tries to send you a new message, you will have to accept the contact again first.'**
+  /// **'The contact and your direct chat will be permanently deleted. If the contact sends you a new message, you will have to accept them again first.'**
   String get contactRemoveBody;
+
+  /// No description provided for @contactRemoveSharedGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'You are still in these groups together: {groups}. The contact stays visible there.'**
+  String contactRemoveSharedGroups(Object groups);
 
   /// No description provided for @undo.
   ///
@@ -3792,12 +3798,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Store as default'**
   String get storeAsDefault;
-
-  /// No description provided for @deleteUserErrorMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'You can only delete the contact once the direct chat has been deleted and the contact is no longer a member of a group.'**
-  String get deleteUserErrorMessage;
 
   /// No description provided for @groupSizeLimitError.
   ///

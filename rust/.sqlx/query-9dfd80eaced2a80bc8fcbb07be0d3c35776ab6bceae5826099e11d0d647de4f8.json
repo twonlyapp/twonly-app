@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE media_files SET size_in_bytes = NULL, stored_file_hash = NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "9dfd80eaced2a80bc8fcbb07be0d3c35776ab6bceae5826099e11d0d647de4f8"
+}

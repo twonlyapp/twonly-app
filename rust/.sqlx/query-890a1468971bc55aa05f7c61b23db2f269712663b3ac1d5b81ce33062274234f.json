@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            SELECT g.group_id AS \"group_id!\"\n            FROM groups g\n            JOIN group_members gm ON gm.group_id = g.group_id\n            WHERE g.is_direct_chat = 1\n                AND gm.contact_id = ?\n        ",
+  "describe": {
+    "columns": [
+      {
+        "name": "group_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "group_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "890a1468971bc55aa05f7c61b23db2f269712663b3ac1d5b81ce33062274234f"
+}

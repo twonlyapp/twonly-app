@@ -15,6 +15,8 @@ import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/media_enums.dart';
+import 'package:twonly/src/services/cache_cleanup.service.dart';
+import 'package:twonly/src/services/face_filter.service.dart';
 import 'package:twonly/src/services/location_metadata.service.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/permission_requests.dart';
@@ -33,6 +35,7 @@ import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_scanned_overlay.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_selfie_flash.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_top_actions.dart';
+import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/face_filter_carousel.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_volume_control.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/main_camera_controller.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/permissions_view.dart';
@@ -186,6 +189,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
   DateTime _currentTime = clock.now();
   final GlobalKey keyTriggerButton = GlobalKey();
   final GlobalKey keyLockButton = GlobalKey();
+  final _faceFilterController = FaceFilterCarouselController();
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
   MainCameraController get mc => widget.mainCameraController;
@@ -470,7 +474,10 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     // HQ images: the camera also takes its own photo, which replaces the
     // screenshot in the editor once it is ready. Started first, so it shows
     // the moment of the tap.
-    final still = hqImagesEnabled(userService.currentUser)
+    // The camera's own photo has no face filter on it.
+    final still =
+        hqImagesEnabled(userService.currentUser) &&
+            mc.faceFilter == FaceFilterType.none
         ? mc.takeStill()
         : null;
 
@@ -850,10 +857,11 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       _galleryLoadedImageIsShown = true;
       mc.isSharePreviewIsShown = true;
     });
+    String? path;
     try {
       await _deInitVolumeControl();
       if (!mounted) return;
-      final path = await Navigator.of(context).push<String>(
+      path = await Navigator.of(context).push<String>(
         MemoriesPickerView.route(
           title: context.lang.memoriesMenu,
           allowVideos: true,
@@ -895,6 +903,8 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
         mediaType: mediaType,
       );
     } finally {
+      // The editor works on its own copy, or has read the image by now.
+      if (path != null) unawaited(CacheCleanupService.discardCopy(path));
       if (mounted) {
         setState(() {
           _galleryLoadedImageIsShown = false;
@@ -1123,7 +1133,15 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
         onPointerMove: _onPinchPointerMove,
         onPointerUp: _onPinchPointerGone,
         onPointerCancel: _onPinchPointerGone,
-        child: _buildCamera(context),
+        child: ValueListenableBuilder<bool>(
+          valueListenable: mc.pinchZoomActive,
+          builder: (context, pinching, camera) => FaceFilterSwipeArea(
+            controller: _faceFilterController,
+            enabled: !pinching,
+            child: camera!,
+          ),
+          child: _buildCamera(context),
+        ),
       ),
     );
   }
@@ -1264,6 +1282,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
                 if (!mc.isSharePreviewIsShown && !widget.hideControllers)
                   CameraBottomControls(
                     mainController: mc,
+                    faceFilterController: _faceFilterController,
                     isVideoRecording: mc.isVideoRecording,
                     videoRecordingLocked: _videoRecordingLocked,
                     keyTriggerButton: keyTriggerButton,

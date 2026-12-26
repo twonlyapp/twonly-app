@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE media_files SET size_in_bytes = ?, stored_file_hash = COALESCE(stored_file_hash, ?)\n             WHERE media_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "42a28dbe5869b81296b9b225ceec370f9e19d57f0547b4fa1629b1b5d4ded8d6"
+}

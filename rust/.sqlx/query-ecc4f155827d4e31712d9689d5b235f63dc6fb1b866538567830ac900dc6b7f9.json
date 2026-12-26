@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            SELECT EXISTS(SELECT 1 FROM group_members WHERE contact_id = ?)\n                OR EXISTS(SELECT 1 FROM messages WHERE sender_id = ?)\n                OR EXISTS(SELECT 1 FROM group_histories WHERE contact_id = ?)\n                OR EXISTS(SELECT 1 FROM webxdc_updates WHERE sender_id = ?)\n                AS \"value!: bool\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "name": "value!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ecc4f155827d4e31712d9689d5b235f63dc6fb1b866538567830ac900dc6b7f9"
+}

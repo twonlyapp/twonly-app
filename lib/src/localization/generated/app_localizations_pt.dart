@@ -886,7 +886,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get contactRemoveBody =>
-      'Exclui o contato de forma permanente. Se o contato tentar enviar uma nova mensagem, você terá que aceitá-lo de novo primeiro.';
+      'O contato e o chat direto de vocês serão excluídos de forma permanente. Se o contato enviar uma nova mensagem, você terá que aceitá-lo de novo primeiro.';
+
+  @override
+  String contactRemoveSharedGroups(Object groups) {
+    return 'Vocês ainda estão juntos nestes grupos: $groups. O contato continua visível neles.';
+  }
 
   @override
   String get undo => 'Desfazer';
@@ -2217,10 +2222,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get storeAsDefault => 'Salvar como padrão';
-
-  @override
-  String get deleteUserErrorMessage =>
-      'Você só pode excluir o contato depois que o chat direto for excluído e o contato não fizer mais parte de nenhum grupo.';
 
   @override
   String groupSizeLimitError(Object size) {

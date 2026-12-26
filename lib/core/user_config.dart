@@ -240,6 +240,9 @@ class UserConfig {
   bool skipSetupPages;
   bool hasZoomed;
 
+  /// Live face filters in the camera, switched on in the developer settings.
+  bool faceFilters;
+
   UserConfig({
     required this.userId,
     required this.username,
@@ -316,6 +319,7 @@ class UserConfig {
     this.currentSetupPage,
     required this.skipSetupPages,
     required this.hasZoomed,
+    required this.faceFilters,
   });
 
   @override
@@ -394,7 +398,8 @@ class UserConfig {
       lastServerMessageAt.hashCode ^
       currentSetupPage.hashCode ^
       skipSetupPages.hashCode ^
-      hasZoomed.hashCode;
+      hasZoomed.hashCode ^
+      faceFilters.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -484,5 +489,6 @@ class UserConfig {
           lastServerMessageAt == other.lastServerMessageAt &&
           currentSetupPage == other.currentSetupPage &&
           skipSetupPages == other.skipSetupPages &&
-          hasZoomed == other.hasZoomed;
+          hasZoomed == other.hasZoomed &&
+          faceFilters == other.faceFilters;
 }

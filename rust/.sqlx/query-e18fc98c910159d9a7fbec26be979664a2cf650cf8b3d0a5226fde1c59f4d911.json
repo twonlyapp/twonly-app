@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE media_files SET stored = 0 WHERE media_id = 'unmarked'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "e18fc98c910159d9a7fbec26be979664a2cf650cf8b3d0a5226fde1c59f4d911"
+}

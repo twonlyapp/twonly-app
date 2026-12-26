@@ -896,7 +896,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get contactRemoveBody =>
-      'إزالة جهة الاتصال نهائيًا. إذا حاولت جهة الاتصال إرسال رسالة جديدة إليك فسيتعين عليك قبول جهة الاتصال من جديد أولًا.';
+      'سيتم حذف جهة الاتصال ومحادثتكما المباشرة نهائيًا. إذا أرسلت إليك جهة الاتصال رسالة جديدة فسيتعين عليك قبولها من جديد أولًا.';
+
+  @override
+  String contactRemoveSharedGroups(Object groups) {
+    return 'لا تزالان معًا في هذه المجموعات: $groups. ستبقى جهة الاتصال ظاهرة هناك.';
+  }
 
   @override
   String get undo => 'تراجع';
@@ -2243,10 +2248,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get storeAsDefault => 'حفظ كافتراضي';
-
-  @override
-  String get deleteUserErrorMessage =>
-      'لا يمكنك إزالة جهة الاتصال إلا بعد حذف المحادثة المباشرة وعدم بقاء جهة الاتصال عضوًا في أي مجموعة.';
 
   @override
   String groupSizeLimitError(Object size) {

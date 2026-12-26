@@ -16,6 +16,7 @@ import 'package:twonly/locator.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/model/memory_item.model.dart';
+import 'package:twonly/src/services/cache_cleanup.service.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/memories/memories.service.dart';
 import 'package:twonly/src/services/stickers/sticker.service.dart';
@@ -191,6 +192,7 @@ class _ShareAdditionalViewState extends State<ShareAdditionalView> {
       return;
     }
     File(path).copySync(mediaService.originalPath.path);
+    await CacheCleanupService.discardCopy(path);
 
     await navigator.push(
       MaterialPageRoute<void>(

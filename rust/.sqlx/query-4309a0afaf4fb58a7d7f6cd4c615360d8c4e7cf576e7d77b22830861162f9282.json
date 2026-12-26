@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE media_files SET is_draft_media = 1 WHERE media_id = 'draft'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "4309a0afaf4fb58a7d7f6cd4c615360d8c4e7cf576e7d77b22830861162f9282"
+}

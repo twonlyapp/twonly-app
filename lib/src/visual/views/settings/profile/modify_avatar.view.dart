@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:avatar_maker/avatar_maker.dart';
@@ -7,6 +8,7 @@ import 'package:twonly/core/database/app/stickers/table.dart';
 import 'package:twonly/core/services/avatars.dart';
 import 'package:twonly/core/services/stickers.dart';
 import 'package:twonly/locator.dart';
+import 'package:twonly/src/services/cache_cleanup.service.dart';
 import 'package:twonly/src/services/stickers/sticker.service.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/misc.dart';
@@ -67,6 +69,7 @@ class _ModifyAvatarViewState extends State<ModifyAvatarView> {
         );
       }
     } finally {
+      unawaited(CacheCleanupService.discardCopy(path));
       if (mounted) setState(() => _processingCustomAvatar = false);
     }
     if (!mounted || cutout == null) return;

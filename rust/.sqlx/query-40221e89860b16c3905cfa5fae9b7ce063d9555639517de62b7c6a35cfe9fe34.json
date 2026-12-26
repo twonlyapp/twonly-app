@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT f.type AS media_type, f.stored AS \"stored: bool\", f.size_in_bytes\n           FROM media_files f\n           WHERE f.media_id = ?\n             AND f.upload_state IS NULL\n             -- Any other state is a download that is running or still to come.\n             AND f.download_state = 'ready'\n             AND f.is_draft_media = 0\n             AND f.is_widget_media = 0\n             AND NOT EXISTS (\n               SELECT 1 FROM messages m\n               WHERE m.media_id = f.media_id\n                 AND (\n                   m.opened_at IS NULL\n                   OR m.opened_at > ?\n                   OR m.is_widget_media = 1\n                   -- Voice messages stay playable while they are in the chat.\n                   OR f.type = 'audio'\n                   -- A story plays from the temporary file until it expires.\n                   OR (m.is_story = 1 AND m.created_at > ?)\n                   -- A save that has not finished yet needs these bytes.\n                   OR (m.media_stored = 1 AND f.stored = 0)\n                   -- Can be reopened for as long as the message is in the chat.\n                   OR (\n                     m.media_stored = 0\n                     AND (\n                       m.is_story = 1\n                       OR (\n                         f.requires_authentication = 0\n                         AND f.display_limit_in_milliseconds IS NULL\n                       )\n                     )\n                   )\n                 )\n             )",
+  "describe": {
+    "columns": [
+      {
+        "name": "media_type",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "name": "stored: bool",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "stored"
+          }
+        }
+      },
+      {
+        "name": "size_in_bytes",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "size_in_bytes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "40221e89860b16c3905cfa5fae9b7ce063d9555639517de62b7c6a35cfe9fe34"
+}

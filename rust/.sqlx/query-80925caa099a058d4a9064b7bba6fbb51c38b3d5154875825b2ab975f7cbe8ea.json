@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE media_files SET gallery_export_pending = 1 WHERE media_id = 'export'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "80925caa099a058d4a9064b7bba6fbb51c38b3d5154875825b2ab975f7cbe8ea"
+}

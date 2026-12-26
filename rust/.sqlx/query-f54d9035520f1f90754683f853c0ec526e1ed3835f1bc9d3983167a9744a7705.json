@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE media_files SET size_in_bytes = CASE WHEN ? THEN size_in_bytes END,\n                     stored_file_hash = CASE WHEN ? THEN stored_file_hash END",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "f54d9035520f1f90754683f853c0ec526e1ed3835f1bc9d3983167a9744a7705"
+}

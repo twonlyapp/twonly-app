@@ -38,3 +38,32 @@ against the original ONNX inference pipeline, with an absolute tolerance of
 When replacing the source model or tract version, regenerate the artifact,
 review the comparison test, and update the digests here and in the Android
 loader. Run a release build and check sticker creation on an Android device.
+
+# Bundled face filter models
+
+The live camera filters (`rust/src/services/face_filter`) find the face with
+two MediaPipe models, run by the same `tract-nnef` runtime on Android and iOS.
+MediaPipe's own library is not used: it reports usage metrics to Google. The
+models are plain data and nothing leaves the device.
+
+- `face_detector.nnef.tar`: BlazeFace short range, float16, from
+  `face_detector.tflite` inside
+  <https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task>
+  (SHA-256 of the `.tflite`:
+  `b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f`)
+- `face_mesh.nnef.tar`: face mesh with 468 landmarks, 192 px, from
+  <https://storage.googleapis.com/mediapipe-assets/face_landmark.tflite>
+  (SHA-256 `1055cb9d4a9ca8b8c688902a3a5194311138ba256bcc94e336d8373a5f30c814`)
+- `canonical_face.bin`: vertices (`f32`) and triangles (`u16`) of MediaPipe's
+  `canonical_face_model.obj`
+- License: Apache-2.0, distributed as `assets/licenses/mediapipe.txt`
+
+To regenerate them, put both `.tflite` files into `rust/target/face_models`,
+then run, with `numpy onnx tflite` installed for Python:
+
+```sh
+python3 rust/scripts/convert_face_models.py rust/target/face_models
+cargo run --manifest-path rust/Cargo.toml --release --example prepare_face_models
+```
+
+and update the digests in `rust/src/services/face_filter/tracker.rs`.

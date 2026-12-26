@@ -884,7 +884,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get contactRemoveBody =>
-      'Den Kontakt dauerhaft entfernen. Wenn der Kontakt versucht, dir eine neue Nachricht zu senden, musst du den Kontakt erst wieder akzeptieren.';
+      'Der Kontakt und euer direkter Chat werden dauerhaft gelöscht. Wenn der Kontakt dir eine neue Nachricht sendet, musst du ihn erst wieder akzeptieren.';
+
+  @override
+  String contactRemoveSharedGroups(Object groups) {
+    return 'Ihr seid noch gemeinsam in diesen Gruppen: $groups. Dort bleibt der Kontakt sichtbar.';
+  }
 
   @override
   String get undo => 'Rückgängig';
@@ -2221,10 +2226,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get storeAsDefault => 'Als Standard speichern';
-
-  @override
-  String get deleteUserErrorMessage =>
-      'Du kannst den Kontakt erst löschen, wenn der direkte Chat gelöscht wurde und der Kontakt nicht mehr Mitglied einer Gruppe ist.';
 
   @override
   String groupSizeLimitError(Object size) {

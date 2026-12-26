@@ -890,7 +890,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get contactRemoveBody =>
-      'Supprime définitivement le contact. S’il essaie de t’envoyer un nouveau message, tu devras d’abord l’accepter à nouveau.';
+      'Le contact et votre discussion directe seront définitivement supprimés. S’il t’envoie un nouveau message, tu devras d’abord l’accepter à nouveau.';
+
+  @override
+  String contactRemoveSharedGroups(Object groups) {
+    return 'Vous êtes encore ensemble dans ces groupes : $groups. Le contact y reste visible.';
+  }
 
   @override
   String get undo => 'Annuler';
@@ -2233,10 +2238,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get storeAsDefault => 'Définir par défaut';
-
-  @override
-  String get deleteUserErrorMessage =>
-      'Tu ne peux supprimer le contact qu’une fois la discussion directe supprimée et s’il n’est plus membre d’aucun groupe.';
 
   @override
   String groupSizeLimitError(Object size) {

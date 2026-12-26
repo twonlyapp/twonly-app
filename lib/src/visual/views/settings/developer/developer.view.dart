@@ -701,6 +701,9 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
     }
   }
 
+  Future<void> toggleFaceFilters() =>
+      UserService.update((u) => u.faceFilters = !u.faceFilters);
+
   Future<void> toggleDeveloperSettings() async {
     await UserService.update((u) => u.isDeveloper = !u.isDeveloper);
   }
@@ -736,6 +739,17 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
                 trailing: Switch.adaptive(
                   value: userService.currentUser.enableDatabaseLogging,
                   onChanged: (_) => toggleDatabaseLogging(),
+                ),
+              ),
+              ListTile(
+                title: const Text('Live Face Filters'),
+                subtitle: const Text(
+                  'Swipe left on the shutter button to choose one.',
+                ),
+                onTap: toggleFaceFilters,
+                trailing: Switch.adaptive(
+                  value: userService.currentUser.faceFilters,
+                  onChanged: (_) => toggleFaceFilters(),
                 ),
               ),
               ListTile(

@@ -55,11 +55,9 @@ class ContactView extends StatefulWidget {
 
 class _ContactViewState extends State<ContactView> {
   Contact? _contact;
-  List<GroupMember> _memberOfGroups = [];
   bool _isResettingSignalSession = false;
 
   late StreamSubscription<Contact?> _streamContact;
-  late StreamSubscription<List<GroupMember>> _streamMemberOfGroups;
 
   @override
   void initState() {
@@ -82,68 +80,50 @@ class _ContactViewState extends State<ContactView> {
             });
           }
         });
-    _streamMemberOfGroups =
-        watchRustDatabase(
-          (control) => rust_groups.watchGroupMembers(
-            input: db_groups.GroupMembersQuery(
-              contactId: widget.userId,
-              activeOnly: false,
-            ),
-            control: control,
-          ),
-        ).listen((groups) async {
-          if (!mounted) return;
-          setState(() {
-            _memberOfGroups = groups;
-          });
-        });
   }
 
   @override
   void dispose() {
     _streamContact.cancel();
-    _streamMemberOfGroups.cancel();
     super.dispose();
   }
 
   Future<void> handleUserRemoveRequest(Contact contact) async {
-    var delete = true;
-    for (final groupM in _memberOfGroups) {
-      final group = await rust_groups.getGroup(
-        id: groupM.groupId,
-        transaction: currentDatabaseSession(),
-      );
-      if (group?.deletedContent ?? false) {
-        await rust_groups.deleteGroup(
-          id: group!.groupId,
-          transaction: currentDatabaseSession(),
-        );
-      } else {
-        delete = false;
-      }
-    }
+    final groups = await rust_groups.listGroups(
+      input: db_groups.GroupQuery(
+        filter: db_groups.GroupFilter.nonDirectForContact,
+        contactId: contact.userId,
+      ),
+      transaction: currentDatabaseSession(),
+    );
     if (!mounted) return;
 
-    if (!delete) {
-      showSnackbar(context, context.lang.deleteUserErrorMessage);
-      return;
-    }
+    final sharedGroups = groups
+        .where((group) => !group.leftGroup)
+        .map((group) => group.groupName)
+        .join(', ');
 
-    final remove = await showAlertDialog(
+    final remove = await showDestructiveConfirmDialog(
       context,
-      context.lang.contactRemoveTitle(
+      title: context.lang.contactRemoveTitle(
         getContactDisplayName(contact, maxLength: 20),
       ),
-      context.lang.contactRemoveBody,
+      body: [
+        context.lang.contactRemoveBody,
+        if (sharedGroups.isNotEmpty)
+          context.lang.contactRemoveSharedGroups(sharedGroups),
+      ].join('\n\n'),
+      confirmLabel: context.lang.contactRemove,
     );
-    if (remove) {
-      await rust_contacts.deleteContact(
-        id: contact.userId,
-        transaction: currentDatabaseSession(),
-      );
-      if (mounted) {
-        Navigator.popUntil(context, (route) => route.isFirst);
-      }
+    if (!remove) return;
+
+    // Also deletes the direct chat, and only hides someone who is in a group.
+    await rust_contacts.deleteContact(
+      id: contact.userId,
+      transaction: currentDatabaseSession(),
+    );
+    if (mounted) {
+      Navigator.popUntil(context, (route) => route.isFirst);
     }
   }
 
@@ -460,12 +440,13 @@ class _ContactViewState extends State<ContactView> {
                 ? null
                 : () => handleResetSignalSession(contact),
           ),
-          BetterListTile(
-            icon: MyIcons.personRemove,
-            color: context.color.error,
-            text: context.lang.contactRemove,
-            onTap: () => handleUserRemoveRequest(contact),
-          ),
+          if (!contact.deletedByUser)
+            BetterListTile(
+              icon: MyIcons.personRemove,
+              color: context.color.error,
+              text: context.lang.contactRemove,
+              onTap: () => handleUserRemoveRequest(contact),
+            ),
           if (userService.currentUser.isDeveloper) ...[
             if (contact.signalVersion != SignalVersion.v2)
               BetterListTile(

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE groups SET delete_messages_after_milliseconds = 120000",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "d3933162b169f97aad20b22b895ce538d2ed460661e1fb4d77796d967ef8f531"
+}

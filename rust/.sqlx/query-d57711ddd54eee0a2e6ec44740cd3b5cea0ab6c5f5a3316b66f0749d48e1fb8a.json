@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES ('chat', 'Chat', 1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "d57711ddd54eee0a2e6ec44740cd3b5cea0ab6c5f5a3316b66f0749d48e1fb8a"
+}

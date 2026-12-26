@@ -878,7 +878,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get contactRemoveBody =>
-      'Permanently remove the contact. If the contact tries to send you a new message, you will have to accept the contact again first.';
+      'The contact and your direct chat will be permanently deleted. If the contact sends you a new message, you will have to accept them again first.';
+
+  @override
+  String contactRemoveSharedGroups(Object groups) {
+    return 'You are still in these groups together: $groups. The contact stays visible there.';
+  }
 
   @override
   String get undo => 'Undo';
@@ -2201,10 +2206,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storeAsDefault => 'Store as default';
-
-  @override
-  String get deleteUserErrorMessage =>
-      'You can only delete the contact once the direct chat has been deleted and the contact is no longer a member of a group.';
 
   @override
   String groupSizeLimitError(Object size) {

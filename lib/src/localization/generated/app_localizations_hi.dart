@@ -880,7 +880,12 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get contactRemoveBody =>
-      'संपर्क को हमेशा के लिए डिलीट करता है. अगर यह संपर्क आपको नया मैसेज भेजने की कोशिश करता है, तो पहले आपको उसे फिर से स्वीकार करना होगा.';
+      'संपर्क और आपकी सीधी चैट हमेशा के लिए डिलीट हो जाएगी. अगर यह संपर्क आपको नया मैसेज भेजता है, तो पहले आपको उसे फिर से स्वीकार करना होगा.';
+
+  @override
+  String contactRemoveSharedGroups(Object groups) {
+    return 'आप दोनों अब भी इन ग्रुप में साथ हैं: $groups. संपर्क वहाँ दिखता रहेगा.';
+  }
 
   @override
   String get undo => 'पहले जैसा करें';
@@ -2208,10 +2213,6 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get storeAsDefault => 'डिफ़ॉल्ट के रूप में सेव करें';
-
-  @override
-  String get deleteUserErrorMessage =>
-      'आप संपर्क को तभी डिलीट कर सकते हैं जब सीधी चैट डिलीट हो चुकी हो और संपर्क किसी ग्रुप का सदस्य न हो.';
 
   @override
   String groupSizeLimitError(Object size) {

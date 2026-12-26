@@ -104,14 +104,16 @@ tempfile = { version = "3.27.0", optional = true }
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"
 
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+# Runs the face filter models, and on Android the sticker model. Import ONNX at
+# development time; the app only needs the smaller NNEF runtime. Pin the
+# internal tract API and converted models to the same version.
+tract-nnef = { version = "=0.23.9", default-features = false }
+
 [target.'cfg(target_os = "ios")'.dependencies]
 # iOS backend: Requires the 'protected' feature for Data Protection Keychain
 apple-native-keyring-store = { version = "1.0.2", features = ["protected"] }
 [target.'cfg(target_os = "android")'.dependencies]
-# Only Android ships the sticker model and inference runtime. Import ONNX at
-# development time; the app only needs the smaller NNEF runtime. Pin the
-# internal tract API and converted model to the same version.
-tract-nnef = { version = "=0.23.9", default-features = false }
 # Android backend: Interfaces with the Android Keystore
 android-native-keyring-store = "1"
 jni = "0.22.4"
@@ -141,3 +143,18 @@ prost-build = "0.14.1"
 lto = "thin"
 codegen-units = 1
 opt-level = "s"
+
+# The face filters run their models on every camera frame, so these are built
+# for speed, in debug builds too.
+[profile.release.package.tract-core]
+opt-level = 3
+[profile.release.package.tract-linalg]
+opt-level = 3
+[profile.dev.package.tract-core]
+opt-level = 3
+[profile.dev.package.tract-linalg]
+opt-level = 3
+[profile.dev.package.tract-data]
+opt-level = 3
+[profile.dev.package.ndarray]
+opt-level = 3

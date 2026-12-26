@@ -288,9 +288,18 @@ class BackupService {
           final archiveFile = File('${AppEnvironment.cacheDir}/archive.bin')
             ..writeAsBytesSync(backupArchive.$1!);
 
-          await RustBackupArchive.restoreBackupArchive(
-            filePath: archiveFile.path,
-          );
+          try {
+            await RustBackupArchive.restoreBackupArchive(
+              filePath: archiveFile.path,
+            );
+          } finally {
+            // Every attempt downloads the archive again.
+            try {
+              archiveFile.deleteSync();
+            } on FileSystemException catch (error) {
+              Log.warn('Could not delete the restored archive: $error');
+            }
+          }
           Log.info('Restored the backup archive.');
           await UserService.update((u) {
             u.deviceId += 1;

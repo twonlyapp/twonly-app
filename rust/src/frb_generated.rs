@@ -21455,6 +21455,7 @@ impl SseDecode for crate::user_config::UserConfig {
         let mut var_currentSetupPage = <Option<String>>::sse_decode(deserializer);
         let mut var_skipSetupPages = <bool>::sse_decode(deserializer);
         let mut var_hasZoomed = <bool>::sse_decode(deserializer);
+        let mut var_faceFilters = <bool>::sse_decode(deserializer);
         return crate::user_config::UserConfig {
             user_id: var_userId,
             username: var_username,
@@ -21532,6 +21533,7 @@ impl SseDecode for crate::user_config::UserConfig {
             current_setup_page: var_currentSetupPage,
             skip_setup_pages: var_skipSetupPages,
             has_zoomed: var_hasZoomed,
+            face_filters: var_faceFilters,
         };
     }
 }
@@ -25596,6 +25598,7 @@ impl flutter_rust_bridge::IntoDart for crate::user_config::UserConfig {
             self.current_setup_page.into_into_dart().into_dart(),
             self.skip_setup_pages.into_into_dart().into_dart(),
             self.has_zoomed.into_into_dart().into_dart(),
+            self.face_filters.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -29744,6 +29747,7 @@ impl SseEncode for crate::user_config::UserConfig {
         <Option<String>>::sse_encode(self.current_setup_page, serializer);
         <bool>::sse_encode(self.skip_setup_pages, serializer);
         <bool>::sse_encode(self.has_zoomed, serializer);
+        <bool>::sse_encode(self.face_filters, serializer);
     }
 }
 

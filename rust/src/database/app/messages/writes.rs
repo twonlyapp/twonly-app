@@ -286,7 +286,30 @@ pub async fn delete(tx: &mut Transaction<'_, Sqlite>, id: &str) -> Result<()> {
     Ok(())
 }
 
+/// The media of a chat that is about to lose its messages, to be passed to
+/// [`release_unreferenced_media`] afterwards. An upload still in progress is
+/// left out: its files are in use, and `finish_started_uploads` retires it.
+pub(crate) async fn chat_media(
+    tx: &mut Transaction<'_, Sqlite>, group: &str,
+) -> Result<Vec<String>> {
+    Ok(sqlx::query_scalar!(
+        r#"
+            SELECT DISTINCT f.media_id AS "media_id!"
+            FROM messages m
+            JOIN media_files f ON f.media_id = m.media_id
+            WHERE m.group_id = ?
+                AND COALESCE(f.upload_state, '') NOT IN
+                    ('initialized', 'preprocessing', 'uploading', 'uploadLimitReached')
+        "#,
+        group,
+    )
+    .fetch_all(&mut **tx)
+    .await?)
+}
+
 pub async fn clear_chat(tx: &mut Transaction<'_, Sqlite>, group: &str) -> Result<()> {
+    let chat_media = chat_media(tx, group).await?;
+
     sqlx::query!(
         r#"
             DELETE
@@ -325,6 +348,10 @@ pub async fn clear_chat(tx: &mut Transaction<'_, Sqlite>, group: &str) -> Result
     )
     .execute(&mut **tx)
     .await?;
+
+    for media in &chat_media {
+        release_unreferenced_media(tx, media).await?;
+    }
 
     Ok(())
 }
@@ -371,6 +398,8 @@ pub async fn edit(
 }
 
 pub async fn purge(tx: &mut Transaction<'_, Sqlite>, now_ms: i64) -> Result<()> {
+    let viewed_before = now_ms / 1000 - crate::services::temp_media_cleanup::OPENED_GRACE_SECONDS;
+
     sqlx::query!(
         r#"
             DELETE
@@ -405,6 +434,13 @@ pub async fn purge(tx: &mut Transaction<'_, Sqlite>, now_ms: i64) -> Result<()> 
                 FROM groups g
                 WHERE g.group_id = messages.group_id
                     AND ((opened_by_all IS NOT NULL
+                            -- Reopening received media only clears opened_at.
+                            -- It stays until it was viewed again.
+                            AND (messages.sender_id IS NULL OR messages.opened_at IS NOT NULL)
+                            -- With a short timer the viewer may still show it.
+                            -- The chat hides the message on time either way.
+                            AND (messages.sender_id IS NULL OR messages.media_id IS NULL
+                                OR messages.opened_at < ?)
                             AND opened_by_all < CAST((? - g.delete_messages_after_milliseconds) / 1000 AS INTEGER)
                     )
                         OR (is_deleted_from_sender = 1
@@ -414,6 +450,7 @@ pub async fn purge(tx: &mut Transaction<'_, Sqlite>, now_ms: i64) -> Result<()> 
                 )
             )
         "#,
+        viewed_before,
         now_ms,
         now_ms,
     )
@@ -485,7 +522,9 @@ pub async fn purge_settled_failed_media(
 /// Lets go of a media file that no message references any more. A Memory, a
 /// draft or a cloud backup of it still owns the file, so those keep their row
 /// and their bytes: auto-stored sends are Memories as well.
-async fn release_unreferenced_media(tx: &mut Transaction<'_, Sqlite>, media: &str) -> Result<()> {
+pub(crate) async fn release_unreferenced_media(
+    tx: &mut Transaction<'_, Sqlite>, media: &str,
+) -> Result<()> {
     let removable: bool = sqlx::query_scalar!(
         r#"
             SELECT EXISTS(
