@@ -36,13 +36,14 @@ class QrCodeScannerViewState extends State<QrCodeScannerView> {
     _mainCameraController.setState = () {
       if (mounted) setState(() {});
     };
-    if (widget.openToVerify && widget.contact != null) {
-      _mainCameraController.onVerificationSuccessDismissed = (contact) {
-        if (mounted) {
-          KeyVerificationService.closeVerificationFlows(context);
-        }
-      };
-    }
+    _mainCameraController.onVerificationSuccessDismissed = (contact) {
+      if (!mounted) return;
+      if (widget.openToVerify && widget.contact != null) {
+        KeyVerificationService.closeVerificationFlows(context);
+      } else {
+        Navigator.pop(context);
+      }
+    };
     Permission.camera.isGranted.then((hasPermission) {
       if (hasPermission && mounted) {
         AppState.hasCameraPermissions = true;

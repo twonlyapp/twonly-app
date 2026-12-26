@@ -198,6 +198,9 @@ pub struct OtherPromotion {
     pub threshold: u8,
     pub announcement_share: Vec<u8>,
     pub public_key_verified_timestamp: Option<i64>,
+    /// The sender's version that carried it. Orders what they said about one
+    /// user across that user's announcements.
+    pub promotion_version: i64,
 }
 
 #[derive(Clone, Hash, PartialEq, Eq, Debug)]
@@ -1039,7 +1042,7 @@ impl UserDiscovery {
                 }
             } else if let Some(udp) = message.user_discovery_promotion {
                 if let Err(error) = self
-                    .handle_user_discovery_promotion(contact_id, udp, t)
+                    .handle_user_discovery_promotion(contact_id, udp, version.promotion, t)
                     .await
                 {
                     promotion_failed = true;
@@ -1690,6 +1693,7 @@ impl UserDiscovery {
             contact_id,
             announced_user.clone(),
             public_key_verified_timestamp,
+            0,
             t,
         )
         .await?;
@@ -1735,6 +1739,7 @@ impl UserDiscovery {
                 promotion.from_contact_id,
                 announced.clone(),
                 promotion.public_key_verified_timestamp,
+                promotion.promotion_version,
                 t,
             )
             .await?;
@@ -1746,7 +1751,7 @@ impl UserDiscovery {
     }
 
     async fn handle_user_discovery_promotion(
-        &self, from_contact_id: UserID, udp: UserDiscoveryPromotion,
+        &self, from_contact_id: UserID, udp: UserDiscoveryPromotion, promotion_version: u32,
         t: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     ) -> Result<()> {
         tracing::debug!("Received a new UDP with public_id = {}.", &udp.public_id);
@@ -1787,6 +1792,7 @@ impl UserDiscovery {
             public_id,
             announcement_share: udp.announcement_share,
             public_key_verified_timestamp: udp.public_key_verified_timestamp,
+            promotion_version: i64::from(promotion_version),
         };
 
         if let Some(announced) = self.get_announced_user_by_public_id(public_id, t).await? {
@@ -1834,6 +1840,7 @@ impl UserDiscovery {
                 from_contact_id,
                 announced,
                 promotion.public_key_verified_timestamp,
+                promotion.promotion_version,
                 t,
             )
             .await?;
@@ -1841,7 +1848,26 @@ impl UserDiscovery {
             return Ok(());
         }
 
+        // An announcement its owner has replaced since: the promoter's word
+        // about it still changes the vouch they gave for it.
+        let updated = sqlx::query!(
+            "UPDATE user_discovery_user_relations SET public_key_verified_timestamp = ?, \
+             promotion_version = ? WHERE from_contact_id = ? AND public_id = ? AND \
+             announced_user_id != from_contact_id",
+            promotion.public_key_verified_timestamp,
+            promotion.promotion_version,
+            from_contact_id,
+            public_id,
+        )
+        .execute(&mut **t)
+        .await?
+        .rows_affected();
+
         self.store_other_promotion(promotion, t).await?;
+
+        if updated != 0 {
+            return Ok(());
+        }
 
         let promotions = self.get_other_promotions_by_public_id(public_id, t).await?;
 
@@ -1979,40 +2005,44 @@ impl UserDiscovery {
 
         Self::discard_other_promotion(from_contact_id, recall.public_id, t).await?;
 
-        let announced: Option<i64> = sqlx::query_scalar!(
+        let current: Option<i64> = sqlx::query_scalar!(
             "SELECT announced_user_id FROM user_discovery_announced_users WHERE public_id = ?",
             recall.public_id,
         )
         .fetch_optional(&mut **t)
         .await?;
 
-        // The contact's own announcement is not a promotion and cannot be
-        // recalled as one.
-        let Some(announced) = announced.filter(|id| *id != from_contact_id) else {
-            return Ok(());
-        };
-
-        sqlx::query!(
-            "DELETE FROM user_discovery_user_relations WHERE announced_user_id = ? AND \
-             from_contact_id = ?",
-            announced,
+        // Matched by the announcement the vouch was given for: its owner may
+        // have replaced it since. Vouches from before that was recorded fall
+        // back to the announcement held now. The contact's own announcement
+        // is not a promotion and cannot be recalled as one.
+        let mut announced: Vec<i64> = sqlx::query_scalar!(
+            r#"DELETE FROM user_discovery_user_relations
+               WHERE from_contact_id = ? AND announced_user_id != from_contact_id
+                 AND (public_id = ? OR (public_id IS NULL AND announced_user_id = ?))
+               RETURNING announced_user_id AS "announced_user_id!""#,
             from_contact_id,
+            recall.public_id,
+            current,
         )
-        .execute(&mut **t)
+        .fetch_all(&mut **t)
         .await?;
+        announced.extend(current.filter(|id| *id != from_contact_id));
 
         // Nobody vouches for the user any more: forget them. Fewer than the
         // threshold already hides them from suggestions.
-        sqlx::query!(
-            r#"DELETE FROM user_discovery_announced_users
-               WHERE announced_user_id = ?
-                 AND NOT EXISTS (SELECT 1 FROM user_discovery_user_relations
-                                 WHERE announced_user_id = ?)"#,
-            announced,
-            announced,
-        )
-        .execute(&mut **t)
-        .await?;
+        for announced in announced {
+            sqlx::query!(
+                r#"DELETE FROM user_discovery_announced_users
+                   WHERE announced_user_id = ?
+                     AND NOT EXISTS (SELECT 1 FROM user_discovery_user_relations
+                                     WHERE announced_user_id = ?)"#,
+                announced,
+                announced,
+            )
+            .execute(&mut **t)
+            .await?;
+        }
 
         Ok(())
     }
@@ -2024,13 +2054,14 @@ impl UserDiscovery {
             r#"
             INSERT INTO user_discovery_other_promotions (
                 from_contact_id, promotion_id, public_id, threshold,
-                announcement_share, public_key_verified_timestamp
-            ) VALUES (?, ?, ?, ?, ?, ?)
+                announcement_share, public_key_verified_timestamp, promotion_version
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(from_contact_id, public_id) DO UPDATE SET
                 promotion_id = excluded.promotion_id,
                 threshold = excluded.threshold,
                 announcement_share = excluded.announcement_share,
-                public_key_verified_timestamp = excluded.public_key_verified_timestamp
+                public_key_verified_timestamp = excluded.public_key_verified_timestamp,
+                promotion_version = excluded.promotion_version
             "#,
             promotion.from_contact_id,
             promotion.promotion_id,
@@ -2038,6 +2069,7 @@ impl UserDiscovery {
             promotion.threshold,
             promotion.announcement_share,
             promotion.public_key_verified_timestamp,
+            promotion.promotion_version,
         )
         .execute(&mut **t)
         .await
@@ -2074,7 +2106,7 @@ impl UserDiscovery {
         let rows = sqlx::query!(
             r#"
             SELECT promotion_id, public_id, from_contact_id, threshold,
-                   announcement_share, public_key_verified_timestamp
+                   announcement_share, public_key_verified_timestamp, promotion_version
             FROM user_discovery_other_promotions
             WHERE public_id = ?
             "#,
@@ -2095,6 +2127,7 @@ impl UserDiscovery {
                         .map_err(|error| TwonlyError::UserDiscoveryStore(error.to_string()))?,
                     announcement_share: row.announcement_share,
                     public_key_verified_timestamp: row.public_key_verified_timestamp,
+                    promotion_version: row.promotion_version,
                 })
             })
             .collect()
@@ -2102,8 +2135,32 @@ impl UserDiscovery {
 
     async fn push_new_user_relation(
         &self, from_contact_id: UserID, announced_user: AnnouncedUser,
-        public_key_verified_timestamp: Option<i64>, t: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+        public_key_verified_timestamp: Option<i64>, promotion_version: i64,
+        t: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     ) -> Result<()> {
+        // An announcement can become readable long after its promotion came
+        // in. What the contact has said about the user since, under another
+        // announcement, stands: they may have withdrawn the vouch.
+        let superseded = sqlx::query_scalar!(
+            r#"SELECT EXISTS(
+                   SELECT 1 FROM user_discovery_user_relations
+                   WHERE announced_user_id = ? AND from_contact_id = ?
+                     AND announced_user_id != from_contact_id
+                     AND public_id != ? AND promotion_version > ?
+               ) AS "superseded!: bool""#,
+            announced_user.user_id,
+            from_contact_id,
+            announced_user.public_id,
+            promotion_version,
+        )
+        .fetch_one(&mut **t)
+        .await?;
+
+        if superseded {
+            return Self::discard_other_promotion(from_contact_id, announced_user.public_id, t)
+                .await;
+        }
+
         sqlx::query!(
             r#"
             INSERT INTO user_discovery_announced_users (
@@ -2125,17 +2182,40 @@ impl UserDiscovery {
         self.refresh_session_identity(announced_user.user_id, t)
             .await?;
 
+        // Their promotion of an earlier announcement is superseded. Kept, it
+        // could bring back a vouch they have withdrawn since.
+        sqlx::query!(
+            "DELETE FROM user_discovery_other_promotions WHERE from_contact_id = ? AND public_id \
+             IN (SELECT public_id FROM user_discovery_user_relations WHERE announced_user_id = ? \
+             AND from_contact_id = ? AND public_id != ?)",
+            from_contact_id,
+            announced_user.user_id,
+            from_contact_id,
+            announced_user.public_id,
+        )
+        .execute(&mut **t)
+        .await?;
+
+        // The vouch is for this key only. `announced_public_key` may be
+        // replaced later, and must not take the vouch with it.
         sqlx::query!(
             r#"
             INSERT INTO user_discovery_user_relations (
-                announced_user_id, from_contact_id, public_key_verified_timestamp
-            ) VALUES (?, ?, ?)
+                announced_user_id, from_contact_id, public_key_verified_timestamp,
+                public_id, public_key, promotion_version
+            ) VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT(announced_user_id, from_contact_id) DO UPDATE SET
-                public_key_verified_timestamp = excluded.public_key_verified_timestamp
+                public_key_verified_timestamp = excluded.public_key_verified_timestamp,
+                public_id = excluded.public_id,
+                public_key = excluded.public_key,
+                promotion_version = excluded.promotion_version
             "#,
             announced_user.user_id,
             from_contact_id,
             public_key_verified_timestamp,
+            announced_user.public_id,
+            announced_user.public_key,
+            promotion_version,
         )
         .execute(&mut **t)
         .await
@@ -2646,7 +2726,7 @@ mod tests {
         };
 
         discovery
-            .push_new_user_relation(1, announced(1), Some(123), &mut tx)
+            .push_new_user_relation(1, announced(1), Some(123), 1, &mut tx)
             .await?;
         assert!(verification_queries::transferred(&mut tx, 7)
             .await?
@@ -2686,7 +2766,7 @@ mod tests {
         assert_eq!(timestamp, Some(123));
 
         discovery
-            .push_new_user_relation(1, announced(2), Some(124), &mut tx)
+            .push_new_user_relation(1, announced(2), Some(124), 1, &mut tx)
             .await?;
         assert_eq!(
             verification_queries::transferred(&mut tx, 7)
@@ -2703,7 +2783,7 @@ mod tests {
 
         // A later claim for the old key cannot restore inherited verification.
         discovery
-            .push_new_user_relation(1, announced(1), Some(125), &mut tx)
+            .push_new_user_relation(1, announced(1), Some(125), 1, &mut tx)
             .await?;
         assert!(verification_queries::transferred(&mut tx, 7)
             .await?
@@ -3380,7 +3460,11 @@ mod tests {
     impl TestAnnouncement {
         fn new(user_id: UserID, threshold: u8) -> Self {
             let mut rng = rand::rngs::StdRng::from_os_rng();
-            let pair = IdentityKeyPair::generate(&mut rng);
+            Self::with_identity(user_id, threshold, &IdentityKeyPair::generate(&mut rng))
+        }
+
+        fn with_identity(user_id: UserID, threshold: u8, pair: &IdentityKeyPair) -> Self {
+            let mut rng = rand::rngs::StdRng::from_os_rng();
             let data = SignedData {
                 public_id: rand::random(),
                 user_id,
@@ -3429,6 +3513,55 @@ mod tests {
                     promotion: version,
                 }),
                 user_discovery_promotion: Some(self.promotion(share)),
+                ..Default::default()
+            }
+            .encode_to_vec()
+        }
+
+        /// A promotion stating when the promoter verified the user.
+        fn vouch_message(&self, share: usize, version: u32, verified_at: Option<i64>) -> Vec<u8> {
+            UserDiscoveryMessage {
+                version: Some(UserDiscoveryVersion {
+                    announcement: 0,
+                    promotion: version,
+                }),
+                user_discovery_promotion: Some(UserDiscoveryPromotion {
+                    public_key_verified_timestamp: verified_at,
+                    ..self.promotion(share)
+                }),
+                ..Default::default()
+            }
+            .encode_to_vec()
+        }
+
+        fn recall_message(&self, version: u32) -> Vec<u8> {
+            UserDiscoveryMessage {
+                version: Some(UserDiscoveryVersion {
+                    announcement: 0,
+                    promotion: version,
+                }),
+                user_discovery_recall: Some(UserDiscoveryRecall {
+                    promotion_id: 0,
+                    public_id: self.public_id,
+                }),
+                ..Default::default()
+            }
+            .encode_to_vec()
+        }
+
+        fn announcement_message(&self, version: u32) -> Vec<u8> {
+            UserDiscoveryMessage {
+                version: Some(UserDiscoveryVersion {
+                    announcement: version,
+                    promotion: 0,
+                }),
+                user_discovery_announcement: Some(UserDiscoveryAnnouncement {
+                    public_id: self.public_id,
+                    threshold: u32::from(self.threshold),
+                    announcement_share: self.shares[0].clone(),
+                    verification_shares: self.verification.clone(),
+                    share_promotion: true,
+                }),
                 ..Default::default()
             }
             .encode_to_vec()
@@ -3901,6 +4034,168 @@ mod tests {
         .fetch_one(&database.pool)
         .await?;
         assert_eq!(live, 0);
+        Ok(())
+    }
+
+    /// A receiver with contacts 1 (personally verified), 2, 3 and 7, whose
+    /// session with 7 uses `session_key`.
+    async fn receiver_of_vouches(session_key: &[u8]) -> Result<(tempfile::TempDir, Arc<Context>)> {
+        let (directory, ctx) = initialized_discovery().await?;
+        let database = ctx.app_db.read().await.clone();
+        contacts(&database, &[1, 2, 3, 7]).await?;
+        sqlx::query!("INSERT INTO key_verifications(contact_id, type) VALUES (1, 'qrScanned')")
+            .execute(&database.pool)
+            .await?;
+        sqlx::query!(
+            "INSERT INTO signal_identities(name, identity_key, timestamp) VALUES ('7', ?, 0)",
+            session_key,
+        )
+        .execute(&ctx.rust_db.read().await.pool)
+        .await?;
+        Ok((directory, ctx))
+    }
+
+    /// Who the app names as having verified `user_id`.
+    async fn vouchers_of(ctx: &Context, user_id: UserID) -> Result<Vec<i64>> {
+        let database = ctx.app_db.read().await.clone();
+        let mut tx = database.pool.begin().await?;
+        Ok(
+            crate::database::app::key_verifications::queries::transferred(&mut tx, user_id)
+                .await?
+                .relations
+                .iter()
+                .map(|relation| relation.contact_id)
+                .collect(),
+        )
+    }
+
+    /// The server handed us another key for 7 than the one friends verified.
+    /// Its owner announcing that key must not collect the friends' vouches.
+    #[tokio::test]
+    async fn a_vouch_does_not_move_to_another_key() -> Result<()> {
+        let genuine = TestAnnouncement::new(7, 3);
+        let impostor = TestAnnouncement::new(7, 3);
+        let (_directory, ctx) = receiver_of_vouches(&impostor.public_key).await?;
+        receive(&ctx, 1, vec![genuine.vouch_message(1, 1, Some(123))]).await?;
+        receive(&ctx, 2, vec![genuine.promotion_message(2, 1)]).await?;
+        receive(&ctx, 3, vec![genuine.promotion_message(3, 1)]).await?;
+        assert!(vouchers_of(&ctx, 7).await?.is_empty());
+
+        receive(&ctx, 7, vec![impostor.announcement_message(1)]).await?;
+        assert!(vouchers_of(&ctx, 7).await?.is_empty());
+
+        // The vouch still stands for the key it was given for.
+        let database = ctx.app_db.read().await.clone();
+        let vouched: Option<Vec<u8>> = sqlx::query_scalar!(
+            "SELECT public_key FROM user_discovery_user_relations WHERE announced_user_id = 7 AND \
+             from_contact_id = 1"
+        )
+        .fetch_one(&database.pool)
+        .await?;
+        assert_eq!(vouched, Some(genuine.public_key));
+        Ok(())
+    }
+
+    /// 7 re-announces under the same key after 1 vouched for them. The vouch
+    /// stays valid, and so must every way of withdrawing it.
+    #[tokio::test]
+    async fn a_vouch_can_be_withdrawn_after_a_new_announcement() -> Result<()> {
+        for recall in [false, true] {
+            let identity = IdentityKeyPair::generate(&mut rand::rngs::StdRng::from_os_rng());
+            let first = TestAnnouncement::with_identity(7, 3, &identity);
+            let second = TestAnnouncement::with_identity(7, 3, &identity);
+            let (_directory, ctx) = receiver_of_vouches(&first.public_key).await?;
+            receive(&ctx, 7, vec![first.announcement_message(1)]).await?;
+            receive(&ctx, 1, vec![first.vouch_message(1, 1, Some(123))]).await?;
+            receive(&ctx, 7, vec![second.announcement_message(2)]).await?;
+            assert_eq!(vouchers_of(&ctx, 7).await?, vec![1]);
+
+            let withdrawal = if recall {
+                first.recall_message(2)
+            } else {
+                first.vouch_message(1, 2, None)
+            };
+            receive(&ctx, 1, vec![withdrawal]).await?;
+            assert!(vouchers_of(&ctx, 7).await?.is_empty(), "recall {recall}");
+        }
+        Ok(())
+    }
+
+    /// Late promotions of a replaced announcement complete its threshold. A
+    /// vouch withdrawn since under the new one must stay withdrawn.
+    #[tokio::test]
+    async fn a_superseded_promotion_does_not_revive_a_withdrawn_vouch() -> Result<()> {
+        let identity = IdentityKeyPair::generate(&mut rand::rngs::StdRng::from_os_rng());
+        let first = TestAnnouncement::with_identity(7, 3, &identity);
+        let second = TestAnnouncement::with_identity(7, 3, &identity);
+        let (_directory, ctx) = receiver_of_vouches(&first.public_key).await?;
+        let database = ctx.app_db.read().await.clone();
+        contacts(&database, &[4]).await?;
+        receive(&ctx, 7, vec![first.announcement_message(1)]).await?;
+        receive(&ctx, 1, vec![first.vouch_message(1, 1, Some(123))]).await?;
+        receive(&ctx, 7, vec![second.announcement_message(2)]).await?;
+        receive(&ctx, 1, vec![second.vouch_message(1, 2, Some(123))]).await?;
+        receive(&ctx, 1, vec![second.vouch_message(1, 3, None)]).await?;
+        assert!(vouchers_of(&ctx, 7).await?.is_empty());
+
+        for (contact, share) in [(2, 2), (3, 3), (4, 4)] {
+            receive(&ctx, contact, vec![first.promotion_message(share, 1)]).await?;
+        }
+        assert!(vouchers_of(&ctx, 7).await?.is_empty());
+        Ok(())
+    }
+
+    /// 1 vouched for an announcement nobody could read yet, then vouched for
+    /// the next one and withdrew that. The first becoming readable at last
+    /// must not bring the vouch back.
+    #[tokio::test]
+    async fn a_pending_promotion_does_not_revive_a_withdrawn_vouch() -> Result<()> {
+        let identity = IdentityKeyPair::generate(&mut rand::rngs::StdRng::from_os_rng());
+        let first = TestAnnouncement::with_identity(7, 3, &identity);
+        let second = TestAnnouncement::with_identity(7, 3, &identity);
+        let (_directory, ctx) = receiver_of_vouches(&first.public_key).await?;
+        receive(&ctx, 1, vec![first.vouch_message(1, 1, Some(123))]).await?;
+        receive(&ctx, 7, vec![second.announcement_message(1)]).await?;
+        receive(&ctx, 1, vec![second.vouch_message(1, 2, Some(123))]).await?;
+        assert_eq!(vouchers_of(&ctx, 7).await?, vec![1]);
+        receive(&ctx, 1, vec![second.vouch_message(1, 3, None)]).await?;
+        assert!(vouchers_of(&ctx, 7).await?.is_empty());
+
+        receive(&ctx, 2, vec![first.promotion_message(2, 1)]).await?;
+        receive(&ctx, 3, vec![first.promotion_message(3, 1)]).await?;
+        assert!(vouchers_of(&ctx, 7).await?.is_empty());
+
+        // The late shares did complete the first announcement.
+        let database = ctx.app_db.read().await.clone();
+        let related = sqlx::query_scalar!(
+            r#"SELECT COUNT(*) AS "count!" FROM user_discovery_user_relations
+               WHERE announced_user_id = 7 AND from_contact_id IN (2, 3)"#
+        )
+        .fetch_one(&database.pool)
+        .await?;
+        assert_eq!(related, 2);
+        Ok(())
+    }
+
+    /// The other direction: the announcement that becomes readable late is
+    /// the newer one, so what was said under it replaces the older vouch.
+    #[tokio::test]
+    async fn a_pending_newer_promotion_replaces_an_older_vouch() -> Result<()> {
+        for verified_at in [None, Some(456)] {
+            let identity = IdentityKeyPair::generate(&mut rand::rngs::StdRng::from_os_rng());
+            let first = TestAnnouncement::with_identity(7, 3, &identity);
+            let second = TestAnnouncement::with_identity(7, 3, &identity);
+            let (_directory, ctx) = receiver_of_vouches(&first.public_key).await?;
+            receive(&ctx, 7, vec![first.announcement_message(1)]).await?;
+            receive(&ctx, 1, vec![first.vouch_message(1, 1, Some(123))]).await?;
+            assert_eq!(vouchers_of(&ctx, 7).await?, vec![1]);
+
+            receive(&ctx, 1, vec![second.vouch_message(1, 2, verified_at)]).await?;
+            receive(&ctx, 2, vec![second.promotion_message(2, 1)]).await?;
+            receive(&ctx, 3, vec![second.promotion_message(3, 1)]).await?;
+            let expected = if verified_at.is_some() { vec![1] } else { vec![] };
+            assert_eq!(vouchers_of(&ctx, 7).await?, expected);
+        }
         Ok(())
     }
 }

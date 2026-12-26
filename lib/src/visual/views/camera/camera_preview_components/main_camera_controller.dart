@@ -14,10 +14,13 @@ import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/model/protobuf/client/generated/qr.pb.dart';
+import 'package:twonly/src/providers/routing.provider.dart';
+import 'package:twonly/src/services/key_verification.service.dart';
 import 'package:twonly/src/services/memories/memory_importer.service.dart';
 import 'package:twonly/src/services/passwordless_recovery.service.dart'
     show PasswordlessRecoveryService;
 import 'package:twonly/src/services/subscription.service.dart';
+import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
@@ -1305,6 +1308,62 @@ class MainCameraController {
     );
   }
 
+  /// The scanned person's app usually accepts on its own within a moment. The
+  /// snackbar is only for when it does not.
+  Future<void> _finishContactRequest(PublicProfile profile) async {
+    final connected = await KeyVerificationService.waitUntilConnected(
+      profile.userId.toInt(),
+    );
+    if (connected != null) {
+      contactsVerified[connected.userId] = ScannedVerifiedContact(
+        contact: connected,
+        verificationOk: true,
+      );
+      await _showVerifiedContact(connected);
+      return;
+    }
+    final context = cameraPreviewKey.currentContext;
+    if (context == null || !context.mounted) return;
+    showSnackbar(
+      context,
+      context.lang.requestedUserToastText(profile.username),
+      level: SnackbarLevel.success,
+    );
+  }
+
+  /// [alreadyKnown] contacts were not connected by this scan, and may not
+  /// have verified the user in return.
+  Future<void> _showVerifiedContact(
+    Contact contact, {
+    bool alreadyKnown = false,
+  }) async {
+    // The popup replaces the acceptance notification, so it has to appear
+    // even if the scanner was closed right after the scan.
+    final cameraContext = cameraPreviewKey.currentContext;
+    final cameraOpen = cameraContext != null && cameraContext.mounted;
+    final context = cameraOpen
+        ? cameraContext
+        : rootNavigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+    final action = await VerificationSuccessDialog.show(
+      context,
+      contact,
+      message: alreadyKnown
+          ? context.lang.verifiedPublicKey(getContactDisplayName(contact))
+          : null,
+      offerChat: true,
+      offerScanAnother: cameraOpen,
+    );
+    switch (action) {
+      case VerificationSuccessAction.openChat:
+        await KeyVerificationService.openChat(contact);
+      case VerificationSuccessAction.close:
+        if (cameraOpen) onVerificationSuccessDismissed?.call(contact);
+      case VerificationSuccessAction.scanAnother:
+        break;
+    }
+  }
+
   Future<void> _processBarcode(InputImage inputImage) async {
     if (_isBusy) return;
     _isBusy = true;
@@ -1350,15 +1409,8 @@ class MainCameraController {
             final contact = result.contact;
 
             if (result.status == QrCodeLinkStatus.contactRequested) {
-              final context = cameraPreviewKey.currentContext;
-              if (context != null && context.mounted) {
-                unawaited(HapticFeedback.heavyImpact());
-                showSnackbar(
-                  context,
-                  context.lang.requestedUserToastText(profile!.username),
-                  level: SnackbarLevel.success,
-                );
-              }
+              unawaited(HapticFeedback.heavyImpact());
+              await _finishContactRequest(profile!);
               continue;
             }
 
@@ -1380,21 +1432,15 @@ class MainCameraController {
                 );
                 if (shouldRequest == true && context.mounted) {
                   final success = await addNewContactFromPublicProfile(profile);
-                  if (context.mounted) {
-                    if (success) {
-                      showSnackbar(
-                        context,
-                        context.lang.requestedUserToastText(profile.username),
-                        level: SnackbarLevel.success,
-                      );
-                    } else {
-                      await showAlertDialog(
-                        context,
-                        context.lang.addFriendTitle,
-                        context.lang.additionalUserAddError(profile.username),
-                        customCancel: '',
-                      );
-                    }
+                  if (success) {
+                    await _finishContactRequest(profile);
+                  } else if (context.mounted) {
+                    await showAlertDialog(
+                      context,
+                      context.lang.addFriendTitle,
+                      context.lang.additionalUserAddError(profile.username),
+                      customCancel: '',
+                    );
                   }
                 }
               }
@@ -1417,11 +1463,15 @@ class MainCameraController {
               );
 
               unawaited(HapticFeedback.heavyImpact());
-              final context = cameraPreviewKey.currentContext;
-              if (context != null && context.mounted) {
-                await VerificationSuccessDialog.show(context, contact);
-                onVerificationSuccessDismissed?.call(contact);
-              }
+              // Read again: a blocked contact was unblocked above.
+              final current = await rust_contacts.getContact(
+                id: contact.userId,
+                transaction: currentDatabaseSession(),
+              );
+              await _showVerifiedContact(
+                current ?? contact,
+                alreadyKnown: true,
+              );
             }
             continue;
           }

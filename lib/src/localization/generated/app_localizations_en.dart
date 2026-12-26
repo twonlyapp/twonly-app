@@ -2122,6 +2122,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String verificationConnectedBody(Object username) {
+    return 'You and $username are now connected and verified.';
+  }
+
+  @override
+  String get verificationOpenChat => 'Open chat';
+
+  @override
+  String get verificationScanAnother => 'Scan another person';
+
+  @override
   String get memoriesAYearAgo => 'One year ago';
 
   @override

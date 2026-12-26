@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            INSERT INTO user_discovery_user_relations (\n                announced_user_id, from_contact_id, public_key_verified_timestamp,\n                public_id, public_key, promotion_version\n            ) VALUES (?, ?, ?, ?, ?, ?)\n            ON CONFLICT(announced_user_id, from_contact_id) DO UPDATE SET\n                public_key_verified_timestamp = excluded.public_key_verified_timestamp,\n                public_id = excluded.public_id,\n                public_key = excluded.public_key,\n                promotion_version = excluded.promotion_version\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "e1bbd78b1b6d74387ae78221bd1a5035881d349d3d1f3a00e94264aea2e7f26a"
+}

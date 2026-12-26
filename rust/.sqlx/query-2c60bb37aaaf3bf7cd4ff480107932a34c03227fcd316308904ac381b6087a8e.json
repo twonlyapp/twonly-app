@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO signal_identities(name, identity_key, timestamp) VALUES ('7', ?, 0)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "2c60bb37aaaf3bf7cd4ff480107932a34c03227fcd316308904ac381b6087a8e"
+}

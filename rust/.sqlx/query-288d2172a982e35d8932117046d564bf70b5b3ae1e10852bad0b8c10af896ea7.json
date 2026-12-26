@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COUNT(*) AS \"count!\" FROM user_discovery_user_relations\n               WHERE announced_user_id = 7 AND from_contact_id IN (2, 3)",
+  "describe": {
+    "columns": [
+      {
+        "name": "count!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "288d2172a982e35d8932117046d564bf70b5b3ae1e10852bad0b8c10af896ea7"
+}

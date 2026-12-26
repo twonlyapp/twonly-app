@@ -64,8 +64,8 @@ async fn trust_summaries_match_direct_transferred_missing_and_duplicate_verifier
     .unwrap();
 
     sqlx::query(r#"
-        INSERT INTO user_discovery_user_relations(announced_user_id,from_contact_id,public_key_verified_timestamp)
-        VALUES (2,1,123)
+        INSERT INTO user_discovery_user_relations(announced_user_id,from_contact_id,public_key_verified_timestamp,public_id,public_key)
+        VALUES (2,1,123,2,X'01')
         "#,
 )
     .execute(&mut *tx).await.unwrap();
@@ -166,13 +166,15 @@ async fn self_attestations_cycles_and_untrusted_claims_never_bootstrap_trust() {
     // Rows from old builds, restored backups or legacy imports must be inert
     // even when they bypass the guarded write path.
     sqlx::raw_sql(
-        "INSERT INTO key_verifications(contact_id,type,verified_by) VALUES
-         (1,'contactSharedByVerified',1),(1,'contactSharedByVerified',2),
-         (2,'contactSharedByVerified',1),(3,'contactSharedByVerified',2),
-         (4,'invented',NULL),(4,'manual',3);
+        "INSERT INTO key_verifications(contact_id,type,verified_by,attested) VALUES
+         (1,'contactSharedByVerified',1,1),(1,'contactSharedByVerified',2,1),
+         (2,'contactSharedByVerified',1,1),(3,'contactSharedByVerified',2,1),
+         (4,'invented',NULL,0),(4,'manual',3,0);
          INSERT INTO user_discovery_user_relations
-         (announced_user_id,from_contact_id,public_key_verified_timestamp)
-         VALUES (3,2,123),(4,4,123);",
+         (announced_user_id,from_contact_id,public_key_verified_timestamp,public_id,public_key)
+         SELECT announced_user_id, CASE announced_user_id WHEN 3 THEN 2 ELSE 4 END, 123,
+                public_id, announced_public_key
+         FROM user_discovery_announced_users WHERE announced_user_id IN (3,4);",
     )
     .execute(&mut *tx)
     .await
@@ -237,11 +239,13 @@ async fn inherited_trust_is_one_hop_and_revocation_and_blocking_remove_its_effec
     );
 
     sqlx::raw_sql(
-        "INSERT INTO key_verifications(contact_id,type,verified_by)
-         VALUES (3,'contactSharedByVerified',2);
+        "INSERT INTO key_verifications(contact_id,type,verified_by,attested)
+         VALUES (3,'contactSharedByVerified',2,1);
          INSERT INTO user_discovery_user_relations
-         (announced_user_id,from_contact_id,public_key_verified_timestamp)
-         VALUES (3,1,123),(4,2,123);",
+         (announced_user_id,from_contact_id,public_key_verified_timestamp,public_id,public_key)
+         SELECT announced_user_id, CASE announced_user_id WHEN 3 THEN 1 ELSE 2 END, 123,
+                public_id, announced_public_key
+         FROM user_discovery_announced_users WHERE announced_user_id IN (3,4);",
     )
     .execute(&mut *tx)
     .await
@@ -440,4 +444,88 @@ async fn upgrade_removes_invalid_and_duplicate_evidence_and_retires_replayable_t
         .await
         .unwrap();
     assert_eq!(tokens, 0);
+}
+
+#[tokio::test]
+
+async fn upgrade_drops_every_vouch_and_asks_its_sender_again() {
+    let directory = tempfile::tempdir().unwrap();
+    let database = AppDatabase::new(
+        directory.path().join("upgrade.sqlite").to_str().unwrap(),
+        None,
+        false,
+    )
+    .await
+    .unwrap();
+    let mut tx = database.pool.begin().await.unwrap();
+    let migrations = sqlx::migrate!("./src/database/app/migrations");
+    for migration in migrations.iter().filter(|migration| migration.version < 77) {
+        sqlx::raw_sql(migration.sql.clone())
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+    }
+    // Contact 1 promoted the announcement held now, contact 2 an earlier one,
+    // contact 3 one that cannot be read yet. Any of them may have withdrawn
+    // the vouch in a recall the old build skipped.
+    sqlx::raw_sql(
+        "INSERT INTO contacts(user_id,username,user_discovery_version) VALUES
+         (1,'current',X'01'),(2,'earlier',X'01'),(3,'pending',X'01'),(7,'carol',X'01');
+         INSERT INTO key_verifications(contact_id,type,verified_by) VALUES
+         (1,'manual',NULL),(2,'manual',NULL),(7,'contactSharedByVerified',1);
+         INSERT INTO user_discovery_announced_users
+         (announced_user_id,announced_public_key,public_id,session_identity_key)
+         VALUES (7,X'01',70,X'01');
+         INSERT INTO user_discovery_user_relations
+         (announced_user_id,from_contact_id,public_key_verified_timestamp)
+         VALUES (7,1,123),(7,2,123);
+         INSERT INTO user_discovery_other_promotions
+         (from_contact_id,promotion_id,public_id,threshold,announcement_share,
+          public_key_verified_timestamp)
+         VALUES (1,1,70,3,X'0102',123),(2,1,69,3,X'0203',123),
+                (3,1,68,3,X'0304',123);",
+    )
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    for migration in migrations.iter().filter(|migration| migration.version >= 77) {
+        sqlx::raw_sql(migration.sql.clone())
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+    }
+
+    let vouchers: Vec<i64> = queries::transferred(&mut tx, 7)
+        .await
+        .unwrap()
+        .relations
+        .iter()
+        .map(|relation| relation.contact_id)
+        .collect();
+    assert!(vouchers.is_empty());
+    let asked_again: Vec<i64> = sqlx::query_scalar!(
+        r#"SELECT user_id AS "user_id!" FROM contacts WHERE user_discovery_version IS NULL
+           ORDER BY user_id"#
+    )
+    .fetch_all(&mut *tx)
+    .await
+    .unwrap();
+    assert_eq!(asked_again, vec![1, 2, 3]);
+    let pending = sqlx::query_scalar!(
+        r#"SELECT COUNT(*) AS "count!" FROM user_discovery_other_promotions
+           WHERE public_key_verified_timestamp IS NOT NULL"#
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    assert_eq!(pending, 0);
+
+    // The share did not state a verification. A new one that does counts.
+    assert!(!queries::is_verified(&mut tx, 7).await.unwrap());
+    assert!(
+        writes::insert(&mut tx, 7, "contactSharedByVerified", Some(1))
+            .await
+            .unwrap()
+    );
+    assert!(queries::is_verified(&mut tx, 7).await.unwrap());
 }

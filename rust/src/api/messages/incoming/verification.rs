@@ -112,6 +112,20 @@ pub(crate) async fn handle_key_verification_proof(
 
     accept_recent_qr_contact(ctx, transaction, from_user_id, token_created_at, now).await?;
 
+    // The scanner sends its request right before this proof, so both arrive
+    // in the same mailbox drain and the request's alert is not rendered yet.
+    // Once the contact is accepted, here or by the request itself, there is
+    // nothing left for the user to answer and the popup tells the rest.
+    sqlx::query!(
+        "UPDATE notification_outbox SET cleared_at = ? WHERE sender_id = ? AND kind = \
+         'contact_request' AND cleared_at IS NULL AND EXISTS (SELECT 1 FROM contacts WHERE user_id \
+         = sender_id AND accepted != 0)",
+        now,
+        from_user_id,
+    )
+    .execute(&mut **transaction)
+    .await?;
+
     NewKeyVerification::new(from_user_id, KeyVerificationType::SecretQrToken)
         .insert(transaction)
         .await?;
@@ -169,18 +183,6 @@ async fn accept_recent_qr_contact(
     Group::create_direct_chat(ctx, transaction, contact).await?;
 
     super::errors::release_after_contact_acceptance(transaction, from_user_id).await?;
-
-    // The scanner sends its request right before this proof, so both arrive
-    // in the same mailbox drain and the request's alert is not rendered yet.
-    // The contact is accepted now: there is nothing left for the user to answer.
-    sqlx::query!(
-        "UPDATE notification_outbox SET cleared_at = ? WHERE sender_id = ? AND kind = \
-         'contact_request' AND cleared_at IS NULL",
-        now,
-        from_user_id,
-    )
-    .execute(&mut **transaction)
-    .await?;
 
     queue_encrypted_content(
         transaction,
@@ -346,6 +348,37 @@ mod tests {
             }
             t.rollback().await?;
         }
+
+        // The request itself may already have connected both sides. Its alert
+        // has nothing left to ask either.
+        let mut t = db.pool.begin().await?;
+        sqlx::query("INSERT INTO contacts(user_id, username, accepted) VALUES (7, 'scanner', 1)")
+            .execute(&mut *t)
+            .await?;
+        sqlx::query(
+            "INSERT INTO verification_tokens(token, created_at, proof_version) VALUES (?, ?, 1)",
+        )
+        .bind(&token)
+        .bind(chrono::Utc::now().timestamp())
+        .execute(&mut *t)
+        .await?;
+        sqlx::query(
+            "INSERT INTO notification_outbox(event_id, notification_id, sender_id, kind, \
+             created_at) VALUES ('request', 'request', 7, 'contact_request', 0)",
+        )
+        .execute(&mut *t)
+        .await?;
+        let incoming_proof = encrypted_content::KeyVerificationProof {
+            calculated_mac: proof,
+        };
+        handle_key_verification_proof(&ctx, &mut t, 7, incoming_proof).await?;
+        let pending_requests: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM notification_outbox WHERE cleared_at IS NULL")
+                .fetch_one(&mut *t)
+                .await?;
+        assert_eq!(pending_requests, 0);
+        t.rollback().await?;
+
         Ok(())
     }
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            INSERT INTO user_discovery_other_promotions (\n                from_contact_id, promotion_id, public_id, threshold,\n                announcement_share, public_key_verified_timestamp, promotion_version\n            ) VALUES (?, ?, ?, ?, ?, ?, ?)\n            ON CONFLICT(from_contact_id, public_id) DO UPDATE SET\n                promotion_id = excluded.promotion_id,\n                threshold = excluded.threshold,\n                announcement_share = excluded.announcement_share,\n                public_key_verified_timestamp = excluded.public_key_verified_timestamp,\n                promotion_version = excluded.promotion_version\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "f91f5f92c561a39ea123c97e4a65447f08d2e24e61440645b4c2ef823153aaff"
+}

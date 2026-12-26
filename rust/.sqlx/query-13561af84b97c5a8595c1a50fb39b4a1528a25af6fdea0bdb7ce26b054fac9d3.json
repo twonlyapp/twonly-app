@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT public_key FROM user_discovery_user_relations WHERE announced_user_id = 7 AND from_contact_id = 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "public_key",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "user_discovery_user_relations",
+            "name": "public_key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "13561af84b97c5a8595c1a50fb39b4a1528a25af6fdea0bdb7ce26b054fac9d3"
+}

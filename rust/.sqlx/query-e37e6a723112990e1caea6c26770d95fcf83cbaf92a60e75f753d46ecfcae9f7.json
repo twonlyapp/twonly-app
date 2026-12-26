@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE contacts SET user_discovery_version = NULL\n           WHERE user_id IN (\n               SELECT from_contact_id FROM user_discovery_user_relations\n               WHERE public_key IS NULL AND public_key_verified_timestamp IS NOT NULL\n                 AND from_contact_id != announced_user_id\n               UNION\n               SELECT from_contact_id FROM user_discovery_other_promotions\n               WHERE public_key_verified_timestamp IS NOT NULL\n           )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "e37e6a723112990e1caea6c26770d95fcf83cbaf92a60e75f753d46ecfcae9f7"
+}

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n            SELECT promotion_id, public_id, from_contact_id, threshold,\n                   announcement_share, public_key_verified_timestamp\n            FROM user_discovery_other_promotions\n            WHERE public_id = ?\n            ",
+  "query": "\n            SELECT promotion_id, public_id, from_contact_id, threshold,\n                   announcement_share, public_key_verified_timestamp, promotion_version\n            FROM user_discovery_other_promotions\n            WHERE public_id = ?\n            ",
   "describe": {
     "columns": [
       {
@@ -68,6 +68,17 @@
             "name": "public_key_verified_timestamp"
           }
         }
+      },
+      {
+        "name": "promotion_version",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "user_discovery_other_promotions",
+            "name": "promotion_version"
+          }
+        }
       }
     ],
     "parameters": {
@@ -79,8 +90,9 @@
       false,
       false,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "0095795ef631e1c4a775c8984bbbe0ca0c546dcc3ef1a608527fa9c42484f763"
+  "hash": "b2db919262eb1b40cad75df5c77c692a8fc871d12362f56e8333f61a4601569d"
 }

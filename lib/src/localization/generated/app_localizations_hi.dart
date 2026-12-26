@@ -2128,6 +2128,17 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String verificationConnectedBody(Object username) {
+    return 'आप और $username अब जुड़ गए हैं और सत्यापित हैं.';
+  }
+
+  @override
+  String get verificationOpenChat => 'चैट खोलें';
+
+  @override
+  String get verificationScanAnother => 'किसी और को स्कैन करें';
+
+  @override
   String get memoriesAYearAgo => 'एक साल पहले';
 
   @override

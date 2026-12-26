@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(\n               SELECT 1 FROM key_verifications\n               WHERE contact_id = ? AND type = 'qrScanned' AND created_at BETWEEN ? AND ?\n           ) AS \"scanned!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "scanned!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8752a536cf74283220a34e74205903f8dbe2b1f61151bd5016c441795ea3f491"
+}

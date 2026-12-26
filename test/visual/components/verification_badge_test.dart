@@ -22,16 +22,16 @@ void main() {
         "INSERT INTO contacts(user_id, username, verified) VALUES (1,'a',0),(2,'target',1),(3,'b',0)",
       );
       await testDatabase.customStatement(
-        'INSERT INTO key_verifications(contact_id,type,verified_by) VALUES '
-        "(1,'manual',NULL),(3,'qrScanned',NULL),"
-        "(2,'contactSharedByVerified',1),(2,'contactSharedByVerified',1),"
-        "(2,'contactSharedByVerified',3)",
+        'INSERT INTO key_verifications(contact_id,type,verified_by,attested) VALUES '
+        "(1,'manual',NULL,0),(3,'qrScanned',NULL,0),"
+        "(2,'contactSharedByVerified',1,1),(2,'contactSharedByVerified',1,1),"
+        "(2,'contactSharedByVerified',3,1)",
       );
       await testDatabase.customStatement(
         "INSERT INTO user_discovery_announced_users(announced_user_id,announced_public_key,public_id,session_identity_key) VALUES (2,X'01',2,X'01')",
       );
       await testDatabase.customStatement(
-        'INSERT INTO user_discovery_user_relations(announced_user_id,from_contact_id,public_key_verified_timestamp) VALUES (2,1,123)',
+        "INSERT INTO user_discovery_user_relations(announced_user_id,from_contact_id,public_key_verified_timestamp,public_id,public_key) VALUES (2,1,123,2,X'01')",
       );
     });
     final contact = await runNative(
@@ -81,7 +81,7 @@ void main() {
         "INSERT INTO user_discovery_announced_users(announced_user_id,announced_public_key,public_id,session_identity_key) VALUES (7,X'01',70,X'01')",
       );
       await testDatabase.customStatement(
-        'INSERT INTO user_discovery_user_relations(announced_user_id,from_contact_id,public_key_verified_timestamp) VALUES (7,8,123)',
+        "INSERT INTO user_discovery_user_relations(announced_user_id,from_contact_id,public_key_verified_timestamp,public_id,public_key) VALUES (7,8,123,70,X'01')",
       );
     });
     final contact = await runNative(

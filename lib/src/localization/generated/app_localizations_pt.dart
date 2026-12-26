@@ -2137,6 +2137,17 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String verificationConnectedBody(Object username) {
+    return 'Você e $username agora estão conectados e verificados.';
+  }
+
+  @override
+  String get verificationOpenChat => 'Abrir chat';
+
+  @override
+  String get verificationScanAnother => 'Escanear outra pessoa';
+
+  @override
   String get memoriesAYearAgo => 'Há um ano';
 
   @override

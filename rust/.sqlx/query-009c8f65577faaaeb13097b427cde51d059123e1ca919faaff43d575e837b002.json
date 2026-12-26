@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE notification_outbox SET cleared_at = ? WHERE sender_id = ? AND kind = 'contact_request' AND cleared_at IS NULL AND EXISTS (SELECT 1 FROM contacts WHERE user_id = sender_id AND accepted != 0)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "009c8f65577faaaeb13097b427cde51d059123e1ca919faaff43d575e837b002"
+}

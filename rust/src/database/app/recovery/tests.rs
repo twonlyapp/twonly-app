@@ -48,8 +48,8 @@ async fn recovery_selection_deduplicates_evidence_and_share_updates_roll_back_to
 
     sqlx::query(
         r#"
-        INSERT INTO user_discovery_user_relations(announced_user_id, from_contact_id, public_key_verified_timestamp)
-        VALUES (8, 7, 0)
+        INSERT INTO user_discovery_user_relations(announced_user_id, from_contact_id, public_key_verified_timestamp, public_id, public_key)
+        VALUES (8, 7, 0, 8, X'01')
         "#,
     ).execute(&mut *tx).await.unwrap();
 

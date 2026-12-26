@@ -3667,6 +3667,24 @@ abstract class AppLocalizations {
   /// **'The identity of {username} has been successfully verified.'**
   String verifiedPublicKey(Object username);
 
+  /// No description provided for @verificationConnectedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You and {username} are now connected and verified.'**
+  String verificationConnectedBody(Object username);
+
+  /// No description provided for @verificationOpenChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Open chat'**
+  String get verificationOpenChat;
+
+  /// No description provided for @verificationScanAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan another person'**
+  String get verificationScanAnother;
+
   /// No description provided for @memoriesAYearAgo.
   ///
   /// In en, this message translates to:

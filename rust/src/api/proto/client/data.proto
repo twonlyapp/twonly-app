@@ -4,6 +4,8 @@ message SharedContact {
     int64 user_id = 1;
     bytes public_identity_key = 2;
     string display_name = 3;
+    // The sender verified this key themselves. Sharing alone is no vouch.
+    bool personally_verified = 4;
 }
 
 message AdditionalMessageData {

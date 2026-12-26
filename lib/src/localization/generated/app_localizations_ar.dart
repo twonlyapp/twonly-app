@@ -2157,6 +2157,17 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String verificationConnectedBody(Object username) {
+    return 'أنت و$username متصلان وموثّقان الآن.';
+  }
+
+  @override
+  String get verificationOpenChat => 'فتح المحادثة';
+
+  @override
+  String get verificationScanAnother => 'مسح رمز شخص آخر';
+
+  @override
   String get memoriesAYearAgo => 'قبل عام';
 
   @override

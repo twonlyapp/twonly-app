@@ -26,11 +26,14 @@ class SharedContact extends $pb.GeneratedMessage {
     $fixnum.Int64? userId,
     $core.List<$core.int>? publicIdentityKey,
     $core.String? displayName,
+    $core.bool? personallyVerified,
   }) {
     final result = create();
     if (userId != null) result.userId = userId;
     if (publicIdentityKey != null) result.publicIdentityKey = publicIdentityKey;
     if (displayName != null) result.displayName = displayName;
+    if (personallyVerified != null)
+      result.personallyVerified = personallyVerified;
     return result;
   }
 
@@ -50,6 +53,7 @@ class SharedContact extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'publicIdentityKey', $pb.PbFieldType.OY)
     ..aOS(3, _omitFieldNames ? '' : 'displayName')
+    ..aOB(4, _omitFieldNames ? '' : 'personallyVerified')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -97,6 +101,16 @@ class SharedContact extends $pb.GeneratedMessage {
   $core.bool hasDisplayName() => $_has(2);
   @$pb.TagNumber(3)
   void clearDisplayName() => $_clearField(3);
+
+  /// The sender verified this key themselves. Sharing alone is no vouch.
+  @$pb.TagNumber(4)
+  $core.bool get personallyVerified => $_getBF(3);
+  @$pb.TagNumber(4)
+  set personallyVerified($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPersonallyVerified() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPersonallyVerified() => $_clearField(4);
 }
 
 class AdditionalMessageData extends $pb.GeneratedMessage {

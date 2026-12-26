@@ -679,6 +679,10 @@ async fn test_connect_to_dev_server() -> anyhow::Result<()> {
         tester_b
             .set_contact_verified(tester_a.user_id, true)
             .await?;
+        // A vouches for C only once A verified C.
+        tester_a
+            .set_contact_verified(tester_c.user_id, true)
+            .await?;
         MessageService::new(&tester_a.context)
             .insert_and_send_contact_share(group_id.clone(), vec![tester_c.user_id])
             .await?;

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/model/protobuf/client/generated/qr.pb.dart';
+import 'package:twonly/src/services/key_verification.service.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/utils/qr.utils.dart';
@@ -43,6 +46,11 @@ class _AddContactViaQrLinkViewState extends State<AddContactViaQrLinkView> {
       if (mounted) {
         context.pop();
       }
+      unawaited(
+        KeyVerificationService.showOnceConnected(
+          widget.profile.userId.toInt(),
+        ),
+      );
     } catch (e) {
       if (mounted) showSnackbar(context, 'Error: $e');
       Log.error(e);
