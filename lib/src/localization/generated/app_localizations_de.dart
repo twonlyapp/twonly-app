@@ -620,7 +620,7 @@ class AppLocalizationsDe extends AppLocalizations {
       days,
       locale: localeName,
       other: 'Vor $days Tagen beigetreten',
-      one: 'Vor 1 Tag beigetreten',
+      one: 'Vor einem Tag beigetreten',
     );
     return '$_temp0';
   }
@@ -631,7 +631,7 @@ class AppLocalizationsDe extends AppLocalizations {
       months,
       locale: localeName,
       other: 'Vor $months Monaten beigetreten',
-      one: 'Vor 1 Monat beigetreten',
+      one: 'Vor einem Monat beigetreten',
     );
     return '$_temp0';
   }
@@ -642,7 +642,7 @@ class AppLocalizationsDe extends AppLocalizations {
       years,
       locale: localeName,
       other: 'Vor $years Jahren beigetreten',
-      one: 'Vor 1 Jahr beigetreten',
+      one: 'Vor einem Jahr beigetreten',
     );
     return '$_temp0';
   }
