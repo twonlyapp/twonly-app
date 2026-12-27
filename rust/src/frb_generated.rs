@@ -17666,12 +17666,15 @@ impl SseDecode for crate::backup::backup_archive::BackupStorageInfo {
         let mut var_freeSizeBytes = <i64>::sse_decode(deserializer);
         let mut var_tables =
             <Vec<crate::backup::backup_archive::BackupTableSize>>::sse_decode(deserializer);
+        let mut var_signalTables =
+            <Vec<crate::backup::backup_archive::BackupTableSize>>::sse_decode(deserializer);
         let mut var_files =
             <Vec<crate::backup::backup_archive::BackupFileSize>>::sse_decode(deserializer);
         return crate::backup::backup_archive::BackupStorageInfo {
             database_size_bytes: var_databaseSizeBytes,
             free_size_bytes: var_freeSizeBytes,
             tables: var_tables,
+            signal_tables: var_signalTables,
             files: var_files,
         };
     }
@@ -22483,6 +22486,7 @@ impl flutter_rust_bridge::IntoDart for crate::backup::backup_archive::BackupStor
             self.database_size_bytes.into_into_dart().into_dart(),
             self.free_size_bytes.into_into_dart().into_dart(),
             self.tables.into_into_dart().into_dart(),
+            self.signal_tables.into_into_dart().into_dart(),
             self.files.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -26781,6 +26785,10 @@ impl SseEncode for crate::backup::backup_archive::BackupStorageInfo {
         <i64>::sse_encode(self.database_size_bytes, serializer);
         <i64>::sse_encode(self.free_size_bytes, serializer);
         <Vec<crate::backup::backup_archive::BackupTableSize>>::sse_encode(self.tables, serializer);
+        <Vec<crate::backup::backup_archive::BackupTableSize>>::sse_encode(
+            self.signal_tables,
+            serializer,
+        );
         <Vec<crate::backup::backup_archive::BackupFileSize>>::sse_encode(self.files, serializer);
     }
 }

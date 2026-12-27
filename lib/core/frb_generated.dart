@@ -16206,13 +16206,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BackupStorageInfo dco_decode_backup_storage_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return BackupStorageInfo(
       databaseSizeBytes: dco_decode_i_64(arr[0]),
       freeSizeBytes: dco_decode_i_64(arr[1]),
       tables: dco_decode_list_backup_table_size(arr[2]),
-      files: dco_decode_list_backup_file_size(arr[3]),
+      signalTables: dco_decode_list_backup_table_size(arr[3]),
+      files: dco_decode_list_backup_file_size(arr[4]),
     );
   }
 
@@ -19985,11 +19986,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_databaseSizeBytes = sse_decode_i_64(deserializer);
     var var_freeSizeBytes = sse_decode_i_64(deserializer);
     var var_tables = sse_decode_list_backup_table_size(deserializer);
+    var var_signalTables = sse_decode_list_backup_table_size(deserializer);
     var var_files = sse_decode_list_backup_file_size(deserializer);
     return BackupStorageInfo(
       databaseSizeBytes: var_databaseSizeBytes,
       freeSizeBytes: var_freeSizeBytes,
       tables: var_tables,
+      signalTables: var_signalTables,
       files: var_files,
     );
   }
@@ -25433,6 +25436,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.databaseSizeBytes, serializer);
     sse_encode_i_64(self.freeSizeBytes, serializer);
     sse_encode_list_backup_table_size(self.tables, serializer);
+    sse_encode_list_backup_table_size(self.signalTables, serializer);
     sse_encode_list_backup_file_size(self.files, serializer);
   }
 

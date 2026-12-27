@@ -1,0 +1,42 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT (SELECT COUNT(*) FROM signal_pre_keys) AS \"ecc!: i64\",\n                      (SELECT COUNT(*) FROM signal_signed_pre_keys) AS \"signed!: i64\",\n                      (SELECT COUNT(*) FROM signal_kyber_pre_keys) AS \"kyber!: i64\",\n                      (SELECT COUNT(*) FROM signal_kyber_base_keys) AS \"base!: i64\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "ecc!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "signed!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "kyber!: i64",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "base!: i64",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "5eac029429d66f3b9d8cf9cd5b6d6a5deb824508f543b35dba4f449b44a967b2"
+}
