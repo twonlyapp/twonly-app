@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -5,22 +6,22 @@ import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/wrapper/signal.dart';
 import 'package:twonly/locator.dart';
+import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/utils/qr.utils.dart';
 import 'package:twonly/src/visual/components/share_profile_posters.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
+import 'package:twonly/src/visual/elements/my_chip.element.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
 
 /// Lets the user invite others with their link or one of several pictures.
-Future<void> showShareProfileSheet(
-  BuildContext context, {
-  required int twonlyScore,
-}) {
+Future<void> showShareProfileSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
@@ -32,94 +33,337 @@ Future<void> showShareProfileSheet(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
     clipBehavior: Clip.antiAlias,
-    builder: (_) => ShareProfileSheet(twonlyScore: twonlyScore),
+    builder: (_) => const ShareProfileSheet(),
   );
 }
 
-class ShareProfileSheet extends StatelessWidget {
-  const ShareProfileSheet({required this.twonlyScore, super.key});
+class ShareProfileSheet extends StatefulWidget {
+  const ShareProfileSheet({super.key});
 
-  final int twonlyScore;
+  @override
+  State<ShareProfileSheet> createState() => _ShareProfileSheetState();
+}
+
+class _ShareProfileSheetState extends State<ShareProfileSheet> {
+  static const _viewportFraction = 0.84;
+  static const _maxWidth = 460.0;
+
+  final _pages = PageController(viewportFraction: _viewportFraction);
+
+  /// One for each option, whether it is shown or not.
+  final List<ScreenshotController> _posters = List.generate(
+    4,
+    (_) => ScreenshotController(),
+  );
+  int _twonlyScore = 0;
+  int _page = 0;
+  bool _busy = false;
+  bool _showUsername = true;
+  late final StreamSubscription<int> _twonlyScoreSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _twonlyScoreSub = watchRustDatabase(
+      (control) => rust_groups.watchGroupsTotalMedia(control: control),
+    ).listen((score) => setState(() => _twonlyScore = score));
+  }
+
+  @override
+  void dispose() {
+    _twonlyScoreSub.cancel();
+    _pages.dispose();
+    super.dispose();
+  }
+
+  List<_ShareOption> _options(BuildContext context) {
+    final lang = context.lang;
+    final user = userService.currentUser;
+    final link = QrCodeUtils.usernameLink(user.username);
+    return [
+      _ShareOption(
+        title: lang.shareProfileLink,
+        description: lang.shareProfileSheetDesc,
+        poster: LinkPoster(link: link, displayName: user.displayName),
+      ),
+      _ShareOption(
+        title: lang.profileYourQrCode,
+        description: lang.shareProfileQrCodeDesc,
+        fileName: 'twonly_qr_code.png',
+        shareText: link,
+        poster: QrCodePoster(
+          link: link,
+          displayName: user.displayName,
+          username: user.username,
+        ),
+      ),
+      _ShareOption(
+        title: lang.shareProfilePicture,
+        description: lang.shareProfilePictureDesc,
+        fileName: 'twonly_profile_picture.png',
+        poster: ContactMePoster(username: user.username),
+      ),
+      if (_twonlyScore > 0)
+        _ShareOption(
+          title: lang.yourTwonlyScore,
+          // The link has the username in it.
+          shareText: _showUsername ? link : null,
+          fileName: 'twonly_score.png',
+          poster: ScorePoster(
+            link: link,
+            username: _showUsername ? user.username : null,
+            score: NumberFormat.decimalPattern(
+              Localizations.localeOf(context).toString(),
+            ).format(_twonlyScore),
+          ),
+        ),
+    ];
+  }
+
+  /// The link itself can carry the public key, so that a friend who trusts
+  /// the channel it came through can verify the user with it.
+  Future<String> _linkWithKey() async {
+    final username = userService.currentUser.username;
+    try {
+      final key = await RustSignal.getUserPublicKey();
+      return QrCodeUtils.usernameLink(username, publicKey: key);
+    } catch (error) {
+      Log.warn('Sharing the profile link without the public key: $error');
+      return QrCodeUtils.usernameLink(username);
+    }
+  }
+
+  Future<Uint8List> _render(int page) async {
+    final capture = await _posters[page].capture(
+      pixelRatio: posterPixels / posterSize,
+    );
+    final bytes = await capture?.getBytes();
+    capture?.image?.dispose();
+    if (bytes == null) throw StateError('The poster could not be rendered');
+    return bytes;
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+    } catch (error, stackTrace) {
+      Log.warn('Could not share the profile', error, stackTrace);
+      if (mounted) showSnackbar(context, context.lang.shareProfileFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _copyLink() => _run(() async {
+    await Clipboard.setData(ClipboardData(text: await _linkWithKey()));
+    if (!mounted) return;
+    showSnackbar(
+      context,
+      context.lang.shareProfileLinkCopied,
+      level: SnackbarLevel.success,
+    );
+  });
+
+  Future<void> _share(
+    BuildContext buttonContext,
+    int page,
+    _ShareOption option,
+  ) => _run(() async {
+    final origin = _shareOrigin(buttonContext);
+    final fileName = option.fileName;
+    await SharePlus.instance.share(
+      fileName == null
+          ? ShareParams(
+              text: await _linkWithKey(),
+              sharePositionOrigin: origin,
+            )
+          : ShareParams(
+              text: option.shareText,
+              files: [
+                XFile.fromData(await _render(page), mimeType: 'image/png'),
+              ],
+              fileNameOverrides: [fileName],
+              sharePositionOrigin: origin,
+            ),
+    );
+  });
+
+  Future<void> _save(int page, String fileName) => _run(() async {
+    final bytes = await _render(page);
+    Future<void> save() => PhotoManager.editor.saveImage(
+      bytes,
+      filename: fileName,
+      relativePath: 'Pictures/twonly',
+    );
+    try {
+      await save();
+    } catch (error) {
+      // Only Android 9 and older need a permission to add a picture.
+      Log.info('Asking for access to the gallery to save a picture: $error');
+      await PhotoManager.requestPermissionExtend();
+      await save();
+    }
+    if (!mounted) return;
+    showSnackbar(
+      context,
+      context.lang.galleryExportSuccess,
+      level: SnackbarLevel.success,
+    );
+  });
 
   @override
   Widget build(BuildContext context) {
-    final lang = context.lang;
     final textTheme = Theme.of(context).textTheme;
-    final user = userService.currentUser;
-    final link = QrCodeUtils.usernameLink(user.username);
+    final options = _options(context);
+    final page = _page.clamp(0, options.length - 1);
+    final option = options[page];
 
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.9,
-      maxChildSize: 0.95,
-      builder: (context, scrollController) => SingleChildScrollView(
-        controller: scrollController,
-        padding: EdgeInsets.fromLTRB(
-          20,
-          0,
-          20,
-          20 + MediaQuery.paddingOf(context).bottom,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              lang.shareYourProfile,
-              textAlign: TextAlign.center,
-              style: textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              lang.shareProfileSheetDesc,
-              textAlign: TextAlign.center,
-              style: textTheme.bodyMedium?.copyWith(
-                color: context.color.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 24),
-            _LinkOption(link: link, username: user.username),
-            const SizedBox(height: 16),
-            _PosterOption(
-              title: lang.profileYourQrCode,
-              description: lang.shareProfileQrCodeDesc,
-              fileName: 'twonly_qr_code.png',
-              shareText: link,
-              poster: QrCodePoster(
-                link: link,
-                displayName: user.displayName,
-                username: user.username,
-              ),
-            ),
-            const SizedBox(height: 16),
-            _PosterOption(
-              title: lang.shareProfilePicture,
-              description: lang.shareProfilePictureDesc,
-              fileName: 'twonly_profile_picture.png',
-              poster: ContactMePoster(link: link, username: user.username),
-            ),
-            if (twonlyScore > 0) ...[
-              const SizedBox(height: 16),
-              _PosterOption(
-                title: lang.yourTwonlyScore,
-                description: lang.shareProfileScoreDesc,
-                fileName: 'twonly_score.png',
-                shareText: link,
-                poster: ScorePoster(
-                  link: link,
-                  username: user.username,
-                  score: NumberFormat.decimalPattern(
-                    Localizations.localeOf(context).toString(),
-                  ).format(twonlyScore),
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _maxWidth),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  context.lang.shareYourProfile,
+                  textAlign: TextAlign.center,
+                  style: textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-            ],
-          ],
+                const SizedBox(height: 20),
+                AspectRatio(
+                  // Every page is a square.
+                  aspectRatio: 1 / _viewportFraction,
+                  child: PageView.builder(
+                    controller: _pages,
+                    itemCount: options.length,
+                    onPageChanged: (page) => setState(() => _page = page),
+                    itemBuilder: (context, index) => _PosterPage(
+                      controller: _posters[index],
+                      poster: options[index].poster,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _PageDots(count: options.length, page: page),
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  // As high as the longest text, so that nothing moves.
+                  child: IndexedStack(
+                    index: page,
+                    alignment: Alignment.topCenter,
+                    children: [
+                      for (final option in options)
+                        _OptionText(
+                          option: option,
+                          choice: MyChip(
+                            selected: _showUsername,
+                            onTap: () => setState(
+                              () => _showUsername = !_showUsername,
+                            ),
+                            label: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                MyIcon(
+                                  _showUsername
+                                      ? MyIcons.checkBox
+                                      : MyIcons.checkBoxOutlineBlank,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(context.lang.shareProfileShowUsername),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Row(
+                    children: [
+                      if (option.fileName == null) ...[
+                        Expanded(
+                          child: MyButton(
+                            variant: MyButtonVariant.secondaryMiddle,
+                            isLoading: _busy,
+                            onPressed: _copyLink,
+                            child: _ButtonLabel(
+                              icon: MyIcons.copy,
+                              label: context.lang.copy,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                      ] else if (Platform.isAndroid) ...[
+                        // The iOS share sheet saves pictures itself.
+                        Expanded(
+                          child: MyButton(
+                            variant: MyButtonVariant.secondaryMiddle,
+                            isLoading: _busy,
+                            onPressed: () => _save(page, option.fileName!),
+                            child: _ButtonLabel(
+                              icon: MyIcons.fileDownloadOutlined,
+                              label: context.lang.save,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
+                        child: Builder(
+                          builder: (context) => MyButton(
+                            variant: MyButtonVariant.primaryMiddle,
+                            isLoading: _busy,
+                            onPressed: () => _share(context, page, option),
+                            child: _ButtonLabel(
+                              icon: MyIcons.iosShareRounded,
+                              label: context.lang.galleryActionShare,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+class _ShareOption {
+  const _ShareOption({
+    required this.title,
+    required this.poster,
+    this.description,
+    this.fileName,
+    this.shareText,
+  });
+
+  final String title;
+
+  /// Null for the twonly Score, which has a choice to make instead.
+  final String? description;
+  final Widget poster;
+
+  /// The name of the shared picture, null to share the link instead of it.
+  final String? fileName;
+
+  /// Sent along with the picture.
+  final String? shareText;
 }
 
 /// Where the share popover points to on an iPad.
@@ -129,23 +373,105 @@ Rect? _shareOrigin(BuildContext context) {
   return box.localToGlobal(Offset.zero) & box.size;
 }
 
-class _OptionCard extends StatelessWidget {
-  const _OptionCard({required this.children});
+class _PosterPage extends StatefulWidget {
+  const _PosterPage({required this.controller, required this.poster});
 
-  final List<Widget> children;
+  final ScreenshotController controller;
+  final Widget poster;
+
+  @override
+  State<_PosterPage> createState() => _PosterPageState();
+}
+
+/// Kept alive, or the avatar would load again whenever a page comes back.
+class _PosterPageState extends State<_PosterPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: context.color.surfaceContainer,
-        borderRadius: BorderRadius.circular(24),
+    super.build(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: FittedBox(
+              child: Screenshot(
+                controller: widget.controller,
+                child: widget.poster,
+              ),
+            ),
+          ),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
-      ),
+    );
+  }
+}
+
+class _PageDots extends StatelessWidget {
+  const _PageDots({required this.count, required this.page});
+
+  final int count;
+  final int page;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var index = 0; index < count; index++)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            width: index == page ? 20 : 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: index == page
+                  ? context.color.primary
+                  : context.color.outlineVariant,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _OptionText extends StatelessWidget {
+  const _OptionText({required this.option, required this.choice});
+
+  final _ShareOption option;
+
+  /// Shown when the option has no description.
+  final Widget choice;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          option.title,
+          textAlign: TextAlign.center,
+          style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 4),
+        if (option.description case final description?)
+          Text(
+            description,
+            textAlign: TextAlign.center,
+            style: textTheme.bodyMedium?.copyWith(
+              color: context.color.onSurfaceVariant,
+            ),
+          )
+        else
+          FittedBox(fit: BoxFit.scaleDown, child: choice),
+      ],
     );
   }
 }
@@ -168,242 +494,6 @@ class _ButtonLabel extends StatelessWidget {
           Text(label),
         ],
       ),
-    );
-  }
-}
-
-class _LinkOption extends StatelessWidget {
-  const _LinkOption({required this.link, required this.username});
-
-  final String link;
-  final String username;
-
-  /// The link itself can carry the public key, so that a friend who trusts
-  /// the channel it came through can verify the user with it.
-  Future<String> _linkWithKey() async {
-    try {
-      final key = await RustSignal.getUserPublicKey();
-      return QrCodeUtils.usernameLink(username, publicKey: key);
-    } catch (error) {
-      Log.warn('Sharing the profile link without the public key: $error');
-      return link;
-    }
-  }
-
-  Future<void> _copy(BuildContext context) async {
-    await Clipboard.setData(ClipboardData(text: await _linkWithKey()));
-    if (!context.mounted) return;
-    showSnackbar(
-      context,
-      context.lang.shareProfileLinkCopied,
-      level: SnackbarLevel.success,
-    );
-  }
-
-  Future<void> _share(BuildContext context) async {
-    final origin = _shareOrigin(context);
-    await SharePlus.instance.share(
-      ShareParams(text: await _linkWithKey(), sharePositionOrigin: origin),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return _OptionCard(
-      children: [
-        Text(
-          context.lang.shareProfileLink,
-          style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          link.replaceFirst('https://', ''),
-          textDirection: TextDirection.ltr,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: textTheme.bodyMedium?.copyWith(
-            color: context.color.primary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: MyButton(
-                variant: MyButtonVariant.secondaryMiddle,
-                onPressed: () => _copy(context),
-                child: _ButtonLabel(
-                  icon: MyIcons.copy,
-                  label: context.lang.copy,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Builder(
-                builder: (context) => MyButton(
-                  variant: MyButtonVariant.primaryMiddle,
-                  onPressed: () => _share(context),
-                  child: _ButtonLabel(
-                    icon: MyIcons.iosShareRounded,
-                    label: context.lang.galleryActionShare,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _PosterOption extends StatefulWidget {
-  const _PosterOption({
-    required this.title,
-    required this.description,
-    required this.fileName,
-    required this.poster,
-    this.shareText,
-  });
-
-  final String title;
-  final String description;
-  final String fileName;
-  final Widget poster;
-
-  /// Sent along with the picture.
-  final String? shareText;
-
-  @override
-  State<_PosterOption> createState() => _PosterOptionState();
-}
-
-class _PosterOptionState extends State<_PosterOption> {
-  final _controller = ScreenshotController();
-  bool _busy = false;
-
-  Future<Uint8List> _render() async {
-    final capture = await _controller.capture(
-      pixelRatio: posterPixels / posterSize,
-    );
-    final bytes = await capture?.getBytes();
-    capture?.image?.dispose();
-    if (bytes == null) throw StateError('The poster could not be rendered');
-    return bytes;
-  }
-
-  Future<void> _run(Future<void> Function() action) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await action();
-    } catch (error, stackTrace) {
-      Log.warn('Could not export the poster', error, stackTrace);
-      if (mounted) showSnackbar(context, context.lang.shareProfileFailed);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _share(BuildContext buttonContext) => _run(() async {
-    final origin = _shareOrigin(buttonContext);
-    final bytes = await _render();
-    await SharePlus.instance.share(
-      ShareParams(
-        text: widget.shareText,
-        files: [XFile.fromData(bytes, mimeType: 'image/png')],
-        fileNameOverrides: [widget.fileName],
-        sharePositionOrigin: origin,
-      ),
-    );
-  });
-
-  Future<void> _save() => _run(() async {
-    final bytes = await _render();
-    Future<void> save() => PhotoManager.editor.saveImage(
-      bytes,
-      filename: widget.fileName,
-      relativePath: 'Pictures/twonly',
-    );
-    try {
-      await save();
-    } catch (error) {
-      // Only Android 9 and older need a permission to add a picture.
-      Log.info('Asking for access to the gallery to save a picture: $error');
-      await PhotoManager.requestPermissionExtend();
-      await save();
-    }
-    if (!mounted) return;
-    showSnackbar(
-      context,
-      context.lang.galleryExportSuccess,
-      level: SnackbarLevel.success,
-    );
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return _OptionCard(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: AspectRatio(
-            aspectRatio: 1,
-            child: FittedBox(
-              child: Screenshot(controller: _controller, child: widget.poster),
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          widget.title,
-          style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          widget.description,
-          style: textTheme.bodyMedium?.copyWith(
-            color: context.color.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            // The iOS share sheet saves pictures itself.
-            if (Platform.isAndroid) ...[
-              Expanded(
-                child: MyButton(
-                  variant: MyButtonVariant.secondaryMiddle,
-                  isLoading: _busy,
-                  onPressed: _save,
-                  child: _ButtonLabel(
-                    icon: MyIcons.fileDownloadOutlined,
-                    label: context.lang.save,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-            ],
-            Expanded(
-              child: Builder(
-                builder: (context) => MyButton(
-                  variant: MyButtonVariant.primaryMiddle,
-                  isLoading: _busy,
-                  onPressed: () => _share(context),
-                  child: _ButtonLabel(
-                    icon: MyIcons.iosShareRounded,
-                    label: context.lang.galleryActionShare,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }

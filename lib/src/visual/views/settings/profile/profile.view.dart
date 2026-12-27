@@ -105,6 +105,22 @@ class _ProfileViewState extends State<ProfileView> {
       appBar: AppBar(
         title: Text(context.lang.settingsProfile),
       ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          child: MyButton(
+            onPressed: () => showShareProfileSheet(context),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const MyIcon(MyIcons.iosShareRounded, size: 20),
+                const SizedBox(width: 10),
+                Text(context.lang.shareYourProfile),
+              ],
+            ),
+          ),
+        ),
+      ),
       body: StreamBuilder<void>(
         stream: userService.onUserUpdated,
         builder: (context, _) {
@@ -116,41 +132,21 @@ class _ProfileViewState extends State<ProfileView> {
                 myAvatar: true,
               ),
               const SizedBox(height: 10),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  MyButton(
-                    variant: MyButtonVariant.secondaryDense,
-                    onPressed: () async {
-                      await context.push(Routes.settingsProfileModifyAvatar);
-                    },
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const MyIcon(MyIcons.edit, size: 16),
-                        const SizedBox(width: 8),
-                        Text(context.lang.settingsProfileCustomizeAvatar),
-                      ],
-                    ),
+              Center(
+                child: MyButton(
+                  variant: MyButtonVariant.secondaryDense,
+                  onPressed: () async {
+                    await context.push(Routes.settingsProfileModifyAvatar);
+                  },
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const MyIcon(MyIcons.edit, size: 16),
+                      const SizedBox(width: 8),
+                      Text(context.lang.settingsProfileCustomizeAvatar),
+                    ],
                   ),
-                  MyButton(
-                    variant: MyButtonVariant.primaryDense,
-                    onPressed: () => showShareProfileSheet(
-                      context,
-                      twonlyScore: twonlyScore,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const MyIcon(MyIcons.iosShareRounded, size: 16),
-                        const SizedBox(width: 8),
-                        Text(context.lang.shareYourProfile),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
               const SizedBox(height: 20),
               const OwnStoryStrip(),

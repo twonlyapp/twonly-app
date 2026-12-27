@@ -3499,11 +3499,11 @@ abstract class AppLocalizations {
   /// **'Contact me on twonly'**
   String get shareProfileContactMe;
 
-  /// No description provided for @shareProfileScoreDesc.
+  /// No description provided for @shareProfileShowUsername.
   ///
   /// In en, this message translates to:
-  /// **'Show your friends how many twonlies you have exchanged.'**
-  String get shareProfileScoreDesc;
+  /// **'Show username and QR code'**
+  String get shareProfileShowUsername;
 
   /// No description provided for @shareProfileMyScore.
   ///
@@ -3973,12 +3973,6 @@ abstract class AppLocalizations {
   /// **'To see this message, you need to update twonly.'**
   String get updateTwonlyMessage;
 
-  /// No description provided for @verificationBadgeNote.
-  ///
-  /// In en, this message translates to:
-  /// **'You can verify your friends by scanning their public QR code. Click to learn more.'**
-  String get verificationBadgeNote;
-
   /// No description provided for @verificationBadgeTitle.
   ///
   /// In en, this message translates to:
@@ -4068,18 +4062,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scan now'**
   String get scanNow;
-
-  /// No description provided for @qrScannerVerifyHint.
-  ///
-  /// In en, this message translates to:
-  /// **'To verify, the other person must open their QR code (Chat Lists > QR code button at the bottom right)'**
-  String get qrScannerVerifyHint;
-
-  /// No description provided for @qrScannerVerifyUserHint.
-  ///
-  /// In en, this message translates to:
-  /// **'To verify, {username} must open their QR code (Chat Lists > QR code button at the bottom right)'**
-  String qrScannerVerifyUserHint(Object username);
 
   /// No description provided for @openQrCode.
   ///

@@ -765,7 +765,7 @@
   "shareProfilePicture": "Profile picture for other apps",
   "shareProfilePictureDesc": "Set it as your picture in other messengers, so everyone knows where to find you.",
   "shareProfileContactMe": "Contact me on twonly",
-  "shareProfileScoreDesc": "Show your friends how many twonlies you have exchanged.",
+  "shareProfileShowUsername": "Show username and QR code",
   "shareProfileMyScore": "My twonly Score",
   "shareProfileFailed": "The picture could not be created. Please try again.",
   "scanOtherProfile": "Scan other profile",
@@ -856,7 +856,6 @@
   "shareContactsTitle": "Select contacts",
   "shareContactsSubmit": "Share now",
   "updateTwonlyMessage": "To see this message, you need to update twonly.",
-  "verificationBadgeNote": "You can verify your friends by scanning their public QR code. Click to learn more.",
   "verificationBadgeTitle": "Verification",
   "verificationBadgeGeneralDesc": "The badge gives you the peace of mind that you are messaging the *right person* and your *messages remain confidential*.",
   "verificationBadgeGreenDesc": "A contact you have *personally verified* using the QR code.",
@@ -893,13 +892,6 @@
     }
   },
   "scanNow": "Scan now",
-  "qrScannerVerifyHint": "To verify, the other person must open their QR code (Chat Lists > QR code button at the bottom right)",
-  "qrScannerVerifyUserHint": "To verify, {username} must open their QR code (Chat Lists > QR code button at the bottom right)",
-  "@qrScannerVerifyUserHint": {
-    "placeholders": {
-      "username": {}
-    }
-  },
   "openQrCode": "Open QR code",
   "letFriendScanQrToVerify": "Let a friend scan this QR code to verify you",
   "deleteVerificationTitle": "Delete verification?",

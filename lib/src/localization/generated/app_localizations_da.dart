@@ -2013,8 +2013,7 @@ class AppLocalizationsDa extends AppLocalizations {
   String get shareProfileContactMe => 'Skriv til mig på twonly';
 
   @override
-  String get shareProfileScoreDesc =>
-      'Vis dine venner, hvor mange twonlies du har udvekslet.';
+  String get shareProfileShowUsername => 'Vis brugernavn og QR-kode';
 
   @override
   String get shareProfileMyScore => 'Min twonly-score';
@@ -2304,10 +2303,6 @@ class AppLocalizationsDa extends AppLocalizations {
       'For at se denne besked skal du opdatere twonly.';
 
   @override
-  String get verificationBadgeNote =>
-      'Du kan bekræfte dine venner ved at scanne deres offentlige QR-kode. Klik for at få mere at vide.';
-
-  @override
   String get verificationBadgeTitle => 'Bekræftelse';
 
   @override
@@ -2363,15 +2358,6 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get scanNow => 'Scan nu';
-
-  @override
-  String get qrScannerVerifyHint =>
-      'For at bekræfte skal den anden person åbne sin QR-kode (chatlisten > QR-kodeknappen nederst til højre)';
-
-  @override
-  String qrScannerVerifyUserHint(Object username) {
-    return 'For at bekræfte skal $username åbne sin QR-kode (chatlisten > QR-kodeknappen nederst til højre)';
-  }
 
   @override
   String get openQrCode => 'Åbn QR-kode';

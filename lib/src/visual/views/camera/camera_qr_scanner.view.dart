@@ -5,7 +5,6 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/globals.dart';
 import 'package:twonly/src/services/key_verification.service.dart';
-import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview.dart';
@@ -81,31 +80,6 @@ class QrCodeScannerViewState extends State<QrCodeScannerView> {
               isVisible: true,
             ),
           ),
-          if (widget.openToVerify)
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: MediaQuery.paddingOf(context).bottom + 20,
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: context.appColor(AppColor.mediaScrim),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  widget.contact != null
-                      ? context.lang.qrScannerVerifyUserHint(
-                          getContactDisplayName(widget.contact!),
-                        )
-                      : context.lang.qrScannerVerifyHint,
-                  style: TextStyle(
-                    color: context.appColor(AppColor.mediaForeground),
-                    fontSize: 14,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
           // Always-visible back button so the user can exit regardless of
           // camera state (e.g. during init or after init failure).
           Positioned(

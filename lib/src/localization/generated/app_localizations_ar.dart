@@ -2049,8 +2049,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get shareProfileContactMe => 'تواصل معي على twonly';
 
   @override
-  String get shareProfileScoreDesc =>
-      'أظهر لأصدقائك عدد صور twonly التي تبادلتها.';
+  String get shareProfileShowUsername => 'إظهار اسم المستخدم ورمز QR';
 
   @override
   String get shareProfileMyScore => 'نقاطي في twonly';
@@ -2343,10 +2342,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'لرؤية هذه الرسالة، تحتاج إلى تحديث twonly.';
 
   @override
-  String get verificationBadgeNote =>
-      'يمكنك التحقق من أصدقائك عن طريق مسح رمز QR العام الخاص بهم. اضغط لمعرفة المزيد.';
-
-  @override
   String get verificationBadgeTitle => 'التحقق';
 
   @override
@@ -2400,15 +2395,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get scanNow => 'امسح الآن';
-
-  @override
-  String get qrScannerVerifyHint =>
-      'للتحقق، يجب على الشخص الآخر فتح رمز QR الخاص به (قائمة المحادثات > زر رمز QR في الأسفل)';
-
-  @override
-  String qrScannerVerifyUserHint(Object username) {
-    return 'للتحقق، يجب على $username فتح رمز QR (قائمة المحادثات > زر رمز QR في الأسفل)';
-  }
 
   @override
   String get openQrCode => 'فتح رمز QR';

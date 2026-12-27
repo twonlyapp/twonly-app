@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/utils/qr.utils.dart';
 import 'package:twonly/src/visual/components/contact_request_badge.comp.dart';
 import 'package:twonly/src/visual/components/profile_qr_code.comp.dart';
+import 'package:twonly/src/visual/components/share_profile_sheet.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
@@ -24,28 +26,6 @@ class PublicProfileView extends StatelessWidget {
         children: [
           Container(width: double.infinity),
           const SizedBox(height: 10),
-          GestureDetector(
-            onTap: () => context.push(Routes.settingsHelpFaqVerifyBadge),
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 30),
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-              decoration: BoxDecoration(
-                color: context.color.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Text(context.lang.verificationBadgeNote),
-                  ),
-                  const SizedBox(width: 10),
-                  const MyIcon(MyIcons.chevronRight),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
           const ProfileQrCodeComp(),
           const SizedBox(height: 20),
           Text(
@@ -65,6 +45,14 @@ class PublicProfileView extends StatelessWidget {
                 'openToVerify': true,
               },
             ),
+          ),
+          BetterListTile(
+            icon: MyIcons.iosShareRounded,
+            text: context.lang.shareYourProfile,
+            subtitle: Text(
+              QrCodeUtils.usernameLink(userService.currentUser.username),
+            ),
+            onTap: () => showShareProfileSheet(context),
           ),
         ],
       ),
