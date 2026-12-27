@@ -211,9 +211,6 @@ class UserConfig {
 
   /// Set once the user declined the Memories Backup reminder.
   bool hideMemoriesBackupReminder;
-
-  /// Set once the user declined the trusted-friends recovery reminder.
-  bool hidePasswordlessRecoveryReminder;
   bool hideWidgetShareExplainer;
 
   /// Asks for an App Store or Play Store review on the chat list. Only
@@ -302,7 +299,6 @@ class UserConfig {
     this.lastReleaseNotesVersion,
     required this.hideMemoriesBackupPromo,
     required this.hideMemoriesBackupReminder,
-    required this.hidePasswordlessRecoveryReminder,
     required this.hideWidgetShareExplainer,
     required this.showStoreReviewPrompt,
     required this.updateFcmToken,
@@ -381,7 +377,6 @@ class UserConfig {
       lastReleaseNotesVersion.hashCode ^
       hideMemoriesBackupPromo.hashCode ^
       hideMemoriesBackupReminder.hashCode ^
-      hidePasswordlessRecoveryReminder.hashCode ^
       hideWidgetShareExplainer.hashCode ^
       showStoreReviewPrompt.hashCode ^
       updateFcmToken.hashCode ^
@@ -470,8 +465,6 @@ class UserConfig {
           lastReleaseNotesVersion == other.lastReleaseNotesVersion &&
           hideMemoriesBackupPromo == other.hideMemoriesBackupPromo &&
           hideMemoriesBackupReminder == other.hideMemoriesBackupReminder &&
-          hidePasswordlessRecoveryReminder ==
-              other.hidePasswordlessRecoveryReminder &&
           hideWidgetShareExplainer == other.hideWidgetShareExplainer &&
           showStoreReviewPrompt == other.showStoreReviewPrompt &&
           updateFcmToken == other.updateFcmToken &&

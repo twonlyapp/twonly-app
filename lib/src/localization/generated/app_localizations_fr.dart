@@ -2049,17 +2049,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Si tu oublies un jour ton mot de passe, voici comment récupérer ton compte : tes amis de confiance peuvent t’aider à le récupérer sans le mot de passe.';
 
   @override
-  String get passwordlessRecoveryReminderHide => 'Ne plus afficher';
+  String get moreTrustedFriendsReminderTitle =>
+      'Choisis plus d’amis de confiance';
 
   @override
-  String get passwordlessRecoveryReminderHideTitle => 'Masquer ce rappel ?';
-
-  @override
-  String get passwordlessRecoveryReminderHideDesc =>
-      'Si tu perds ton mot de passe, il n’y a aucun autre moyen de récupérer ton compte.';
-
-  @override
-  String get passwordlessRecoveryReminderEnable => 'Activer';
+  String get moreTrustedFriendsReminderDesc =>
+      'Seuls quelques-uns de tes amis de confiance peuvent actuellement t’aider à récupérer ton compte. Choisis plus d’amis pour pouvoir le récupérer même si certains deviennent inactifs.';
 
   @override
   String get onboardingFinishLater => 'Terminer plus tard';

@@ -2028,17 +2028,11 @@ class AppLocalizationsHi extends AppLocalizations {
       'अगर आप कभी अपना पासवर्ड भूल जाएँ, तो खाता ऐसे वापस पा सकते हैं: आपके भरोसेमंद दोस्त बिना पासवर्ड के उसे वापस पाने में आपकी मदद कर सकते हैं.';
 
   @override
-  String get passwordlessRecoveryReminderHide => 'दोबारा न दिखाएँ';
+  String get moreTrustedFriendsReminderTitle => 'और भरोसेमंद दोस्त चुनें';
 
   @override
-  String get passwordlessRecoveryReminderHideTitle => 'यह रिमाइंडर छिपाएँ?';
-
-  @override
-  String get passwordlessRecoveryReminderHideDesc =>
-      'अगर आप अपना पासवर्ड खो देते हैं, तो खाता वापस पाने का कोई और तरीका नहीं है.';
-
-  @override
-  String get passwordlessRecoveryReminderEnable => 'चालू करें';
+  String get moreTrustedFriendsReminderDesc =>
+      'अभी आपके कुछ ही भरोसेमंद दोस्त खाता वापस पाने में आपकी मदद कर सकते हैं. और दोस्त चुनें, ताकि उनमें से कुछ के निष्क्रिय होने पर भी आप अपना खाता वापस पा सकें.';
 
   @override
   String get onboardingFinishLater => 'बाद में पूरा करें';

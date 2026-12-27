@@ -2062,17 +2062,12 @@ class AppLocalizationsAr extends AppLocalizations {
       'إذا نسيت كلمة المرور يومًا ما، فهذه هي طريقة استعادة حسابك: يمكن لأصدقائك الموثوقين مساعدتك في استعادته دون كلمة المرور.';
 
   @override
-  String get passwordlessRecoveryReminderHide => 'عدم الإظهار مرة أخرى';
+  String get moreTrustedFriendsReminderTitle =>
+      'اختر المزيد من الأصدقاء الموثوقين';
 
   @override
-  String get passwordlessRecoveryReminderHideTitle => 'إخفاء هذا التذكير؟';
-
-  @override
-  String get passwordlessRecoveryReminderHideDesc =>
-      'إذا فقدت كلمة المرور، فلن تكون هناك أي طريقة أخرى لاستعادة حسابك.';
-
-  @override
-  String get passwordlessRecoveryReminderEnable => 'تفعيل';
+  String get moreTrustedFriendsReminderDesc =>
+      'عدد قليل فقط من أصدقائك الموثوقين يمكنهم حاليًا مساعدتك في استعادة حسابك. اختر المزيد من الأصدقاء حتى تتمكن من استعادته حتى لو أصبح بعضهم غير نشط.';
 
   @override
   String get onboardingFinishLater => 'الإكمال لاحقًا';

@@ -2066,17 +2066,12 @@ class AppLocalizationsPl extends AppLocalizations {
       'Jeśli kiedyś zapomnisz hasła, odzyskasz konto w ten sposób: zaufani znajomi mogą pomóc Ci je odzyskać bez hasła.';
 
   @override
-  String get passwordlessRecoveryReminderHide => 'Nie pokazuj ponownie';
+  String get moreTrustedFriendsReminderTitle =>
+      'Wybierz więcej zaufanych znajomych';
 
   @override
-  String get passwordlessRecoveryReminderHideTitle => 'Ukryć to przypomnienie?';
-
-  @override
-  String get passwordlessRecoveryReminderHideDesc =>
-      'Jeśli stracisz hasło, nie ma innego sposobu na odzyskanie konta.';
-
-  @override
-  String get passwordlessRecoveryReminderEnable => 'Włącz';
+  String get moreTrustedFriendsReminderDesc =>
+      'Obecnie tylko kilkoro zaufanych znajomych może pomóc Ci odzyskać konto. Wybierz więcej osób, aby móc je odzyskać, nawet jeśli część z nich przestanie być aktywna.';
 
   @override
   String get onboardingFinishLater => 'Dokończ później';

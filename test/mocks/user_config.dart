@@ -53,7 +53,6 @@ UserConfig testUserConfig({
   hideChangeLog: true,
   hideMemoriesBackupPromo: false,
   hideMemoriesBackupReminder: false,
-  hidePasswordlessRecoveryReminder: false,
   hideWidgetShareExplainer: false,
   showStoreReviewPrompt: true,
   updateFcmToken: true,

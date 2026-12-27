@@ -3517,29 +3517,17 @@ abstract class AppLocalizations {
   /// **'If you ever forget your password, this is how you get your account back: your trusted friends can help you recover it without the password.'**
   String get passwordlessRecoveryReminderDesc;
 
-  /// No description provided for @passwordlessRecoveryReminderHide.
+  /// No description provided for @moreTrustedFriendsReminderTitle.
   ///
   /// In en, this message translates to:
-  /// **'Don\'t show again'**
-  String get passwordlessRecoveryReminderHide;
+  /// **'Select more trusted friends'**
+  String get moreTrustedFriendsReminderTitle;
 
-  /// No description provided for @passwordlessRecoveryReminderHideTitle.
+  /// No description provided for @moreTrustedFriendsReminderDesc.
   ///
   /// In en, this message translates to:
-  /// **'Hide this reminder?'**
-  String get passwordlessRecoveryReminderHideTitle;
-
-  /// No description provided for @passwordlessRecoveryReminderHideDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'If you lose your password, there is no other way to recover your account.'**
-  String get passwordlessRecoveryReminderHideDesc;
-
-  /// No description provided for @passwordlessRecoveryReminderEnable.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable'**
-  String get passwordlessRecoveryReminderEnable;
+  /// **'Only a few of your trusted friends are currently available to help you recover your account. Select more friends so you can still get back in if some of them become inactive.'**
+  String get moreTrustedFriendsReminderDesc;
 
   /// No description provided for @onboardingFinishLater.
   ///

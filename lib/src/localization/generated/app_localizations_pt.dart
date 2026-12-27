@@ -2037,17 +2037,12 @@ class AppLocalizationsPt extends AppLocalizations {
       'Se um dia você esquecer sua senha, é assim que você recupera sua conta: seus amigos de confiança podem ajudar você a recuperá-la sem a senha.';
 
   @override
-  String get passwordlessRecoveryReminderHide => 'Não mostrar de novo';
+  String get moreTrustedFriendsReminderTitle =>
+      'Escolha mais amigos de confiança';
 
   @override
-  String get passwordlessRecoveryReminderHideTitle => 'Ocultar este lembrete?';
-
-  @override
-  String get passwordlessRecoveryReminderHideDesc =>
-      'Se você perder sua senha, não há outra forma de recuperar sua conta.';
-
-  @override
-  String get passwordlessRecoveryReminderEnable => 'Ativar';
+  String get moreTrustedFriendsReminderDesc =>
+      'No momento, só alguns dos seus amigos de confiança podem ajudar você a recuperar sua conta. Escolha mais amigos para conseguir recuperá-la mesmo que alguns fiquem inativos.';
 
   @override
   String get onboardingFinishLater => 'Terminar depois';

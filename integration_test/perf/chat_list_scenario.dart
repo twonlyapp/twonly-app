@@ -359,7 +359,6 @@ class ChatListScenario {
             currentSignedPreKeyIndexStart: 100000,
             hideChangeLog: true,
             hideMemoriesBackupPromo: true,
-            hidePasswordlessRecoveryReminder: true,
             hideWidgetShareExplainer: true,
             updateFcmToken: false,
             canUseLoginTokenForAuth: false,

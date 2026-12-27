@@ -2028,17 +2028,11 @@ class AppLocalizationsDa extends AppLocalizations {
       'Hvis du en dag glemmer din adgangskode, er det sådan, du får din konto tilbage: Dine betroede venner kan hjælpe dig med at gendanne den uden adgangskoden.';
 
   @override
-  String get passwordlessRecoveryReminderHide => 'Vis ikke igen';
+  String get moreTrustedFriendsReminderTitle => 'Vælg flere betroede venner';
 
   @override
-  String get passwordlessRecoveryReminderHideTitle => 'Skjul denne påmindelse?';
-
-  @override
-  String get passwordlessRecoveryReminderHideDesc =>
-      'Hvis du mister din adgangskode, er der ingen anden måde at gendanne din konto på.';
-
-  @override
-  String get passwordlessRecoveryReminderEnable => 'Slå til';
+  String get moreTrustedFriendsReminderDesc =>
+      'Kun få af dine betroede venner kan lige nu hjælpe dig med at gendanne din konto. Vælg flere venner, så du stadig kan få adgang igen, hvis nogle af dem bliver inaktive.';
 
   @override
   String get onboardingFinishLater => 'Afslut senere';

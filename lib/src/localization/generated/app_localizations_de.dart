@@ -2039,17 +2039,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Falls du dein Passwort einmal vergisst, kommst du so wieder an dein Konto: Deine vertrauten Freunde können dir helfen, es ohne Passwort wiederherzustellen.';
 
   @override
-  String get passwordlessRecoveryReminderHide => 'Nicht mehr anzeigen';
+  String get moreTrustedFriendsReminderTitle =>
+      'Wähle weitere vertraute Freunde';
 
   @override
-  String get passwordlessRecoveryReminderHideTitle => 'Erinnerung ausblenden?';
-
-  @override
-  String get passwordlessRecoveryReminderHideDesc =>
-      'Wenn du dein Passwort verlierst, gibt es keine andere Möglichkeit, dein Konto wiederherzustellen.';
-
-  @override
-  String get passwordlessRecoveryReminderEnable => 'Aktivieren';
+  String get moreTrustedFriendsReminderDesc =>
+      'Nur wenige deiner vertrauten Freunde können dir aktuell helfen, dein Konto wiederherzustellen. Wähle weitere Freunde aus, damit du auch dann wieder Zugriff bekommst, wenn einige von ihnen inaktiv werden.';
 
   @override
   String get onboardingFinishLater => 'Später abschließen';

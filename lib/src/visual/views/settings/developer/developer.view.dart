@@ -797,6 +797,15 @@ class _DeveloperSettingsViewState extends State<DeveloperSettingsView> {
                 },
               ),
               ListTile(
+                title: const Text('Show More Trusted Friends Reminder'),
+                onTap: () => unawaited(
+                  showBackupReminderSheet(
+                    context,
+                    BackupReminder.moreTrustedFriends,
+                  ),
+                ),
+              ),
+              ListTile(
                 title: Text(
                   'Delete all app data',
                   style: TextStyle(color: context.color.error),

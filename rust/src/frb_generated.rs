@@ -21439,7 +21439,6 @@ impl SseDecode for crate::user_config::UserConfig {
         let mut var_lastReleaseNotesVersion = <Option<String>>::sse_decode(deserializer);
         let mut var_hideMemoriesBackupPromo = <bool>::sse_decode(deserializer);
         let mut var_hideMemoriesBackupReminder = <bool>::sse_decode(deserializer);
-        let mut var_hidePasswordlessRecoveryReminder = <bool>::sse_decode(deserializer);
         let mut var_hideWidgetShareExplainer = <bool>::sse_decode(deserializer);
         let mut var_showStoreReviewPrompt = <bool>::sse_decode(deserializer);
         let mut var_updateFcmToken = <bool>::sse_decode(deserializer);
@@ -21518,7 +21517,6 @@ impl SseDecode for crate::user_config::UserConfig {
             last_release_notes_version: var_lastReleaseNotesVersion,
             hide_memories_backup_promo: var_hideMemoriesBackupPromo,
             hide_memories_backup_reminder: var_hideMemoriesBackupReminder,
-            hide_passwordless_recovery_reminder: var_hidePasswordlessRecoveryReminder,
             hide_widget_share_explainer: var_hideWidgetShareExplainer,
             show_store_review_prompt: var_showStoreReviewPrompt,
             update_fcm_token: var_updateFcmToken,
@@ -25574,9 +25572,6 @@ impl flutter_rust_bridge::IntoDart for crate::user_config::UserConfig {
             self.last_release_notes_version.into_into_dart().into_dart(),
             self.hide_memories_backup_promo.into_into_dart().into_dart(),
             self.hide_memories_backup_reminder
-                .into_into_dart()
-                .into_dart(),
-            self.hide_passwordless_recovery_reminder
                 .into_into_dart()
                 .into_dart(),
             self.hide_widget_share_explainer
@@ -29724,7 +29719,6 @@ impl SseEncode for crate::user_config::UserConfig {
         <Option<String>>::sse_encode(self.last_release_notes_version, serializer);
         <bool>::sse_encode(self.hide_memories_backup_promo, serializer);
         <bool>::sse_encode(self.hide_memories_backup_reminder, serializer);
-        <bool>::sse_encode(self.hide_passwordless_recovery_reminder, serializer);
         <bool>::sse_encode(self.hide_widget_share_explainer, serializer);
         <bool>::sse_encode(self.show_store_review_prompt, serializer);
         <bool>::sse_encode(self.update_fcm_token, serializer);
