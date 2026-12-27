@@ -2024,6 +2024,41 @@ class AppLocalizationsAr extends AppLocalizations {
   String get shareYourProfile => 'شارك ملفك الشخصي';
 
   @override
+  String get shareProfileSheetDesc => 'ادعُ أصدقاءك إلى twonly.';
+
+  @override
+  String get shareProfileLink => 'رابط ملفك الشخصي';
+
+  @override
+  String get shareProfileLinkCopied => 'تم نسخ الرابط';
+
+  @override
+  String get shareProfileQrCodeDesc => 'يمسحه أصدقاؤك لإضافتك.';
+
+  @override
+  String get shareProfileScanMe => 'امسح الرمز لإضافتي على twonly';
+
+  @override
+  String get shareProfilePicture => 'صورة شخصية للتطبيقات الأخرى';
+
+  @override
+  String get shareProfilePictureDesc =>
+      'استخدمها كصورة لك في تطبيقات المراسلة الأخرى ليعرف الجميع أين يجدونك.';
+
+  @override
+  String get shareProfileContactMe => 'تواصل معي على twonly';
+
+  @override
+  String get shareProfileScoreDesc =>
+      'أظهر لأصدقائك عدد صور twonly التي تبادلتها.';
+
+  @override
+  String get shareProfileMyScore => 'نقاطي في twonly';
+
+  @override
+  String get shareProfileFailed => 'تعذر إنشاء الصورة. يرجى المحاولة مرة أخرى.';
+
+  @override
   String get scanOtherProfile => 'امسح ملفًا شخصيًا آخر';
 
   @override

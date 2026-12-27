@@ -4,6 +4,7 @@
 
 - New: Face filters for the camera
 - New: Restore lost flames in groups
+- New: Share your profile as a link, QR code or picture
 - Improve: Contacts can be removed even if you share a group
 - Improve: Better cleanup of temporary files to free up storage
 - Fix: Zooming in the image viewer

@@ -1989,6 +1989,43 @@ class AppLocalizationsHi extends AppLocalizations {
   String get shareYourProfile => 'अपनी प्रोफ़ाइल शेयर करें';
 
   @override
+  String get shareProfileSheetDesc => 'अपने दोस्तों को twonly पर बुलाएँ.';
+
+  @override
+  String get shareProfileLink => 'आपका प्रोफ़ाइल लिंक';
+
+  @override
+  String get shareProfileLinkCopied => 'लिंक कॉपी हो गया';
+
+  @override
+  String get shareProfileQrCodeDesc =>
+      'दोस्त इसे स्कैन करके आपको जोड़ सकते हैं.';
+
+  @override
+  String get shareProfileScanMe => 'मुझे twonly पर जोड़ने के लिए स्कैन करें';
+
+  @override
+  String get shareProfilePicture => 'दूसरे ऐप के लिए प्रोफ़ाइल फ़ोटो';
+
+  @override
+  String get shareProfilePictureDesc =>
+      'इसे दूसरे मैसेंजर में अपनी फ़ोटो बनाएँ, ताकि सबको पता हो कि आप कहाँ मिलेंगे.';
+
+  @override
+  String get shareProfileContactMe => 'twonly पर मुझसे बात करें';
+
+  @override
+  String get shareProfileScoreDesc =>
+      'दोस्तों को दिखाएँ कि आपने कितने twonlies भेजे और पाए हैं.';
+
+  @override
+  String get shareProfileMyScore => 'मेरा twonly स्कोर';
+
+  @override
+  String get shareProfileFailed =>
+      'तस्वीर नहीं बन सकी. कृपया फिर से कोशिश करें.';
+
+  @override
   String get scanOtherProfile => 'दूसरी प्रोफ़ाइल स्कैन करें';
 
   @override

@@ -1,11 +1,5 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:twonly/core/bridge/wrapper/signal.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/utils/misc.dart';
@@ -14,26 +8,8 @@ import 'package:twonly/src/visual/components/profile_qr_code.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
-class PublicProfileView extends StatefulWidget {
+class PublicProfileView extends StatelessWidget {
   const PublicProfileView({super.key});
-
-  @override
-  State<PublicProfileView> createState() => _PublicProfileViewState();
-}
-
-class _PublicProfileViewState extends State<PublicProfileView> {
-  Uint8List? _publicKey;
-
-  @override
-  void initState() {
-    super.initState();
-    initAsync();
-  }
-
-  Future<void> initAsync() async {
-    _publicKey = await RustSignal.getUserPublicKey();
-    if (mounted) setState(() {});
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,22 +65,6 @@ class _PublicProfileViewState extends State<PublicProfileView> {
                 'openToVerify': true,
               },
             ),
-          ),
-          BetterListTile(
-            icon: MyIcons.iosShareRounded,
-            text: context.lang.shareYourProfile,
-            subtitle: (_publicKey == null)
-                ? null
-                : Text(
-                    'https://me.twonly.eu/${userService.currentUser.username}',
-                  ),
-            onTap: () {
-              final params = ShareParams(
-                text:
-                    'https://me.twonly.eu/${userService.currentUser.username}#${base64Url.encode(_publicKey!)}',
-              );
-              SharePlus.instance.share(params);
-            },
           ),
         ],
       ),

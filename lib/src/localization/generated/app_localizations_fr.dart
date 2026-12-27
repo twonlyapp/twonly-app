@@ -2010,6 +2010,41 @@ class AppLocalizationsFr extends AppLocalizations {
   String get shareYourProfile => 'Partage ton profil';
 
   @override
+  String get shareProfileSheetDesc => 'Invite tes amis sur twonly.';
+
+  @override
+  String get shareProfileLink => 'Ton lien de profil';
+
+  @override
+  String get shareProfileLinkCopied => 'Lien copié';
+
+  @override
+  String get shareProfileQrCodeDesc => 'Tes amis le scannent pour t\'ajouter.';
+
+  @override
+  String get shareProfileScanMe => 'Scanne pour m\'ajouter sur twonly';
+
+  @override
+  String get shareProfilePicture => 'Photo de profil pour d\'autres applis';
+
+  @override
+  String get shareProfilePictureDesc =>
+      'Utilise-la comme photo dans d\'autres messageries pour que tout le monde sache où te trouver.';
+
+  @override
+  String get shareProfileContactMe => 'Contacte-moi sur twonly';
+
+  @override
+  String get shareProfileScoreDesc =>
+      'Montre à tes amis combien de twonlies tu as échangés.';
+
+  @override
+  String get shareProfileMyScore => 'Mon score twonly';
+
+  @override
+  String get shareProfileFailed => 'L\'image n\'a pas pu être créée. Réessaie.';
+
+  @override
   String get scanOtherProfile => 'Scanner un autre profil';
 
   @override

@@ -3451,6 +3451,72 @@ abstract class AppLocalizations {
   /// **'Share your profile'**
   String get shareYourProfile;
 
+  /// No description provided for @shareProfileSheetDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite your friends to twonly.'**
+  String get shareProfileSheetDesc;
+
+  /// No description provided for @shareProfileLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile link'**
+  String get shareProfileLink;
+
+  /// No description provided for @shareProfileLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get shareProfileLinkCopied;
+
+  /// No description provided for @shareProfileQrCodeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Friends scan it to add you.'**
+  String get shareProfileQrCodeDesc;
+
+  /// No description provided for @shareProfileScanMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan to add me on twonly'**
+  String get shareProfileScanMe;
+
+  /// No description provided for @shareProfilePicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile picture for other apps'**
+  String get shareProfilePicture;
+
+  /// No description provided for @shareProfilePictureDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Set it as your picture in other messengers, so everyone knows where to find you.'**
+  String get shareProfilePictureDesc;
+
+  /// No description provided for @shareProfileContactMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact me on twonly'**
+  String get shareProfileContactMe;
+
+  /// No description provided for @shareProfileScoreDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Show your friends how many twonlies you have exchanged.'**
+  String get shareProfileScoreDesc;
+
+  /// No description provided for @shareProfileMyScore.
+  ///
+  /// In en, this message translates to:
+  /// **'My twonly Score'**
+  String get shareProfileMyScore;
+
+  /// No description provided for @shareProfileFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The picture could not be created. Please try again.'**
+  String get shareProfileFailed;
+
   /// No description provided for @scanOtherProfile.
   ///
   /// In en, this message translates to:

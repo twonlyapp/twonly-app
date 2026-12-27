@@ -10,6 +10,7 @@ import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
+import 'package:twonly/src/visual/components/share_profile_sheet.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/components/text_input_sheet.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
@@ -115,21 +116,41 @@ class _ProfileViewState extends State<ProfileView> {
                 myAvatar: true,
               ),
               const SizedBox(height: 10),
-              Center(
-                child: MyButton(
-                  variant: MyButtonVariant.secondaryDense,
-                  onPressed: () async {
-                    await context.push(Routes.settingsProfileModifyAvatar);
-                  },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const MyIcon(MyIcons.edit, size: 16),
-                      const SizedBox(width: 8),
-                      Text(context.lang.settingsProfileCustomizeAvatar),
-                    ],
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  MyButton(
+                    variant: MyButtonVariant.secondaryDense,
+                    onPressed: () async {
+                      await context.push(Routes.settingsProfileModifyAvatar);
+                    },
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const MyIcon(MyIcons.edit, size: 16),
+                        const SizedBox(width: 8),
+                        Text(context.lang.settingsProfileCustomizeAvatar),
+                      ],
+                    ),
                   ),
-                ),
+                  MyButton(
+                    variant: MyButtonVariant.primaryDense,
+                    onPressed: () => showShareProfileSheet(
+                      context,
+                      twonlyScore: twonlyScore,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const MyIcon(MyIcons.iosShareRounded, size: 16),
+                        const SizedBox(width: 8),
+                        Text(context.lang.shareYourProfile),
+                      ],
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 20),
               const OwnStoryStrip(),

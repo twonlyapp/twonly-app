@@ -202,14 +202,8 @@ Future<bool> _handleTwonlyLink(BuildContext context, Uri uri) async {
 
   final contact = contacts.first;
   if (publicKey == null) {
-    await VerificationFailureDialog.show(
-      context,
-      title: context.lang.couldNotVerifyUsername(
-        getContactDisplayName(contact),
-      ),
-      message: context.lang.verificationLinkInvalid,
-      contact: contact,
-    );
+    // The pictures to share a profile carry no key, there is nothing to verify.
+    await context.push(Routes.profileContact(contact.userId));
     return true;
   }
 
