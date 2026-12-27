@@ -176,6 +176,9 @@ platform :android do
 
       begin
         # Build the Android application
+        # Flutter keeps old outputs, so remove APKs left over from earlier builds.
+        FileUtils.rm_f(Dir.glob(File.expand_path("../build/app/outputs/flutter-apk/*-release.apk", __dir__)))
+
         UI.message("Building Android APK...")
         Dir.chdir(File.expand_path("..", __dir__)) do
           sh("flutter build apk --release --split-per-abi")
@@ -192,7 +195,8 @@ platform :android do
     end
 
     # Find built APKs
-    apk_glob = File.expand_path("../build/app/outputs/flutter-apk/*-release.apk", __dir__)
+    # Match only split APKs, not a universal app-release.apk from another build.
+    apk_glob = File.expand_path("../build/app/outputs/flutter-apk/app-*-release.apk", __dir__)
     apks = Dir.glob(apk_glob)
     
     if apks.empty?
