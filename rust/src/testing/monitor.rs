@@ -737,44 +737,76 @@ impl Tester {
         .await?)
     }
 
-    /// The id the identity backup of `password` is stored under.
-    pub fn backup_id(&self, password: &str) -> anyhow::Result<String> {
-        Ok(hex::encode(
-            BackupPasswordKeys::from_password(password, self.user_id)?.backup_id,
+    /// The identity the new phone obtains from the downloaded backup.
+    pub fn decrypt_identity_backup(
+        keys: &BackupPasswordKeys, bytes: &[u8],
+    ) -> anyhow::Result<Vec<u8>> {
+        let restored =
+            crate::backup::backup_identity::BackupIdentity::decrypt_key_manager(keys, bytes)?;
+
+        anyhow::ensure!(
+            restored.backup_password.as_ref() == Some(keys),
+            "wrong backup keys"
+        );
+
+        Ok(restored.to_bytes()?)
+    }
+
+    /// Like the restore screen, derive the download token from the staged
+    /// identity, before installing it alongside the restored databases.
+    pub fn stage_recovered_identity(&self, user_id: i64, bytes: &[u8]) -> anyhow::Result<String> {
+        let identity = crate::keys::KeyManager::from_bytes(bytes)?;
+
+        anyhow::ensure!(identity.user_id == Some(user_id), "wrong recovered account");
+
+        crate::keys::restore::stage(&self.context.secure_storage, identity)?;
+
+        let pending = crate::keys::restore::pending(&self.context.secure_storage)?
+            .context("missing staged identity")?;
+
+        Ok(format!(
+            "{}/{}",
+            hex::encode_upper(user_id.to_be_bytes()),
+            hex::encode(pending.key_manager.main_key.get_backup_download_token())
         ))
     }
 
-    /// Restores the key manager from an identity backup's bytes, as a restore
-    /// does, and checks it is this account's.
-    pub fn check_identity_backup(&self, password: &str, bytes: &[u8]) -> anyhow::Result<()> {
-        let keys = BackupPasswordKeys::from_password(password, self.user_id)?;
+    /// Restore the downloaded bytes into this install's private directories.
+    pub async fn restore_archive(&self, archive: &[u8]) -> anyhow::Result<()> {
+        let path = self._temp_dir.path().join("downloaded.bin");
 
-        let restored =
-            crate::backup::backup_identity::BackupIdentity::decrypt_key_manager(&keys, bytes)?;
+        std::fs::write(&path, archive)?;
 
-        if restored.user_id != Some(self.user_id) {
-            anyhow::bail!("the identity backup belongs to {:?}", restored.user_id);
-        }
+        crate::backup::backup_archive::BackupArchive::restore_from_backup(&self.context, &path)
+            .await?;
+
+        anyhow::ensure!(
+            crate::keys::restore::pending(&self.context.secure_storage)?.is_none(),
+            "the restored identity was not committed"
+        );
 
         Ok(())
     }
 
-    /// The archive backup's download path below `backup/archive/`, built as
-    /// the restore screen does (`backup.service.dart`).
-    pub async fn backup_archive_path(&self) -> String {
-        let token = self
-            .context
-            .key_manager
-            .lock()
-            .await
-            .main_key
-            .get_backup_download_token();
+    /// Publish the shares and recovery configuration in the same order as
+    /// PasswordlessRecoveryService, then send them via the app's heartbeat.
+    pub async fn setup_recovery(
+        &self, config: crate::user_config::PasswordlessRecoveryConfig,
+        shares: Vec<crate::database::app::recovery::table::RecoveryShare>,
+    ) -> anyhow::Result<()> {
+        let mut tx = self.context.app_db.read().await.pool.begin().await?;
 
-        format!(
-            "{}/{}",
-            hex::encode_upper(self.user_id.to_be_bytes()),
-            hex::encode(token)
-        )
+        crate::database::app::recovery::writes::store_shares(&mut tx, shares).await?;
+
+        tx.commit().await?;
+
+        crate::user_config::UserConfig::update(&self.context, |user| {
+            user.password_less_recovery = Some(config);
+        })?;
+
+        crate::api::messages::incoming::recovery::perform_heartbeat(&self.context).await?;
+
+        Ok(())
     }
 
     /// The archive size the last backup run recorded.
@@ -787,7 +819,7 @@ impl Tester {
         Ok(status["archiveSize"].as_u64())
     }
 
-    /// The login token's bytes, which a recovered identity has to prove.
+    /// The identity bytes used to set up passwordless recovery.
     pub async fn serialized_key_manager(&self) -> anyhow::Result<Vec<u8>> {
         Ok(self.context.serialize_test_key_manager().await?)
     }

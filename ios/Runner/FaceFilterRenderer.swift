@@ -10,6 +10,8 @@ private func faceFilterOutputCapacity() -> Int32
 private func faceFilterCreate() -> OpaquePointer?
 @_silgen_name("twonly_face_filter_destroy")
 private func faceFilterDestroy(_ filter: OpaquePointer)
+@_silgen_name("twonly_face_filter_spent")
+private func faceFilterSpent(_ filter: OpaquePointer, _ seconds: Double)
 @_silgen_name("twonly_face_filter_next_crop")
 private func faceFilterNextCrop(
   _ filter: OpaquePointer, _ aspect: Float, _ time: Double, _ matrix: UnsafeMutablePointer<Float>
@@ -27,7 +29,10 @@ private func faceFilterProcess(
 /// `FaceFilterRenderer.kt` is the same renderer for Android. Used by one
 /// thread at a time.
 final class FaceFilterRenderer {
-  private static let header = 72
+  private static let header = 136
+  /// Where the numbers of the people start, and how many each has.
+  private static let people = 4
+  private static let person = 10
   private static let framesInFlight = 3
   private static let samples = 4
   private static let furShells = 14
@@ -40,8 +45,11 @@ final class FaceFilterRenderer {
   private let solidPipeline: MTLRenderPipelineState
   private let seeThroughPipeline: MTLRenderPipelineState
   private let picturePipeline: MTLRenderPipelineState
+  private let paintPipeline: MTLRenderPipelineState
   private let depthOff: MTLDepthStencilState
   private let depthOn: MTLDepthStencilState
+  /// Hidden by what is in front, but hides nothing itself.
+  private let depthTest: MTLDepthStencilState
   private let filter: OpaquePointer
   private let buffers: [MTLBuffer]
   /// How many people the last frame's filter found.
@@ -83,10 +91,10 @@ final class FaceFilterRenderer {
       }
       return try? device.makeRenderPipelineState(descriptor: descriptor)
     }
-    func depth(_ on: Bool) -> MTLDepthStencilState? {
+    func depth(_ on: Bool, write: Bool? = nil) -> MTLDepthStencilState? {
       let descriptor = MTLDepthStencilDescriptor()
       descriptor.depthCompareFunction = on ? .lessEqual : .always
-      descriptor.isDepthWriteEnabled = on
+      descriptor.isDepthWriteEnabled = write ?? on
       return device.makeDepthStencilState(descriptor: descriptor)
     }
 
@@ -101,7 +109,9 @@ final class FaceFilterRenderer {
       // Coverage has too few steps for hair the skin shows through.
       let seeThrough = pipeline("solidVertex", "solidFragment", screen: true, blend: true),
       let picture = pipeline("pictureVertex", "pictureFragment", screen: true, blend: true),
+      let paint = pipeline("paintVertex", "paintFragment", screen: true, blend: true),
       let depthOff = depth(false), let depthOn = depth(true),
+      let depthTest = depth(true, write: false),
       buffers.count == Self.framesInFlight,
       CVMetalTextureCacheCreate(nil, nil, device, nil, &textureCache) == kCVReturnSuccess,
       let filter = faceFilterCreate()
@@ -115,8 +125,10 @@ final class FaceFilterRenderer {
     solidPipeline = solid
     seeThroughPipeline = seeThrough
     picturePipeline = picture
+    paintPipeline = paint
     self.depthOff = depthOff
     self.depthOn = depthOn
+    self.depthTest = depthTest
     self.buffers = buffers
     self.filter = filter
   }
@@ -132,6 +144,11 @@ final class FaceFilterRenderer {
       let source = texture(for: frame)
     else { return nil }
 
+    // How long it took decides whether a second person gets the filter.
+    let start = DispatchTime.now().uptimeNanoseconds
+    defer {
+      faceFilterSpent(filter, Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9)
+    }
     let aspect = Float(source.width) / Float(source.height)
     bufferIndex = (bufferIndex + 1) % buffers.count
     let buffer = buffers[bufferIndex]
@@ -151,8 +168,8 @@ final class FaceFilterRenderer {
       if step == 0 { break }
       if step < 0 { return nil }
     }
-    people = Int(output[11])
-    guard output[0] == 1 else { return nil }
+    people = Int(output[2])
+    guard output[0] > 0 else { return nil }
     return draw(source, buffer: buffer, aspect: aspect)
   }
 
@@ -215,11 +232,16 @@ final class FaceFilterRenderer {
     guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return nil }
 
     let numbers = buffer.contents().assumingMemoryBound(to: Float.self)
-    let occluder = Int(numbers[1])
-    let solid = Int(numbers[2])
     let stride = MemoryLayout<Float>.stride
-    let occluderStart = Self.header * stride
-    let solidStart = occluderStart + occluder * 3 * stride
+    var end = Self.header * stride
+    let parts = (0..<Int(numbers[0])).map { index in
+      let person = numbers + Self.people + index * Self.person
+      let paint = end + Int(person[0]) * 3 * stride
+      let solid = paint + Int(person[9]) * 14 * stride
+      let part = (person: person, occluder: end, paint: paint, solid: solid)
+      end = solid + Int(person[1]) * 14 * stride
+      return part
+    }
     var aspect = aspect
 
     encoder.setDepthStencilState(depthOff)
@@ -228,21 +250,37 @@ final class FaceFilterRenderer {
     encoder.setFragmentBuffer(buffer, offset: 0, index: 0)
     encoder.setFragmentBytes(&aspect, length: 4, index: 1)
     encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-    if solid > 0 {
+    if parts.contains(where: { $0.person[1] > 0 || $0.person[9] > 0 }) {
       encoder.setDepthStencilState(depthOn)
       encoder.setRenderPipelineState(occluderPipeline)
-      encoder.setVertexBuffer(buffer, offset: occluderStart, index: 0)
-      encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: occluder)
+      // All of them first: people also hide what is on each other.
+      for part in parts where part.person[0] > 0 {
+        encoder.setVertexBuffer(buffer, offset: part.occluder, index: 0)
+        encoder.drawPrimitives(
+          type: .triangle, vertexStart: 0, vertexCount: Int(part.person[0]))
+      }
 
-      let look = numbers[10]
+      encoder.setDepthStencilState(depthTest)
+      encoder.setRenderPipelineState(paintPipeline)
+      for part in parts where part.person[9] > 0 {
+        encoder.setVertexBuffer(buffer, offset: part.paint, index: 0)
+        encoder.drawPrimitives(
+          type: .triangle, vertexStart: 0, vertexCount: Int(part.person[9]))
+      }
+      encoder.setDepthStencilState(depthOn)
+
+      let look = numbers[1]
       encoder.setRenderPipelineState(
         look == 2 ? picturePipeline : look == 1 ? seeThroughPipeline : solidPipeline)
-      encoder.setVertexBuffer(buffer, offset: solidStart, index: 0)
-      encoder.setVertexBuffer(buffer, offset: 0, index: 1)
       encoder.setVertexBytes(&aspect, length: 4, index: 2)
-      encoder.drawPrimitives(
-        type: .triangle, vertexStart: 0, vertexCount: solid,
-        instanceCount: look == 2 ? 1 : Self.furShells)
+      for part in parts where part.person[1] > 0 {
+        encoder.setVertexBuffer(buffer, offset: part.solid, index: 0)
+        encoder.setVertexBytes(part.person, length: Self.person * stride, index: 1)
+        encoder.setFragmentBytes(part.person, length: Self.person * stride, index: 0)
+        encoder.drawPrimitives(
+          type: .triangle, vertexStart: 0, vertexCount: Int(part.person[1]),
+          instanceCount: look == 2 ? 1 : Self.furShells)
+      }
     }
     encoder.endEncoding()
     commands.commit()
@@ -323,8 +361,8 @@ private let faceFilterShaders = """
   }
 
   static float2 warp(float2 p, constant float *f) {
-    for (int i = 0; i < 4; i++) {
-      constant float *w = f + 16 + i * 8;
+    for (int i = 0; i < 8; i++) {
+      constant float *w = f + 24 + i * 8;
       if (w[7] == 0) break;
       float2 d = p - float2(w[0], w[1]);
       float2 q = float2(d.x * w[2] + d.y * w[3], d.y * w[2] - d.x * w[3]);
@@ -346,8 +384,8 @@ private let faceFilterShaders = """
     // Beyond the picture's edge it is mirrored.
     float2 uv = 1 - abs(1 - abs(float2(p.x / aspect, p.y)));
     float3 color = source.sample(linear, uv, level(0)).rgb;
-    for (int i = 0; i < 4; i++) {
-      constant float *s = f + 48 + i * 6;
+    for (int i = 0; i < 8; i++) {
+      constant float *s = f + 88 + i * 6;
       if (s[4] <= 0) break;
       float2 d = here - float2(s[0], s[1]);
       float c = cos(s[5]), n = sin(s[5]);
@@ -379,7 +417,7 @@ private let faceFilterShaders = """
     float3 normal = normalize(float3(v.normal));
     // Each shell lies a little further out; the tips hang down.
     float3 out = normal * t + float3(0, -0.55, 0) * t * t;
-    out *= f[3] * v.fur;
+    out *= f[2] * v.fur;
     float3 p = float3(v.position) + float3(out.x / aspect, -out.y, out.z);
     SolidOut o;
     o.position = toClip(p.xy, p.z);
@@ -423,6 +461,47 @@ private let faceFilterShaders = """
     return fract((q.x + q.y) * q.z);
   }
 
+  // Make-up and wrinkles on the skin.
+  struct PaintOut {
+    float4 position [[position]];
+    float3 kind; float3 color; float2 place; float2 uv; float skin; float opacity;
+  };
+
+  vertex PaintOut paintVertex(uint id [[vertex_id]], const device SolidIn *in [[buffer(0)]]) {
+    SolidIn v = in[id];
+    float2 uv = float2(v.position[0], v.position[1]);
+    return {
+      toClip(uv, v.position[2]), v.normal, v.color, float2(v.place[0], v.place[1]), uv, v.gloss,
+      v.fur
+    };
+  }
+
+  fragment float4 paintFragment(PaintOut in [[stage_in]], texture2d<float> source [[texture(0)]]) {
+    float3 below = source.sample(linear, in.uv, level(0)).rgb;
+    // The skin's own light and shadow stay on the paint.
+    float shade = clamp(dot(below, float3(0.3333)) / max(in.skin, 0.02), 0.0, 1.6);
+    float3 painted = mix(in.color * mix(1.0, shade, 0.85), below * in.color, min(in.kind.x, 1.0));
+    float alpha = smoothstep(0.0, 1.0, in.opacity);
+    if (in.kind.y > 0.01) {
+      float2 cell = in.place * 7;
+      float grain = hash(floor(cell) + 61);
+      float2 middle = fract(cell) - 0.25
+        - 0.5 * float2(hash(floor(cell) + 3), hash(floor(cell) + 7));
+      float size = 0.10 + 0.16 * hash(floor(cell) + 13);
+      float twinkle = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(grain * 90 + in.kind.z * 6), 3.0);
+      float dotted = (1 - smoothstep(size * 0.4, size, length(middle))) * step(0.62, grain);
+      float sparkle = dotted * twinkle * in.kind.y * 0.8;
+      if (in.kind.x > 1.5) {
+        // Glitter only: what lies below stays.
+        painted = float3(1.0, 0.95, 0.86);
+        alpha *= min(sparkle, 1.0);
+      } else {
+        painted += float3(1.0, 0.93, 0.80) * sparkle;
+      }
+    }
+    return float4(painted, alpha);
+  }
+
   fragment float4 solidFragment(SolidOut in [[stage_in]], constant float *f [[buffer(0)]],
       bool front [[front_facing]]) {
     float alpha = 1;
@@ -457,7 +536,7 @@ private let faceFilterShaders = """
     float3 n = normalize(in.normal);
     if (n.z < 0) n.z = -n.z * 0.3;
     n = normalize(n);
-    float3 light = normalize(float3(f[7], f[8], f[9]));
+    float3 light = normalize(float3(f[6], f[7], f[8]));
     float3 view = float3(0, 0, 1);
     float wrap = saturate((dot(n, light) + 0.35) / 1.35);
     float sky = 0.5 + 0.5 * n.y;
@@ -468,6 +547,6 @@ private let faceFilterShaders = """
     float rim = pow(1 - saturate(n.z), 3.0) * 0.16;
     lit += max(in.gloss, 0.0) * (sharp + broad + rim * sky);
     lit += in.fur * rim * 0.35 * color;
-    return float4(lit * float3(f[4], f[5], f[6]), alpha);
+    return float4(lit * float3(f[3], f[4], f[5]), alpha);
   }
   """

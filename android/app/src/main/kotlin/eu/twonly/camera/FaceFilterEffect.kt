@@ -50,6 +50,12 @@ internal class FaceFilterEffect private constructor(private val processor: Proce
             processor.onPeople = value
         }
 
+    /**
+     * Starts the renderer and says whether this phone can run it, on the
+     * effect's thread. An effect that cannot draw would leave the camera black.
+     */
+    fun prepare(onReady: (Boolean) -> Unit) = processor.start(onReady)
+
     private class Processor : SurfaceProcessor {
         private val thread = HandlerThread("face-filter").apply { start() }
         private val handler = Handler(thread.looper)
@@ -78,6 +84,19 @@ internal class FaceFilterEffect private constructor(private val processor: Proce
                     val core = FaceFilterCore.create()
                     handler.post { prepare().setCore(core) }
                 }
+            }
+        }
+
+        fun start(onReady: (Boolean) -> Unit) {
+            handler.post {
+                val ready = try {
+                    prepare()
+                    true
+                } catch (error: RuntimeException) {
+                    Log.w(TAG, "No face filters on this phone", error)
+                    false
+                }
+                onReady(ready)
             }
         }
 
@@ -136,10 +155,12 @@ internal class FaceFilterEffect private constructor(private val processor: Proce
             input.updateTexImage()
             input.getTransformMatrix(cameraTransform)
             val timestamp = input.timestamp
+            var spent = 0L
             for ((output, surface) in outputs.entries.toList()) {
                 try {
                     if (!egl.makeCurrent(surface)) continue
                     output.updateTransformMatrix(outputTransform, cameraTransform)
+                    val start = System.nanoTime()
                     renderer.draw(
                         texture,
                         outputTransform,
@@ -148,6 +169,8 @@ internal class FaceFilterEffect private constructor(private val processor: Proce
                         filter,
                         timestamp / 1e9,
                     )
+                    // Showing it is left out: it may wait for the screen.
+                    spent += System.nanoTime() - start
                     egl.show(surface, timestamp)
                     if (renderer.people != people) {
                         people = renderer.people
@@ -159,6 +182,7 @@ internal class FaceFilterEffect private constructor(private val processor: Proce
                     if (filter != 0) filter = 0
                 }
             }
+            if (filter != 0) renderer.spent(spent / 1e9)
         }
     }
 

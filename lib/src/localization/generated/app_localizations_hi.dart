@@ -60,6 +60,51 @@ class AppLocalizationsHi extends AppLocalizations {
   String get cameraPreviewSendTo => 'इन्हें भेजें';
 
   @override
+  String get faceFilterDog => 'कुत्ता';
+
+  @override
+  String get faceFilterBigEyes => 'बड़ी आँखें';
+
+  @override
+  String get faceFilterBigMouth => 'बड़ा मुँह';
+
+  @override
+  String get faceFilterBeard => 'दाढ़ी';
+
+  @override
+  String get faceFilterSunglasses => 'धूप का चश्मा';
+
+  @override
+  String get faceFilterFaceSwap => 'चेहरों की अदला-बदली';
+
+  @override
+  String get faceFilterDevil => 'शैतान';
+
+  @override
+  String get faceFilterAngel => 'परी';
+
+  @override
+  String get faceFilterClown => 'जोकर';
+
+  @override
+  String get faceFilterMakeUp => 'मेकअप';
+
+  @override
+  String get faceFilterOldAge => 'बुढ़ापा';
+
+  @override
+  String get faceFilterRainbow => 'इंद्रधनुष';
+
+  @override
+  String get faceFilterNeedsTwoPeople => 'तस्वीर में दो लोग होने चाहिए';
+
+  @override
+  String get faceFilterNeedsOneMorePerson => 'एक और व्यक्ति चाहिए';
+
+  @override
+  String get faceFilterOpenMouth => 'अपना मुँह खोलें';
+
+  @override
   String get cameraPermissionsBody =>
       'twonly को कैमरा और माइक्रोफ़ोन का ऐक्सेस चाहिए.';
 

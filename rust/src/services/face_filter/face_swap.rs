@@ -125,7 +125,7 @@ fn skin(face: &Face, at: Vec3) -> Vec3 {
 }
 
 /// For each landmark, how many edges it is away from the mesh's rim.
-fn rings() -> &'static [usize] {
+pub fn rings() -> &'static [usize] {
     static RINGS: OnceLock<Vec<usize>> = OnceLock::new();
 
     RINGS.get_or_init(|| {

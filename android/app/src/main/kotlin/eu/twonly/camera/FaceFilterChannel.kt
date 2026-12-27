@@ -6,7 +6,7 @@ import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugins.camerax.CameraEffectProvider
 
-/** Switches the live face filters on and selects one. */
+/** Prepares the live face filters and selects one. */
 class FaceFilterChannel : FlutterPlugin {
     private var channel: MethodChannel? = null
     private val main = Handler(Looper.getMainLooper())
@@ -15,16 +15,19 @@ class FaceFilterChannel : FlutterPlugin {
         channel = MethodChannel(binding.binaryMessenger, "eu.twonly/face_filter").apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
-                    // Takes effect for the next camera that is created.
-                    "setEnabled" -> {
-                        val enabled = call.arguments == true
-                        if (enabled && effect == null) effect = FaceFilterEffect()
-                        if (!enabled) effect?.filter = 0
-                        effect?.onPeople = { count ->
+                    // Before the first camera is created, which has to know the
+                    // effect. Answers whether this phone can draw filters.
+                    "prepare" -> {
+                        val effect = effect ?: FaceFilterEffect().also { effect = it }
+                        effect.onPeople = { count ->
                             main.post { channel?.invokeMethod("people", count) }
                         }
-                        CameraEffectProvider.effect = if (enabled) effect else null
-                        result.success(null)
+                        effect.prepare { ready ->
+                            main.post {
+                                CameraEffectProvider.effect = if (ready) effect else null
+                                result.success(ready)
+                            }
+                        }
                     }
                     "select" -> {
                         effect?.filter = call.arguments as? Int ?: 0

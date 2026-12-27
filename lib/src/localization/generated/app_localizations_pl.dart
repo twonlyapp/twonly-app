@@ -60,6 +60,51 @@ class AppLocalizationsPl extends AppLocalizations {
   String get cameraPreviewSendTo => 'Wyślij do';
 
   @override
+  String get faceFilterDog => 'Pies';
+
+  @override
+  String get faceFilterBigEyes => 'Duże oczy';
+
+  @override
+  String get faceFilterBigMouth => 'Duże usta';
+
+  @override
+  String get faceFilterBeard => 'Broda';
+
+  @override
+  String get faceFilterSunglasses => 'Okulary przeciwsłoneczne';
+
+  @override
+  String get faceFilterFaceSwap => 'Zamiana twarzy';
+
+  @override
+  String get faceFilterDevil => 'Diabeł';
+
+  @override
+  String get faceFilterAngel => 'Anioł';
+
+  @override
+  String get faceFilterClown => 'Klaun';
+
+  @override
+  String get faceFilterMakeUp => 'Makijaż';
+
+  @override
+  String get faceFilterOldAge => 'Starość';
+
+  @override
+  String get faceFilterRainbow => 'Tęcza';
+
+  @override
+  String get faceFilterNeedsTwoPeople => 'Na obrazie muszą być dwie osoby';
+
+  @override
+  String get faceFilterNeedsOneMorePerson => 'Brakuje jeszcze jednej osoby';
+
+  @override
+  String get faceFilterOpenMouth => 'Otwórz usta';
+
+  @override
   String get cameraPermissionsBody =>
       'twonly potrzebuje dostępu do aparatu i mikrofonu.';
 

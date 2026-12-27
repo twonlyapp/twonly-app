@@ -1,7 +1,10 @@
 use super::maths::Pose;
-use super::output::{Output, CAPACITY, HEADER};
+use super::output::{Layer, Output, CAPACITY, HEADER, PEOPLE, PERSON, WARPS};
 use super::tracker::{canonical, Face, LANDMARKS, SKIN};
-use super::{beard, dog, face_swap, sunglasses, warps, FaceFilter, Filter, Step};
+use super::{
+    angel, beard, clown, devil, dog, face_swap, make_up, old_age, rainbow, solid, sunglasses,
+    warps, FaceFilter, Filter, Step,
+};
 
 /// The average face, turned by `yaw`, in the middle of a portrait picture.
 fn face(yaw: f32, mouth: f32) -> Face {
@@ -28,6 +31,20 @@ fn face(yaw: f32, mouth: f32) -> Face {
     }
 }
 
+/// How many numbers one person took.
+fn size(data: &[f32], person: usize) -> usize {
+    let at = PEOPLE + person * PERSON;
+
+    data[at] as usize * 3 + (data[at + 1] + data[at + 9]) as usize * 14
+}
+
+/// How many numbers were written, and the solid vertices of the first person.
+fn used(data: &[f32]) -> (usize, f32) {
+    let numbers: usize = (0..data[0] as usize).map(|i| size(data, i)).sum();
+
+    (HEADER + numbers, data[PEOPLE + 1])
+}
+
 #[test]
 fn pose_recovers_a_turned_head() {
     let yaw = 0.5_f32;
@@ -44,52 +61,53 @@ fn pose_recovers_a_turned_head() {
 }
 
 #[test]
-fn a_dog_with_its_tongue_out_fits_the_output() {
+fn every_filter_fits_the_output_on_two_people() {
     let mut data = vec![0.0; CAPACITY];
-    let face = face(0.3, 4.0);
-    let pose = Pose::fit(&face);
-    let mut dog = dog::Dog::default();
-    let mut closed = 0.0;
+    let faces = [face(0.3, 4.0), face(-0.4, 3.0)];
+    let mut dogs = [dog::Dog::default(), dog::Dog::default()];
+    let mut sunglasses = [(); 2].map(|()| sunglasses::Sunglasses::default());
+    let mut rainbows = [(); 2].map(|()| rainbow::Rainbow::default());
 
-    for frame in 0..40 {
-        let mut output = Output::new(&mut data);
-        output.clear();
-        dog.draw(&face, &pose, 1.0, 1.0 / 30.0, &mut output);
-
-        if frame == 0 {
-            closed = data[2];
-        }
-    }
-
-    // The tongue comes out over the first frames.
-    assert!(data[2] >= closed);
-    let used = HEADER + data[1] as usize * 3 + data[2] as usize * 14;
-    assert!(used < CAPACITY, "{used} of {CAPACITY}");
-    assert!(data[..used].iter().all(|v| v.is_finite()));
-}
-
-#[test]
-fn a_beard_and_sunglasses_fit_the_output() {
-    let mut data = vec![0.0; CAPACITY];
-    let face = face(-0.4, 3.0);
-    let pose = Pose::fit(&face);
-    let mut sunglasses = sunglasses::Sunglasses::default();
-
-    for which in 0..2 {
-        for _ in 0..10 {
+    for which in 0..9 {
+        // The dog's tongue and the rainbow come out over the first frames.
+        for frame in 0..60 {
+            let time = frame as f32 / 30.0;
             let mut output = Output::new(&mut data);
             output.clear();
 
-            if which == 0 {
-                beard::draw(&face, &pose, 1.0, &mut output);
-            } else {
-                sunglasses.draw(&face, &pose, 1.0, 1.0 / 30.0, &mut output);
+            for (i, face) in faces.iter().enumerate() {
+                let pose = Pose::fit(face);
+                output.add_person(face, [Layer::Front, Layer::Back][i]);
+
+                match which {
+                    0 => dogs[i].draw(face, &pose, 1.0, 1.0 / 30.0, &mut output),
+                    1 => beard::draw(face, &pose, 1.0, &mut output),
+                    2 => sunglasses[i].draw(face, &pose, 1.0, 1.0 / 30.0, &mut output),
+                    3 => devil::draw(face, &pose, 1.0, &mut output),
+                    4 => angel::draw(face, &pose, 1.0, time, &mut output),
+                    5 => clown::draw(face, &pose, 1.0, &mut output),
+                    6 => {
+                        solid::occluder(face, &pose, &mut output);
+                        make_up::draw(face, &pose, 1.0, &mut output);
+                    }
+                    7 => old_age::draw(face, &pose, 1.0, &mut output),
+                    _ => rainbows[i].draw(face, &pose, 1.0, 1.0 / 30.0, time, &mut output),
+                }
             }
         }
 
-        let used = HEADER + data[1] as usize * 3 + data[2] as usize * 14;
-        assert!(data[2] > 0.0 && used < CAPACITY, "{used} of {CAPACITY}");
+        let (used, solids) = used(&data);
+        println!("filter {which}: {used} of {CAPACITY}");
+        // Make-up is only paint.
+        assert_eq!(solids > 0.0, which != 6);
+        assert_eq!(data[PEOPLE + 9] > 0.0, which > 2);
+        assert!(used < CAPACITY, "{used} of {CAPACITY}");
         assert!(data[..used].iter().all(|v| v.is_finite()));
+
+        // Everything on the first head is in front of the second one.
+        let first = size(&data, 0);
+        assert!(data[HEADER + 2] >= 0.0);
+        assert!(data[HEADER + first + 2] <= 0.0);
     }
 }
 
@@ -103,10 +121,12 @@ fn swapped_faces_lie_on_the_other_head() {
     }
 
     faces[1].skin = [[0.3, 0.2, 0.16]; SKIN.len()];
-    face_swap::draw([&faces[0], &faces[1]], 1.0, &mut Output::new(&mut data));
+    let mut output = Output::new(&mut data);
+    output.add_person(&faces[0], Layer::Only);
+    face_swap::draw([&faces[0], &faces[1]], 1.0, &mut output);
 
     let count = canonical().triangles.len() * 3;
-    assert_eq!(data[2] as usize, 2 * count);
+    assert_eq!(used(&data).1 as usize, 2 * count);
 
     let middle = |face: usize, column: usize| {
         (0..count)
@@ -133,10 +153,18 @@ fn warps_stay_on_the_face() {
     for draw in [warps::big_eyes, warps::big_mouth] {
         let mut output = Output::new(&mut data);
         output.clear();
+        // On two people.
         draw(&face(0.0, 0.0), 1.0, &mut output);
+        let one = data[WARPS..].iter().skip(7).step_by(8).take(8).sum::<f32>();
+        let mut output = Output::new(&mut data);
+        output.clear();
+        draw(&face(0.0, 0.0), 1.0, &mut output);
+        draw(&face(0.2, 0.0), 1.0, &mut output);
 
-        assert!(data[23] > 0.0, "no warp");
-        assert!((0.1..0.5).contains(&data[16]) && (0.2..0.9).contains(&data[17]));
+        let warps = &data[WARPS..WARPS + 64];
+        assert!(one > 0.0, "no warp");
+        assert_eq!(warps.iter().skip(7).step_by(8).sum::<f32>(), 2.0 * one);
+        assert!((0.1..0.5).contains(&warps[0]) && (0.2..0.9).contains(&warps[1]));
     }
 }
 

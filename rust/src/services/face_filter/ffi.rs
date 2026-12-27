@@ -91,6 +91,15 @@ mod c {
     }
 
     /// # Safety
+    /// As above.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn twonly_face_filter_spent(filter: *mut FaceFilter, seconds: f64) {
+        if !filter.is_null() {
+            unsafe { (*filter).spent(seconds) };
+        }
+    }
+
+    /// # Safety
     /// As above; `rgba` has `length` bytes and `output` has room for
     /// `twonly_face_filter_output_capacity` values.
     #[unsafe(no_mangle)]
@@ -148,6 +157,16 @@ mod android {
         if filter != 0 {
             // SAFETY: Kotlin passes the pointer from `create` exactly once.
             drop(unsafe { Box::from_raw(filter as *mut FaceFilter) });
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_eu_twonly_camera_FaceFilterCore_spent(
+        _env: EnvUnowned<'_>, _class: JClass<'_>, filter: jlong, seconds: jdouble,
+    ) {
+        if filter != 0 {
+            // SAFETY: Kotlin uses a filter on one thread only.
+            unsafe { (*(filter as *mut FaceFilter)).spent(seconds) };
         }
     }
 

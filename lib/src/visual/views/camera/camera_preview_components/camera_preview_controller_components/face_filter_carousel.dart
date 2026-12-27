@@ -11,7 +11,8 @@ import 'package:twonly/src/utils/misc.dart';
 ///
 /// Swiping to the left pulls the filters in from the right, one after the
 /// other into the shutter's ring, and pushes [leading] out to the left. The
-/// filter inside the ring is the selected one. The swipes come from a
+/// filter inside the ring is the selected one. Swiping on past the last one
+/// takes the filter off again. The swipes come from a
 /// [FaceFilterSwipeArea], which is larger than this row.
 class FaceFilterCarousel extends StatefulWidget {
   const FaceFilterCarousel({
@@ -45,6 +46,9 @@ class FaceFilterCarousel extends StatefulWidget {
 /// Hands the swipes of a [FaceFilterSwipeArea] to the row, wherever it is.
 class FaceFilterCarouselController {
   _FaceFilterCarouselState? _row;
+
+  /// Takes the filter off and runs the row back to its start.
+  void turnOff() => _row?._turnOff();
 }
 
 class _FaceFilterCarouselState extends State<FaceFilterCarousel>
@@ -72,6 +76,12 @@ class _FaceFilterCarouselState extends State<FaceFilterCarousel>
   )..addListener(_onMoved);
 
   late int _selected = widget.selected.index;
+
+  /// Where the row was when the finger came down.
+  double _touchedAt = 0;
+
+  /// The row runs back to its start, past filters that are not to be selected.
+  bool _turningOff = false;
 
   @override
   void initState() {
@@ -114,6 +124,7 @@ class _FaceFilterCarouselState extends State<FaceFilterCarousel>
 
   /// Selects a filter as soon as it is inside the ring.
   void _onMoved() {
+    if (_turningOff) return;
     final nearest = _position.value.round().clamp(0, _filters.length - 1);
     if (nearest == _selected || (_position.value - nearest).abs() > 0.3) return;
     _selected = nearest;
@@ -134,12 +145,30 @@ class _FaceFilterCarouselState extends State<FaceFilterCarousel>
 
   void _onDragEnd(DragEndDetails details) {
     final velocity = -(details.primaryVelocity ?? 0) / _step;
+    // Pulled on past the last filter, which was there already.
+    final past = _position.value - _last;
+    if (_touchedAt > _last - 0.3 &&
+        (past > 0.2 || (past > 0 && velocity > 6))) {
+      _turnOff();
+      return;
+    }
     // Where a flick would come to rest.
     final target = (_position.value + velocity * 0.12).round();
     _settleOn(target.clamp(0, _filters.length - 1), velocity: velocity);
   }
 
+  void _turnOff() {
+    if (_selected != 0) {
+      _selected = 0;
+      HapticFeedback.selectionClick();
+      widget.onSelected(FaceFilterType.none);
+    }
+    _settleOn(0);
+    _turningOff = true;
+  }
+
   void _settleOn(int index, {double velocity = 0}) {
+    _turningOff = false;
     _position.animateWith(
       SpringSimulation(
         _spring,
@@ -200,6 +229,8 @@ class _FaceFilterCarouselState extends State<FaceFilterCarousel>
 
   void _onTouch() {
     if (_position.isAnimating) _position.stop();
+    _turningOff = false;
+    _touchedAt = _position.value;
   }
 
   /// A touch stops the row; without a swipe it has to come to rest again.
@@ -250,7 +281,7 @@ class _FaceFilterCarouselState extends State<FaceFilterCarousel>
       },
       child: Semantics(
         button: true,
-        label: filter.label,
+        label: filter.label(context.lang),
         child: GestureDetector(
           onTap: recording ? null : () => _settleOn(filter.index),
           child: image,
@@ -303,6 +334,12 @@ class _FaceFilterSwipeAreaState extends State<FaceFilterSwipeArea> {
             GestureRecognizerFactoryWithHandlers<_RowDragRecognizer>(
               () => _RowDragRecognizer(debugOwner: this),
               (recognizer) => recognizer
+                // The home view's pages go by the phone's own distance for a
+                // swipe. A longer one here would leave every swipe to them.
+                ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
+                // A flick can be over after one or two events: the way until
+                // it counts as a swipe moves the row too.
+                ..dragStartBehavior = DragStartBehavior.down
                 ..wants = ((distance) => _row?._wantsSwipe(distance) ?? false)
                 ..onDown = ((_) => _row?._onTouch())
                 ..onUpdate = ((details) => _row?._onDragUpdate(details))

@@ -61,14 +61,14 @@ void main() {
     const val PHOTO_FRAGMENT = """#version 300 es
 precision highp float;
 uniform sampler2D source;
-uniform float f[72];
+uniform float f[136];
 uniform float aspect;
 in vec2 uv;
 out vec4 result;
 
 vec2 warp(vec2 p) {
-  for (int i = 0; i < 4; i++) {
-    int w = 16 + i * 8;
+  for (int i = 0; i < 8; i++) {
+    int w = 24 + i * 8;
     if (f[w + 7] == 0.0) break;
     vec2 center = vec2(f[w], f[w + 1]);
     vec2 radius = vec2(f[w + 4], f[w + 5]);
@@ -92,8 +92,8 @@ void main() {
   // Beyond the picture's edge it is mirrored.
   vec2 from = 1.0 - abs(1.0 - abs(vec2(p.x / aspect, p.y)));
   vec3 color = textureLod(source, vec2(from.x, 1.0 - from.y), 0.0).rgb;
-  for (int i = 0; i < 4; i++) {
-    int s = 48 + i * 6;
+  for (int i = 0; i < 8; i++) {
+    int s = 88 + i * 6;
     if (f[s + 4] <= 0.0) break;
     vec2 d = here - vec2(f[s], f[s + 1]);
     float c = cos(f[s + 5]), n = sin(f[s + 5]);
@@ -262,6 +262,73 @@ void main() {
   float bright = smoothstep(0.1, 0.9, dot(color, vec3(0.333)) / max(skin, 0.02));
   color = color * contrast + lift * bright;
   result = vec4(color, smoothstep(0.0, 1.0, opacity));
+}
+"""
+
+    const val PAINT_VERTEX = """#version 300 es
+layout(location = 0) in vec3 position;
+layout(location = 1) in vec3 kindIn;
+layout(location = 2) in vec3 colorIn;
+layout(location = 3) in vec3 placeIn;
+layout(location = 4) in vec2 surface;
+out vec3 kind;
+out vec3 color;
+out vec2 place;
+out vec2 uv;
+out float skin;
+out float opacity;
+$TO_CLIP
+void main() {
+  gl_Position = toClip(position.xy, position.z);
+  kind = kindIn;
+  color = colorIn;
+  place = placeIn.xy;
+  uv = position.xy;
+  skin = surface.x;
+  opacity = surface.y;
+}
+"""
+
+    const val PAINT_FRAGMENT = """#version 300 es
+precision highp float;
+uniform sampler2D source;
+in vec3 kind;
+in vec3 color;
+in vec2 place;
+in vec2 uv;
+in float skin;
+in float opacity;
+out vec4 result;
+
+float hash(vec2 p) {
+  vec3 q = fract(p.xyx * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+
+void main() {
+  vec3 below = textureLod(source, vec2(uv.x, 1.0 - uv.y), 0.0).rgb;
+  // The skin's own light and shadow stay on the paint.
+  float shade = clamp(dot(below, vec3(0.3333)) / max(skin, 0.02), 0.0, 1.6);
+  vec3 painted = mix(color * mix(1.0, shade, 0.85), below * color, min(kind.x, 1.0));
+  float alpha = smoothstep(0.0, 1.0, opacity);
+  if (kind.y > 0.01) {
+    vec2 cell = place * 7.0;
+    float grain = hash(floor(cell) + 61.0);
+    vec2 middle = fract(cell) - 0.25 - 0.5 * vec2(hash(floor(cell) + 3.0), hash(floor(cell) + 7.0));
+    float size = 0.10 + 0.16 * hash(floor(cell) + 13.0);
+    float twinkle = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(grain * 90.0 + kind.z * 6.0), 3.0);
+    float dotted = (1.0 - smoothstep(size * 0.4, size, length(middle))) * step(0.62, grain);
+    float sparkle = dotted * twinkle * kind.y * 0.8;
+    if (kind.x > 1.5) {
+      // Glitter only: what lies below stays.
+      painted = vec3(1.0, 0.95, 0.86);
+      alpha *= min(sparkle, 1.0);
+    } else {
+      painted += vec3(1.0, 0.93, 0.80) * sparkle;
+    }
+  }
+  result = vec4(painted, alpha);
 }
 """
 }

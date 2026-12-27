@@ -42,6 +42,12 @@ pub(crate) struct ApiAuthHandshaker {
 }
 
 impl ApiAuthHandshaker {
+    fn replaced(&self) -> bool {
+        self.api_client.upgrade().is_none_or(|client| {
+            client.connection_generation.load(std::sync::atomic::Ordering::Acquire) != self.generation
+        })
+    }
+
     async fn get_identity(&self) -> Result<(Option<i64>, i64, String)> {
         let user = UserConfig::load_from(&self.context)?
             .ok_or_else(|| TwonlyError::Generic("User configuration not found".into()))?;
@@ -72,9 +78,14 @@ impl ApiAuthHandshaker {
             .send_msg(tungstenite::Message::Binary(request.encode_to_vec().into()))
             .await?;
 
-        let msg = receiver
-            .recv_msg()
-            .await?
+        let received = receiver.recv_msg().await;
+        // Reloading the configuration can retire the socket while we wait.
+        // Its final frame (including a close) belongs to the old client and
+        // must never update the new client's plan or reject its credentials.
+        if self.replaced() {
+            return Err(HandshakeError::Protocol(CONNECTION_REPLACED.into()));
+        }
+        let msg = received?
             .ok_or_else(|| HandshakeError::Protocol("Connection closed during handshake".into()))?;
 
         let bytes = match msg {
@@ -245,6 +256,9 @@ impl Handshaker for ApiAuthHandshaker {
                 Ok(())
             }
             Err(error) => {
+                if self.replaced() {
+                    return Err(HandshakeError::Protocol(CONNECTION_REPLACED.into()));
+                }
                 if self
                     .api_client
                     .upgrade()
@@ -319,7 +333,40 @@ impl ApiClient {
 #[cfg(test)]
 mod tests {
 
-    use super::APP_VERSION;
+    use super::*;
+
+    #[tokio::test]
+    async fn only_a_replaced_socket_may_close_during_login_without_a_protocol_error() {
+        use futures_util::{SinkExt, StreamExt};
+        use std::sync::atomic::Ordering;
+
+        let dir = tempfile::tempdir().unwrap();
+        let context = Context::init_for_testing(dir.path().join("db"), dir.path().join("data"))
+            .await
+            .unwrap();
+        let config = crate::bridge::api::ApiConfig::from_rust_state(&context).await.unwrap();
+        let client = ApiClient::new(&context, config);
+        let auth = ApiAuthHandshaker {
+            context,
+            api_client: Arc::downgrade(&client),
+            generation: 0,
+            in_background: false,
+            events: client.events.clone(),
+        };
+        for replaced in [false, true] {
+            let mut sender = futures_util::sink::drain().sink_map_err(|never| match never {});
+            let mut receiver = futures_util::stream::iter([()]).map(|_| {
+                if replaced {
+                    client.connection_generation.fetch_add(1, Ordering::AcqRel);
+                }
+                Ok(tungstenite::Message::Close(None))
+            });
+            let login = client_to_server::handshake::Handshake::AuthenticateWithLoginToken(Default::default());
+            let result = auth.request_handshake(&mut sender, &mut receiver, login).await;
+            let expected = if replaced { CONNECTION_REPLACED } else { "Expected binary message" };
+            assert!(matches!(result, Err(HandshakeError::Protocol(message)) if message == expected));
+        }
+    }
 
     /// The server splits the reported version on '.' and parses every segment
     /// as a number, so a suffix like "0.5.2-beta" would silently be read as

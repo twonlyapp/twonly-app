@@ -23,6 +23,9 @@ internal object FaceFilterCore {
 
     @JvmStatic external fun destroy(core: Long)
 
+    /** Tells how long the last frame took. */
+    @JvmStatic external fun spent(core: Long, seconds: Double)
+
     /** Writes the 6 floats of the crop's matrix, returns its edge or 0. */
     @JvmStatic external fun nextCrop(core: Long, aspect: Float, time: Double, matrix: ByteBuffer): Int
 

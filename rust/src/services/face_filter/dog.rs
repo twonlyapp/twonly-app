@@ -238,10 +238,10 @@ fn draw_tongue(pen: &mut Pen<'_, '_>, lower_lip: Vec3, out: f32) {
     let root = add(lower_lip, [0.0, 0.25, -1.6]);
     let spine = [
         root,
-        add(root, scale([0.0, 0.3, 2.0], out.min(1.0))),
-        add(root, scale([0.0, 0.0, 3.6], out)),
-        add(root, scale([0.0, -2.6, 4.0], out)),
-        add(root, scale([0.0, -5.4, 3.3], out)),
+        add(root, scale([0.0, 0.35, 2.3], out.min(1.0))),
+        add(root, scale([0.0, 0.0, 4.6], out)),
+        add(root, scale([0.0, -3.9, 5.1], out)),
+        add(root, scale([0.0, -8.0, 4.4], out)),
     ];
     let shape = move |u: f32, v: f32| {
         let u = u.clamp(0.0, 1.0);
@@ -252,19 +252,19 @@ fn draw_tongue(pen: &mut Pen<'_, '_>, lower_lip: Vec3, out: f32) {
         ));
         let across = [1.0, 0.0, 0.0];
         let up = normalize(cross(across, tangent));
-        let profile = (1.15 + 0.45 * smoothstep(0.2, 0.75, u))
+        let profile = (1.7 + 0.75 * smoothstep(0.2, 0.75, u))
             * (1.0 - ((u - 0.70).max(0.0) / 0.30).powi(2)).max(0.0).sqrt();
         let (sin, cos) = (v * TAU).sin_cos();
         // A groove down the middle.
-        let groove = 0.16 * (-(cos / 0.22).powi(2)).exp() * sin.abs();
+        let groove = 0.2 * (-(cos / 0.22).powi(2)).exp() * sin.abs();
 
         add(
             add(center, scale(across, cos * profile)),
-            scale(up, sin * 0.34 * profile.min(1.0) - sin.signum() * groove),
+            scale(up, sin * 0.46 * profile.min(1.0) - sin.signum() * groove),
         )
     };
 
-    pen.surface(16, 20, shape, |_, v| {
+    pen.surface(30, 20, shape, |_, v| {
         let cos = (v * TAU).cos();
 
         Surface {

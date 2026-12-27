@@ -14,17 +14,26 @@
 //! 1. asks [`FaceFilter::next_crop`] which part of the picture to read back,
 //! 2. passes those pixels to [`FaceFilter::process`], and repeats both while
 //!    it answers [`Step::CropAgain`] (a face was found, now look closer),
-//! 3. draws the picture with the [`output`] the call wrote.
+//! 3. draws the picture with the [`output`] the call wrote,
+//! 4. tells [`FaceFilter::spent`] how long all of that took.
 //!
 //! Picture positions run from 0 to 1 with y pointing down. Lengths are in
 //! picture heights, so a circle stays a circle for any aspect ratio.
 
+mod angel;
 mod beard;
+mod clown;
+mod devil;
 mod dog;
 mod face_swap;
 mod ffi;
+mod make_up;
 mod maths;
+mod old_age;
 pub mod output;
+mod paint;
+mod power;
+mod rainbow;
 mod solid;
 mod sunglasses;
 mod tracker;
@@ -34,7 +43,8 @@ mod warps;
 mod tests;
 
 use maths::Pose;
-use output::Output;
+use output::{Layer, Output};
+use power::Power;
 use tracker::Tracker;
 
 /// The filters, numbered like `FaceFilterType` in Dart.
@@ -47,6 +57,12 @@ pub enum Filter {
     Beard,
     Sunglasses,
     FaceSwap,
+    Devil,
+    Angel,
+    Clown,
+    MakeUp,
+    OldAge,
+    Rainbow,
 }
 
 impl Filter {
@@ -58,11 +74,18 @@ impl Filter {
             4 => Self::Beard,
             5 => Self::Sunglasses,
             6 => Self::FaceSwap,
+            7 => Self::Devil,
+            8 => Self::Angel,
+            9 => Self::Clown,
+            10 => Self::MakeUp,
+            11 => Self::OldAge,
+            12 => Self::Rainbow,
             _ => Self::None,
         }
     }
 
-    /// How many people it takes.
+    /// How many people it takes at least. The others are drawn on a second one
+    /// too when the phone is fast enough.
     fn people(self) -> usize {
         if self == Self::FaceSwap {
             2
@@ -91,13 +114,47 @@ pub enum Step {
     CropAgain,
 }
 
-pub struct FaceFilter {
-    tracker: Tracker,
-    dog: dog::Dog,
-    sunglasses: sunglasses::Sunglasses,
-    filter: Filter,
+/// Someone with a filter on.
+struct Wearer {
+    /// The tracker's number of the face.
+    number: u32,
     /// 0 to 1: filters grow in and do not pop up.
     strength: f32,
+    /// Seconds since the filter came on.
+    time: f32,
+    dog: dog::Dog,
+    sunglasses: sunglasses::Sunglasses,
+    rainbow: rainbow::Rainbow,
+}
+
+impl Wearer {
+    fn new(number: u32) -> Self {
+        Self {
+            number,
+            strength: 0.0,
+            time: 0.0,
+            dog: dog::Dog::default(),
+            sunglasses: sunglasses::Sunglasses::default(),
+            rainbow: rainbow::Rainbow::default(),
+        }
+    }
+
+    fn grow(&mut self, elapsed: f32) -> f32 {
+        self.time += elapsed;
+        self.strength = (self.strength + elapsed / 0.22).min(1.0);
+        // Overshoots a little at the end, so filters land with a small bounce.
+        let t = self.strength - 1.0;
+
+        1.0 + 2.2 * t * t * t + 1.2 * t * t
+    }
+}
+
+pub struct FaceFilter {
+    tracker: Tracker,
+    power: Power,
+    filter: Filter,
+    /// In the order of the tracker's faces.
+    wearers: Vec<Wearer>,
     last_time: Option<f64>,
 }
 
@@ -105,10 +162,9 @@ impl FaceFilter {
     pub fn new() -> Result<Self, String> {
         Ok(Self {
             tracker: Tracker::new()?,
-            dog: dog::Dog::default(),
-            sunglasses: sunglasses::Sunglasses::default(),
+            power: Power::default(),
             filter: Filter::None,
-            strength: 0.0,
+            wearers: Vec::new(),
             last_time: None,
         })
     }
@@ -119,11 +175,25 @@ impl FaceFilter {
         self.tracker.next_crop(aspect, time)
     }
 
+    /// How long the last frame kept the renderer busy, in seconds.
+    pub fn spent(&mut self, seconds: f64) {
+        self.power.spent(seconds, self.wearers.len());
+    }
+
     pub fn process(
         &mut self, rgba: &[u8], filter: Filter, time: f64, output: &mut Output<'_>,
     ) -> Result<Step, String> {
         output.clear();
-        self.tracker.want(filter.people());
+
+        if filter != self.filter {
+            self.filter = filter;
+            self.wearers.clear();
+            // Each filter takes its own time.
+            self.power = Power::default();
+        }
+
+        let two = filter.people() == 2 || self.power.is_enough_for_two();
+        self.tracker.want(if two { 2 } else { 1 });
 
         if self.tracker.process(rgba, time)? == Step::CropAgain {
             return Ok(Step::CropAgain);
@@ -134,52 +204,78 @@ impl FaceFilter {
             .map_or(0.0, |last| (time - last).clamp(0.0, 0.1) as f32);
         self.last_time = Some(time);
 
-        if filter != self.filter {
-            self.filter = filter;
-            self.start_again();
-        }
-
-        let faces: Vec<_> = self.tracker.faces().take(filter.people()).collect();
+        let faces: Vec<_> = self.tracker.faces().collect();
         output.set_people(faces.len());
 
-        if faces.len() < filter.people() {
-            self.start_again();
+        if faces.len() < filter.people() || filter == Filter::None {
+            // The next face gets its filter from the start.
+            self.wearers.clear();
 
             return Ok(Step::Done);
         }
 
-        let face = faces[0];
+        self.wearers = faces
+            .iter()
+            .map(|(number, _)| {
+                self.wearers
+                    .iter()
+                    .position(|wearer| wearer.number == *number)
+                    .map_or_else(|| Wearer::new(*number), |at| self.wearers.remove(at))
+            })
+            .collect();
 
-        self.strength = (self.strength + elapsed / 0.22).min(1.0);
-        // Overshoots a little at the end, so filters land with a small bounce.
-        let t = self.strength - 1.0;
-        let grown = 1.0 + 2.2 * t * t * t + 1.2 * t * t;
+        let grown: Vec<f32> = self
+            .wearers
+            .iter_mut()
+            .map(|wearer| wearer.grow(elapsed))
+            .collect();
 
-        output.set_face(face);
+        if filter == Filter::FaceSwap {
+            output.add_person(faces[0].1, Layer::Only);
+            face_swap::draw([faces[0].1, faces[1].1], grown[0].min(grown[1]), output);
 
-        match filter {
-            Filter::None => {}
-            Filter::Dog => {
-                let pose = Pose::fit(face);
-                self.dog.draw(face, &pose, grown, elapsed, output);
+            return Ok(Step::Done);
+        }
+
+        let poses: Vec<Pose> = faces.iter().map(|(_, face)| Pose::fit(face)).collect();
+        // The larger head is the closer one.
+        let front = usize::from(poses.len() > 1 && poses[1].scale > poses[0].scale);
+
+        for (i, wearer) in self.wearers.iter_mut().enumerate() {
+            let (face, pose, grown) = (faces[i].1, &poses[i], grown[i]);
+            let layer = match (poses.len(), i == front) {
+                (1, _) => Layer::Only,
+                (_, true) => Layer::Front,
+                (_, false) => Layer::Back,
+            };
+            output.add_person(face, layer);
+
+            match filter {
+                Filter::None | Filter::FaceSwap => {}
+                Filter::Dog => wearer.dog.draw(face, pose, grown, elapsed, output),
+                Filter::BigEyes => warps::big_eyes(face, grown, output),
+                Filter::BigMouth => warps::big_mouth(face, grown, output),
+                Filter::Beard => beard::draw(face, pose, grown, output),
+                Filter::Sunglasses => {
+                    wearer.sunglasses.draw(face, pose, grown, elapsed, output);
+                }
+                Filter::Devil => devil::draw(face, pose, grown, output),
+                Filter::Angel => angel::draw(face, pose, grown, wearer.time, output),
+                Filter::Clown => clown::draw(face, pose, grown, output),
+                Filter::MakeUp => {
+                    solid::occluder(face, pose, output);
+                    make_up::draw(face, pose, grown, output);
+                }
+                Filter::OldAge => old_age::draw(face, pose, grown, output),
+                Filter::Rainbow => {
+                    let time = wearer.time;
+                    wearer
+                        .rainbow
+                        .draw(face, pose, grown, elapsed, time, output);
+                }
             }
-            Filter::BigEyes => warps::big_eyes(face, grown, output),
-            Filter::BigMouth => warps::big_mouth(face, grown, output),
-            Filter::Beard => beard::draw(face, &Pose::fit(face), grown, output),
-            Filter::Sunglasses => {
-                let pose = Pose::fit(face);
-                self.sunglasses.draw(face, &pose, grown, elapsed, output);
-            }
-            Filter::FaceSwap => face_swap::draw([face, faces[1]], grown, output),
         }
 
         Ok(Step::Done)
-    }
-
-    /// The next face gets its filter from the start.
-    fn start_again(&mut self) {
-        self.strength = 0.0;
-        self.dog = dog::Dog::default();
-        self.sunglasses = sunglasses::Sunglasses::default();
     }
 }

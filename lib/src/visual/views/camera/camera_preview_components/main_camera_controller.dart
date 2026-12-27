@@ -109,7 +109,6 @@ typedef _PrewarmedCamera = ({
   CameraController controller,
   bool enableAudio,
   bool highResolutionStills,
-  bool faceFilters,
 });
 
 /// CameraX can already have released its surface when the route closes,
@@ -191,10 +190,10 @@ class MainCameraController {
   /// The face filter on this camera's preview, photos and videos.
   FaceFilterType faceFilter = FaceFilterType.none;
 
-  /// Whether filters can be chosen: switched on in the developer settings,
-  /// and not with the dual camera, whose pictures come another way.
+  /// Whether filters can be chosen: not with the dual camera, whose pictures
+  /// come another way.
   bool get faceFiltersAvailable =>
-      userService.currentUser.faceFilters && !dualCameraEnabled;
+      FaceFilterService.isAvailable && !dualCameraEnabled;
 
   /// Does not rebuild the camera view: the row of filters shows the change
   /// itself, while it is still moving.
@@ -202,10 +201,6 @@ class MainCameraController {
     faceFilter = filter;
     unawaited(FaceFilterService.select(filter));
   }
-
-  /// Whether the Android camera was created with face filters. CameraX has
-  /// to know before the camera exists.
-  bool _hasFaceFilters = false;
 
   /// Whether the user switched the dual camera on. It is for one photo only:
   /// closing the camera, as the editor and leaving the camera page do, turns
@@ -283,10 +278,7 @@ class MainCameraController {
   /// Opens the back camera while the app is still starting, ahead of the
   /// camera view, which then takes it over. Only for an app opening on the
   /// camera, in the foreground, with the camera permission.
-  static void prewarmCamera({
-    required bool highResolutionStills,
-    required bool faceFilters,
-  }) {
+  static void prewarmCamera({required bool highResolutionStills}) {
     if (_prewarmed != null || !(Platform.isIOS || Platform.isAndroid)) return;
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     if (lifecycle != AppLifecycleState.resumed) {
@@ -296,7 +288,7 @@ class MainCameraController {
       return;
     }
     final prewarmed = _runCameraOperation(
-      () => _openPrewarmedCamera(highResolutionStills, faceFilters),
+      () => _openPrewarmedCamera(highResolutionStills),
     );
     _prewarmed = prewarmed;
     Timer(_prewarmTimeout, () {
@@ -306,7 +298,6 @@ class MainCameraController {
 
   static Future<_PrewarmedCamera?> _openPrewarmedCamera(
     bool highResolutionStills,
-    bool faceFilters,
   ) async {
     final started = Stopwatch()..start();
     try {
@@ -322,7 +313,7 @@ class MainCameraController {
       if (Platform.isAndroid) {
         AndroidCameraCameraX.highResolutionStills = highResolutionStills;
       }
-      await FaceFilterService.setEnabled(enabled: faceFilters);
+      await FaceFilterService.prepare();
       _configureCameraPlugins();
       final controller = _newCameraController(
         description,
@@ -344,7 +335,6 @@ class MainCameraController {
         controller: controller,
         enableAudio: enableAudio,
         highResolutionStills: highResolutionStills,
-        faceFilters: faceFilters,
       );
     } on Object catch (error, stackTrace) {
       // The camera view opens the camera itself then.
@@ -374,7 +364,6 @@ class MainCameraController {
     required ResolutionPreset resolution,
     required bool enableAudio,
     required bool highResolutionStills,
-    required bool faceFilters,
   }) async {
     final prewarmed = _prewarmed;
     if (prewarmed == null) return null;
@@ -386,8 +375,7 @@ class MainCameraController {
         controller.description == description &&
         controller.resolutionPreset == resolution &&
         camera.enableAudio == enableAudio &&
-        camera.highResolutionStills == highResolutionStills &&
-        camera.faceFilters == faceFilters) {
+        camera.highResolutionStills == highResolutionStills) {
       return controller;
     }
     await disposeCameraController(controller);
@@ -868,7 +856,8 @@ class MainCameraController {
         : cameraPreviewResolution(description.lensDirection);
     final highResolutionStills =
         Platform.isAndroid && hqImagesEnabled(userService.currentUser);
-    final faceFilters = userService.currentUser.faceFilters;
+    await FaceFilterService.prepare();
+    if (sessionId != _cameraSessionId) return;
     if (!faceFiltersAvailable) faceFilter = FaceFilterType.none;
 
     if (_suspended) {
@@ -880,8 +869,7 @@ class MainCameraController {
           suspended.value.isInitialized &&
           suspended.description == description &&
           suspended.resolutionPreset == resolution &&
-          highResolutionStills == _stillsAreHighResolution &&
-          faceFilters == _hasFaceFilters) {
+          highResolutionStills == _stillsAreHighResolution) {
         await FaceFilterService.select(faceFilter);
         await _resumeSuspendedCamera(suspended);
         if (sessionId != _cameraSessionId) return;
@@ -898,8 +886,7 @@ class MainCameraController {
         !currentController.value.isInitialized ||
         currentController.resolutionPreset != resolution ||
         (!isVideoRecording &&
-            (highResolutionStills != _stillsAreHighResolution ||
-                faceFilters != _hasFaceFilters))) {
+            highResolutionStills != _stillsAreHighResolution)) {
       final controllerToDispose = cameraController;
       cameraController = null;
       livePreview.value = false;
@@ -926,13 +913,8 @@ class MainCameraController {
         resolution: resolution,
         enableAudio: hasMic,
         highResolutionStills: highResolutionStills,
-        faceFilters: faceFilters,
       );
-      // After an unfit prewarmed camera is gone: this must not change while
-      // a camera exists.
-      await FaceFilterService.setEnabled(enabled: faceFilters);
       await FaceFilterService.select(faceFilter);
-      _hasFaceFilters = faceFilters;
       var controller =
           prewarmed ??
           _newCameraController(description, resolution, enableAudio: hasMic);

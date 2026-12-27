@@ -1,6 +1,9 @@
+import 'dart:ui' show GestureSettings;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:twonly/src/localization/generated/app_localizations.dart';
 import 'package:twonly/src/services/face_filter.service.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/face_filter_carousel.dart';
@@ -9,6 +12,7 @@ import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_
 void main() {
   late List<FaceFilterType> selected;
   late PageController pages;
+  late FaceFilterCarouselController controller;
   var photos = 0;
 
   Future<void> pumpRow(
@@ -17,7 +21,13 @@ void main() {
     bool enabled = true,
     ValueChanged<DragUpdateDetails>? onZoom,
   }) async {
-    final controller = FaceFilterCarouselController();
+    // Phones report a shorter distance than Flutter's own 18 pixels, and the
+    // home view's pages go by it.
+    tester.view.gestureSettings = GestureSettings(
+      physicalTouchSlop: 8 * tester.view.devicePixelRatio,
+    );
+    addTearDown(tester.view.resetGestureSettings);
+    controller = FaceFilterCarouselController();
     selected = [];
     photos = 0;
     pages = PageController(initialPage: 1);
@@ -25,6 +35,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: lightTheme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Stack(
           children: [
             // The home view's pages lie below the camera controls.
@@ -37,7 +49,7 @@ void main() {
               enabled: enabled,
               // Like the camera view, whose vertical swipes zoom.
               child: GestureDetector(
-                onPanUpdate: onZoom ?? (_) {},
+                onVerticalDragUpdate: onZoom ?? (_) {},
                 child: Stack(
                   children: [
                     Align(
@@ -183,6 +195,84 @@ void main() {
     expect(pages.page, 0);
   });
 
+  testWidgets('a fast swipe on the shutter changes the filter both ways', (
+    tester,
+  ) async {
+    await pumpRow(tester);
+    final shutter = tester.getCenter(find.byKey(const Key('shutter')));
+    for (final distance in [-30.0, 30.0]) {
+      // So fast that one event is longer than any distance for a swipe.
+      final gesture = await tester.startGesture(shutter);
+      for (var i = 1; i <= 3; i++) {
+        await gesture.moveBy(
+          Offset(distance, 0),
+          timeStamp: Duration(milliseconds: 16 * i),
+        );
+      }
+      await gesture.up(timeStamp: const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+      final hasFilter = selected.last != FaceFilterType.none;
+      expect(hasFilter, distance < 0);
+      expect(pages.page, 1);
+    }
+  });
+
+  testWidgets('a flick of a single event changes the filter', (tester) async {
+    await pumpRow(tester);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('shutter'))),
+    );
+    await gesture.moveBy(const Offset(-90, 0));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(selected.last, FaceFilterType.dog);
+  });
+
+  testWidgets('swiping on past the last filter takes it off', (tester) async {
+    await pumpRow(tester);
+    final shutter = tester.getCenter(find.byKey(const Key('shutter')));
+    final memories = find.byKey(const Key('memories'));
+    final before = tester.getCenter(memories).dx;
+    Future<void> swipe(double distance) async {
+      await tester.timedDragFrom(
+        shutter,
+        Offset(distance, 0),
+        const Duration(milliseconds: 600),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // However far, one swipe to the last filter stops there.
+    await swipe(-90.0 * FaceFilterType.values.length);
+    expect(selected.last, FaceFilterType.values.last);
+
+    // A little is not meant.
+    await swipe(-12);
+    expect(selected.last, FaceFilterType.values.last);
+
+    final count = selected.length;
+    await swipe(-90);
+    // Without selecting the filters the row runs past.
+    expect(selected.skip(count), [FaceFilterType.none]);
+    expect(tester.getCenter(memories).dx, closeTo(before, 0.5));
+    expect(pages.page, 1);
+
+    await swipe(-90);
+    expect(selected.last, FaceFilterType.dog);
+  });
+
+  testWidgets('going back takes the filter off', (tester) async {
+    await pumpRow(tester);
+    await tester.tap(find.bySemanticsLabel('Big eyes'));
+    await tester.pumpAndSettle();
+    expect(selected.last, FaceFilterType.bigEyes);
+
+    final count = selected.length;
+    controller.turnOff();
+    await tester.pumpAndSettle();
+    expect(selected.skip(count), [FaceFilterType.none]);
+  });
+
   testWidgets('swiping up still zooms, and two fingers change no filter', (
     tester,
   ) async {
@@ -214,6 +304,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: lightTheme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('de'),
         home: const Center(child: FaceFilterHint()),
       ),
     );
@@ -235,10 +328,45 @@ void main() {
     FaceFilterService.people.value = 1;
     await tester.pumpAndSettle();
     expect(shown(), 1);
-    expect(find.text('One more person is needed'), findsOneWidget);
+    expect(find.text('Es fehlt noch eine Person'), findsOneWidget);
 
     FaceFilterService.people.value = 2;
     await tester.pumpAndSettle();
+    expect(shown(), 0);
+  });
+
+  testWidgets('the rainbow asks for an open mouth for a moment', (
+    tester,
+  ) async {
+    addTearDown(() => FaceFilterService.selected.value = FaceFilterType.none);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('de'),
+        home: const Center(child: FaceFilterHint()),
+      ),
+    );
+    double shown() =>
+        tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
+
+    FaceFilterService.selected.value = FaceFilterType.rainbow;
+    await tester.pump();
+    expect(shown(), 1);
+    expect(find.text('Öffne deinen Mund'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 5));
+    expect(shown(), 0);
+
+    // Another filter takes it away at once.
+    FaceFilterService.selected.value = FaceFilterType.dog;
+    await tester.pump();
+    FaceFilterService.selected.value = FaceFilterType.rainbow;
+    await tester.pump();
+    expect(shown(), 1);
+    FaceFilterService.selected.value = FaceFilterType.dog;
+    await tester.pump();
     expect(shown(), 0);
   });
 

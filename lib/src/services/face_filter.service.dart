@@ -2,29 +2,49 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:twonly/src/localization/generated/app_localizations.dart';
 import 'package:twonly/src/utils/log.dart';
 
 /// The live face filters, numbered like `Filter` in
 /// `rust/src/services/face_filter/mod.rs`.
 enum FaceFilterType {
-  none(null, 'No filter'),
-  dog('dog', 'Dog'),
-  bigEyes('big_eyes', 'Big eyes'),
-  bigMouth('big_mouth', 'Big mouth'),
-  beard('beard', 'Beard'),
-  sunglasses('sunglasses', 'Sunglasses'),
-  faceSwap('face_swap', 'Face swap', people: 2);
+  none(null),
+  dog('dog'),
+  bigEyes('big_eyes'),
+  bigMouth('big_mouth'),
+  beard('beard'),
+  sunglasses('sunglasses'),
+  faceSwap('face_swap', people: 2),
+  devil('devil'),
+  angel('angel'),
+  clown('clown'),
+  makeUp('make_up'),
+  oldAge('old_age'),
+  rainbow('rainbow');
 
-  const FaceFilterType(this._image, this.label, {this.people = 1});
+  const FaceFilterType(this._image, {this.people = 1});
 
   final String? _image;
 
-  /// For screen readers. Not translated while the filters are a developer
-  /// setting.
-  final String label;
-
   /// How many people have to be in the picture.
   final int people;
+
+  /// For screen readers; no filter has no preview to name.
+  String label(AppLocalizations lang) => switch (this) {
+    none => '',
+    dog => lang.faceFilterDog,
+    bigEyes => lang.faceFilterBigEyes,
+    bigMouth => lang.faceFilterBigMouth,
+    beard => lang.faceFilterBeard,
+    sunglasses => lang.faceFilterSunglasses,
+    faceSwap => lang.faceFilterFaceSwap,
+    devil => lang.faceFilterDevil,
+    angel => lang.faceFilterAngel,
+    clown => lang.faceFilterClown,
+    makeUp => lang.faceFilterMakeUp,
+    oldAge => lang.faceFilterOldAge,
+    rainbow => lang.faceFilterRainbow,
+  };
 
   /// What the filter looks like, or null for no filter.
   String? get previewAsset =>
@@ -36,7 +56,10 @@ enum FaceFilterType {
 abstract final class FaceFilterService {
   static const _channel = MethodChannel('eu.twonly/face_filter');
 
-  static bool _enabled = false;
+  static Future<bool>? _prepared;
+
+  /// Whether this phone can draw filters, once [prepare] found out.
+  static bool isAvailable = false;
 
   /// The filter the camera draws.
   static final ValueNotifier<FaceFilterType> selected = ValueNotifier(
@@ -50,30 +73,30 @@ abstract final class FaceFilterService {
     if (call.method == 'people') people.value = call.arguments as int;
   }
 
-  /// Prepares the next camera that is created for filters. On Android this
-  /// cannot change while a camera exists.
-  static Future<void> setEnabled({required bool enabled}) async {
-    if (_enabled == enabled) return;
+  /// Has to be done before the first camera is created: on Android a camera
+  /// only gets filters from the start.
+  static Future<void> prepare() async {
     _channel.setMethodCallHandler(_onCall);
-    if (await _invoke('setEnabled', enabled)) _enabled = enabled;
+    isAvailable = await (_prepared ??= _invoke<bool>(
+      'prepare',
+    ).then((ready) => ready ?? false));
   }
 
   static Future<void> select(FaceFilterType filter) async {
-    if (!_enabled) return;
+    if (!isAvailable) return;
     selected.value = filter;
-    await _invoke('select', filter.index);
+    await _invoke<void>('select', filter.index);
   }
 
-  static Future<bool> _invoke(String method, Object argument) async {
-    if (!Platform.isAndroid && !Platform.isIOS) return false;
+  static Future<T?> _invoke<T>(String method, [Object? argument]) async {
+    if (!Platform.isAndroid && !Platform.isIOS) return null;
     try {
-      await _channel.invokeMethod<void>(method, argument);
-      return true;
+      return await _channel.invokeMethod<T>(method, argument);
     } on PlatformException catch (error, stackTrace) {
       Log.warn('Face filter call failed: $method', error, stackTrace);
     } on MissingPluginException {
       // Tests and other engines have no camera.
     }
-    return false;
+    return null;
   }
 }

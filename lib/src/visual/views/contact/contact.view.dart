@@ -408,7 +408,10 @@ class _ContactViewState extends State<ContactView> {
           ),
           const Divider(),
           RestoreFlameComp(
-            contactId: widget.userId,
+            groupId: rust_groups.directChatId(
+              userId: widget.userId,
+              otherUserId: userService.currentUser.userId,
+            ),
           ),
           VerificationExpansionTileComp(
             contact: contact,

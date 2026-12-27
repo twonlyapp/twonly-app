@@ -102,7 +102,8 @@ pub fn occluder(face: &Face, pose: &Pose, output: &mut Output<'_>) {
     let (rows, columns) = (12, 20);
     let at = |row: usize, column: usize| {
         let n = sphere(row as f32 / rows as f32, column as f32 / columns as f32);
-        let p = pose.point([n[0] * 7.0, 1.0 + n[1] * 8.9, -3.0 + n[2] * 8.0]);
+        // Stays below the mesh everywhere, also in the hollows of the cheeks.
+        let p = pose.point([n[0] * 7.0, 1.0 + n[1] * 8.9, -3.0 + n[2] * 6.6]);
 
         [p[0] / face.aspect, -p[1], p[2]]
     };

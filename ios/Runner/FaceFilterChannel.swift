@@ -1,7 +1,7 @@
 import Flutter
 import camera_avfoundation
 
-/// Switches the live face filters on and selects one.
+/// Prepares the live face filters and selects one.
 enum FaceFilterChannel {
   private static let loader = DispatchQueue(label: "eu.twonly.face_filter.loader")
   private static let state = State()
@@ -17,10 +17,9 @@ enum FaceFilterChannel {
     }
     channel.setMethodCallHandler { call, result in
       switch call.method {
-      case "setEnabled":
-        // iOS needs no preparation: frames are only touched with a filter.
-        if call.arguments as? Bool != true { select(0) }
-        result(nil)
+      case "prepare":
+        // Nothing to do: frames are only touched with a filter.
+        result(true)
       case "select":
         select(Int32(call.arguments as? Int ?? 0))
         result(nil)

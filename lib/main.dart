@@ -228,7 +228,6 @@ Future<StartupResult> _startup(SettingsChangeProvider settings) async {
           MainCameraController.prewarmCamera(
             highResolutionStills:
                 Platform.isAndroid && hqImagesEnabled(userService.currentUser),
-            faceFilters: userService.currentUser.faceFilters,
           );
         }
         if (userExists) LocationMetadataService.initialize();

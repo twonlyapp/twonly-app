@@ -61,6 +61,51 @@ class AppLocalizationsFr extends AppLocalizations {
   String get cameraPreviewSendTo => 'Envoyer à';
 
   @override
+  String get faceFilterDog => 'Chien';
+
+  @override
+  String get faceFilterBigEyes => 'Grands yeux';
+
+  @override
+  String get faceFilterBigMouth => 'Grande bouche';
+
+  @override
+  String get faceFilterBeard => 'Barbe';
+
+  @override
+  String get faceFilterSunglasses => 'Lunettes de soleil';
+
+  @override
+  String get faceFilterFaceSwap => 'Échange de visages';
+
+  @override
+  String get faceFilterDevil => 'Diable';
+
+  @override
+  String get faceFilterAngel => 'Ange';
+
+  @override
+  String get faceFilterClown => 'Clown';
+
+  @override
+  String get faceFilterMakeUp => 'Maquillage';
+
+  @override
+  String get faceFilterOldAge => 'Vieillesse';
+
+  @override
+  String get faceFilterRainbow => 'Arc-en-ciel';
+
+  @override
+  String get faceFilterNeedsTwoPeople => 'Il faut deux personnes dans l’image';
+
+  @override
+  String get faceFilterNeedsOneMorePerson => 'Il manque encore une personne';
+
+  @override
+  String get faceFilterOpenMouth => 'Ouvre la bouche';
+
+  @override
   String get cameraPermissionsBody =>
       'twonly a besoin d’accéder à l’appareil photo et au micro.';
 

@@ -1125,8 +1125,26 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     // captured and stored. A back gesture in that time would reach the home
     // route and close the app, so it is held back until the editor, with its
     // own back handling, is on top.
-    return PopScope(
-      canPop: !mc.isSharePreviewIsShown,
+    //
+    // With a filter on, going back takes it off first. A swipe from the very
+    // edge of the screen is Android's back gesture and never gets to the row.
+    return ValueListenableBuilder<FaceFilterType>(
+      valueListenable: FaceFilterService.selected,
+      builder: (context, _, child) {
+        final takesFilterOff =
+            widget.isVisible &&
+            mc.faceFiltersAvailable &&
+            mc.faceFilter != FaceFilterType.none &&
+            !mc.isVideoRecording &&
+            !mc.isSharePreviewIsShown;
+        return PopScope(
+          canPop: !mc.isSharePreviewIsShown && !takesFilterOff,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && takesFilterOff) _faceFilterController.turnOff();
+          },
+          child: child!,
+        );
+      },
       child: Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: _onPinchPointerDown,
@@ -1165,15 +1183,23 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     return StreamBuilder(
       stream: userService.onUserUpdated,
       builder: (context, asyncSnapshot) {
+        void onZoomStart(DragStartDetails details) {
+          setState(() {
+            _basePanY = details.localPosition.dy;
+            _baseScaleFactor = mc.selectedCameraDetails.scaleFactor;
+          });
+        }
+
+        void onZoomEnd(DragEndDetails details) => stopVideoRecording();
+
+        // With filters only up and down zooms: a pan would also take fast
+        // swipes to the side that start on the shutter.
+        final filters = mc.faceFiltersAvailable;
         return MediaViewSizingHelper.cameraEditor(
           bottomNavigation: const SizedBox.shrink(),
           child: GestureDetector(
-            onPanStart: (details) async {
-              setState(() {
-                _basePanY = details.localPosition.dy;
-                _baseScaleFactor = mc.selectedCameraDetails.scaleFactor;
-              });
-            },
+            onPanStart: filters ? null : onZoomStart,
+            onVerticalDragStart: filters ? onZoomStart : null,
             onLongPressMoveUpdate: onPanUpdate,
             onLongPressStart: (details) {
               setState(() {
@@ -1202,10 +1228,10 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
             onLongPressEnd: (a) {
               stopVideoRecording();
             },
-            onPanEnd: (a) {
-              stopVideoRecording();
-            },
-            onPanUpdate: onPanUpdate,
+            onPanEnd: filters ? null : onZoomEnd,
+            onVerticalDragEnd: filters ? onZoomEnd : null,
+            onPanUpdate: filters ? null : onPanUpdate,
+            onVerticalDragUpdate: filters ? onPanUpdate : null,
             child: Stack(
               children: [
                 if (_galleryLoadedImageIsShown)

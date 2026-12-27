@@ -184,11 +184,12 @@ impl Tracker {
         }
     }
 
-    /// The faces in this frame, the one that is followed longest first.
-    pub fn faces(&self) -> impl Iterator<Item = &Face> {
+    /// The faces in this frame with their numbers, which they keep as long as
+    /// they are followed. The one that is followed longest comes first.
+    pub fn faces(&self) -> impl Iterator<Item = (u32, &Face)> {
         self.followed
             .iter()
-            .filter_map(|followed| followed.face.as_ref())
+            .filter_map(|followed| Some((followed.number, followed.face.as_ref()?)))
     }
 
     pub fn next_crop(&mut self, aspect: f32, time: f64) -> Crop {

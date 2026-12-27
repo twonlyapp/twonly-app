@@ -60,6 +60,51 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cameraPreviewSendTo => 'إرسال إلى';
 
   @override
+  String get faceFilterDog => 'كلب';
+
+  @override
+  String get faceFilterBigEyes => 'عيون كبيرة';
+
+  @override
+  String get faceFilterBigMouth => 'فم كبير';
+
+  @override
+  String get faceFilterBeard => 'لحية';
+
+  @override
+  String get faceFilterSunglasses => 'نظارة شمسية';
+
+  @override
+  String get faceFilterFaceSwap => 'تبديل الوجوه';
+
+  @override
+  String get faceFilterDevil => 'شيطان';
+
+  @override
+  String get faceFilterAngel => 'ملاك';
+
+  @override
+  String get faceFilterClown => 'مهرج';
+
+  @override
+  String get faceFilterMakeUp => 'مكياج';
+
+  @override
+  String get faceFilterOldAge => 'شيخوخة';
+
+  @override
+  String get faceFilterRainbow => 'قوس قزح';
+
+  @override
+  String get faceFilterNeedsTwoPeople => 'يجب أن يظهر شخصان في الصورة';
+
+  @override
+  String get faceFilterNeedsOneMorePerson => 'ينقص شخص واحد';
+
+  @override
+  String get faceFilterOpenMouth => 'افتح فمك';
+
+  @override
   String get cameraPermissionsBody =>
       'يحتاج twonly إلى الوصول إلى الكاميرا والميكروفون.';
 

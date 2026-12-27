@@ -38,6 +38,8 @@ impl Server {
         pin_unlock_token: Option<Vec<u8>>, pin_protection_key: Option<Vec<u8>>,
         email: Option<String>,
     ) -> Result<ServerResult<Vec<u8>>> {
+        let by_email = email.is_some();
+
         let bytes = Self::handshake(
             ctx,
             client_to_server::handshake::Handshake::GetServerKeyForPasswordlessRecovery(
@@ -53,7 +55,10 @@ impl Server {
         .await?;
 
         decode_ok_value(bytes, |value| match value {
-            ResponseOk::PasswordlessRecoveryServerKey(key) => Some(key),
+            // The email flow acknowledges the request here and sends the key
+            // only in the recovery link. A PIN must return the key directly.
+            ResponseOk::None(true) if by_email => Some(Vec::new()),
+            ResponseOk::PasswordlessRecoveryServerKey(key) if !by_email => Some(key),
             _ => None,
         })
     }

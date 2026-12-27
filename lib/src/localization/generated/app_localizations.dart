@@ -205,6 +205,96 @@ abstract class AppLocalizations {
   /// **'Send to'**
   String get cameraPreviewSendTo;
 
+  /// No description provided for @faceFilterDog.
+  ///
+  /// In en, this message translates to:
+  /// **'Dog'**
+  String get faceFilterDog;
+
+  /// No description provided for @faceFilterBigEyes.
+  ///
+  /// In en, this message translates to:
+  /// **'Big eyes'**
+  String get faceFilterBigEyes;
+
+  /// No description provided for @faceFilterBigMouth.
+  ///
+  /// In en, this message translates to:
+  /// **'Big mouth'**
+  String get faceFilterBigMouth;
+
+  /// No description provided for @faceFilterBeard.
+  ///
+  /// In en, this message translates to:
+  /// **'Beard'**
+  String get faceFilterBeard;
+
+  /// No description provided for @faceFilterSunglasses.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunglasses'**
+  String get faceFilterSunglasses;
+
+  /// No description provided for @faceFilterFaceSwap.
+  ///
+  /// In en, this message translates to:
+  /// **'Face swap'**
+  String get faceFilterFaceSwap;
+
+  /// No description provided for @faceFilterDevil.
+  ///
+  /// In en, this message translates to:
+  /// **'Devil'**
+  String get faceFilterDevil;
+
+  /// No description provided for @faceFilterAngel.
+  ///
+  /// In en, this message translates to:
+  /// **'Angel'**
+  String get faceFilterAngel;
+
+  /// No description provided for @faceFilterClown.
+  ///
+  /// In en, this message translates to:
+  /// **'Clown'**
+  String get faceFilterClown;
+
+  /// No description provided for @faceFilterMakeUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Make-up'**
+  String get faceFilterMakeUp;
+
+  /// No description provided for @faceFilterOldAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Old age'**
+  String get faceFilterOldAge;
+
+  /// No description provided for @faceFilterRainbow.
+  ///
+  /// In en, this message translates to:
+  /// **'Rainbow'**
+  String get faceFilterRainbow;
+
+  /// No description provided for @faceFilterNeedsTwoPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Get two people in the picture'**
+  String get faceFilterNeedsTwoPeople;
+
+  /// No description provided for @faceFilterNeedsOneMorePerson.
+  ///
+  /// In en, this message translates to:
+  /// **'One more person is needed'**
+  String get faceFilterNeedsOneMorePerson;
+
+  /// No description provided for @faceFilterOpenMouth.
+  ///
+  /// In en, this message translates to:
+  /// **'Open your mouth'**
+  String get faceFilterOpenMouth;
+
   /// No description provided for @cameraPermissionsBody.
   ///
   /// In en, this message translates to:

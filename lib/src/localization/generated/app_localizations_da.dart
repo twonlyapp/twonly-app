@@ -60,6 +60,51 @@ class AppLocalizationsDa extends AppLocalizations {
   String get cameraPreviewSendTo => 'Send til';
 
   @override
+  String get faceFilterDog => 'Hund';
+
+  @override
+  String get faceFilterBigEyes => 'Store øjne';
+
+  @override
+  String get faceFilterBigMouth => 'Stor mund';
+
+  @override
+  String get faceFilterBeard => 'Skæg';
+
+  @override
+  String get faceFilterSunglasses => 'Solbriller';
+
+  @override
+  String get faceFilterFaceSwap => 'Byt ansigter';
+
+  @override
+  String get faceFilterDevil => 'Djævel';
+
+  @override
+  String get faceFilterAngel => 'Engel';
+
+  @override
+  String get faceFilterClown => 'Klovn';
+
+  @override
+  String get faceFilterMakeUp => 'Makeup';
+
+  @override
+  String get faceFilterOldAge => 'Gammel';
+
+  @override
+  String get faceFilterRainbow => 'Regnbue';
+
+  @override
+  String get faceFilterNeedsTwoPeople => 'Der skal være to personer i billedet';
+
+  @override
+  String get faceFilterNeedsOneMorePerson => 'Der mangler én person mere';
+
+  @override
+  String get faceFilterOpenMouth => 'Åbn munden';
+
+  @override
   String get cameraPermissionsBody =>
       'twonly skal have adgang til kameraet og mikrofonen.';
 

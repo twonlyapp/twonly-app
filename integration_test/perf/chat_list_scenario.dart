@@ -314,6 +314,7 @@ class ChatListScenario {
   Future<void> _saveUser() async {
     final user =
         UserConfig(
+            hqImages: false,
             userId: _myUserId,
             username: 'perf',
             displayName: 'Perf',

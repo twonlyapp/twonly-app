@@ -24,6 +24,7 @@ internal class FaceFilterRenderer {
     private val occluder by lazy { Program(FaceFilterShaders.OCCLUDER_VERTEX, FaceFilterShaders.OCCLUDER_FRAGMENT) }
     private val solid by lazy { Program(FaceFilterShaders.SOLID_VERTEX, FaceFilterShaders.SOLID_FRAGMENT) }
     private val picture by lazy { Program(FaceFilterShaders.PICTURE_VERTEX, FaceFilterShaders.PICTURE_FRAGMENT) }
+    private val paint by lazy { Program(FaceFilterShaders.PAINT_VERTEX, FaceFilterShaders.PAINT_FRAGMENT) }
 
     private val emptyArray = names { glGenVertexArrays(1, it, 0) }
     private val vertexArray = names { glGenVertexArrays(1, it, 0) }
@@ -52,6 +53,11 @@ internal class FaceFilterRenderer {
     /** How many people the last frame's filter found. */
     var people = 0
         private set
+
+    /** How long the last frame took, which decides whether a second person gets the filter. */
+    fun spent(seconds: Double) {
+        if (core != 0L) FaceFilterCore.spent(core, seconds)
+    }
 
     /** Takes over a core created on another thread. */
     fun setCore(core: Long) {
@@ -116,8 +122,8 @@ internal class FaceFilterRenderer {
                 FaceFilterCore.DONE -> {
                     output.position(0)
                     output.get(header)
-                    people = header[11].toInt()
-                    return header[0] == 1f
+                    people = header[2].toInt()
+                    return header[0] > 0f
                 }
                 1 -> Unit
                 else -> return false
@@ -144,10 +150,11 @@ internal class FaceFilterRenderer {
     }
 
     private fun drawFilter(width: Int, height: Int, aspect: Float) {
-        val hidden = header[1].toInt()
-        val shown = header[2].toInt()
-        val hiddenStart = HEADER * 4
-        val shownStart = hiddenStart + hidden * FLAT_STRIDE
+        var end = HEADER * 4
+        val parts = List(header[0].toInt()) { person ->
+            val at = PEOPLE + person * PERSON
+            Part(at, end, header[at].toInt(), header[at + 9].toInt(), header[at + 1].toInt()).also { end = it.end }
+        }
 
         prepareMultisampled(width, height)
         drawn.prepare(width, height)
@@ -163,30 +170,44 @@ internal class FaceFilterRenderer {
         glUniform1f(photo["aspect"], aspect)
         drawScreen()
 
-        if (shown > 0) {
+        if (parts.any { it.shown > 0 || it.painted > 0 }) {
             glBindVertexArray(vertexArray)
             glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer)
             outputBytes.position(0)
             // A new store each time, so the GPU can still read the last one.
-            glBufferData(GL_ARRAY_BUFFER, shownStart + shown * SOLID_STRIDE, outputBytes, GL_STREAM_DRAW)
+            glBufferData(GL_ARRAY_BUFFER, end, outputBytes, GL_STREAM_DRAW)
             glEnable(GL_DEPTH_TEST)
             glDepthFunc(GL_LEQUAL)
             occluder.use()
             glColorMask(false, false, false, false)
-            attribute(0, 3, FLAT_STRIDE, hiddenStart)
-            glDrawArrays(GL_TRIANGLES, 0, hidden)
+            // All of them first: people also hide what is on each other.
+            for (part in parts) {
+                attribute(0, 3, FLAT_STRIDE, part.start)
+                glDrawArrays(GL_TRIANGLES, 0, part.hidden)
+            }
             glColorMask(true, true, true, true)
 
-            for (i in 0 until 4) attribute(i, 3, SOLID_STRIDE, shownStart + i * 12)
-            attribute(4, 2, SOLID_STRIDE, shownStart + 48)
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-            if (header[10] == 2f) {
-                picture.use()
-                glEnable(GL_BLEND)
-                glDrawArrays(GL_TRIANGLES, 0, shown)
-                glDisable(GL_BLEND)
-            } else {
-                drawSolid(shown, aspect)
+            glEnable(GL_BLEND)
+            glDepthMask(false)
+            for (part in parts) {
+                if (part.painted == 0) continue
+                paint.use()
+                solidAttributes(part.paintStart)
+                glDrawArrays(GL_TRIANGLES, 0, part.painted)
+            }
+            glDepthMask(true)
+            glDisable(GL_BLEND)
+            for (part in parts) {
+                solidAttributes(part.shownStart)
+                if (header[1] == 2f) {
+                    picture.use()
+                    glEnable(GL_BLEND)
+                    glDrawArrays(GL_TRIANGLES, 0, part.shown)
+                    glDisable(GL_BLEND)
+                } else {
+                    drawSolid(part, aspect)
+                }
             }
             glDisable(GL_DEPTH_TEST)
             glBindVertexArray(0)
@@ -199,16 +220,17 @@ internal class FaceFilterRenderer {
         glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, intArrayOf(GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT), 0)
     }
 
-    private fun drawSolid(vertices: Int, aspect: Float) {
+    private fun drawSolid(part: Part, aspect: Float) {
+        val at = part.header
         solid.use()
-        glUniform1f(solid["furLength"], header[3])
+        glUniform1f(solid["furLength"], header[at + 2])
         glUniform1f(solid["aspect"], aspect)
-        glUniform3f(solid["light"], header[4], header[5], header[6])
-        glUniform3f(solid["lightDirection"], header[7], header[8], header[9])
+        glUniform3f(solid["light"], header[at + 3], header[at + 4], header[at + 5])
+        glUniform3f(solid["lightDirection"], header[at + 6], header[at + 7], header[at + 8])
         // Coverage has too few steps for hair the skin shows through.
-        val softness = if (header[10] == 1f) GL_BLEND else GL_SAMPLE_ALPHA_TO_COVERAGE
+        val softness = if (header[1] == 1f) GL_BLEND else GL_SAMPLE_ALPHA_TO_COVERAGE
         glEnable(softness)
-        glDrawArraysInstanced(GL_TRIANGLES, 0, vertices, FUR_SHELLS)
+        glDrawArraysInstanced(GL_TRIANGLES, 0, part.shown, FUR_SHELLS)
         glDisable(softness)
     }
 
@@ -221,6 +243,11 @@ internal class FaceFilterRenderer {
     private fun attribute(index: Int, size: Int, stride: Int, offset: Int) {
         glEnableVertexAttribArray(index)
         glVertexAttribPointer(index, size, GL_FLOAT, false, stride, offset)
+    }
+
+    private fun solidAttributes(start: Int) {
+        for (i in 0 until 4) attribute(i, 3, SOLID_STRIDE, start + i * 12)
+        attribute(4, 2, SOLID_STRIDE, start + 48)
     }
 
     private fun bindSource(texture: Int) {
@@ -261,6 +288,13 @@ internal class FaceFilterRenderer {
     fun release() {
         if (core != 0L) FaceFilterCore.destroy(core)
         core = 0L
+    }
+
+    /** One person's vertices; [header] is where their numbers are, [start] counts bytes. */
+    private class Part(val header: Int, val start: Int, val hidden: Int, val painted: Int, val shown: Int) {
+        val paintStart get() = start + hidden * FLAT_STRIDE
+        val shownStart get() = paintStart + painted * SOLID_STRIDE
+        val end get() = shownStart + shown * SOLID_STRIDE
     }
 
     /** A texture that can be drawn to, created again when its size changes. */
@@ -319,7 +353,9 @@ internal class FaceFilterRenderer {
     }
 
     private companion object {
-        const val HEADER = 72
+        const val HEADER = 136
+        const val PEOPLE = 4
+        const val PERSON = 10
         const val MATRIX = 6
         const val MAX_CROP = 192
         const val MAX_CROPS = 4
