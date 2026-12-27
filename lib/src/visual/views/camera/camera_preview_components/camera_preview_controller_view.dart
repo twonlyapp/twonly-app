@@ -1151,15 +1151,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
         onPointerMove: _onPinchPointerMove,
         onPointerUp: _onPinchPointerGone,
         onPointerCancel: _onPinchPointerGone,
-        child: ValueListenableBuilder<bool>(
-          valueListenable: mc.pinchZoomActive,
-          builder: (context, pinching, camera) => FaceFilterSwipeArea(
-            controller: _faceFilterController,
-            enabled: !pinching,
-            child: camera!,
-          ),
-          child: _buildCamera(context),
-        ),
+        child: _buildCamera(context),
       ),
     );
   }

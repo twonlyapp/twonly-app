@@ -12,8 +12,8 @@ import 'package:twonly/src/utils/misc.dart';
 /// Swiping to the left pulls the filters in from the right, one after the
 /// other into the shutter's ring, and pushes [leading] out to the left. The
 /// filter inside the ring is the selected one. Swiping on past the last one
-/// takes the filter off again. The swipes come from a
-/// [FaceFilterSwipeArea], which is larger than this row.
+/// takes the filter off again. The swipes come from the
+/// [FaceFilterSwipeArea] around this row.
 class FaceFilterCarousel extends StatefulWidget {
   const FaceFilterCarousel({
     required this.controller,
@@ -43,7 +43,7 @@ class FaceFilterCarousel extends StatefulWidget {
   State<FaceFilterCarousel> createState() => _FaceFilterCarouselState();
 }
 
-/// Hands the swipes of a [FaceFilterSwipeArea] to the row, wherever it is.
+/// Hands the swipes of a [FaceFilterSwipeArea] to the row inside it.
 class FaceFilterCarouselController {
   _FaceFilterCarouselState? _row;
 

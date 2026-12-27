@@ -44,16 +44,16 @@ void main() {
               controller: pages,
               children: [for (var i = 0; i < 3; i++) Container()],
             ),
-            FaceFilterSwipeArea(
-              controller: controller,
-              enabled: enabled,
-              // Like the camera view, whose vertical swipes zoom.
-              child: GestureDetector(
-                onVerticalDragUpdate: onZoom ?? (_) {},
-                child: Stack(
-                  children: [
-                    Align(
-                      alignment: Alignment.bottomCenter,
+            // Like the camera view, whose vertical swipes zoom.
+            GestureDetector(
+              onVerticalDragUpdate: onZoom ?? (_) {},
+              child: Stack(
+                children: [
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: FaceFilterSwipeArea(
+                      controller: controller,
+                      enabled: enabled,
                       child: FaceFilterCarousel(
                         controller: controller,
                         selected: FaceFilterType.none,
@@ -77,8 +77,8 @@ void main() {
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -166,14 +166,14 @@ void main() {
     expect(selected, isEmpty);
   });
 
-  testWidgets('swipes from the edges of the screen change the filter', (
+  testWidgets('swipes from the edges of the row change the filter', (
     tester,
   ) async {
     await pumpRow(tester);
-    final screen = tester.getSize(find.byType(MaterialApp));
+    final row = tester.getRect(find.byType(FaceFilterCarousel));
 
     await tester.timedDragFrom(
-      Offset(screen.width - 2, 60),
+      Offset(row.right - 2, row.center.dy),
       const Offset(-90, 0),
       const Duration(milliseconds: 600),
     );
@@ -181,7 +181,7 @@ void main() {
     expect(selected.last, FaceFilterType.dog);
 
     await tester.timedDragFrom(
-      Offset(2, screen.height / 2),
+      Offset(row.left + 2, row.center.dy),
       const Offset(90, 0),
       const Duration(milliseconds: 600),
     );
@@ -190,9 +190,35 @@ void main() {
     expect(pages.page, 1);
 
     // Without a filter the same swipe goes to the chats.
-    await tester.flingFrom(const Offset(2, 60), const Offset(400, 0), 1500);
+    await tester.flingFrom(
+      Offset(row.left + 2, row.center.dy),
+      const Offset(400, 0),
+      1500,
+    );
     await tester.pumpAndSettle();
     expect(pages.page, 0);
+  });
+
+  testWidgets('swipes above the row switch the pages, with and without a '
+      'filter', (tester) async {
+    await pumpRow(tester);
+    final row = tester.getRect(find.byType(FaceFilterCarousel));
+    final above = Offset(row.center.dx, row.top - 10);
+
+    await tester.flingFrom(above, const Offset(-300, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(pages.page, 2);
+    expect(selected, isEmpty);
+
+    pages.jumpToPage(1);
+    await tester.tap(find.bySemanticsLabel('Dog'));
+    await tester.pumpAndSettle();
+    expect(selected, [FaceFilterType.dog]);
+
+    await tester.flingFrom(above, const Offset(300, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(pages.page, 0);
+    expect(selected, [FaceFilterType.dog]);
   });
 
   testWidgets('a fast swipe on the shutter changes the filter both ways', (

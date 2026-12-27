@@ -68,13 +68,23 @@ class CameraBottomControls extends StatelessWidget {
               ),
             const SizedBox(height: 30),
             if (mc.faceFiltersAvailable)
-              FaceFilterCarousel(
-                controller: faceFilterController,
-                selected: mc.faceFilter,
-                onSelected: mc.selectFaceFilter,
-                isVideoRecording: isVideoRecording,
-                leading: _buildLeft(context),
-                shutter: _buildShutterButton(context),
+              // Only around this row: everywhere else on the camera a swipe to
+              // the side switches between the home view's pages.
+              ValueListenableBuilder<bool>(
+                valueListenable: mc.pinchZoomActive,
+                builder: (context, pinching, row) => FaceFilterSwipeArea(
+                  controller: faceFilterController,
+                  enabled: !pinching,
+                  child: row!,
+                ),
+                child: FaceFilterCarousel(
+                  controller: faceFilterController,
+                  selected: mc.faceFilter,
+                  onSelected: mc.selectFaceFilter,
+                  isVideoRecording: isVideoRecording,
+                  leading: _buildLeft(context),
+                  shutter: _buildShutterButton(context),
+                ),
               )
             else
               Row(
