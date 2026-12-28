@@ -1,4 +1,5 @@
 use super::table::ContactPatch;
+use crate::database::app::{groups, messages};
 use crate::error::{Result, TwonlyError};
 use sqlx::{Sqlite, Transaction};
 
@@ -393,12 +394,60 @@ pub async fn update(tx: &mut Transaction<'_, Sqlite>, id: i64, patch: ContactPat
     Ok(())
 }
 
+/// Removes a contact together with the direct chat. Someone who still appears
+/// in a group, as a member or in its history, cannot lose their row. They are
+/// hidden instead, which is the state of a member who never was a contact:
+/// the group keeps working, and writing to us directly is a new request.
 pub async fn delete(tx: &mut Transaction<'_, Sqlite>, id: i64) -> Result<()> {
     // The delete cascades the contact's promotions away, so withdraw them
     // from their receivers first; the recall outlives the contact. Deleting
     // must not depend on it: a broken discovery state only costs the recall.
     if let Err(error) = crate::user_discovery::UserDiscovery::revoke_promotions_of(id, tx).await {
         tracing::warn!("Could not recall the promotion of a deleted contact: {error}");
+    }
+
+    let direct_chats = sqlx::query_scalar!(
+        r#"
+            SELECT g.group_id AS "group_id!"
+            FROM groups g
+            JOIN group_members gm ON gm.group_id = g.group_id
+            WHERE g.is_direct_chat = 1
+                AND gm.contact_id = ?
+        "#,
+        id,
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+
+    for chat in &direct_chats {
+        let chat_media = messages::writes::chat_media(tx, chat).await?;
+
+        groups::writes::delete(tx, chat).await?;
+
+        for media in &chat_media {
+            messages::writes::release_unreferenced_media(tx, media).await?;
+        }
+    }
+
+    // Every reference to a contact that does not cascade.
+    let still_referenced = sqlx::query_scalar!(
+        r#"
+            SELECT EXISTS(SELECT 1 FROM group_members WHERE contact_id = ?)
+                OR EXISTS(SELECT 1 FROM messages WHERE sender_id = ?)
+                OR EXISTS(SELECT 1 FROM group_histories WHERE contact_id = ?)
+                OR EXISTS(SELECT 1 FROM webxdc_updates WHERE sender_id = ?)
+                AS "value!: bool"
+        "#,
+        id,
+        id,
+        id,
+        id,
+    )
+    .fetch_one(&mut **tx)
+    .await?;
+
+    if still_referenced {
+        return hide(tx, id).await;
     }
 
     sqlx::query!(
@@ -409,6 +458,45 @@ pub async fn delete(tx: &mut Transaction<'_, Sqlite>, id: i64) -> Result<()> {
     )
     .execute(&mut **tx)
     .await?;
+
+    Ok(())
+}
+
+/// Ends the friendship but keeps the row, dropping what only a friend has.
+async fn hide(tx: &mut Transaction<'_, Sqlite>, id: i64) -> Result<()> {
+    sqlx::query!(
+        r#"
+            UPDATE contacts
+            SET accepted = 0,
+                requested = 0,
+                requested_by_user = 0,
+                deleted_by_user = 1,
+                user_discovery_manual_approved = NULL,
+                recovery_is_trusted_friend = 0,
+                recovery_last_heartbeat = NULL,
+                recovery_secret_share = NULL,
+                recovery_contacts_secret_share = NULL,
+                recovery_contacts_last_heartbeat = NULL,
+                recovery_contacts_threshold = NULL,
+                ask_for_friend_promotions = NULL,
+                media_send_counter = 0,
+                media_received_counter = 0,
+                widget_sharing_allowed = 0,
+                widget_sharing_granted = 0
+            WHERE user_id = ?
+        "#,
+        id,
+    )
+    .execute(&mut **tx)
+    .await?;
+
+    sqlx::query!("DELETE FROM contact_group_members WHERE user_id = ?", id)
+        .execute(&mut **tx)
+        .await?;
+
+    sqlx::query!("DELETE FROM home_widget_contacts WHERE contact_id = ?", id)
+        .execute(&mut **tx)
+        .await?;
 
     Ok(())
 }

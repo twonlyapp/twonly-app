@@ -314,6 +314,7 @@ class ChatListScenario {
   Future<void> _saveUser() async {
     final user =
         UserConfig(
+            hqImages: false,
             userId: _myUserId,
             username: 'perf',
             displayName: 'Perf',
@@ -358,8 +359,9 @@ class ChatListScenario {
             currentSignedPreKeyIndexStart: 100000,
             hideChangeLog: true,
             hideMemoriesBackupPromo: true,
-            hidePasswordlessRecoveryReminder: true,
             hideWidgetShareExplainer: true,
+            hiddenFromUsernameSearch: false,
+            hideUnwantedRequestsHint: true,
             updateFcmToken: false,
             canUseLoginTokenForAuth: false,
             isBackupEnabled: false,

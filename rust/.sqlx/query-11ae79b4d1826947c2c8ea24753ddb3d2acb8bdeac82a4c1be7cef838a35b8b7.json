@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO signal_kyber_base_keys(kyber_pre_key_id, signed_pre_key_id, base_key, name) VALUES (?, ?, x'01', 'peer')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "11ae79b4d1826947c2c8ea24753ddb3d2acb8bdeac82a4c1be7cef838a35b8b7"
+}

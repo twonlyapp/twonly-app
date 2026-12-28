@@ -551,17 +551,31 @@ impl MessageService {
                 continue;
             };
 
+            // Sharing a contact is no claim about their key. Only our own
+            // verification lets the recipient show them as verified by us.
+            let personally_verified =
+                crate::database::app::key_verifications::queries::direct_verified_at(
+                    &mut *app.pool.acquire().await?,
+                    contact_id,
+                )
+                .await?
+                .is_some();
+
             // A contact without a locally known identity key is still worth
             // sharing: the recipient only needs the user id to add them. The
             // key is what lets the recipient inherit the trust edge, so an
             // empty one simply means they cannot, not that the share fails.
-            if identity.is_none() {
-                tracing::info!("sharing contact {contact_id} without an identity key");
+            // Builds up to 0.9.3 do not know `personally_verified` and take
+            // any matching key as a vouch, so it is only sent as one.
+            let vouched_key = identity.filter(|_| personally_verified);
+            if vouched_key.is_none() {
+                tracing::info!("sharing contact {contact_id} without vouching for their key");
             }
 
             contacts.push(proto::SharedContact {
                 user_id: contact_id,
-                public_identity_key: identity.unwrap_or_default(),
+                personally_verified: vouched_key.is_some(),
+                public_identity_key: vouched_key.unwrap_or_default(),
                 display_name: contact.display_name.unwrap_or(contact.username),
             });
         }
@@ -826,6 +840,62 @@ impl MessageService {
 mod pending_text_tests {
 
     use super::*;
+
+    /// Older recipients take any matching key as a vouch, so a contact we
+    /// have not verified ourselves must go out without one.
+    #[tokio::test]
+    async fn only_a_personally_verified_contact_is_shared_with_their_key() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+        crate::api::ApiRuntime::close(&ctx).await?;
+        let database = ctx.app_db.read().await.clone();
+        // 8 is verified, 9 is not, 10 only on the word of 8.
+        sqlx::raw_sql(
+            "INSERT INTO contacts(user_id, username) VALUES
+             (7, 'peer'), (8, 'verified'), (9, 'unverified'), (10, 'inherited');
+             INSERT INTO key_verifications(contact_id, type, verified_by, attested) VALUES
+             (8, 'qrScanned', NULL, 0), (10, 'contactSharedByVerified', 8, 1);
+             INSERT INTO groups(group_id, group_name) VALUES ('chat', 'Chat');
+             INSERT INTO group_members(group_id, contact_id) VALUES ('chat', 7);",
+        )
+        .execute(&database.pool)
+        .await?;
+        sqlx::raw_sql(
+            "INSERT INTO signal_identities(name, identity_key, timestamp) VALUES
+             ('8', X'08', 0), ('9', X'09', 0), ('10', X'0A', 0);",
+        )
+        .execute(&ctx.rust_db.read().await.pool)
+        .await?;
+
+        let message_id = MessageService::new(&ctx)
+            .insert_and_send_contact_share("chat".into(), vec![8, 9, 10])
+            .await?;
+        let data = sqlx::query_scalar!(
+            "SELECT additional_message_data FROM messages WHERE message_id = ?",
+            message_id,
+        )
+        .fetch_one(&database.pool)
+        .await?
+        .expect("a contact share carries additional data");
+        let shared: Vec<_> = proto::AdditionalMessageData::decode(data.as_slice())?
+            .contacts
+            .into_iter()
+            .map(|contact| {
+                (
+                    contact.user_id,
+                    contact.personally_verified,
+                    contact.public_identity_key,
+                )
+            })
+            .collect();
+        assert_eq!(
+            shared,
+            vec![(8, true, vec![8]), (9, false, vec![]), (10, false, vec![])]
+        );
+        Ok(())
+    }
 
     #[tokio::test]
     async fn recovery_leaves_texts_older_than_the_mailbox_lifetime_unqueued() -> Result<()> {

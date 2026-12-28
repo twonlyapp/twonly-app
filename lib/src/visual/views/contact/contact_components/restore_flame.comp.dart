@@ -18,11 +18,13 @@ import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 
 class RestoreFlameComp extends StatefulWidget {
   const RestoreFlameComp({
-    required this.contactId,
+    required this.groupId,
     this.flameOnRightSide = false,
     super.key,
   });
-  final int contactId;
+
+  /// The chat to restore, either a direct chat or a group.
+  final String groupId;
   final bool flameOnRightSide;
 
   @override
@@ -33,21 +35,16 @@ class _RestoreFlameCompState extends State<RestoreFlameComp> {
   Group? _group;
   bool _canRestore = false;
   bool _restoring = false;
-  late String _groupId;
   late StreamSubscription<Group?> _groupSub;
 
   @override
   void initState() {
     super.initState();
-    _groupId = rust_groups.directChatId(
-      userId: widget.contactId,
-      otherUserId: userService.currentUser.userId,
-    );
     final stream = watchRustDatabase(
       (control) => rust_groups.watchGroups(
         input: db_groups.GroupQuery(
           filter: db_groups.GroupFilter.id,
-          groupId: _groupId,
+          groupId: widget.groupId,
         ),
         control: control,
       ),
@@ -55,7 +52,9 @@ class _RestoreFlameCompState extends State<RestoreFlameComp> {
     _groupSub = stream.listen((update) async {
       // Whether a restore is still on offer depends on today as much as on the
       // row, so Rust decides it; the row change is only the cue to ask again.
-      final canRestore = await rust_groups.canRestoreFlames(groupId: _groupId);
+      final canRestore = await rust_groups.canRestoreFlames(
+        groupId: widget.groupId,
+      );
       if (!mounted) return;
       setState(() {
         _group = update;
@@ -88,12 +87,14 @@ class _RestoreFlameCompState extends State<RestoreFlameComp> {
 
       // Rust owns the whole restore: the counter, the chat entry, and the forced
       // flame sync that brings the peer back in line.
-      final restored = await rust_groups.restoreFlames(groupId: _groupId);
+      final restored = await rust_groups.restoreFlames(groupId: widget.groupId);
       if (!restored) {
         // The offer may expire or be restored by another tap after it renders.
         Log.warn('Flame restoration is no longer available');
       }
-      final canRestore = await rust_groups.canRestoreFlames(groupId: _groupId);
+      final canRestore = await rust_groups.canRestoreFlames(
+        groupId: widget.groupId,
+      );
       if (mounted) setState(() => _canRestore = canRestore);
     } finally {
       _restoring = false;

@@ -10,12 +10,12 @@ import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
-import 'package:twonly/src/visual/components/snackbar.dart';
+import 'package:twonly/src/visual/components/change_username_sheet.comp.dart';
+import 'package:twonly/src/visual/components/share_profile_sheet.comp.dart';
 import 'package:twonly/src/visual/components/text_input_sheet.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
-import 'package:twonly/src/visual/views/groups/group.view.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
 import 'package:twonly/src/visual/views/settings/profile/own_story_strip.comp.dart';
 
@@ -59,50 +59,27 @@ class _ProfileViewState extends State<ProfileView> {
     );
   }
 
-  Future<void> _updateUsername(String username) async {
-    var filteredUsername = username.replaceAll(
-      RegExp('[^a-zA-Z0-9._]'),
-      '',
-    );
-
-    if (filteredUsername.length > 12) {
-      filteredUsername = filteredUsername.substring(0, 12);
-    }
-
-    final result = await rustApiResult(
-      RustApi.changeUsername(username: filteredUsername),
-    );
-    if (result.isError) {
-      if (!mounted) return;
-
-      if (result.error == ErrorCode.UsernameAlreadyTaken ||
-          result.error == ErrorCode.UsernameNotValid) {
-        showSnackbar(
-          context,
-          result.error == ErrorCode.UsernameAlreadyTaken
-              ? context.lang.errorUsernameAlreadyTaken
-              : context.lang.errorUsernameNotValid,
-        );
-        return;
-      }
-
-      showNetworkIssue(context);
-
-      return;
-    }
-
-    await UserService.update(
-      (u) => u
-        ..username = username
-        ..avatarCounter = u.avatarCounter + 1,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(context.lang.settingsProfile),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          child: MyButton(
+            onPressed: () => showShareProfileSheet(context),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const MyIcon(MyIcons.iosShareRounded, size: 20),
+                const SizedBox(width: 10),
+                Text(context.lang.shareYourProfile),
+              ],
+            ),
+          ),
+        ),
       ),
       body: StreamBuilder<void>(
         stream: userService.onUserUpdated,
@@ -143,25 +120,7 @@ class _ProfileViewState extends State<ProfileView> {
                 icon: MyIcons.alternateEmail,
                 text: context.lang.registerUsernameDecoration,
                 subtitle: Text(userService.currentUser.username),
-                onTap: () async {
-                  final username = await showTextInputSheet(
-                    context,
-                    leading: const AvatarIcon(myAvatar: true, fontSize: 32),
-                    title: context.lang.registerUsernameDecoration,
-                    confirmLabel: context.lang.save,
-                    initialText: userService.currentUser.username,
-                    hintText: context.lang.registerUsernameDecoration,
-                    inputFormatters: [
-                      LengthLimitingTextInputFormatter(12),
-                      FilteringTextInputFormatter.allow(
-                        RegExp('[a-z0-9A-Z._]'),
-                      ),
-                    ],
-                  );
-                  if (context.mounted && username != null && username != '') {
-                    await _updateUsername(username);
-                  }
-                },
+                onTap: () => changeUsername(context),
               ),
               BetterListTile(
                 icon: MyIcons.personEdit,

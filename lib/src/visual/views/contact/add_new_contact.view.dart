@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
-import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
@@ -23,10 +22,13 @@ import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/contact_enums.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
+import 'package:twonly/src/services/api/rust_api_result.dart';
+import 'package:twonly/src/services/key_verification.service.dart';
 import 'package:twonly/src/services/notifications/native.notifications.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
+import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/add_contact_sheet.comp.dart';
 import 'package:twonly/src/visual/components/link_trust_dialog.comp.dart';
@@ -36,6 +38,7 @@ import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/my_input.element.dart';
 import 'package:twonly/src/visual/views/contact/add_new_contact_components/friend_suggestions.comp.dart';
 import 'package:twonly/src/visual/views/contact/add_new_contact_components/open_requests_list.comp.dart';
+import 'package:twonly/src/visual/views/contact/add_new_contact_components/unwanted_requests_hint.comp.dart';
 
 class AddNewUserView extends StatefulWidget {
   const AddNewUserView({
@@ -58,6 +61,7 @@ class _SearchUsernameView extends State<AddNewUserView> {
   String? _searchError;
 
   List<Contact> _openRequestsContacts = [];
+  int _declinedRequests = 0;
   late StreamSubscription<List<Contact>> _contactsStream;
 
   AnnouncedUsersWithRelations _newAnnouncedUsers = {};
@@ -87,6 +91,7 @@ class _SearchUsernameView extends State<AddNewUserView> {
               setState(() {
                 _openRequestsContacts = update;
               });
+              unawaited(_countDeclinedRequests());
             }
           },
         );
@@ -141,6 +146,17 @@ class _SearchUsernameView extends State<AddNewUserView> {
     );
   }
 
+  /// Declining changes the contact as well, so this runs whenever the list of
+  /// open requests does.
+  Future<void> _countDeclinedRequests() async {
+    try {
+      final count = await RustApi.countDeclinedContactRequests();
+      if (mounted) setState(() => _declinedRequests = count);
+    } catch (error) {
+      Log.warn('Could not count the declined contact requests: $error');
+    }
+  }
+
   Future<void> _shareProfile() async {
     final pubKey = await RustSignal.getUserPublicKey();
     final params = ShareParams(
@@ -181,10 +197,20 @@ class _SearchUsernameView extends State<AddNewUserView> {
     });
 
     FrbUserData? userdata;
+    var tooManySearches = false;
     try {
-      userdata = await RustApi.getUserData(username: username);
-    } catch (_) {
+      userdata = await RustApi.getUserData(
+        username: username,
+        // Finds the owner of the link even if they turned off being found by
+        // their username.
+        publicIdentityKey: username == widget.username?.toLowerCase()
+            ? widget.publicKey
+            : null,
+      );
+    } catch (error) {
       userdata = null;
+      tooManySearches =
+          apiErrorCodeOf(error) == ErrorCode.TooManyRequests.value;
     }
 
     Contact? existing;
@@ -201,7 +227,11 @@ class _SearchUsernameView extends State<AddNewUserView> {
     });
 
     if (userdata == null) {
-      _setSearchError(context.lang.searchUsernameNotFound);
+      _setSearchError(
+        tooManySearches
+            ? context.lang.searchUsernameTooMany
+            : context.lang.searchUsernameNotFound,
+      );
       return;
     }
 
@@ -209,7 +239,7 @@ class _SearchUsernameView extends State<AddNewUserView> {
       if (existing.accepted) {
         _setSearchError(context.lang.searchUsernameAlreadyFriend(username));
         // Opening a friend's profile link is still a way to verify them.
-        await _maybeMarkVerifiedFromLink(username, userdata);
+        await _maybeMarkVerifiedFromLink(username, userdata.userId);
         return;
       }
       if (existing.requested) {
@@ -255,8 +285,6 @@ class _SearchUsernameView extends State<AddNewUserView> {
       transaction: currentDatabaseSession(),
     );
 
-    await _maybeMarkVerifiedFromLink(username, userdata);
-
     // Only a request that was actually sent marks the contact as requested
     // and lists it under the open requests.
     final sent = await RustApi.tryRequestContactById(
@@ -269,6 +297,11 @@ class _SearchUsernameView extends State<AddNewUserView> {
       showSnackbar(context, context.lang.additionalUserAddError(username));
       return;
     }
+
+    // Only now is there a session whose key the link can confirm.
+    await _maybeMarkVerifiedFromLink(username, userdata.userId);
+    if (!mounted) return;
+
     _usernameController.clear();
     setState(() {});
     showSnackbar(
@@ -278,15 +311,16 @@ class _SearchUsernameView extends State<AddNewUserView> {
     );
   }
 
-  /// When the page was opened from a profile link whose public key matches
-  /// the found user, offer to mark the contact as verified.
+  /// When the page was opened from a profile link whose public key is the one
+  /// our session with the contact uses, offer to mark them as verified.
   Future<void> _maybeMarkVerifiedFromLink(
     String username,
-    FrbUserData userdata,
+    int contactId,
   ) async {
-    if (widget.publicKey == null ||
-        !mounted ||
-        !widget.publicKey!.equals(userdata.publicIdentityKey)) {
+    final publicKey = widget.publicKey;
+    if (publicKey == null ||
+        !await KeyVerificationService.isSessionKey(contactId, publicKey) ||
+        !mounted) {
       return;
     }
     final markAsVerified = await LinkTrustDialog.show(
@@ -296,7 +330,7 @@ class _SearchUsernameView extends State<AddNewUserView> {
     );
     if (markAsVerified) {
       await rust_key_verifications.changeKeyVerification(
-        contact: userdata.userId,
+        contact: contactId,
         kind: VerificationType.link.name,
         updateDiscovery: userService.currentUser.isUserDiscoveryEnabled,
         verifiedAt: clock.now().millisecondsSinceEpoch,
@@ -420,6 +454,12 @@ class _SearchUsernameView extends State<AddNewUserView> {
               ],
             ),
             const SizedBox(height: 8),
+            UnwantedRequestsHintComp(
+              openRequests: _openRequestsContacts
+                  .where((c) => c.requested)
+                  .length,
+              declinedRequests: _declinedRequests,
+            ),
             OpenRequestsListComp(
               contacts: _openRequestsContacts,
               relations: _allAnnouncedUsers,

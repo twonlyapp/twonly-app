@@ -221,6 +221,31 @@ async fn is_own_story(transaction: &mut Transaction<'_, Sqlite>, message_id: &st
     .await?)
 }
 
+/// How long after a scan the popup in Flutter announces the acceptance instead
+/// of a notification. Has to stay below `KeyVerificationService.connectTimeout`,
+/// so an acceptance that comes too late for the popup still raises its alert.
+const SCAN_POPUP_SECONDS: i64 = 5;
+
+/// Whether the user scanned the contact's QR code a moment ago. Read from the
+/// database, as a push may be handled outside the process showing the popup.
+async fn just_scanned(
+    transaction: &mut Transaction<'_, Sqlite>, contact_id: i64, now: i64,
+) -> Result<bool> {
+    let earliest = now - SCAN_POPUP_SECONDS;
+
+    Ok(sqlx::query_scalar!(
+        r#"SELECT EXISTS(
+               SELECT 1 FROM key_verifications
+               WHERE contact_id = ? AND type = 'qrScanned' AND created_at BETWEEN ? AND ?
+           ) AS "scanned!: bool""#,
+        contact_id,
+        earliest,
+        now,
+    )
+    .fetch_one(&mut **transaction)
+    .await?)
+}
+
 /// Whether `text` is nothing but emoji. A reaction to a story travels as a
 /// text quoting it, so this is what tells a reaction from a reply.
 fn is_emoji_only(text: &str) -> bool {
@@ -457,6 +482,23 @@ pub(crate) async fn record_incoming_event(
     }
 
     let conversation_id = content.group_id.clone();
+
+    // Nothing was stored for them, see `contacts::declined`. They can still
+    // be a member of a shared group, whose messages alert as usual.
+    if crate::database::app::contacts::declined::is_active(transaction, from_user_id).await? {
+        let asks_for_contact = match conversation_id.as_deref() {
+            _ if content.contact_request.is_some() => true,
+            Some(group_id) => {
+                let own_id = ctx.user_id().await?;
+                crate::database::app::groups::native::Group::direct_chat_id(own_id, from_user_id)
+                    == group_id
+            }
+            None => false,
+        };
+        if asks_for_contact {
+            return Ok(());
+        }
+    }
 
     let now = current_time().timestamp();
 
@@ -741,7 +783,9 @@ pub(crate) async fn record_incoming_event(
 
         let kind = match request_type {
             encrypted_content::contact_request::Type::Request => Some("contact_request"),
-            encrypted_content::contact_request::Type::Accept => Some("accept_request"),
+            encrypted_content::contact_request::Type::Accept => {
+                (!just_scanned(transaction, from_user_id, now).await?).then_some("accept_request")
+            }
             encrypted_content::contact_request::Type::Reject => None,
         };
 
@@ -4135,6 +4179,53 @@ mod tests {
                 ("stored_story".into(), None),
             ]
         );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn an_acceptance_right_after_a_scan_is_left_to_the_popup() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx = badge_test_context(&directory).await?;
+        let database = ctx.app_db.read().await.clone();
+        let accept = proto::EncryptedContent {
+            contact_request: Some(encrypted_content::ContactRequest {
+                r#type: encrypted_content::contact_request::Type::Accept as i32,
+            }),
+            ..Default::default()
+        };
+
+        for (contact, kind, age, alerts) in [
+            (20_i64, "qrScanned", 0, 0_i64),
+            (21, "qrScanned", 60, 1),
+            (22, "manual", 0, 1),
+        ] {
+            let mut tx = database.pool.begin().await?;
+            sqlx::query("INSERT INTO contacts(user_id, username) VALUES (?, 'peer' || ?)")
+                .bind(contact)
+                .bind(contact)
+                .execute(&mut *tx)
+                .await?;
+            sqlx::query(
+                "INSERT INTO key_verifications(contact_id, type, created_at) VALUES (?, ?, ?)",
+            )
+            .bind(contact)
+            .bind(kind)
+            .bind(current_time().timestamp() - age)
+            .execute(&mut *tx)
+            .await?;
+
+            let receipt = format!("accept-{contact}");
+            record_incoming_event(&ctx, &mut tx, contact, &receipt, &accept).await?;
+
+            let recorded: i64 =
+                sqlx::query_scalar("SELECT COUNT(*) FROM notification_outbox WHERE sender_id = ?")
+                    .bind(contact)
+                    .fetch_one(&mut *tx)
+                    .await?;
+            assert_eq!(recorded, alerts, "{kind} {age}s ago");
+            tx.commit().await?;
+        }
 
         Ok(())
     }

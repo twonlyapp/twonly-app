@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
+import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/face_filter_carousel.dart';
+import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/face_filter_hint.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/zoom_tutorial_overlay.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/main_camera_controller.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/zoom_selector.dart';
@@ -10,6 +12,7 @@ import 'package:twonly/src/visual/views/camera/camera_preview_components/zoom_se
 class CameraBottomControls extends StatelessWidget {
   const CameraBottomControls({
     required this.mainController,
+    required this.faceFilterController,
     required this.isVideoRecording,
     required this.videoRecordingLocked,
     required this.keyTriggerButton,
@@ -22,6 +25,7 @@ class CameraBottomControls extends StatelessWidget {
   });
 
   final MainCameraController mainController;
+  final FaceFilterCarouselController faceFilterController;
   final bool isVideoRecording;
   final bool videoRecordingLocked;
   final GlobalKey keyTriggerButton;
@@ -43,7 +47,12 @@ class CameraBottomControls extends StatelessWidget {
         alignment: Alignment.bottomCenter,
         child: Column(
           children: [
-            if (mc.cameraController?.value.isInitialized == true &&
+            if (mc.faceFiltersAvailable)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 14),
+                child: FaceFilterHint(),
+              ),
+            if (mc.showsCamera &&
                 mc.selectedCameraDetails.isZoomAble &&
                 !isVideoRecording)
               SizedBox(
@@ -54,26 +63,47 @@ class CameraBottomControls extends StatelessWidget {
                   updateScaleFactor: updateScaleFactor,
                   selectCamera: mc.selectCamera,
                   selectedCameraDetails: mc.selectedCameraDetails,
-                  controller: mc.cameraController!,
+                  controller: mc.isDualCamera ? null : mc.cameraController,
                 ),
               ),
             const SizedBox(height: 30),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (!isVideoRecording)
-                  _buildSideButtonLeft(context)
-                else
-                  _buildLockOrStopButton(context),
-                _buildShutterButton(context),
-                const SizedBox(width: 80),
-              ],
-            ),
+            if (mc.faceFiltersAvailable)
+              // Only around this row: everywhere else on the camera a swipe to
+              // the side switches between the home view's pages.
+              ValueListenableBuilder<bool>(
+                valueListenable: mc.pinchZoomActive,
+                builder: (context, pinching, row) => FaceFilterSwipeArea(
+                  controller: faceFilterController,
+                  enabled: !pinching,
+                  child: row!,
+                ),
+                child: FaceFilterCarousel(
+                  controller: faceFilterController,
+                  selected: mc.faceFilter,
+                  onSelected: mc.selectFaceFilter,
+                  isVideoRecording: isVideoRecording,
+                  leading: _buildLeft(context),
+                  shutter: _buildShutterButton(context),
+                ),
+              )
+            else
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _buildLeft(context),
+                  _buildShutterButton(context),
+                  const SizedBox(width: 80),
+                ],
+              ),
           ],
         ),
       ),
     );
   }
+
+  Widget _buildLeft(BuildContext context) => isVideoRecording
+      ? _buildLockOrStopButton(context)
+      : _buildSideButtonLeft(context);
 
   Widget _buildLockOrStopButton(BuildContext context) {
     if (videoRecordingLocked) {

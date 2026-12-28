@@ -415,13 +415,18 @@ pub struct UserConfig {
     #[serde(default)]
     #[frb(non_final)]
     pub hide_memories_backup_reminder: bool,
-    /// Set once the user declined the trusted-friends recovery reminder.
-    #[serde(default)]
-    #[frb(non_final)]
-    pub hide_passwordless_recovery_reminder: bool,
     #[serde(default)]
     #[frb(non_final)]
     pub hide_widget_share_explainer: bool,
+    /// The user opted out of being found by their username. The server
+    /// enforces it, this only remembers what it was told.
+    #[serde(default)]
+    #[frb(non_final)]
+    pub hidden_from_username_search: bool,
+    /// Set once the user dismissed the hint about unwanted contact requests.
+    #[serde(default)]
+    #[frb(non_final)]
+    pub hide_unwanted_requests_hint: bool,
     /// Asks for an App Store or Play Store review on the chat list. Only
     /// offered on the Tester plan; cleared by "Don't show again" or once the
     /// store page was opened.

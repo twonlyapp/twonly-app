@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM user_discovery_other_promotions WHERE from_contact_id = ? AND public_id IN (SELECT public_id FROM user_discovery_user_relations WHERE announced_user_id = ? AND from_contact_id = ? AND public_id != ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "0e308f11b9621e52040a88b6c9358a4a5d2d4a007960d6371a56892f22ca9bb7"
+}

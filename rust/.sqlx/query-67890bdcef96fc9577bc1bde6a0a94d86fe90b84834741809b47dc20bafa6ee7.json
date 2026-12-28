@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT f.type AS media_type, f.size_in_bytes\n           FROM media_files f\n           WHERE f.media_id = ?\n             AND f.stored = 1\n             AND (f.upload_state IS NULL OR f.upload_state = 'storedOnly')\n             AND f.download_state IS NULL\n             AND f.is_draft_media = 0\n             AND f.is_widget_media = 0\n             AND f.gallery_export_pending = 0\n             AND f.reupload_requested_by IS NULL\n             AND f.reupload_targets IS NULL\n             AND NOT EXISTS (\n               SELECT 1 FROM direct_media_upload_jobs j WHERE j.media_id = f.media_id\n             )\n             -- Any message at all keeps the files. An old story in particular\n             -- would be sent again once its temporary video is missing.\n             AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.media_id = f.media_id)",
+  "describe": {
+    "columns": [
+      {
+        "name": "media_type",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "name": "size_in_bytes",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "size_in_bytes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "67890bdcef96fc9577bc1bde6a0a94d86fe90b84834741809b47dc20bafa6ee7"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM media_files\n               WHERE media_id = ? AND stored = 1 AND cloud_state = 'none' AND created_at < ?\n                 AND (download_state IS NULL OR download_state = 'ready')\n                 AND NOT EXISTS (\n                   SELECT 1 FROM messages m\n                   WHERE m.media_id = media_files.media_id AND m.opened_at IS NULL\n                 )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "5084749cc94292d21d743f907bd01956fa260e72a5485174794a24e9a5b724da"
+}

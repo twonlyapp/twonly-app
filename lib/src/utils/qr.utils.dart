@@ -45,6 +45,13 @@ class QrCodeLinkResult {
 class QrCodeUtils {
   static String linkPrefix = 'https://me.twonly.eu/qr/#';
 
+  /// The link to the profile of [username]. Without [publicKey] it only adds
+  /// them, with it a friend can also verify them.
+  static String usernameLink(String username, {List<int>? publicKey}) {
+    final link = 'https://me.twonly.eu/$username';
+    return publicKey == null ? link : '$link#${base64Url.encode(publicKey)}';
+  }
+
   static bool hasFreshVerificationToken(PublicProfile profile) {
     if (!profile.hasTimestamp() ||
         profile.secretVerificationToken.length != 16) {

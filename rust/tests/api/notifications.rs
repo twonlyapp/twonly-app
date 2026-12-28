@@ -277,7 +277,8 @@ async fn test_notification_outbox_end_to_end() -> anyhow::Result<()> {
 
         assert_eq!(german.body, "hat eine Nachricht gesendet.");
 
-        let unsupported = tester_b.notification_batch("fr").await?;
+        // Klingon, so that a new translation does not break this again.
+        let unsupported = tester_b.notification_batch("tlh").await?;
 
         let unsupported = unsupported
             .additions

@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT stored = 1 OR cloud_state = 'uploaded' AS \"is_kept!: bool\"\n               FROM media_files WHERE media_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "is_kept!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3186667b56a38296942b19bf2b611aa781e44a65ccb5446d084e616ed22afdf3"
+}

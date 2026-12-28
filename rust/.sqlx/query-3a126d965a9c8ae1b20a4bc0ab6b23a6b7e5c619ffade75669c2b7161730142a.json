@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            INSERT INTO key_verifications(contact_id, type, verified_by, attested)\n            SELECT ?, ?, ?, ?\n            WHERE NOT EXISTS (\n                SELECT 1 FROM key_verifications\n                WHERE contact_id = ? AND type = ? AND verified_by IS ?\n                    AND attested = ?\n            )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "3a126d965a9c8ae1b20a4bc0ab6b23a6b7e5c619ffade75669c2b7161730142a"
+}

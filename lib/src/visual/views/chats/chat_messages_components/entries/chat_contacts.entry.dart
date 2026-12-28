@@ -211,6 +211,7 @@ class _ContactRowState extends State<_ContactRow> {
       await KeyVerificationService.verifySharedContact(
         contactId: userdata.userId,
         sharedPublicIdentityKey: widget.contact.publicIdentityKey,
+        personallyVerified: widget.contact.personallyVerified,
         senderId: widget.message.senderId!,
       );
     } catch (e) {

@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge.dart'
+    show AnyhowException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twonly/core/frb_generated.dart';
 import 'package:twonly/globals.dart';
@@ -18,6 +20,12 @@ import '../mocks/user_config.dart';
 class _BackupApi implements RustLibApi {
   final calls = <bool>[];
   Future<bool> Function(bool)? upload;
+  Object lookupError = AnyhowException('Not connected');
+
+  @override
+  Future<int> crateBridgeApiRustApiGetUserIdFromUsername({
+    required String username,
+  }) async => throw lookupError;
 
   @override
   Future<bool> crateBridgeWrapperBackupRustBackupArchiveUploadBackup({
@@ -151,6 +159,26 @@ void main() {
     await KeyValueStore.delete(KeyValueKeys.backupRecoveryState);
     await BackupService.resumePendingBackup();
     expect(api.calls, [false]);
+  });
+
+  test('only an unknown username says the account is gone', () async {
+    // Anything else must not, or the user would give up on a backup that
+    // still exists.
+    for (final (message, expected) in [
+      ('API error code 1005', RecoveryError.usernameNotValid),
+      ('API error code 500', RecoveryError.tryAgainLater),
+      ('Not connected', RecoveryError.noInternet),
+      ('API request timed out', RecoveryError.noInternet),
+      ('database is corrupt', RecoveryError.unkownError),
+    ]) {
+      api.lookupError = AnyhowException(message);
+      expect(
+        await BackupService.startFullBackupRecovery('someone', 'password'),
+        expected,
+        reason: message,
+      );
+      expect(await BackupService.getBackupRecoveryData(), isNull);
+    }
   });
 
   test('disabled backups do not call native uploads', () async {

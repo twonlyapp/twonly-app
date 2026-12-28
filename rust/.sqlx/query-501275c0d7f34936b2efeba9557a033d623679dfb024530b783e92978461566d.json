@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            UPDATE contacts\n            SET accepted = 0,\n                requested = 0,\n                requested_by_user = 0,\n                deleted_by_user = 1,\n                user_discovery_manual_approved = NULL,\n                recovery_is_trusted_friend = 0,\n                recovery_last_heartbeat = NULL,\n                recovery_secret_share = NULL,\n                recovery_contacts_secret_share = NULL,\n                recovery_contacts_last_heartbeat = NULL,\n                recovery_contacts_threshold = NULL,\n                ask_for_friend_promotions = NULL,\n                media_send_counter = 0,\n                media_received_counter = 0,\n                widget_sharing_allowed = 0,\n                widget_sharing_granted = 0\n            WHERE user_id = ?\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "501275c0d7f34936b2efeba9557a033d623679dfb024530b783e92978461566d"
+}

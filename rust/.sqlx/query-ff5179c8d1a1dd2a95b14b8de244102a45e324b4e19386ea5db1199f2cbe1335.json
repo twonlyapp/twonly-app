@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO messages(message_id, group_id, type, media_id, is_story, media_stored,\n             opened_at, created_at) VALUES ('story', 'chat', 'media', 'message', 1, 1, 1, 1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "ff5179c8d1a1dd2a95b14b8de244102a45e324b4e19386ea5db1199f2cbe1335"
+}

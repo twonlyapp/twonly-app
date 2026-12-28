@@ -6,6 +6,7 @@ import android.os.Build
 import android.util.Log
 import android.util.Size
 import android.view.Surface
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
@@ -45,6 +46,7 @@ class DualCameraChannel : FlutterPlugin, ActivityAware {
     // Main thread only.
     private var provider: ProcessCameraProvider? = null
     private var streams: List<Stream> = emptyList()
+    private var cameras: List<Camera> = emptyList()
     private var stateObservers: List<Pair<LiveData<CameraState>, Observer<CameraState>>> = emptyList()
 
     /** Raised by every start and stop, so a start that finishes after a newer call knows it is no longer wanted. */
@@ -67,6 +69,13 @@ class DualCameraChannel : FlutterPlugin, ActivityAware {
                         onError = { result.success(false) },
                     )
                     "start" -> start(result)
+                    "setZoom" -> {
+                        setZoom(
+                            front = call.argument<Boolean>("front") ?: false,
+                            level = (call.argument<Double>("level") ?: 1.0).toFloat(),
+                        )
+                        result.success(null)
+                    }
                     "stop" -> {
                         stop()
                         result.success(null)
@@ -194,6 +203,7 @@ class DualCameraChannel : FlutterPlugin, ActivityAware {
                 ),
             ),
         )
+        cameras = concurrent.cameras
         stateObservers = concurrent.cameras.map { camera ->
             val observer = Observer<CameraState> { state ->
                 val error = state.error ?: return@Observer
@@ -205,6 +215,18 @@ class DualCameraChannel : FlutterPlugin, ActivityAware {
             camera.cameraInfo.cameraState to observer
         }
         return mapOf("back" to describe(back, backInfo), "front" to describe(front, frontInfo))
+    }
+
+    /** Only the newest request counts: CameraX cancels the ones before it. */
+    private fun setZoom(front: Boolean, level: Float) {
+        val camera = camera(front) ?: return
+        val range = camera.cameraInfo.zoomState.value ?: return
+        camera.cameraControl.setZoomRatio(level.coerceIn(range.minZoomRatio, range.maxZoomRatio))
+    }
+
+    private fun camera(front: Boolean): Camera? {
+        val facing = if (front) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
+        return cameras.firstOrNull { it.cameraInfo.lensFacing == facing }
     }
 
     private fun createStream(
@@ -244,7 +266,12 @@ class DualCameraChannel : FlutterPlugin, ActivityAware {
             ?: throw IllegalStateException("The camera did not report a preview size")
         val rotation = stream.preview.resolutionInfo?.rotationDegrees
             ?: info.getSensorRotationDegrees(Surface.ROTATION_0)
-        return if (stream.producer.handlesCropAndRotation()) {
+        val zoomState = camera(stream.front)?.cameraInfo?.zoomState?.value
+        val zoom = mapOf(
+            "minZoom" to (zoomState?.minZoomRatio ?: 1f).toDouble(),
+            "maxZoom" to (zoomState?.maxZoomRatio ?: 1f).toDouble(),
+        )
+        return zoom + if (stream.producer.handlesCropAndRotation()) {
             mapOf(
                 "textureId" to stream.producer.id(),
                 "width" to if (rotation % 180 == 0) resolution.width else resolution.height,
@@ -267,6 +294,7 @@ class DualCameraChannel : FlutterPlugin, ActivityAware {
         generation++
         for ((state, observer) in stateObservers) state.removeObserver(observer)
         stateObservers = emptyList()
+        cameras = emptyList()
         val current = streams
         streams = emptyList()
         if (current.isEmpty()) return

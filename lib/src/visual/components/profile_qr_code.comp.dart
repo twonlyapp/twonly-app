@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -8,6 +9,7 @@ import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/services/key_verification.service.dart';
 import 'package:twonly/src/utils/contact_name.dart';
+import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/utils/qr.utils.dart';
 
@@ -105,13 +107,60 @@ class _ProfileQrCodeCompState extends State<ProfileQrCodeComp> {
   Uint8List? _userAvatar;
   bool _isLoading = true;
 
+  /// New contacts are only accepted automatically for five minutes after the
+  /// code was created, so a code that stays open is replaced before that.
+  static const Duration _refreshInterval = Duration(minutes: 4);
+  Timer? _refreshTimer;
+  late final AppLifecycleListener _lifecycleListener;
+  DateTime? _createdAt;
+
   @override
   void initState() {
     super.initState();
     _loadData();
+    _startRefreshTimer();
+    // Timers stand still while the app is suspended.
+    _lifecycleListener = AppLifecycleListener(
+      onResume: () {
+        final createdAt = _createdAt;
+        if (createdAt != null &&
+            clock.now().difference(createdAt) >= _refreshInterval) {
+          _startRefreshTimer();
+          _refreshCode();
+        }
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    _lifecycleListener.dispose();
+    super.dispose();
+  }
+
+  void _startRefreshTimer() {
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer.periodic(_refreshInterval, (_) => _refreshCode());
+  }
+
+  Future<void> _refreshCode() async {
+    try {
+      final createdAt = clock.now();
+      final qr = await QrCodeUtils.publicProfileLink();
+      if (!mounted) return;
+      setState(() {
+        _qrCode = qr;
+        _createdAt = createdAt;
+      });
+    } catch (error) {
+      // The shown code still verifies, it only no longer connects on its own.
+      Log.warn('Could not refresh the profile QR code: $error');
+    }
   }
 
   Future<void> _loadData() async {
+    final createdAt = clock.now();
     final qr = await QrCodeUtils.publicProfileLink();
     Uint8List? avatarBytes;
     if (widget.showAvatar) {
@@ -126,6 +175,7 @@ class _ProfileQrCodeCompState extends State<ProfileQrCodeComp> {
     if (mounted) {
       setState(() {
         _qrCode = qr;
+        _createdAt = createdAt;
         _userAvatar = avatarBytes;
         _isLoading = false;
       });

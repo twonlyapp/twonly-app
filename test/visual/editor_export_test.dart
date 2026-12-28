@@ -163,16 +163,23 @@ void main() {
       expect(
         await ScreenshotImageHelper(
           image: await _photo(90, 160),
-        ).showsOpaquePicture(),
+        ).showsPicture(),
         isTrue,
       );
       expect(
         await ScreenshotImageHelper(
           image: await _photo(90, 160, alpha: 0),
-        ).showsOpaquePicture(),
+        ).showsPicture(),
         isFalse,
       );
-      expect(await ScreenshotImageHelper().showsOpaquePicture(), isFalse);
+      // Soft edges of a face filter may be see-through, but are a picture.
+      expect(
+        await ScreenshotImageHelper(
+          image: await _photo(90, 160, alpha: 128),
+        ).showsPicture(),
+        isTrue,
+      );
+      expect(await ScreenshotImageHelper().showsPicture(), isFalse);
     });
   });
 

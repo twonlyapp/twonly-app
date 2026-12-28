@@ -91,8 +91,9 @@ void main() {
     );
     await testDatabase.customStatement(
       'INSERT INTO user_discovery_user_relations( '
-      'announced_user_id, from_contact_id, public_key_verified_timestamp) '
-      'VALUES (7, 8, 123)',
+      'announced_user_id, from_contact_id, public_key_verified_timestamp, '
+      'public_id, public_key) VALUES (7, 8, 123, 70, ?)',
+      [_announcedKey],
     );
   });
   tearDown(locator.reset);

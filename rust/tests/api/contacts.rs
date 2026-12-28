@@ -2,8 +2,9 @@ use super::{init_tracing, Tester};
 use prost::Message as _;
 use rust_lib_twonly::api::messages::outgoing::send_c2c_message_to_contact;
 use rust_lib_twonly::api::proto::client::{self as proto, encrypted_content};
+use rust_lib_twonly::api::proto::error::ErrorCode;
 use rust_lib_twonly::api::Server;
-use rust_lib_twonly::bridge::api::ApiConnectionState;
+use rust_lib_twonly::bridge::api::{ApiConnectionState, ServerResult};
 use rust_lib_twonly::database::app::groups::native::Group;
 use rust_lib_twonly::services::contacts::ContactService;
 use rust_lib_twonly::services::groups::GroupService;
@@ -328,6 +329,47 @@ async fn test_unsolicited_accept_does_not_add_a_contact() -> anyhow::Result<()> 
     .await?;
 
     assert_eq!(direct_chat_exists, 0, "unsolicited accept created a chat");
+
+    Ok(())
+}
+
+/// Turning off being found by the username hides the account from the search,
+/// while the key from a profile link and the ID from a QR code still work.
+#[tokio::test(flavor = "multi_thread")]
+async fn test_hidden_username_is_only_found_with_the_profile_link() -> anyhow::Result<()> {
+    init_tracing();
+
+    let searcher = create_authenticated_tester().await?;
+    let hidden = create_authenticated_tester().await?;
+    let name = hidden.username.clone();
+    let not_found = ErrorCode::UsernameNotFound as i32;
+
+    let ServerResult::Ok(user) =
+        Server::get_user_by_username(&searcher.context, name.clone()).await?
+    else {
+        anyhow::bail!("a new account must be found by its username");
+    };
+    let key = user.public_identity_key.expect("public key");
+
+    let changed = Server::set_username_discoverable(&hidden.context, false).await?;
+    assert!(matches!(changed, ServerResult::Ok(())));
+
+    for wrong in [None, Some(vec![5; 33])] {
+        let found =
+            Server::get_user_by_profile_link(&searcher.context, name.clone(), wrong).await?;
+        assert!(matches!(found, ServerResult::ErrorCode(code) if code == not_found));
+    }
+
+    let by_link =
+        Server::get_user_by_profile_link(&searcher.context, name.clone(), Some(key)).await?;
+    assert!(matches!(by_link, ServerResult::Ok(found) if found.user_id == hidden.user_id));
+    let by_id = Server::get_user_by_id(&searcher.context, hidden.user_id).await?;
+    assert!(matches!(by_id, ServerResult::Ok(_)));
+
+    let changed = Server::set_username_discoverable(&hidden.context, true).await?;
+    assert!(matches!(changed, ServerResult::Ok(())));
+    let found = Server::get_user_by_username(&searcher.context, name).await?;
+    assert!(matches!(found, ServerResult::Ok(_)));
 
     Ok(())
 }

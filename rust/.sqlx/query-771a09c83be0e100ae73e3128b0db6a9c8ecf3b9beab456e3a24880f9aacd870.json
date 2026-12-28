@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT stored_file_hash FROM media_files WHERE media_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "stored_file_hash",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "stored_file_hash"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "771a09c83be0e100ae73e3128b0db6a9c8ecf3b9beab456e3a24880f9aacd870"
+}

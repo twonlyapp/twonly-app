@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE signal_signed_pre_keys SET retired_at = ? WHERE signed_pre_key_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "644e21df329edf264cf5e809cbe53ce70a01f43b6d763b17a2629603c5e05284"
+}

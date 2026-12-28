@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE groups SET is_direct_chat = 0",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "ee1a991191068837a7e36030f6e187bbc60f04c893207ad7c4ca896deb8daff8"
+}

@@ -20,7 +20,8 @@ use crate::services::direct_media_upload::{DirectMediaUploadService, MAX_ATTACHM
 use crate::services::mediafiles::MediaFileService;
 use crate::services::messages::MessageService;
 use crate::services::stories::{self, StoryAudience};
-use crate::services::{media_codec, media_exif};
+use crate::services::temp_media_cleanup::TempOwner;
+use crate::services::{media_codec, media_exif, temp_media_cleanup};
 use crate::user_config::UserConfig;
 use crate::utils::new_uuid_v7;
 use prost::Message as _;
@@ -1251,37 +1252,11 @@ impl MediaUploadService {
     /// Size and content hash are read back from the file that was actually
     /// written, never from the value the caller believed it wrote. Videos can
     /// be tens of megabytes, so the hash streams instead of buffering.
+    ///
+    /// Only for a file this device has just written. For one that was already
+    /// there, use [`Self::complete_stored_metadata`].
     async fn refresh_stored_metadata(&self, media_id: &str, stored_path: &Path) -> Result<()> {
-        let stored_path = stored_path.to_owned();
-
-        let (size, hash) = blocking(move || {
-            let mut file = std::fs::File::open(stored_path)?;
-
-            let mut hasher = <sha2::Sha256 as sha2::Digest>::new();
-
-            let mut size = 0_i64;
-            let mut buffer = [0_u8; 64 * 1024];
-
-            loop {
-                let read = match file.read(&mut buffer) {
-                    Ok(read) => read,
-                    Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
-                    Err(error) => return Err(error.into()),
-                };
-
-                if read == 0 {
-                    break;
-                }
-
-                sha2::Digest::update(&mut hasher, &buffer[..read]);
-                size += read as i64;
-            }
-
-            let hash = <sha2::Sha256 as sha2::Digest>::finalize(hasher).to_vec();
-
-            Ok((size, hash))
-        })
-        .await?;
+        let (size, hash) = size_and_hash(stored_path).await?;
 
         let database = self.ctx.app_db.read().await.clone();
 
@@ -1295,6 +1270,43 @@ impl MediaUploadService {
         .await?;
 
         Ok(())
+    }
+
+    /// Fills in the size and hash of a stored file that has none yet. A hash
+    /// that is already recorded is the only evidence of what was saved, so a
+    /// file that does not match it never replaces it: the temporary copy may
+    /// then be the last good one, and its cleanup relies on that hash. Returns
+    /// whether the file is the recorded one.
+    async fn complete_stored_metadata(&self, media_id: &str, stored_path: &Path) -> Result<bool> {
+        let (size, hash) = size_and_hash(stored_path).await?;
+
+        let database = self.ctx.app_db.read().await.clone();
+
+        sqlx::query!(
+            "UPDATE media_files SET size_in_bytes = ?, stored_file_hash = COALESCE(stored_file_hash, ?)
+             WHERE media_id = ?",
+            size,
+            hash,
+            media_id
+        )
+        .execute(&database.pool)
+        .await?;
+
+        let recorded = sqlx::query_scalar!(
+            "SELECT stored_file_hash FROM media_files WHERE media_id = ?",
+            media_id
+        )
+        .fetch_optional(&database.pool)
+        .await?
+        .flatten();
+
+        let matches = recorded.as_deref() == Some(hash.as_slice());
+
+        if !matches {
+            tracing::warn!(media_id, "the stored file is not the one that was saved");
+        }
+
+        Ok(matches)
     }
 
     /// The size the user is shown for a media file is the plaintext one, not
@@ -1364,51 +1376,13 @@ impl MediaUploadService {
                 let stored_path = files.stored_path(media_id, &media.media_type);
 
                 if stored_path.exists() {
-                    return self.refresh_stored_metadata(media_id, &stored_path).await;
-                }
+                    self.complete_stored_metadata(media_id, &stored_path)
+                        .await?;
 
-                // A file the user chose to keep, that no cloud copy backs, and
-                // that has been gone long enough to not be a transient state,
-                // is not coming back.
-                let database = self.ctx.app_db.read().await.clone();
-
-                let removable = sqlx::query_scalar!(
-                    r#"SELECT EXISTS(
-                           SELECT 1 FROM media_files
-                           WHERE media_id = ? AND stored = 1 AND cloud_state = 'none'
-                             AND created_at < ?
-                       )"#,
-                    media_id,
-                    chrono::Utc::now().timestamp() - 30 * 24 * 60 * 60
-                )
-                .fetch_one(&database.pool)
-                .await?
-                    != 0;
-
-                if removable {
-                    self.delete(media_id).await?;
-                }
-
-                Ok(())
-            }
-            "crop" => {
-                self.update_media(sqlx::query!(
-                    "UPDATE media_files SET has_crop_analyzed = 1 WHERE media_id = ?",
-                    media_id
-                ))
-                .await?;
-
-                let Some(media) = self.load(media_id).await? else {
                     return Ok(());
-                };
-
-                let stored_path = files.stored_path(media_id, &media.media_type);
-
-                if stored_path.exists() {
-                    self.refresh_stored_metadata(media_id, &stored_path).await?;
                 }
 
-                Ok(())
+                self.delete_lost_memory(&media).await
             }
             _ => Ok(()),
         }
@@ -1424,15 +1398,49 @@ impl MediaUploadService {
         MediaFileService::new(&self.ctx).remove_files(media_id, &media.media_type)
     }
 
-    /// Drops the files and the row. Only for media nothing references any more.
-    async fn delete(&self, media_id: &str) -> Result<()> {
-        self.remove_files(media_id).await?;
+    /// Deletes the row of a file the user chose to keep, that no cloud copy
+    /// backs, and that has been gone long enough to not be a transient state.
+    /// Media that was not opened yet, or whose plaintext is still in the
+    /// temporary folder, is not lost and stays.
+    async fn delete_lost_memory(&self, media: &MediaRow) -> Result<()> {
+        let files = MediaFileService::new(&self.ctx);
 
         let database = self.ctx.app_db.read().await.clone();
 
-        sqlx::query!("DELETE FROM media_files WHERE media_id = ?", media_id)
-            .execute(&database.pool)
-            .await?;
+        // The write lock keeps a download, a save or a reopened message from
+        // arriving between the check and the deletion.
+        let mut transaction = database.pool.begin_with("BEGIN IMMEDIATE").await?;
+
+        for path in [
+            files.stored_path(&media.media_id, &media.media_type),
+            files.temp_path(&media.media_id, &media.media_type),
+            files.original_path(&media.media_id, &media.media_type),
+        ] {
+            if path.try_exists()? {
+                return Ok(());
+            }
+        }
+
+        let deleted = sqlx::query!(
+            r#"DELETE FROM media_files
+               WHERE media_id = ? AND stored = 1 AND cloud_state = 'none' AND created_at < ?
+                 AND (download_state IS NULL OR download_state = 'ready')
+                 AND NOT EXISTS (
+                   SELECT 1 FROM messages m
+                   WHERE m.media_id = media_files.media_id AND m.opened_at IS NULL
+                 )"#,
+            media.media_id,
+            chrono::Utc::now().timestamp() - 30 * 24 * 60 * 60
+        )
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected();
+
+        transaction.commit().await?;
+
+        if deleted > 0 {
+            files.remove_files(&media.media_id, &media.media_type)?;
+        }
 
         Ok(())
     }
@@ -1503,7 +1511,27 @@ impl MediaUploadService {
         }
 
         for (media_id, paths) in files_by_media {
-            if !self.temp_files_are_purgeable(&media_id).await? {
+            let owner = temp_media_cleanup::owner(&self.ctx, &media_id).await?;
+
+            if owner != TempOwner::Send {
+                let purged =
+                    temp_media_cleanup::purge_temp_files(&self.ctx, &media_id, owner, &paths).await;
+
+                // One unreadable file must not stop the cleanup of the others.
+                match purged {
+                    Ok(true) => tracing::info!(media_id, ?owner, "purged temporary media files"),
+                    Ok(false) => {}
+                    Err(error) => {
+                        tracing::warn!(media_id, %error, "could not purge temporary media files");
+                    }
+                }
+
+                continue;
+            }
+
+            if !self.temp_files_are_purgeable(&media_id).await?
+                || !temp_media_cleanup::saved_copy_is_safe(&self.ctx, &media_id).await?
+            {
                 continue;
             }
 
@@ -1512,6 +1540,12 @@ impl MediaUploadService {
             for path in paths {
                 remove_file(&path);
             }
+        }
+
+        let rows = temp_media_cleanup::remove_leftover_rows(&self.ctx).await?;
+
+        if rows > 0 {
+            tracing::info!(count = rows, "removed leftover received media rows");
         }
 
         Ok(())
@@ -1599,6 +1633,9 @@ impl MediaUploadService {
                WHERE m.media_id = ?
                  AND (
                    m.opened_at IS NULL
+                   -- opened_at is the first member's. Until everyone opened
+                   -- it, somebody may still need it sent again.
+                   OR (m.sender_id IS NULL AND m.is_story = 0 AND m.opened_by_all IS NULL)
                    -- Opening a message races this sweep; give the viewer a
                    -- moment before its source disappears underneath it.
                    OR m.opened_at > ?
@@ -1892,6 +1929,21 @@ impl MediaUploadService {
             );
 
             return self.fail_preparation(media_id).await;
+        }
+
+        let is_kept = sqlx::query_scalar!(
+            r#"SELECT stored = 1 OR cloud_state = 'uploaded' AS "is_kept!: bool"
+               FROM media_files WHERE media_id = ?"#,
+            media_id
+        )
+        .fetch_optional(&database.pool)
+        .await?
+        .unwrap_or(false);
+
+        if is_kept {
+            // The chat is gone, but the Memory owns the file. Only the upload
+            // has nobody left to go to.
+            return self.set_upload_state(media_id, "storedOnly").await;
         }
 
         if media.created_at > chrono::Utc::now().timestamp() - ORPHAN_GRACE_SECONDS {
@@ -2434,11 +2486,19 @@ impl MediaUploadService {
 
         let stored = files.stored_path(media_id, &media.media_type);
 
-        if media.media_type == "image" && stored.exists() {
-            match blocking(move || media_codec::crop_transparent_borders(&stored)).await {
+        // Cropping rewrites the file, so it must be the one that was saved.
+        if stored.exists()
+            && self.complete_stored_metadata(media_id, &stored).await?
+            && media.media_type == "image"
+        {
+            let path = stored.clone();
+
+            match blocking(move || media_codec::crop_transparent_borders(&path)).await {
                 Ok(true) => {
-                    // The pixels changed, so the preview and the content hash
-                    // derived from them are stale.
+                    self.refresh_stored_metadata(media_id, &stored).await?;
+
+                    // The pixels changed, so the preview derived from them is
+                    // stale.
                     remove_file(&files.thumbnail_path(media_id));
 
                     self.create_thumbnail(&media).await?;
@@ -2450,8 +2510,48 @@ impl MediaUploadService {
             }
         }
 
-        self.media_step_finished(media_id, "crop").await
+        self.update_media(sqlx::query!(
+            "UPDATE media_files SET has_crop_analyzed = 1 WHERE media_id = ?",
+            media_id
+        ))
+        .await
     }
+}
+
+/// Reads the whole file. Videos can be tens of megabytes, so it is hashed in
+/// pieces.
+async fn size_and_hash(path: &Path) -> Result<(i64, Vec<u8>)> {
+    let path = path.to_owned();
+
+    blocking(move || {
+        let mut file = std::fs::File::open(path)?;
+
+        let mut hasher = <sha2::Sha256 as sha2::Digest>::new();
+
+        let mut size = 0_i64;
+        let mut buffer = [0_u8; 64 * 1024];
+
+        loop {
+            let read = match file.read(&mut buffer) {
+                Ok(read) => read,
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(error) => return Err(error.into()),
+            };
+
+            if read == 0 {
+                break;
+            }
+
+            sha2::Digest::update(&mut hasher, &buffer[..read]);
+            size += read as i64;
+        }
+
+        Ok((
+            size,
+            <sha2::Sha256 as sha2::Digest>::finalize(hasher).to_vec(),
+        ))
+    })
+    .await
 }
 
 struct GalleryExport {
@@ -2752,6 +2852,49 @@ mod tests {
             assert_eq!(std::fs::read(&temp)?, complete);
             video::validate_file(&temp)?;
         }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn an_upload_without_messages_keeps_its_memory() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+        crate::api::ApiRuntime::close(&ctx).await?;
+        let database = ctx.app_db.read().await.clone();
+        sqlx::raw_sql(
+            "INSERT INTO media_files(media_id, type, upload_state, stored, cloud_state, \
+             created_at) VALUES ('memory', 'image', 'uploading', 1, 'none', 1), ('cloud', \
+             'image', 'preprocessing', 0, 'uploaded', 1), ('orphan', 'image', 'uploading', 0, \
+             'none', 1);",
+        )
+        .execute(&database.pool)
+        .await?;
+        let files = MediaFileService::new(&ctx);
+        for id in ["memory", "orphan"] {
+            let stored = files.stored_path(id, "image");
+            MediaFileService::ensure_parent(&stored)?;
+            std::fs::write(&stored, b"image")?;
+        }
+
+        MediaUploadService::new(&ctx)
+            .finish_started_uploads()
+            .await?;
+
+        let rows: Vec<(String, String)> =
+            sqlx::query_as("SELECT media_id, upload_state FROM media_files ORDER BY media_id")
+                .fetch_all(&database.pool)
+                .await?;
+        assert_eq!(
+            rows,
+            [
+                ("cloud".into(), "storedOnly".into()),
+                ("memory".into(), "storedOnly".into()),
+            ]
+        );
+        assert!(files.stored_path("memory", "image").exists());
+        assert!(!files.stored_path("orphan", "image").exists());
         Ok(())
     }
 

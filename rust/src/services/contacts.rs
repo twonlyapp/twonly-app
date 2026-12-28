@@ -10,6 +10,7 @@ use crate::api::proto::server_to_client;
 use crate::api::Server;
 use crate::bridge::api::ServerResult;
 use crate::context::Context;
+use crate::database::app::contacts::declined;
 use crate::database::app::contacts::table::{Contact, UpdateContact};
 use crate::database::app::groups::native::Group;
 use crate::error::{Result, TwonlyError};
@@ -304,6 +305,8 @@ impl ContactService {
             .update(&mut t)
             .await?;
 
+        declined::record(&mut t, contact_id).await?;
+
         t.commit().await?;
 
         self.send_contact_request(
@@ -371,6 +374,9 @@ impl ContactService {
                 .build()
                 .update(&mut transaction)
                 .await?;
+
+            // Asking someone takes back having declined them before.
+            declined::clear(&mut transaction, contact_id).await?;
 
             transaction.commit().await?;
         }

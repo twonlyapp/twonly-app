@@ -47,6 +47,12 @@ final class NativeDualCamera: NSObject {
       result(Self.isSupported)
     case "start":
       start(result: result)
+    case "setZoom":
+      let arguments = call.arguments as? [String: Any]
+      setZoom(
+        front: arguments?["front"] as? Bool ?? false,
+        level: arguments?["level"] as? Double ?? 1)
+      result(nil)
     case "stop":
       stop { result(nil) }
     default:
@@ -105,6 +111,24 @@ final class NativeDualCamera: NSObject {
     }
   }
 
+  private func setZoom(front: Bool, level: Double) {
+    // Back first, as started.
+    guard streams.count == 2, let device = streams[front ? 1 : 0].device else { return }
+    sessionQueue.async { Self.zoom(device, to: level) }
+  }
+
+  private static func zoom(_ device: AVCaptureDevice, to level: Double) {
+    do {
+      try device.lockForConfiguration()
+      device.videoZoomFactor = min(
+        max(CGFloat(level), device.minAvailableVideoZoomFactor),
+        device.maxAvailableVideoZoomFactor)
+      device.unlockForConfiguration()
+    } catch {
+      NSLog("Could not zoom the dual camera: \(error)")
+    }
+  }
+
   private func stop(completion: @escaping () -> Void) {
     generation += 1
     observers.forEach(NotificationCenter.default.removeObserver)
@@ -119,6 +143,8 @@ final class NativeDualCamera: NSObject {
     }
     sessionQueue.async { [weak self] in
       session?.stopRunning()
+      // The device keeps its zoom, and the single camera expects to start at 1x.
+      streams.compactMap(\.device).forEach { Self.zoom($0, to: 1) }
       DispatchQueue.main.async {
         self?.unregister(streams)
         completion()
@@ -204,6 +230,10 @@ final class NativeDualCamera: NSObject {
       throw DualCameraError("No \(stream.label) camera.")
     }
     let dimensions = try selectFormat(of: device, maxWidth: maxWidth)
+    Self.zoom(device, to: 1)
+    stream.device = device
+    stream.minZoom = Double(device.minAvailableVideoZoomFactor)
+    stream.maxZoom = Double(device.maxAvailableVideoZoomFactor)
 
     let input = try AVCaptureDeviceInput(device: device)
     guard session.canAddInput(input) else {
@@ -294,6 +324,9 @@ private final class DualCameraStream: NSObject, FlutterTexture,
   /// Portrait size of the frames.
   var width = 0
   var height = 0
+  var device: AVCaptureDevice?
+  var minZoom = 1.0
+  var maxZoom = 1.0
 
   private let textures: FlutterTextureRegistry
   private let lock = NSLock()
@@ -314,6 +347,8 @@ private final class DualCameraStream: NSObject, FlutterTexture,
       "height": height,
       "quarterTurns": 0,
       "mirror": false,
+      "minZoom": minZoom,
+      "maxZoom": maxZoom,
     ]
   }
 

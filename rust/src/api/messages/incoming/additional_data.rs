@@ -299,6 +299,7 @@ mod tests {
             user_id,
             public_identity_key: vec![key],
             display_name: "shared".into(),
+            personally_verified: true,
         };
         let data = proto::AdditionalMessageData {
             r#type: proto::additional_message_data::Type::Contacts as i32,
@@ -308,6 +309,15 @@ mod tests {
         verify_shared_contacts(&ctx, &mut tx, 7, &data).await?;
         assert!(!queries::is_verified(&mut tx, 8).await?);
         writes::insert(&mut tx, 7, "manual", None).await?;
+
+        // A verified sender who only passes the contact on does not vouch.
+        let mut passed_on = data.clone();
+        for contact in &mut passed_on.contacts {
+            contact.personally_verified = false;
+        }
+        verify_shared_contacts(&ctx, &mut tx, 7, &passed_on).await?;
+        assert!(!queries::is_verified(&mut tx, 8).await?);
+
         verify_shared_contacts(&ctx, &mut tx, 7, &data).await?;
         verify_shared_contacts(&ctx, &mut tx, 7, &data).await?;
         assert_eq!(queries::contact(&mut tx, 8).await?.verifications.len(), 1);
@@ -386,6 +396,12 @@ async fn verify_shared_contacts(
 
         if stored_identity != contact.public_identity_key {
             tracing::warn!("shared contact public identity key does not match");
+
+            continue;
+        }
+
+        if !contact.personally_verified {
+            tracing::info!("the sender does not vouch for the shared contact");
 
             continue;
         }

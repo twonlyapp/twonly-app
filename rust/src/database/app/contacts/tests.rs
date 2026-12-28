@@ -342,3 +342,139 @@ async fn filters_counts_and_direct_chat_name_are_computed_in_rust() {
 
     tx.rollback().await.unwrap();
 }
+
+#[tokio::test]
+async fn deleting_a_contact_removes_the_chat_and_hides_group_members() {
+    let (_directory, database) = open().await;
+    sqlx::raw_sql(
+        "INSERT INTO contacts(user_id, username, accepted, recovery_is_trusted_friend) VALUES
+         (1, 'direct-only', 1, 0), (2, 'group-member', 1, 1), (3, 'former-member', 1, 0),
+         (4, 'other', 1, 0);
+         INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES
+         ('d1', 'One', 1), ('d2', 'Two', 1), ('d3', 'Three', 1), ('d4', 'Four', 1),
+         ('group', 'Group', 0);
+         INSERT INTO group_members(group_id, contact_id, member_state) VALUES
+         ('d1', 1, NULL), ('d2', 2, NULL), ('d3', 3, NULL), ('d4', 4, NULL),
+         ('group', 2, 'normal'), ('group', 3, 'leftGroup');
+         INSERT INTO messages(group_id, message_id, sender_id, type) VALUES
+         ('d1', 'm1', 1, 'text'), ('d2', 'm2', 2, 'text'), ('d4', 'm4', 4, 'text'),
+         ('group', 'g2', 2, 'text'), ('group', 'g3', 3, 'text');
+         INSERT INTO contact_groups(id, name, text_color, background_color) VALUES
+         (1, 'Friends', 0, 0);
+         INSERT INTO contact_group_members(contact_group_id, user_id) VALUES (1, 2), (1, 4);",
+    )
+    .execute(&database.pool)
+    .await
+    .unwrap();
+
+    let mut tx = database.pool.begin().await.unwrap();
+    for id in [1, 2, 3] {
+        writes::delete(&mut tx, id).await.unwrap();
+    }
+    // The foreign keys are only guaranteed to hold once this commits.
+    tx.commit().await.unwrap();
+
+    let mut tx = database.pool.begin().await.unwrap();
+    assert!(queries::get(&mut tx, 1).await.unwrap().is_none());
+    for id in [2, 3] {
+        let hidden = queries::get(&mut tx, id).await.unwrap().unwrap();
+        assert_eq!((hidden.accepted, hidden.deleted_by_user), (0, 1));
+        assert_eq!(hidden.recovery_is_trusted_friend, 0);
+    }
+
+    let accepted = queries::list(&mut tx, &query(ContactFilter::Accepted))
+        .await
+        .unwrap();
+    assert_eq!(
+        accepted.iter().map(|c| c.user_id).collect::<Vec<_>>(),
+        vec![4]
+    );
+    assert!(queries::list(&mut tx, &query(ContactFilter::NotAccepted))
+        .await
+        .unwrap()
+        .is_empty());
+
+    let groups: Vec<String> = sqlx::query_scalar("SELECT group_id FROM groups ORDER BY group_id")
+        .fetch_all(&mut *tx)
+        .await
+        .unwrap();
+    assert_eq!(groups, vec!["d4", "group"]);
+
+    let messages: Vec<String> =
+        sqlx::query_scalar("SELECT message_id FROM messages ORDER BY message_id")
+            .fetch_all(&mut *tx)
+            .await
+            .unwrap();
+    assert_eq!(messages, vec!["g2", "g3", "m4"]);
+
+    let members: Vec<i64> = sqlx::query_scalar("SELECT user_id FROM contact_group_members")
+        .fetch_all(&mut *tx)
+        .await
+        .unwrap();
+    assert_eq!(members, vec![4]);
+}
+
+#[tokio::test]
+async fn deleting_a_chat_releases_only_media_nothing_else_needs() {
+    // Removing the contact and clearing the chat history free the same media.
+    for remove_contact in [true, false] {
+        let (_directory, database) = open().await;
+        sqlx::raw_sql(
+            "INSERT INTO contacts(user_id, username, accepted) VALUES (1, 'alice', 1);
+             INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES
+             ('direct', 'alice', 1), ('group', 'Group', 0);
+             INSERT INTO group_members(group_id, contact_id) VALUES ('direct', 1), ('group', 1);
+             INSERT INTO media_files(media_id, type, stored, cloud_state, is_draft_media, \
+             upload_state) VALUES
+             ('unsaved', 'image', 0, 'none', 0, NULL), ('voice', 'audio', 0, 'none', 0, NULL),
+             ('sent', 'image', 0, 'none', 0, 'uploaded'),
+             ('memory', 'image', 1, 'none', 0, NULL), ('cloud', 'image', 0, 'uploaded', 0, NULL),
+             ('draft', 'image', 0, 'none', 1, NULL), ('shared', 'image', 0, 'none', 0, NULL),
+             ('uploading', 'image', 0, 'none', 0, 'uploading'),
+             ('unrelated', 'image', 0, 'none', 0, NULL);
+             INSERT INTO messages(group_id, message_id, sender_id, type, media_id)
+             SELECT 'direct', 'd-' || media_id, 1, 'media', media_id FROM media_files
+             WHERE media_id != 'unrelated';
+             INSERT INTO messages(group_id, message_id, sender_id, type, media_id) VALUES
+             ('group', 'g-shared', 1, 'media', 'shared');",
+        )
+        .execute(&database.pool)
+        .await
+        .unwrap();
+
+        let mut tx = database.pool.begin().await.unwrap();
+        if remove_contact {
+            writes::delete(&mut tx, 1).await.unwrap();
+        } else {
+            crate::database::app::messages::writes::clear_chat(&mut tx, "direct")
+                .await
+                .unwrap();
+        }
+        tx.commit().await.unwrap();
+
+        let kept: Vec<String> =
+            sqlx::query_scalar("SELECT media_id FROM media_files ORDER BY media_id")
+                .fetch_all(&database.pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            kept,
+            [
+                "cloud",
+                "draft",
+                "memory",
+                "shared",
+                "unrelated",
+                "uploading"
+            ]
+        );
+
+        let removed: Vec<String> = sqlx::query_scalar(
+            "SELECT media_id FROM pending_media_file_removals ORDER BY media_id",
+        )
+        .fetch_all(&database.pool)
+        .await
+        .unwrap();
+        assert_eq!(removed, ["sent", "unsaved", "voice"]);
+    }
+}

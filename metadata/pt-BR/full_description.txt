@@ -1,0 +1,15 @@
+Com o twonly, você compartilha fotos e vídeos só com seus amigos. Fotos, vídeos e mensagens têm criptografia de ponta a ponta, então só você e seus amigos podem ler ou ver tudo. Não há anúncios. Não rastreamos você nem vendemos seus dados.
+
+- Tire fotos e grave vídeos com filtros divertidos que funcionam só no seu celular
+- Edite fotos e vídeos com texto, desenhos e figurinhas
+- Defina com um timer por quanto tempo as fotos enviadas ficam visíveis
+- Envie fotos direto para a tela inicial dos seus amigos
+- Envie mensagens de texto e de voz em conversas individuais e em grupo
+- Compartilhe stories por 24 horas
+- Crie suas próprias figurinhas a partir de fotos
+- Joguem minijogos juntos direto na conversa
+- Salve fotos e vídeos em Memórias e faça backup na nuvem com criptografia de ponta a ponta
+
+Você não precisa de número de telefone nem de e-mail para se cadastrar.
+
+O twonly é de código aberto e hospedado na Europa. O app é financiado por uma assinatura opcional.

@@ -430,3 +430,156 @@ async fn backup_from_before_prekey_retirement_restores_with_all_its_keys() {
     }
     close(&ctx).await;
 }
+
+/// Retired prekeys made up most of an archive. Only those replaced long ago
+/// are left out, and a message that needs one leads to a new session instead.
+#[tokio::test]
+async fn backup_leaves_out_long_retired_prekeys_and_their_messages_recover() {
+    use crate::signal::engine::RustSignalEngine;
+    use rand::SeedableRng;
+
+    let (_directory, ctx) = context().await;
+    let (_sender_directory, sender_ctx) = context().await;
+    let live = ctx.rust_db.read().await.clone();
+    let mut rng = rand::rngs::StdRng::from_os_rng();
+    let identity = libsignal_protocol::IdentityKeyPair::generate(&mut rng)
+        .serialize()
+        .to_vec();
+    let sender_identity = libsignal_protocol::IdentityKeyPair::generate(&mut rng)
+        .serialize()
+        .to_vec();
+    let receiver =
+        RustSignalEngine::new_with_pool(live.pool.clone(), identity.clone(), 1, "7".into())
+            .unwrap();
+    let sender = RustSignalEngine::new_with_pool(
+        sender_ctx.rust_db.read().await.pool.clone(),
+        sender_identity,
+        2,
+        "42".into(),
+    )
+    .unwrap();
+
+    let now = crate::utils::current_time().timestamp();
+    let mut ciphertexts = Vec::new();
+    // One bundle that is past the limit, one just within it and the current one.
+    for (name, retired_at) in [
+        ("old", Some(now - BACKUP_RETIRED_PREKEY_SECONDS - 60)),
+        ("recent", Some(now - BACKUP_RETIRED_PREKEY_SECONDS + 3600)),
+        ("current", None),
+    ] {
+        let bundle = receiver.generate_bundle().await.unwrap();
+        let pre_key_id = bundle.pre_key_id.unwrap();
+        sqlx::query!(
+            "UPDATE signal_pre_keys SET retired_at = ? WHERE pre_key_id = ?",
+            retired_at,
+            pre_key_id
+        )
+        .execute(&live.pool)
+        .await
+        .unwrap();
+        sqlx::query!(
+            "UPDATE signal_signed_pre_keys SET retired_at = ? WHERE signed_pre_key_id = ?",
+            retired_at,
+            bundle.signed_pre_key_id
+        )
+        .execute(&live.pool)
+        .await
+        .unwrap();
+        sqlx::query!(
+            "UPDATE signal_kyber_pre_keys SET retired_at = ? WHERE kyber_pre_key_id = ?",
+            retired_at,
+            bundle.kyber_pre_key_id
+        )
+        .execute(&live.pool)
+        .await
+        .unwrap();
+        sqlx::query!(
+            "INSERT INTO signal_kyber_base_keys(kyber_pre_key_id, signed_pre_key_id, base_key, \
+             name) VALUES (?, ?, x'01', 'peer')",
+            bundle.kyber_pre_key_id,
+            bundle.signed_pre_key_id
+        )
+        .execute(&live.pool)
+        .await
+        .unwrap();
+        sender.reset_session("7", 1, false).await.unwrap();
+        sender
+            .process_prekey_bundle("7".into(), 1, bundle)
+            .await
+            .unwrap();
+        ciphertexts.push(
+            sender
+                .encrypt_message("7".into(), 1, name.as_bytes().to_vec())
+                .await
+                .unwrap(),
+        );
+    }
+
+    async fn key_counts(pool: &sqlx::SqlitePool) -> [i64; 4] {
+        let row = sqlx::query!(
+            r#"SELECT (SELECT COUNT(*) FROM signal_pre_keys) AS "ecc!: i64",
+                      (SELECT COUNT(*) FROM signal_signed_pre_keys) AS "signed!: i64",
+                      (SELECT COUNT(*) FROM signal_kyber_pre_keys) AS "kyber!: i64",
+                      (SELECT COUNT(*) FROM signal_kyber_base_keys) AS "base!: i64""#
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        [row.ecc, row.signed, row.kyber, row.base]
+    }
+
+    let (_, path) = BackupArchive::create_backup_with_token(&ctx).await.unwrap();
+    assert_eq!(
+        key_counts(&live.pool).await,
+        [3; 4],
+        "a backup must not touch the keys of the running app"
+    );
+    drop(receiver);
+    drop(live);
+
+    BackupArchive::restore_from_backup(&ctx, &path)
+        .await
+        .unwrap();
+    let restored = ctx.rust_db.read().await.clone();
+    assert_eq!(key_counts(&restored.pool).await, [2; 4]);
+
+    let receiver =
+        RustSignalEngine::new_with_pool(restored.pool.clone(), identity, 1, "7".into()).unwrap();
+    let mut ciphertexts = ciphertexts.into_iter();
+    // This error makes the app ask the sender for a new session.
+    assert!(matches!(
+        receiver
+            .decrypt_message("42".into(), 1, ciphertexts.next().unwrap())
+            .await,
+        Err(crate::error::TwonlyError::SignalPreKeyUnavailable(_))
+    ));
+    for expected in ["recent", "current"] {
+        assert_eq!(
+            receiver
+                .decrypt_message("42".into(), 1, ciphertexts.next().unwrap())
+                .await
+                .unwrap(),
+            expected.as_bytes()
+        );
+    }
+
+    // The sender still has the message and sends it again on a new session.
+    sender.reset_session("7", 1, false).await.unwrap();
+    sender
+        .process_prekey_bundle("7".into(), 1, receiver.generate_bundle().await.unwrap())
+        .await
+        .unwrap();
+    let resent = sender
+        .encrypt_message("7".into(), 1, b"old".to_vec())
+        .await
+        .unwrap();
+    assert_eq!(
+        receiver
+            .decrypt_message("42".into(), 1, resent)
+            .await
+            .unwrap(),
+        b"old"
+    );
+    close(&sender_ctx).await;
+    close(&ctx).await;
+}

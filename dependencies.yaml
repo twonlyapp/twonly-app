@@ -16,6 +16,8 @@ dependencies:
     custom_changes: true
     custom_changes_description: Downscale and throttle rear-camera QR analysis frames.
       Include writer status and native error codes when finishing a recording fails.
+      Let the app draw on frames before they are shown and recorded
+      (CameraFrameFilter).
   flutter_blurhash:
     git: https://github.com/fluttercommunity/flutter_blurhash.git
     commit: c5cdec4986432e835bb91f5ce00564534450cdc7
@@ -42,7 +44,8 @@ dependencies:
       custom_changes: true
       custom_changes_description: Use lower-resolution rear-camera QR analysis frames
         and allow repeated preview surface cleanup. Reject camera provider callbacks
-        after engine detachment before the Pigeon codec tries to encode them.
+        after engine detachment before the Pigeon codec tries to encode them. Let the
+        app put a CameraEffect on the preview and recording (CameraEffectProvider).
     commit: b4f7d807a822a8ce327aae21353ac2217e928f6d
   flutter_sharing_intent:
     git: https://github.com/bhagat-techind/flutter_sharing_intent.git

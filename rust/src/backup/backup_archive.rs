@@ -88,6 +88,14 @@ const BACKUP_MANIFEST_FILE: &str = "backup-manifest.json";
 
 const BACKUP_FORMAT_VERSION: u32 = 3;
 
+/// How long a replaced private prekey is still written into backups.
+///
+/// The device itself keeps these keys longer, see `retire_replaced_prekeys`.
+/// They do not compress and once made up most of an archive, while a restored
+/// device rarely needs them: it asks the sender of a message it has no key for
+/// to open a new session and send it again.
+const BACKUP_RETIRED_PREKEY_SECONDS: i64 = 14 * 24 * 60 * 60;
+
 #[derive(Debug, Serialize, Deserialize)]
 
 struct BackupManifest {
@@ -108,6 +116,8 @@ pub struct BackupStorageInfo {
     pub database_size_bytes: i64,
     pub free_size_bytes: i64,
     pub tables: Vec<BackupTableSize>,
+    /// The tables of `rust_db.sqlite`, which holds the Signal keys.
+    pub signal_tables: Vec<BackupTableSize>,
     pub files: Vec<BackupFileSize>,
 }
 
@@ -122,6 +132,53 @@ pub struct BackupFileSize {
     pub name: String,
     /// None means the source file is absent and will be skipped by the backup.
     pub size_bytes: Option<i64>,
+}
+
+/// Deletes prekeys retired longer than [`BACKUP_RETIRED_PREKEY_SECONDS`] ago.
+/// Only call this on the staged copy, never on the live database.
+async fn discard_retired_prekeys(connection: &mut sqlx::SqliteConnection, now: i64) -> Result<()> {
+    // Before the retirement migration nothing says which keys were replaced, so
+    // all of them are kept.
+    let tracks_retirement = sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM pragma_table_info('signal_kyber_pre_keys')
+           WHERE name = 'retired_at') AS "value!: bool""#
+    )
+    .fetch_one(&mut *connection)
+    .await?;
+
+    if !tracks_retirement {
+        return Ok(());
+    }
+
+    let expired = now - BACKUP_RETIRED_PREKEY_SECONDS;
+
+    sqlx::query!(
+        "DELETE FROM signal_signed_pre_keys WHERE retired_at < ?",
+        expired
+    )
+    .execute(&mut *connection)
+    .await?;
+
+    sqlx::query!("DELETE FROM signal_pre_keys WHERE retired_at < ?", expired)
+        .execute(&mut *connection)
+        .await?;
+
+    sqlx::query!(
+        "DELETE FROM signal_kyber_pre_keys WHERE retired_at < ?",
+        expired
+    )
+    .execute(&mut *connection)
+    .await?;
+
+    // Without the private key the base key cannot be used again anyway.
+    sqlx::query!(
+        "DELETE FROM signal_kyber_base_keys WHERE kyber_pre_key_id NOT IN (SELECT \
+         kyber_pre_key_id FROM signal_kyber_pre_keys)"
+    )
+    .execute(&mut *connection)
+    .await?;
+
+    Ok(())
 }
 
 impl BackupArchive {
@@ -168,6 +225,29 @@ impl BackupArchive {
             .fetch_one(&mut *transaction)
             .await?;
 
+        let tables = Self::table_sizes(&mut transaction).await?;
+
+        transaction.commit().await?;
+
+        let signal_database = ctx.rust_db.read().await.clone();
+
+        let mut transaction = signal_database.pool.begin().await?;
+
+        let signal_tables = Self::table_sizes(&mut transaction).await?;
+
+        transaction.commit().await?;
+
+        Ok(BackupStorageInfo {
+            database_size_bytes: page_count * page_size,
+            free_size_bytes: free_pages * page_size,
+            tables,
+            signal_tables,
+            files,
+        })
+    }
+
+    /// The size and row count of every table, largest first.
+    async fn table_sizes(connection: &mut sqlx::SqliteConnection) -> Result<Vec<BackupTableSize>> {
         // Attribute each index (including SQLite's automatic indexes) to its
         // owning table. dbstat includes overflow pages for large text/blobs.
         let table_sizes = sqlx::query(
@@ -178,7 +258,7 @@ impl BackupArchive {
              t.type = 'table' AND t.name NOT LIKE 'sqlite_%' GROUP BY t.name ORDER BY table_bytes \
              + index_bytes DESC, t.name",
         )
-        .fetch_all(&mut *transaction)
+        .fetch_all(&mut *connection)
         .await?;
 
         let mut tables = Vec::with_capacity(table_sizes.len());
@@ -191,7 +271,7 @@ impl BackupArchive {
             let rows = sqlx::query_scalar(AssertSqlSafe(format!(
                 "SELECT COUNT(*) FROM \"{quoted_name}\""
             )))
-            .fetch_one(&mut *transaction)
+            .fetch_one(&mut *connection)
             .await?;
 
             tables.push(BackupTableSize {
@@ -202,14 +282,7 @@ impl BackupArchive {
             });
         }
 
-        transaction.commit().await?;
-
-        Ok(BackupStorageInfo {
-            database_size_bytes: page_count * page_size,
-            free_size_bytes: free_pages * page_size,
-            tables,
-            files,
-        })
+        Ok(tables)
     }
 
     #[allow(clippy::type_complexity)]
@@ -387,6 +460,9 @@ impl BackupArchive {
 
                         sqlx::query!("DELETE FROM signal_session_resets")
                             .execute(&mut *tx)
+                            .await?;
+
+                        discard_retired_prekeys(&mut tx, crate::utils::current_time().timestamp())
                             .await?;
 
                         tx.commit().await?;
@@ -1260,6 +1336,16 @@ mod tests {
         .await
         .unwrap();
 
+        let signal_database = ctx.rust_db.read().await.clone();
+
+        sqlx::query!(
+            "INSERT INTO signal_kyber_pre_keys(kyber_pre_key_id, record_bytes) VALUES (1, \
+             zeroblob(100000))"
+        )
+        .execute(&signal_database.pool)
+        .await
+        .unwrap();
+
         let info = BackupArchive::storage_info(&ctx).await.unwrap();
 
         let table = info.tables.iter().find(|t| t.name == "size\"test").unwrap();
@@ -1269,6 +1355,18 @@ mod tests {
         assert!(table.table_size_bytes >= 200000);
 
         assert!(table.index_size_bytes >= 200000);
+
+        let kyber = info
+            .signal_tables
+            .iter()
+            .find(|t| t.name == "signal_kyber_pre_keys")
+            .unwrap();
+
+        assert_eq!(kyber.rows, 1);
+
+        assert!(kyber.table_size_bytes >= 100000);
+
+        assert_eq!(info.signal_tables[0].name, "signal_kyber_pre_keys");
 
         let empty = info.tables.iter().find(|t| t.name == "contacts").unwrap();
 

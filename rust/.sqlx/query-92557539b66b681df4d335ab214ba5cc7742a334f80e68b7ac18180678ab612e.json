@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM user_discovery_user_relations\n               WHERE from_contact_id = ? AND announced_user_id != from_contact_id\n                 AND (public_id = ? OR (public_id IS NULL AND announced_user_id = ?))\n               RETURNING announced_user_id AS \"announced_user_id!\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "announced_user_id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "user_discovery_user_relations",
+            "name": "announced_user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "92557539b66b681df4d335ab214ba5cc7742a334f80e68b7ac18180678ab612e"
+}

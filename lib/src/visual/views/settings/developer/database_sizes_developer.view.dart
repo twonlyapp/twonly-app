@@ -122,15 +122,20 @@ class _DatabaseSizesDeveloperViewState
                     'indexes. Empty tables can still occupy pages.',
                   ),
                 ),
-                for (final table in info.tables)
-                  _SizeTile(
-                    title: table.name,
-                    subtitle:
-                        '${table.rows} rows · '
-                        'data ${formatBytes(table.tableSizeBytes)} · '
-                        'indexes ${formatBytes(table.indexSizeBytes)}',
-                    bytes: table.tableSizeBytes + table.indexSizeBytes,
+                for (final table in info.tables) _TableTile(table),
+                const Divider(),
+                _SectionTitle(
+                  'Signal database · rust_db.sqlite · '
+                  '${info.signalTables.length} tables',
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Text(
+                    'The backup leaves out sessions, and prekeys that were '
+                    'replaced more than 14 days ago.',
                   ),
+                ),
+                for (final table in info.signalTables) _TableTile(table),
                 const Divider(),
                 const _SectionTitle('Contacts & messages backup contents'),
                 const Padding(
@@ -183,6 +188,22 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
     child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+  );
+}
+
+class _TableTile extends StatelessWidget {
+  const _TableTile(this.table);
+
+  final BackupTableSize table;
+
+  @override
+  Widget build(BuildContext context) => _SizeTile(
+    title: table.name,
+    subtitle:
+        '${table.rows} rows · '
+        'data ${formatBytes(table.tableSizeBytes)} · '
+        'indexes ${formatBytes(table.indexSizeBytes)}',
+    bytes: table.tableSizeBytes + table.indexSizeBytes,
   );
 }
 

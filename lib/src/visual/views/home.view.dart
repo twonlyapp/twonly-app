@@ -17,6 +17,7 @@ import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/providers/routing.provider.dart';
+import 'package:twonly/src/services/cache_cleanup.service.dart';
 import 'package:twonly/src/services/home_widget.service.dart';
 import 'package:twonly/src/services/intent/links.intent.dart';
 import 'package:twonly/src/services/intent/share_intent.service.dart';
@@ -307,6 +308,7 @@ class HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         return;
       }
       await file.copy(mediaService.originalPath.path);
+      await CacheCleanupService.discardCopy(file.path);
       if (!mounted) return;
       // The chat list waits behind the editor, as after sending from the
       // gallery.

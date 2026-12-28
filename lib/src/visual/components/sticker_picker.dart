@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/database/app/stickers/table.dart';
 import 'package:twonly/core/services/stickers.dart';
+import 'package:twonly/src/services/cache_cleanup.service.dart';
 import 'package:twonly/src/services/stickers/sticker.service.dart';
 import 'package:twonly/src/services/stickers/sticker_cache.dart';
 import 'package:twonly/src/utils/database_values.dart';
@@ -53,8 +56,9 @@ class _StickerPickerState extends State<StickerPicker> {
 
   Future<StickerOutput?> _prepareSticker() async {
     setState(() => _creating = true);
+    String? imagePath;
     try {
-      final imagePath = await Navigator.of(context).push<String>(
+      imagePath = await Navigator.of(context).push<String>(
         MemoriesPickerView.route(title: context.lang.createSticker),
       );
       if (!mounted || imagePath == null) return null;
@@ -66,6 +70,9 @@ class _StickerPickerState extends State<StickerPicker> {
       );
       return null;
     } finally {
+      if (imagePath != null) {
+        unawaited(CacheCleanupService.discardCopy(imagePath));
+      }
       if (mounted) setState(() => _creating = false);
     }
   }

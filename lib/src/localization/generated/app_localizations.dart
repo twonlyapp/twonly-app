@@ -205,6 +205,102 @@ abstract class AppLocalizations {
   /// **'Send to'**
   String get cameraPreviewSendTo;
 
+  /// No description provided for @faceFilterDog.
+  ///
+  /// In en, this message translates to:
+  /// **'Dog'**
+  String get faceFilterDog;
+
+  /// No description provided for @faceFilterBigEyes.
+  ///
+  /// In en, this message translates to:
+  /// **'Big eyes'**
+  String get faceFilterBigEyes;
+
+  /// No description provided for @faceFilterBigMouth.
+  ///
+  /// In en, this message translates to:
+  /// **'Big mouth'**
+  String get faceFilterBigMouth;
+
+  /// No description provided for @faceFilterBeard.
+  ///
+  /// In en, this message translates to:
+  /// **'Beard'**
+  String get faceFilterBeard;
+
+  /// No description provided for @faceFilterSunglasses.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunglasses'**
+  String get faceFilterSunglasses;
+
+  /// No description provided for @faceFilterFaceSwap.
+  ///
+  /// In en, this message translates to:
+  /// **'Face swap'**
+  String get faceFilterFaceSwap;
+
+  /// No description provided for @faceFilterDevil.
+  ///
+  /// In en, this message translates to:
+  /// **'Devil'**
+  String get faceFilterDevil;
+
+  /// No description provided for @faceFilterAngel.
+  ///
+  /// In en, this message translates to:
+  /// **'Angel'**
+  String get faceFilterAngel;
+
+  /// No description provided for @faceFilterClown.
+  ///
+  /// In en, this message translates to:
+  /// **'Clown'**
+  String get faceFilterClown;
+
+  /// No description provided for @faceFilterMakeUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Make-up'**
+  String get faceFilterMakeUp;
+
+  /// No description provided for @faceFilterOldAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Old age'**
+  String get faceFilterOldAge;
+
+  /// No description provided for @faceFilterRainbow.
+  ///
+  /// In en, this message translates to:
+  /// **'Rainbow'**
+  String get faceFilterRainbow;
+
+  /// No description provided for @faceFilterLedVisor.
+  ///
+  /// In en, this message translates to:
+  /// **'LED visor'**
+  String get faceFilterLedVisor;
+
+  /// No description provided for @faceFilterNeedsTwoPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Get two people in the picture'**
+  String get faceFilterNeedsTwoPeople;
+
+  /// No description provided for @faceFilterNeedsOneMorePerson.
+  ///
+  /// In en, this message translates to:
+  /// **'One more person is needed'**
+  String get faceFilterNeedsOneMorePerson;
+
+  /// No description provided for @faceFilterOpenMouth.
+  ///
+  /// In en, this message translates to:
+  /// **'Open your mouth'**
+  String get faceFilterOpenMouth;
+
   /// No description provided for @cameraPermissionsBody.
   ///
   /// In en, this message translates to:
@@ -360,6 +456,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Username not found'**
   String get searchUsernameNotFound;
+
+  /// No description provided for @searchUsernameTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many searches. Please try again later or scan your friend\'s QR code.'**
+  String get searchUsernameTooMany;
+
+  /// No description provided for @settingsUsernameDiscoverable.
+  ///
+  /// In en, this message translates to:
+  /// **'Findable by username'**
+  String get settingsUsernameDiscoverable;
+
+  /// No description provided for @settingsUsernameDiscoverableSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'If you turn this off, nobody can find you by your username. You can still be added with your QR code, your shared profile link or through mutual friends.'**
+  String get settingsUsernameDiscoverableSubtitle;
+
+  /// No description provided for @unwantedRequestsHintTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many unwanted requests?'**
+  String get unwantedRequestsHintTitle;
+
+  /// No description provided for @unwantedRequestsHintBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You can hide from the username search or change your username. Friends can still add you with your QR code.'**
+  String get unwantedRequestsHintBody;
+
+  /// No description provided for @unwantedRequestsHintAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide from username search'**
+  String get unwantedRequestsHintAction;
+
+  /// No description provided for @unwantedRequestsHintChangeUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Change username'**
+  String get unwantedRequestsHintChangeUsername;
+
+  /// No description provided for @unwantedRequestsHintDone.
+  ///
+  /// In en, this message translates to:
+  /// **'You can no longer be found by your username.'**
+  String get unwantedRequestsHintDone;
 
   /// No description provided for @searchUsernameNewFollowerTitle.
   ///
@@ -1588,8 +1732,14 @@ abstract class AppLocalizations {
   /// No description provided for @contactRemoveBody.
   ///
   /// In en, this message translates to:
-  /// **'Permanently remove the contact. If the contact tries to send you a new message, you will have to accept the contact again first.'**
+  /// **'The contact and your direct chat will be permanently deleted. If the contact sends you a new message, you will have to accept them again first.'**
   String get contactRemoveBody;
+
+  /// No description provided for @contactRemoveSharedGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'You are still in these groups together: {groups}. The contact stays visible there.'**
+  String contactRemoveSharedGroups(Object groups);
 
   /// No description provided for @undo.
   ///
@@ -3355,6 +3505,72 @@ abstract class AppLocalizations {
   /// **'Share your profile'**
   String get shareYourProfile;
 
+  /// No description provided for @shareProfileSheetDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite your friends to twonly.'**
+  String get shareProfileSheetDesc;
+
+  /// No description provided for @shareProfileLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile link'**
+  String get shareProfileLink;
+
+  /// No description provided for @shareProfileLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get shareProfileLinkCopied;
+
+  /// No description provided for @shareProfileQrCodeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Friends scan it to add you.'**
+  String get shareProfileQrCodeDesc;
+
+  /// No description provided for @shareProfileScanMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan to add me on twonly'**
+  String get shareProfileScanMe;
+
+  /// No description provided for @shareProfilePicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile picture for other apps'**
+  String get shareProfilePicture;
+
+  /// No description provided for @shareProfilePictureDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Set it as your picture in other messengers, so everyone knows where to find you.'**
+  String get shareProfilePictureDesc;
+
+  /// No description provided for @shareProfileContactMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact me on twonly'**
+  String get shareProfileContactMe;
+
+  /// No description provided for @shareProfileShowUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Show username and QR code'**
+  String get shareProfileShowUsername;
+
+  /// No description provided for @shareProfileMyScore.
+  ///
+  /// In en, this message translates to:
+  /// **'My twonly Score'**
+  String get shareProfileMyScore;
+
+  /// No description provided for @shareProfileFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The picture could not be created. Please try again.'**
+  String get shareProfileFailed;
+
   /// No description provided for @scanOtherProfile.
   ///
   /// In en, this message translates to:
@@ -3421,29 +3637,17 @@ abstract class AppLocalizations {
   /// **'If you ever forget your password, this is how you get your account back: your trusted friends can help you recover it without the password.'**
   String get passwordlessRecoveryReminderDesc;
 
-  /// No description provided for @passwordlessRecoveryReminderHide.
+  /// No description provided for @moreTrustedFriendsReminderTitle.
   ///
   /// In en, this message translates to:
-  /// **'Don\'t show again'**
-  String get passwordlessRecoveryReminderHide;
+  /// **'Select more trusted friends'**
+  String get moreTrustedFriendsReminderTitle;
 
-  /// No description provided for @passwordlessRecoveryReminderHideTitle.
+  /// No description provided for @moreTrustedFriendsReminderDesc.
   ///
   /// In en, this message translates to:
-  /// **'Hide this reminder?'**
-  String get passwordlessRecoveryReminderHideTitle;
-
-  /// No description provided for @passwordlessRecoveryReminderHideDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'If you lose your password, there is no other way to recover your account.'**
-  String get passwordlessRecoveryReminderHideDesc;
-
-  /// No description provided for @passwordlessRecoveryReminderEnable.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable'**
-  String get passwordlessRecoveryReminderEnable;
+  /// **'Only a few of your trusted friends are currently available to help you recover your account. Select more friends so you can still get back in if some of them become inactive.'**
+  String get moreTrustedFriendsReminderDesc;
 
   /// No description provided for @onboardingFinishLater.
   ///
@@ -3667,6 +3871,24 @@ abstract class AppLocalizations {
   /// **'The identity of {username} has been successfully verified.'**
   String verifiedPublicKey(Object username);
 
+  /// No description provided for @verificationConnectedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You and {username} are now connected and verified.'**
+  String verificationConnectedBody(Object username);
+
+  /// No description provided for @verificationOpenChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Open chat'**
+  String get verificationOpenChat;
+
+  /// No description provided for @verificationScanAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan another person'**
+  String get verificationScanAnother;
+
   /// No description provided for @memoriesAYearAgo.
   ///
   /// In en, this message translates to:
@@ -3775,23 +3997,11 @@ abstract class AppLocalizations {
   /// **'Store as default'**
   String get storeAsDefault;
 
-  /// No description provided for @deleteUserErrorMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'You can only delete the contact once the direct chat has been deleted and the contact is no longer a member of a group.'**
-  String get deleteUserErrorMessage;
-
   /// No description provided for @groupSizeLimitError.
   ///
   /// In en, this message translates to:
   /// **'Currently, group size is limited to {size} people!'**
   String groupSizeLimitError(Object size);
-
-  /// No description provided for @authRequestReopenImage.
-  ///
-  /// In en, this message translates to:
-  /// **'You must authenticate to reopen the image.'**
-  String get authRequestReopenImage;
 
   /// No description provided for @shareContactsMenu.
   ///
@@ -3816,12 +4026,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'To see this message, you need to update twonly.'**
   String get updateTwonlyMessage;
-
-  /// No description provided for @verificationBadgeNote.
-  ///
-  /// In en, this message translates to:
-  /// **'You can verify your friends by scanning their public QR code. Click to learn more.'**
-  String get verificationBadgeNote;
 
   /// No description provided for @verificationBadgeTitle.
   ///
@@ -3912,18 +4116,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scan now'**
   String get scanNow;
-
-  /// No description provided for @qrScannerVerifyHint.
-  ///
-  /// In en, this message translates to:
-  /// **'To verify, the other person must open their QR code (Chat Lists > QR code button at the bottom right)'**
-  String get qrScannerVerifyHint;
-
-  /// No description provided for @qrScannerVerifyUserHint.
-  ///
-  /// In en, this message translates to:
-  /// **'To verify, {username} must open their QR code (Chat Lists > QR code button at the bottom right)'**
-  String qrScannerVerifyUserHint(Object username);
 
   /// No description provided for @openQrCode.
   ///

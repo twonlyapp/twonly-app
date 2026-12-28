@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE messages SET opened_at = NULL WHERE message_id != 'viewed'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "46cf31ee6214b579d7bca60e47871a92273807417fce23f7c763d319df283a92"
+}

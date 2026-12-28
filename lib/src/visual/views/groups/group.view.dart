@@ -30,6 +30,7 @@ import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/elements/pro_badge.element.dart';
 import 'package:twonly/src/visual/views/chats/chat_design.view.dart';
 import 'package:twonly/src/visual/views/contact/contact.view.dart';
+import 'package:twonly/src/visual/views/contact/contact_components/restore_flame.comp.dart';
 import 'package:twonly/src/visual/views/contact/select_contact_groups.view.dart';
 import 'package:twonly/src/visual/views/groups/group_create_select_members.view.dart';
 import 'package:twonly/src/visual/views/groups/group_member.context.dart';
@@ -307,6 +308,7 @@ class _GroupViewState extends State<GroupView> {
             },
           ),
           const Divider(),
+          if (!_group!.leftGroup) RestoreFlameComp(groupId: widget.groupId),
           ListTile(
             title: Padding(
               padding: const EdgeInsets.only(left: 17),

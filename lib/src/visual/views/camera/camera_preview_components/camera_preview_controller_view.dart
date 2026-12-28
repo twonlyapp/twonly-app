@@ -15,6 +15,8 @@ import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/media_enums.dart';
+import 'package:twonly/src/services/cache_cleanup.service.dart';
+import 'package:twonly/src/services/face_filter.service.dart';
 import 'package:twonly/src/services/location_metadata.service.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/permission_requests.dart';
@@ -33,6 +35,7 @@ import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_scanned_overlay.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_selfie_flash.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/camera_top_actions.dart';
+import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_preview_controller_components/face_filter_carousel.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/camera_volume_control.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/main_camera_controller.dart';
 import 'package:twonly/src/visual/views/camera/camera_preview_components/permissions_view.dart';
@@ -186,6 +189,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
   DateTime _currentTime = clock.now();
   final GlobalKey keyTriggerButton = GlobalKey();
   final GlobalKey keyLockButton = GlobalKey();
+  final _faceFilterController = FaceFilterCarouselController();
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
   MainCameraController get mc => widget.mainCameraController;
@@ -332,19 +336,16 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
   }
 
   Future<void> updateScaleFactor(double newScale) async {
-    if (mc.selectedCameraDetails.scaleFactor == newScale ||
-        mc.cameraController == null) {
+    if (mc.selectedCameraDetails.scaleFactor == newScale || !mc.hasCamera) {
       return;
     }
     try {
-      if (mc.cameraController!.value.isInitialized) {
-        await mc.cameraController!.setZoomLevel(
-          newScale.clamp(
-            mc.selectedCameraDetails.minAvailableZoom,
-            mc.selectedCameraDetails.maxAvailableZoom,
-          ),
-        );
-      }
+      await mc.setZoomLevel(
+        newScale.clamp(
+          mc.selectedCameraDetails.minAvailableZoom,
+          mc.selectedCameraDetails.maxAvailableZoom,
+        ),
+      );
     } on CameraException catch (e) {
       Log.warn('Failed to set zoom level: $e');
     }
@@ -354,10 +355,8 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
   }
 
   bool get _canPinchZoom {
-    final controller = mc.cameraController;
     return widget.isVisible &&
-        controller != null &&
-        controller.value.isInitialized &&
+        mc.showsCamera &&
         mc.selectedCameraDetails.isZoomAble &&
         !mc.isSharePreviewIsShown &&
         // While the shutter is held for a recording, that finger zooms.
@@ -414,10 +413,8 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
   /// frame, several frames later, so waiting for it made the zoom trail the
   /// fingers. CameraX keeps only the newest request and cancels older ones.
   Future<void> _applyZoom(double level) async {
-    final controller = mc.cameraController;
-    if (controller == null || !controller.value.isInitialized) return;
     try {
-      await controller.setZoomLevel(level);
+      await mc.setZoomLevel(level);
     } on CameraException catch (e) {
       Log.warn('Failed to set zoom level: $e');
     }
@@ -470,7 +467,10 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     // HQ images: the camera also takes its own photo, which replaces the
     // screenshot in the editor once it is ready. Started first, so it shows
     // the moment of the tap.
-    final still = hqImagesEnabled(userService.currentUser)
+    // The camera's own photo has no face filter on it.
+    final still =
+        hqImagesEnabled(userService.currentUser) &&
+            mc.faceFilter == FaceFilterType.none
         ? mc.takeStill()
         : null;
 
@@ -668,7 +668,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     for (var attempt = 1; attempt <= attempts; attempt++) {
       final image = await controller.capture(pixelRatio: pixelRatio);
       if (!mounted) return null;
-      if (image != null && await image.showsOpaquePicture()) return image;
+      if (image != null && await image.showsPicture()) return image;
       image?.image?.dispose();
       Log.warn('Camera capture $attempt of $attempts was transparent');
       await SchedulerBinding.instance.endOfFrame;
@@ -782,10 +782,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     if (details == null) {
       return;
     }
-    if (mc.cameraController == null ||
-        !mc.cameraController!.value.isInitialized) {
-      return;
-    }
+    if (!mc.showsCamera) return;
 
     // Check if the finger moved over the lock button during video recording
     if (mc.isVideoRecording && !_videoRecordingLocked) {
@@ -830,12 +827,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
               .clamp(1, mc.selectedCameraDetails.maxAvailableZoom);
     });
     try {
-      if (mc.cameraController != null &&
-          mc.cameraController!.value.isInitialized) {
-        await mc.cameraController!.setZoomLevel(
-          mc.selectedCameraDetails.scaleFactor,
-        );
-      }
+      await mc.setZoomLevel(mc.selectedCameraDetails.scaleFactor);
     } on CameraException catch (e) {
       Log.warn('Failed to set zoom level: $e');
     }
@@ -850,10 +842,11 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       _galleryLoadedImageIsShown = true;
       mc.isSharePreviewIsShown = true;
     });
+    String? path;
     try {
       await _deInitVolumeControl();
       if (!mounted) return;
-      final path = await Navigator.of(context).push<String>(
+      path = await Navigator.of(context).push<String>(
         MemoriesPickerView.route(
           title: context.lang.memoriesMenu,
           allowVideos: true,
@@ -895,6 +888,8 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
         mediaType: mediaType,
       );
     } finally {
+      // The editor works on its own copy, or has read the image by now.
+      if (path != null) unawaited(CacheCleanupService.discardCopy(path));
       if (mounted) {
         setState(() {
           _galleryLoadedImageIsShown = false;
@@ -1115,8 +1110,26 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     // captured and stored. A back gesture in that time would reach the home
     // route and close the app, so it is held back until the editor, with its
     // own back handling, is on top.
-    return PopScope(
-      canPop: !mc.isSharePreviewIsShown,
+    //
+    // With a filter on, going back takes it off first. A swipe from the very
+    // edge of the screen is Android's back gesture and never gets to the row.
+    return ValueListenableBuilder<FaceFilterType>(
+      valueListenable: FaceFilterService.selected,
+      builder: (context, _, child) {
+        final takesFilterOff =
+            widget.isVisible &&
+            mc.faceFiltersAvailable &&
+            mc.faceFilter != FaceFilterType.none &&
+            !mc.isVideoRecording &&
+            !mc.isSharePreviewIsShown;
+        return PopScope(
+          canPop: !mc.isSharePreviewIsShown && !takesFilterOff,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && takesFilterOff) _faceFilterController.turnOff();
+          },
+          child: child!,
+        );
+      },
       child: Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: _onPinchPointerDown,
@@ -1147,15 +1160,23 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     return StreamBuilder(
       stream: userService.onUserUpdated,
       builder: (context, asyncSnapshot) {
+        void onZoomStart(DragStartDetails details) {
+          setState(() {
+            _basePanY = details.localPosition.dy;
+            _baseScaleFactor = mc.selectedCameraDetails.scaleFactor;
+          });
+        }
+
+        void onZoomEnd(DragEndDetails details) => stopVideoRecording();
+
+        // With filters only up and down zooms: a pan would also take fast
+        // swipes to the side that start on the shutter.
+        final filters = mc.faceFiltersAvailable;
         return MediaViewSizingHelper.cameraEditor(
           bottomNavigation: const SizedBox.shrink(),
           child: GestureDetector(
-            onPanStart: (details) async {
-              setState(() {
-                _basePanY = details.localPosition.dy;
-                _baseScaleFactor = mc.selectedCameraDetails.scaleFactor;
-              });
-            },
+            onPanStart: filters ? null : onZoomStart,
+            onVerticalDragStart: filters ? onZoomStart : null,
             onLongPressMoveUpdate: onPanUpdate,
             onLongPressStart: (details) {
               setState(() {
@@ -1184,10 +1205,10 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
             onLongPressEnd: (a) {
               stopVideoRecording();
             },
-            onPanEnd: (a) {
-              stopVideoRecording();
-            },
-            onPanUpdate: onPanUpdate,
+            onPanEnd: filters ? null : onZoomEnd,
+            onVerticalDragEnd: filters ? onZoomEnd : null,
+            onPanUpdate: filters ? null : onPanUpdate,
+            onVerticalDragUpdate: filters ? onPanUpdate : null,
             child: Stack(
               children: [
                 if (_galleryLoadedImageIsShown)
@@ -1264,6 +1285,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
                 if (!mc.isSharePreviewIsShown && !widget.hideControllers)
                   CameraBottomControls(
                     mainController: mc,
+                    faceFilterController: _faceFilterController,
                     isVideoRecording: mc.isVideoRecording,
                     videoRecordingLocked: _videoRecordingLocked,
                     keyTriggerButton: keyTriggerButton,

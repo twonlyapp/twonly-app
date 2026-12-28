@@ -60,6 +60,54 @@ class AppLocalizationsDa extends AppLocalizations {
   String get cameraPreviewSendTo => 'Send til';
 
   @override
+  String get faceFilterDog => 'Hund';
+
+  @override
+  String get faceFilterBigEyes => 'Store øjne';
+
+  @override
+  String get faceFilterBigMouth => 'Stor mund';
+
+  @override
+  String get faceFilterBeard => 'Skæg';
+
+  @override
+  String get faceFilterSunglasses => 'Solbriller';
+
+  @override
+  String get faceFilterFaceSwap => 'Byt ansigter';
+
+  @override
+  String get faceFilterDevil => 'Djævel';
+
+  @override
+  String get faceFilterAngel => 'Engel';
+
+  @override
+  String get faceFilterClown => 'Klovn';
+
+  @override
+  String get faceFilterMakeUp => 'Makeup';
+
+  @override
+  String get faceFilterOldAge => 'Gammel';
+
+  @override
+  String get faceFilterRainbow => 'Regnbue';
+
+  @override
+  String get faceFilterLedVisor => 'LED-visir';
+
+  @override
+  String get faceFilterNeedsTwoPeople => 'Der skal være to personer i billedet';
+
+  @override
+  String get faceFilterNeedsOneMorePerson => 'Der mangler én person mere';
+
+  @override
+  String get faceFilterOpenMouth => 'Åbn munden';
+
+  @override
   String get cameraPermissionsBody =>
       'twonly skal have adgang til kameraet og mikrofonen.';
 
@@ -138,6 +186,34 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get searchUsernameNotFound => 'Brugernavnet blev ikke fundet';
+
+  @override
+  String get searchUsernameTooMany =>
+      'For mange søgninger. Prøv igen senere, eller scan din vens QR-kode.';
+
+  @override
+  String get settingsUsernameDiscoverable => 'Kan findes via brugernavn';
+
+  @override
+  String get settingsUsernameDiscoverableSubtitle =>
+      'Hvis du slår dette fra, kan ingen finde dig via dit brugernavn. Du kan stadig tilføjes med din QR-kode, dit delte profillink eller via fælles venner.';
+
+  @override
+  String get unwantedRequestsHintTitle => 'For mange anmodninger?';
+
+  @override
+  String get unwantedRequestsHintBody =>
+      'Du kan skjule dig fra søgning på brugernavn eller ændre dit brugernavn. Venner kan stadig tilføje dig med din QR-kode.';
+
+  @override
+  String get unwantedRequestsHintAction => 'Skjul fra søgning';
+
+  @override
+  String get unwantedRequestsHintChangeUsername => 'Skift brugernavn';
+
+  @override
+  String get unwantedRequestsHintDone =>
+      'Du kan ikke længere findes via dit brugernavn.';
 
   @override
   String get searchUsernameNewFollowerTitle => 'Åbne anmodninger';
@@ -882,7 +958,12 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get contactRemoveBody =>
-      'Fjern kontakten permanent. Hvis kontakten forsøger at sende dig en ny besked, skal du først acceptere kontakten igen.';
+      'Kontakten og jeres direkte chat slettes permanent. Hvis kontakten sender dig en ny besked, skal du først acceptere kontakten igen.';
+
+  @override
+  String contactRemoveSharedGroups(Object groups) {
+    return 'I er stadig sammen i disse grupper: $groups. Kontakten er fortsat synlig der.';
+  }
 
   @override
   String get undo => 'Fortryd';
@@ -1938,6 +2019,40 @@ class AppLocalizationsDa extends AppLocalizations {
   String get shareYourProfile => 'Del din profil';
 
   @override
+  String get shareProfileSheetDesc => 'Inviter dine venner til twonly.';
+
+  @override
+  String get shareProfileLink => 'Dit profillink';
+
+  @override
+  String get shareProfileLinkCopied => 'Link kopieret';
+
+  @override
+  String get shareProfileQrCodeDesc => 'Venner scanner den for at tilføje dig.';
+
+  @override
+  String get shareProfileScanMe => 'Scan for at tilføje mig på twonly';
+
+  @override
+  String get shareProfilePicture => 'Profilbillede til andre apps';
+
+  @override
+  String get shareProfilePictureDesc =>
+      'Brug det som billede i andre beskedapps, så alle ved, hvor de finder dig.';
+
+  @override
+  String get shareProfileContactMe => 'Skriv til mig på twonly';
+
+  @override
+  String get shareProfileShowUsername => 'Vis brugernavn og QR-kode';
+
+  @override
+  String get shareProfileMyScore => 'Min twonly-score';
+
+  @override
+  String get shareProfileFailed => 'Billedet kunne ikke oprettes. Prøv igen.';
+
+  @override
   String get scanOtherProfile => 'Scan en anden profil';
 
   @override
@@ -1978,17 +2093,11 @@ class AppLocalizationsDa extends AppLocalizations {
       'Hvis du en dag glemmer din adgangskode, er det sådan, du får din konto tilbage: Dine betroede venner kan hjælpe dig med at gendanne den uden adgangskoden.';
 
   @override
-  String get passwordlessRecoveryReminderHide => 'Vis ikke igen';
+  String get moreTrustedFriendsReminderTitle => 'Vælg flere betroede venner';
 
   @override
-  String get passwordlessRecoveryReminderHideTitle => 'Skjul denne påmindelse?';
-
-  @override
-  String get passwordlessRecoveryReminderHideDesc =>
-      'Hvis du mister din adgangskode, er der ingen anden måde at gendanne din konto på.';
-
-  @override
-  String get passwordlessRecoveryReminderEnable => 'Slå til';
+  String get moreTrustedFriendsReminderDesc =>
+      'Kun få af dine betroede venner kan lige nu hjælpe dig med at gendanne din konto. Vælg flere venner, så du stadig kan få adgang igen, hvis nogle af dem bliver inaktive.';
 
   @override
   String get onboardingFinishLater => 'Afslut senere';
@@ -2126,6 +2235,17 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String verificationConnectedBody(Object username) {
+    return 'Du og $username er nu forbundet og bekræftet.';
+  }
+
+  @override
+  String get verificationOpenChat => 'Åbn chat';
+
+  @override
+  String get verificationScanAnother => 'Scan en person mere';
+
+  @override
   String get memoriesAYearAgo => 'For et år siden';
 
   @override
@@ -2196,17 +2316,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get storeAsDefault => 'Gem som standard';
 
   @override
-  String get deleteUserErrorMessage =>
-      'Du kan først slette kontakten, når den direkte chat er slettet, og kontakten ikke længere er medlem af en gruppe.';
-
-  @override
   String groupSizeLimitError(Object size) {
     return 'I øjeblikket er gruppestørrelsen begrænset til $size personer!';
   }
-
-  @override
-  String get authRequestReopenImage =>
-      'Du skal godkende for at åbne billedet igen.';
 
   @override
   String get shareContactsMenu => 'Kontakt';
@@ -2220,10 +2332,6 @@ class AppLocalizationsDa extends AppLocalizations {
   @override
   String get updateTwonlyMessage =>
       'For at se denne besked skal du opdatere twonly.';
-
-  @override
-  String get verificationBadgeNote =>
-      'Du kan bekræfte dine venner ved at scanne deres offentlige QR-kode. Klik for at få mere at vide.';
 
   @override
   String get verificationBadgeTitle => 'Bekræftelse';
@@ -2281,15 +2389,6 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get scanNow => 'Scan nu';
-
-  @override
-  String get qrScannerVerifyHint =>
-      'For at bekræfte skal den anden person åbne sin QR-kode (chatlisten > QR-kodeknappen nederst til højre)';
-
-  @override
-  String qrScannerVerifyUserHint(Object username) {
-    return 'For at bekræfte skal $username åbne sin QR-kode (chatlisten > QR-kodeknappen nederst til højre)';
-  }
 
   @override
   String get openQrCode => 'Åbn QR-kode';

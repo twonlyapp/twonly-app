@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE user_discovery_user_relations SET public_key_verified_timestamp = ?, promotion_version = ? WHERE from_contact_id = ? AND public_id = ? AND announced_user_id != from_contact_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "7672a734cb049bd17c0edcbed03ad16306f33b4da4df5f7cd2063d1fb60174f8"
+}

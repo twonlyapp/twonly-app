@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE messages SET is_deleted_from_sender = 1 WHERE message_id = 'retracted'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "2b77939262ce19ed12c0db9495a8eccaa36ec379ea3b4dc81d9af87c5630c73c"
+}

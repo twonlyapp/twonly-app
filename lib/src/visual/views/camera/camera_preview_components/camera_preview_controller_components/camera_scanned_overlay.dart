@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:twonly/src/services/intent/links.intent.dart';
 import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
@@ -31,11 +32,11 @@ class CameraScannedOverlay extends StatelessWidget {
 
   Widget _buildScannedUrlTile(BuildContext context, String url) {
     return GestureDetector(
-      onTap: () {
-        launchUrl(
-          Uri.parse(url),
-          mode: LaunchMode.externalApplication,
-        );
+      onTap: () async {
+        final uri = Uri.parse(url);
+        // A shared profile picture has a profile link, which opens in the app.
+        if (await handleIntentUrl(context, uri)) return;
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
       },
       child: Container(
         padding: const EdgeInsets.all(8),

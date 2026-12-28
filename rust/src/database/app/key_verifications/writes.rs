@@ -48,21 +48,28 @@ pub async fn insert(
         ));
     }
 
+    // The callers record a share only when its sender states a personal
+    // verification. Older rows without that statement do not count.
+    let attested = kind == "contactSharedByVerified";
+
     let inserted = sqlx::query!(
         r#"
-            INSERT INTO key_verifications(contact_id, type, verified_by)
-            SELECT ?, ?, ?
+            INSERT INTO key_verifications(contact_id, type, verified_by, attested)
+            SELECT ?, ?, ?, ?
             WHERE NOT EXISTS (
                 SELECT 1 FROM key_verifications
                 WHERE contact_id = ? AND type = ? AND verified_by IS ?
+                    AND attested = ?
             )
         "#,
         contact,
         kind,
         verified_by,
+        attested,
         contact,
         kind,
         verified_by,
+        attested,
     )
     .execute(&mut **tx)
     .await?

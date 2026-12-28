@@ -33,12 +33,16 @@ class BackupStorageInfo {
   final PlatformInt64 databaseSizeBytes;
   final PlatformInt64 freeSizeBytes;
   final List<BackupTableSize> tables;
+
+  /// The tables of `rust_db.sqlite`, which holds the Signal keys.
+  final List<BackupTableSize> signalTables;
   final List<BackupFileSize> files;
 
   const BackupStorageInfo({
     required this.databaseSizeBytes,
     required this.freeSizeBytes,
     required this.tables,
+    required this.signalTables,
     required this.files,
   });
 
@@ -47,6 +51,7 @@ class BackupStorageInfo {
       databaseSizeBytes.hashCode ^
       freeSizeBytes.hashCode ^
       tables.hashCode ^
+      signalTables.hashCode ^
       files.hashCode;
 
   @override
@@ -57,6 +62,7 @@ class BackupStorageInfo {
           databaseSizeBytes == other.databaseSizeBytes &&
           freeSizeBytes == other.freeSizeBytes &&
           tables == other.tables &&
+          signalTables == other.signalTables &&
           files == other.files;
 }
 

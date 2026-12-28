@@ -248,6 +248,26 @@ async fn import(
 
     copy_sequences(&mut tx).await?;
 
+    // Imported vouches do not say which key they are for, so they do not
+    // count, and the app they come from skipped recalls. Ask their senders
+    // again from scratch, as migration 0077 does.
+    sqlx::query!(
+        r#"UPDATE contacts SET user_discovery_version = NULL
+           WHERE user_id IN (
+               SELECT from_contact_id FROM user_discovery_user_relations
+               WHERE public_key IS NULL AND public_key_verified_timestamp IS NOT NULL
+                 AND from_contact_id != announced_user_id
+               UNION
+               SELECT from_contact_id FROM user_discovery_other_promotions
+               WHERE public_key_verified_timestamp IS NOT NULL
+           )"#
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!("UPDATE user_discovery_other_promotions SET public_key_verified_timestamp = NULL")
+        .execute(&mut *tx)
+        .await?;
+
     let foreign_key_errors =
         sqlx::query_scalar!(r#"SELECT COUNT(*) FROM pragma_foreign_key_check"#)
             .fetch_one(&mut *tx)

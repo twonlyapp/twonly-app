@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE messages SET sender_id = NULL, opened_by_all = NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "e1b6d9ec4920aa543288f53a949f7a4f680b3d5a489380af309dd499096c874d"
+}

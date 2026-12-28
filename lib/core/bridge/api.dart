@@ -438,6 +438,10 @@ class RustApi {
     photo: photo,
   );
 
+  /// How many people had their contact request declined in the last 30 days.
+  static Future<PlatformInt64> countDeclinedContactRequests() =>
+      RustLib.instance.api.crateBridgeApiRustApiCountDeclinedContactRequests();
+
   static Future<CustomAvatarInfo> createCustomAvatar({
     required String imagePath,
     required bool acceptedContactsOnly,
@@ -585,8 +589,15 @@ class RustApi {
   static Future<FrbUserData> getUserById({required PlatformInt64 userId}) =>
       RustLib.instance.api.crateBridgeApiRustApiGetUserById(userId: userId);
 
-  static Future<FrbUserData> getUserData({required String username}) =>
-      RustLib.instance.api.crateBridgeApiRustApiGetUserData(username: username);
+  /// `public_identity_key` comes from a profile link, see
+  /// `Server::get_user_by_profile_link`.
+  static Future<FrbUserData> getUserData({
+    required String username,
+    Uint8List? publicIdentityKey,
+  }) => RustLib.instance.api.crateBridgeApiRustApiGetUserData(
+    username: username,
+    publicIdentityKey: publicIdentityKey,
+  );
 
   static Future<PlatformInt64> getUserIdFromUsername({
     required String username,
@@ -825,6 +836,13 @@ class RustApi {
     pinUnlockToken: pinUnlockToken,
   );
 
+  /// Declines a contact request. The same person cannot ask again for 30 days.
+  static Future<void> rejectContactRequest({
+    required PlatformInt64 contactId,
+  }) => RustLib.instance.api.crateBridgeApiRustApiRejectContactRequest(
+    contactId: contactId,
+  );
+
   /// Reloads identity and authentication settings from Rust-owned storage.
   /// No configuration values are accepted from the caller.
   static Future<void> reloadConfiguration() =>
@@ -1035,6 +1053,11 @@ class RustApi {
       .instance
       .api
       .crateBridgeApiRustApiSetNetworkAvailable(available: available);
+
+  static Future<void> setUsernameDiscoverable({required bool discoverable}) =>
+      RustLib.instance.api.crateBridgeApiRustApiSetUsernameDiscoverable(
+        discoverable: discoverable,
+      );
 
   /// A location fix explicitly requested for sharing with this media. This
   /// does not enable the camera's location filter or Memory geotagging.

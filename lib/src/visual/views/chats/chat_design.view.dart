@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
@@ -9,6 +10,7 @@ import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/chat_design.model.dart';
 import 'package:twonly/src/model/message_enums.dart';
+import 'package:twonly/src/services/cache_cleanup.service.dart';
 import 'package:twonly/src/services/chat_design.service.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
@@ -43,6 +45,16 @@ class _ChatDesignViewState extends State<ChatDesignView> {
   String? _newImage;
   bool _saving = false;
 
+  @override
+  void dispose() {
+    // While saving, the image may still be copied; `_apply` removes it then.
+    final image = _newImage;
+    if (image != null && !_saving) {
+      unawaited(CacheCleanupService.discardCopy(image));
+    }
+    super.dispose();
+  }
+
   Future<void> _pickImage() async {
     final path = await Navigator.push(
       context,
@@ -76,6 +88,8 @@ class _ChatDesignViewState extends State<ChatDesignView> {
         _draft,
         newImage: _newImage,
       );
+      final image = _newImage;
+      if (image != null) unawaited(CacheCleanupService.discardCopy(image));
       if (mounted) Navigator.pop(context);
     } catch (error, stackTrace) {
       Log.error(

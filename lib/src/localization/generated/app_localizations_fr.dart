@@ -61,6 +61,54 @@ class AppLocalizationsFr extends AppLocalizations {
   String get cameraPreviewSendTo => 'Envoyer à';
 
   @override
+  String get faceFilterDog => 'Chien';
+
+  @override
+  String get faceFilterBigEyes => 'Grands yeux';
+
+  @override
+  String get faceFilterBigMouth => 'Grande bouche';
+
+  @override
+  String get faceFilterBeard => 'Barbe';
+
+  @override
+  String get faceFilterSunglasses => 'Lunettes de soleil';
+
+  @override
+  String get faceFilterFaceSwap => 'Échange de visages';
+
+  @override
+  String get faceFilterDevil => 'Diable';
+
+  @override
+  String get faceFilterAngel => 'Ange';
+
+  @override
+  String get faceFilterClown => 'Clown';
+
+  @override
+  String get faceFilterMakeUp => 'Maquillage';
+
+  @override
+  String get faceFilterOldAge => 'Vieillesse';
+
+  @override
+  String get faceFilterRainbow => 'Arc-en-ciel';
+
+  @override
+  String get faceFilterLedVisor => 'Visière LED';
+
+  @override
+  String get faceFilterNeedsTwoPeople => 'Il faut deux personnes dans l’image';
+
+  @override
+  String get faceFilterNeedsOneMorePerson => 'Il manque encore une personne';
+
+  @override
+  String get faceFilterOpenMouth => 'Ouvre la bouche';
+
+  @override
   String get cameraPermissionsBody =>
       'twonly a besoin d’accéder à l’appareil photo et au micro.';
 
@@ -140,6 +188,35 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get searchUsernameNotFound => 'Nom d’utilisateur introuvable';
+
+  @override
+  String get searchUsernameTooMany =>
+      'Trop de recherches. Réessaie plus tard ou scanne le code QR de ton ami.';
+
+  @override
+  String get settingsUsernameDiscoverable => 'Trouvable par nom d’utilisateur';
+
+  @override
+  String get settingsUsernameDiscoverableSubtitle =>
+      'Si tu désactives cette option, personne ne pourra te trouver par ton nom d’utilisateur. On pourra toujours t’ajouter avec ton code QR, ton lien de profil partagé ou via des amis en commun.';
+
+  @override
+  String get unwantedRequestsHintTitle => 'Trop de demandes ?';
+
+  @override
+  String get unwantedRequestsHintBody =>
+      'Tu peux te masquer de la recherche par nom d’utilisateur ou changer de nom d’utilisateur. Tes amis pourront toujours t’ajouter avec ton code QR.';
+
+  @override
+  String get unwantedRequestsHintAction => 'Me masquer de la recherche';
+
+  @override
+  String get unwantedRequestsHintChangeUsername =>
+      'Changer de nom d’utilisateur';
+
+  @override
+  String get unwantedRequestsHintDone =>
+      'On ne peut plus te trouver par ton nom d’utilisateur.';
 
   @override
   String get searchUsernameNewFollowerTitle => 'Demandes en attente';
@@ -890,7 +967,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get contactRemoveBody =>
-      'Supprime définitivement le contact. S’il essaie de t’envoyer un nouveau message, tu devras d’abord l’accepter à nouveau.';
+      'Le contact et votre discussion directe seront définitivement supprimés. S’il t’envoie un nouveau message, tu devras d’abord l’accepter à nouveau.';
+
+  @override
+  String contactRemoveSharedGroups(Object groups) {
+    return 'Vous êtes encore ensemble dans ces groupes : $groups. Le contact y reste visible.';
+  }
 
   @override
   String get undo => 'Annuler';
@@ -1960,6 +2042,40 @@ class AppLocalizationsFr extends AppLocalizations {
   String get shareYourProfile => 'Partage ton profil';
 
   @override
+  String get shareProfileSheetDesc => 'Invite tes amis sur twonly.';
+
+  @override
+  String get shareProfileLink => 'Ton lien de profil';
+
+  @override
+  String get shareProfileLinkCopied => 'Lien copié';
+
+  @override
+  String get shareProfileQrCodeDesc => 'Tes amis le scannent pour t\'ajouter.';
+
+  @override
+  String get shareProfileScanMe => 'Scanne pour m\'ajouter sur twonly';
+
+  @override
+  String get shareProfilePicture => 'Photo de profil pour d\'autres applis';
+
+  @override
+  String get shareProfilePictureDesc =>
+      'Utilise-la comme photo dans d\'autres messageries pour que tout le monde sache où te trouver.';
+
+  @override
+  String get shareProfileContactMe => 'Contacte-moi sur twonly';
+
+  @override
+  String get shareProfileShowUsername => 'Afficher le nom et le code QR';
+
+  @override
+  String get shareProfileMyScore => 'Mon score twonly';
+
+  @override
+  String get shareProfileFailed => 'L\'image n\'a pas pu être créée. Réessaie.';
+
+  @override
   String get scanOtherProfile => 'Scanner un autre profil';
 
   @override
@@ -1999,17 +2115,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Si tu oublies un jour ton mot de passe, voici comment récupérer ton compte : tes amis de confiance peuvent t’aider à le récupérer sans le mot de passe.';
 
   @override
-  String get passwordlessRecoveryReminderHide => 'Ne plus afficher';
+  String get moreTrustedFriendsReminderTitle =>
+      'Choisis plus d’amis de confiance';
 
   @override
-  String get passwordlessRecoveryReminderHideTitle => 'Masquer ce rappel ?';
-
-  @override
-  String get passwordlessRecoveryReminderHideDesc =>
-      'Si tu perds ton mot de passe, il n’y a aucun autre moyen de récupérer ton compte.';
-
-  @override
-  String get passwordlessRecoveryReminderEnable => 'Activer';
+  String get moreTrustedFriendsReminderDesc =>
+      'Seuls quelques-uns de tes amis de confiance peuvent actuellement t’aider à récupérer ton compte. Choisis plus d’amis pour pouvoir le récupérer même si certains deviennent inactifs.';
 
   @override
   String get onboardingFinishLater => 'Terminer plus tard';
@@ -2151,6 +2262,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String verificationConnectedBody(Object username) {
+    return '$username et toi êtes maintenant connectés et vérifiés.';
+  }
+
+  @override
+  String get verificationOpenChat => 'Ouvrir la discussion';
+
+  @override
+  String get verificationScanAnother => 'Scanner une autre personne';
+
+  @override
   String get memoriesAYearAgo => 'Il y a un an';
 
   @override
@@ -2224,17 +2346,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get storeAsDefault => 'Définir par défaut';
 
   @override
-  String get deleteUserErrorMessage =>
-      'Tu ne peux supprimer le contact qu’une fois la discussion directe supprimée et s’il n’est plus membre d’aucun groupe.';
-
-  @override
   String groupSizeLimitError(Object size) {
     return 'Actuellement, la taille des groupes est limitée à $size personnes !';
   }
-
-  @override
-  String get authRequestReopenImage =>
-      'Tu dois t’authentifier pour rouvrir l’image.';
 
   @override
   String get shareContactsMenu => 'Contact';
@@ -2248,10 +2362,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get updateTwonlyMessage =>
       'Pour voir ce message, tu dois mettre à jour twonly.';
-
-  @override
-  String get verificationBadgeNote =>
-      'Tu peux vérifier tes amis en scannant leur code QR public. Clique pour en savoir plus.';
 
   @override
   String get verificationBadgeTitle => 'Vérification';
@@ -2309,15 +2419,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get scanNow => 'Scanner maintenant';
-
-  @override
-  String get qrScannerVerifyHint =>
-      'Pour la vérification, l’autre personne doit ouvrir son code QR (liste des discussions > bouton code QR en bas à droite)';
-
-  @override
-  String qrScannerVerifyUserHint(Object username) {
-    return 'Pour la vérification, $username doit ouvrir son code QR (liste des discussions > bouton code QR en bas à droite)';
-  }
 
   @override
   String get openQrCode => 'Ouvrir le code QR';

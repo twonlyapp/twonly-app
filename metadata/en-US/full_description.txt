@@ -1,5 +1,6 @@
 With twonly, you share photos and videos only with your friends. Photos, videos, and messages are end-to-end encrypted, so only you and your friends can read or view them. There are no ads. We don't track you or sell your data.
 
+- Take photos and videos with fun face filters that run only on your phone
 - Edit photos and videos with text, drawings, and stickers
 - Set a timer to control how long sent photos stay visible
 - Send photos directly to your friends' home screens

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO signal_kyber_pre_keys(kyber_pre_key_id, record_bytes) VALUES (1, zeroblob(100000))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "2a1fde615c680c11951966cc9ddccd3a3f10be1de49f4d29d07af82f0fc39d92"
+}

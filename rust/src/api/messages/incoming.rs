@@ -26,6 +26,7 @@ use crate::api::messages::incoming::messages::{
 use crate::api::messages::{content_type_kind, mailbox_sync};
 use crate::api::proto::{client as proto, client_to_server, server_to_client};
 use crate::context::Context;
+use crate::database::app::contacts::declined;
 use crate::database::app::contacts::table::Contact;
 use crate::database::app::groups::native::Group;
 use crate::database::app::receipts::table::Receipt;
@@ -1445,6 +1446,12 @@ async fn handle_encrypted_inner(
                 contact.filter(|value| value.accepted != 0 && value.deleted_by_user == 0)
             {
                 Group::create_direct_chat(ctx, t, contact).await?;
+            } else if declined::is_active(t, from_user_id).await? {
+                // Writing counts as asking again, so it is dropped like the
+                // request itself.
+                tracing::info!("Ignoring a message from someone declined recently");
+
+                return Ok(());
             } else {
                 sqlx::query!(
                     "UPDATE contacts SET requested = 1, deleted_by_user = 0 WHERE user_id = ?",
@@ -1839,6 +1846,84 @@ mod tests {
         t.rollback().await?;
 
         Ok(parked.map(|parked| parked.plaintext))
+    }
+
+    /// Neither a new request nor a message gets somebody back in front of the
+    /// user who declined them, until the cooldown is over.
+    #[tokio::test]
+    async fn somebody_declined_cannot_ask_again_for_a_while() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx = Context::init_for_testing(
+            directory.path().join("database"),
+            directory.path().join("data"),
+        )
+        .await?;
+        ctx.key_manager.lock().await.user_id = Some(42);
+        crate::user_config::UserConfig::save_json(
+            &ctx,
+            r#"{"userId":42,"username":"me","displayName":"Me"}"#,
+        )?;
+        let database = ctx.app_db.read().await.clone();
+        sqlx::query!(
+            "INSERT INTO contacts(user_id, username, deleted_by_user) VALUES (7, 'stranger', 1)"
+        )
+        .execute(&database.pool)
+        .await?;
+
+        let request = proto::EncryptedContent {
+            contact_request: Some(proto::encrypted_content::ContactRequest {
+                r#type: proto::encrypted_content::contact_request::Type::Request as i32,
+            }),
+            ..Default::default()
+        };
+        let text = proto::EncryptedContent {
+            group_id: Some(Group::direct_chat_id(42, 7)),
+            text_message: Some(proto::encrypted_content::TextMessage {
+                sender_message_id: "text".into(),
+                text: "why?".into(),
+                timestamp: chrono::Utc::now().timestamp_millis(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+
+        let mut t = database.pool.begin().await?;
+        declined::record(&mut t, 7).await?;
+        assert_eq!(declined::count(&mut t).await?, 1);
+
+        for (receipt, content) in [("request", &request), ("text", &text)] {
+            let delivery = handle_encrypted(&ctx, &mut t, 7, receipt, content.clone()).await?;
+            // Answered like any other, so the sender does not learn of it.
+            assert_eq!(delivery, Delivery::Ack);
+        }
+        let contact = Contact::get_contact_by_id(&mut t, 7).await?.unwrap();
+        assert_eq!((contact.requested, contact.deleted_by_user), (0, 1));
+        let shown = sqlx::query_scalar!(
+            r#"SELECT (SELECT COUNT(*) FROM notification_outbox)
+                    + (SELECT COUNT(*) FROM messages) AS "count!: i64""#
+        )
+        .fetch_one(&mut *t)
+        .await?;
+        assert_eq!(shown, 0);
+
+        sqlx::query!(
+            "UPDATE declined_contact_requests SET declined_at = declined_at - ?",
+            declined::COOLDOWN_SECONDS
+        )
+        .execute(&mut *t)
+        .await?;
+        assert_eq!(declined::count(&mut t).await?, 0);
+        handle_encrypted(&ctx, &mut t, 7, "later", request).await?;
+        let contact = Contact::get_contact_by_id(&mut t, 7).await?.unwrap();
+        assert_eq!((contact.requested, contact.deleted_by_user), (1, 0));
+        let alerts = sqlx::query_scalar!(
+            r#"SELECT COUNT(*) AS "count!" FROM notification_outbox WHERE kind = 'contact_request'"#
+        )
+        .fetch_one(&mut *t)
+        .await?;
+        assert_eq!(alerts, 1);
+
+        Ok(())
     }
 
     /// A message waiting for its sender to be accepted is kept on this device,

@@ -14,10 +14,14 @@ import 'package:twonly/core/database/app/contacts/table.dart';
 import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/model/protobuf/client/generated/qr.pb.dart';
+import 'package:twonly/src/providers/routing.provider.dart';
+import 'package:twonly/src/services/face_filter.service.dart';
+import 'package:twonly/src/services/key_verification.service.dart';
 import 'package:twonly/src/services/memories/memory_importer.service.dart';
 import 'package:twonly/src/services/passwordless_recovery.service.dart'
     show PasswordlessRecoveryService;
 import 'package:twonly/src/services/subscription.service.dart';
+import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/log.dart';
@@ -183,6 +187,21 @@ class MainCameraController {
 
   bool isVideoRecording = false;
 
+  /// The face filter on this camera's preview, photos and videos.
+  FaceFilterType faceFilter = FaceFilterType.none;
+
+  /// Whether filters can be chosen: not with the dual camera, whose pictures
+  /// come another way.
+  bool get faceFiltersAvailable =>
+      FaceFilterService.isAvailable && !dualCameraEnabled;
+
+  /// Does not rebuild the camera view: the row of filters shows the change
+  /// itself, while it is still moving.
+  void selectFaceFilter(FaceFilterType filter) {
+    faceFilter = filter;
+    unawaited(FaceFilterService.select(filter));
+  }
+
   /// Whether the user switched the dual camera on. It is for one photo only:
   /// closing the camera, as the editor and leaving the camera page do, turns
   /// it off again.
@@ -218,6 +237,10 @@ class MainCameraController {
   /// Whether a camera is open, single or dual. A suspended camera counts:
   /// its controls stay up while it starts again.
   bool get hasCamera => cameraController != null || dualCameraPreview != null;
+
+  /// Whether a camera is set up, single or dual, so it can be zoomed.
+  bool get showsCamera =>
+      isDualCamera || cameraController?.value.isInitialized == true;
 
   /// Whether the camera runs, rather than being closed or suspended.
   bool get cameraRunning => hasCamera && !_suspended;
@@ -294,6 +317,7 @@ class MainCameraController {
       if (Platform.isAndroid) {
         AndroidCameraCameraX.highResolutionStills = highResolutionStills;
       }
+      await FaceFilterService.prepare();
       _configureCameraPlugins();
       final controller = _newCameraController(
         description,
@@ -365,6 +389,10 @@ class MainCameraController {
   /// Whether the selfie fills the screen and the back camera is the inset.
   bool dualFrontIsMain = false;
 
+  /// The zoom of the dual camera's inset, for when it fills the screen. The
+  /// large camera's zoom is in [selectedCameraDetails], like a single one's.
+  double _dualInsetScale = 1;
+
   /// The inset camera's box, to tell a tap on it.
   GlobalKey dualInsetKey = GlobalKey();
 
@@ -391,6 +419,7 @@ class MainCameraController {
     }
     dualCameraEnabled = enabled;
     dualFrontIsMain = false;
+    if (enabled) selectFaceFilter(FaceFilterType.none);
     // The dual camera takes its photos from the preview, without the flash.
     if (enabled && selectedCameraDetails.isFlashOn) {
       selectedCameraDetails.isFlashOn = false;
@@ -424,7 +453,33 @@ class MainCameraController {
   void swapDualCameras() {
     if (!isDualCamera) return;
     dualFrontIsMain = !dualFrontIsMain;
+    // Each camera keeps its own zoom.
+    final scale = _dualInsetScale;
+    _dualInsetScale = selectedCameraDetails.scaleFactor;
+    _showDualZoom(scale);
     setState?.call();
+  }
+
+  /// Offers the zoom of the dual camera's large picture, now at [scale].
+  void _showDualZoom(double scale) {
+    final preview = dualCameraPreview;
+    if (preview == null) return;
+    final main = dualFrontIsMain ? preview.front : preview.back;
+    selectedCameraDetails
+      ..minAvailableZoom = main.minZoom
+      ..maxAvailableZoom = main.maxZoom
+      ..isZoomAble = main.maxZoom != main.minZoom
+      ..scaleFactor = scale;
+  }
+
+  /// Zooms the camera that fills the screen, single or dual.
+  Future<void> setZoomLevel(double level) async {
+    if (isDualCamera) {
+      return DualCamera.setZoom(front: dualFrontIsMain, level: level);
+    }
+    final controller = cameraController;
+    if (controller == null || !controller.value.isInitialized) return;
+    await controller.setZoomLevel(level);
   }
 
   Future<void> _startDualCamera(int sessionId) async {
@@ -460,9 +515,10 @@ class MainCameraController {
       }
       dualCameraPreview = preview;
       livePreview.value = true;
-      selectedCameraDetails
-        ..isZoomAble = false
-        ..cameraLoaded = true;
+      selectedCameraDetails.cameraLoaded = true;
+      // Both cameras start at 1x.
+      _dualInsetScale = 1;
+      _showDualZoom(1);
       setState?.call();
     } catch (error, stackTrace) {
       // Any failure falls back to the single camera rather than leaving the
@@ -483,6 +539,10 @@ class MainCameraController {
     if (dualCameraPreview == null) return;
     dualCameraPreview = null;
     livePreview.value = false;
+    // The zoom was the dual camera's; the single one starts at 1x.
+    selectedCameraDetails
+      ..isZoomAble = false
+      ..scaleFactor = 1;
     setState?.call();
     // Let the textures leave the widget tree before they are released.
     await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -835,6 +895,9 @@ class MainCameraController {
         : cameraPreviewResolution(description.lensDirection);
     final highResolutionStills =
         Platform.isAndroid && hqImagesEnabled(userService.currentUser);
+    await FaceFilterService.prepare();
+    if (sessionId != _cameraSessionId) return;
+    if (!faceFiltersAvailable) faceFilter = FaceFilterType.none;
 
     if (_suspended) {
       _suspended = false;
@@ -846,6 +909,7 @@ class MainCameraController {
           suspended.description == description &&
           suspended.resolutionPreset == resolution &&
           highResolutionStills == _stillsAreHighResolution) {
+        await FaceFilterService.select(faceFilter);
         await _resumeSuspendedCamera(suspended);
         if (sessionId != _cameraSessionId) return;
       } else if (suspended != null) {
@@ -889,6 +953,7 @@ class MainCameraController {
         enableAudio: hasMic,
         highResolutionStills: highResolutionStills,
       );
+      await FaceFilterService.select(faceFilter);
       var controller =
           prewarmed ??
           _newCameraController(description, resolution, enableAudio: hasMic);
@@ -1305,6 +1370,62 @@ class MainCameraController {
     );
   }
 
+  /// The scanned person's app usually accepts on its own within a moment. The
+  /// snackbar is only for when it does not.
+  Future<void> _finishContactRequest(PublicProfile profile) async {
+    final connected = await KeyVerificationService.waitUntilConnected(
+      profile.userId.toInt(),
+    );
+    if (connected != null) {
+      contactsVerified[connected.userId] = ScannedVerifiedContact(
+        contact: connected,
+        verificationOk: true,
+      );
+      await _showVerifiedContact(connected);
+      return;
+    }
+    final context = cameraPreviewKey.currentContext;
+    if (context == null || !context.mounted) return;
+    showSnackbar(
+      context,
+      context.lang.requestedUserToastText(profile.username),
+      level: SnackbarLevel.success,
+    );
+  }
+
+  /// [alreadyKnown] contacts were not connected by this scan, and may not
+  /// have verified the user in return.
+  Future<void> _showVerifiedContact(
+    Contact contact, {
+    bool alreadyKnown = false,
+  }) async {
+    // The popup replaces the acceptance notification, so it has to appear
+    // even if the scanner was closed right after the scan.
+    final cameraContext = cameraPreviewKey.currentContext;
+    final cameraOpen = cameraContext != null && cameraContext.mounted;
+    final context = cameraOpen
+        ? cameraContext
+        : rootNavigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+    final action = await VerificationSuccessDialog.show(
+      context,
+      contact,
+      message: alreadyKnown
+          ? context.lang.verifiedPublicKey(getContactDisplayName(contact))
+          : null,
+      offerChat: true,
+      offerScanAnother: cameraOpen,
+    );
+    switch (action) {
+      case VerificationSuccessAction.openChat:
+        await KeyVerificationService.openChat(contact);
+      case VerificationSuccessAction.close:
+        if (cameraOpen) onVerificationSuccessDismissed?.call(contact);
+      case VerificationSuccessAction.scanAnother:
+        break;
+    }
+  }
+
   Future<void> _processBarcode(InputImage inputImage) async {
     if (_isBusy) return;
     _isBusy = true;
@@ -1350,15 +1471,8 @@ class MainCameraController {
             final contact = result.contact;
 
             if (result.status == QrCodeLinkStatus.contactRequested) {
-              final context = cameraPreviewKey.currentContext;
-              if (context != null && context.mounted) {
-                unawaited(HapticFeedback.heavyImpact());
-                showSnackbar(
-                  context,
-                  context.lang.requestedUserToastText(profile!.username),
-                  level: SnackbarLevel.success,
-                );
-              }
+              unawaited(HapticFeedback.heavyImpact());
+              await _finishContactRequest(profile!);
               continue;
             }
 
@@ -1380,21 +1494,15 @@ class MainCameraController {
                 );
                 if (shouldRequest == true && context.mounted) {
                   final success = await addNewContactFromPublicProfile(profile);
-                  if (context.mounted) {
-                    if (success) {
-                      showSnackbar(
-                        context,
-                        context.lang.requestedUserToastText(profile.username),
-                        level: SnackbarLevel.success,
-                      );
-                    } else {
-                      await showAlertDialog(
-                        context,
-                        context.lang.addFriendTitle,
-                        context.lang.additionalUserAddError(profile.username),
-                        customCancel: '',
-                      );
-                    }
+                  if (success) {
+                    await _finishContactRequest(profile);
+                  } else if (context.mounted) {
+                    await showAlertDialog(
+                      context,
+                      context.lang.addFriendTitle,
+                      context.lang.additionalUserAddError(profile.username),
+                      customCancel: '',
+                    );
                   }
                 }
               }
@@ -1417,11 +1525,15 @@ class MainCameraController {
               );
 
               unawaited(HapticFeedback.heavyImpact());
-              final context = cameraPreviewKey.currentContext;
-              if (context != null && context.mounted) {
-                await VerificationSuccessDialog.show(context, contact);
-                onVerificationSuccessDismissed?.call(contact);
-              }
+              // Read again: a blocked contact was unblocked above.
+              final current = await rust_contacts.getContact(
+                id: contact.userId,
+                transaction: currentDatabaseSession(),
+              );
+              await _showVerifiedContact(
+                current ?? contact,
+                alreadyKnown: true,
+              );
             }
             continue;
           }

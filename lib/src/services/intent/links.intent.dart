@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -18,6 +19,7 @@ import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/model/contact_enums.dart';
+import 'package:twonly/src/services/key_verification.service.dart';
 import 'package:twonly/src/services/memories/memory_importer.service.dart';
 import 'package:twonly/src/services/passwordless_recovery.service.dart';
 import 'package:twonly/src/utils/contact_name.dart';
@@ -89,7 +91,12 @@ Future<bool> _handleTwonlyLink(BuildContext context, Uri uri) async {
 
     switch (result.status) {
       case QrCodeLinkStatus.contactRequested:
-        break;
+        // Not awaited: the link itself is handled.
+        unawaited(
+          KeyVerificationService.showOnceConnected(
+            result.profile!.userId.toInt(),
+          ),
+        );
       case QrCodeLinkStatus.newContact:
         await context.navPush(
           AddContactViaQrLinkView(
@@ -98,8 +105,18 @@ Future<bool> _handleTwonlyLink(BuildContext context, Uri uri) async {
         );
       case QrCodeLinkStatus.verified:
         final contact = result.contact!;
-        await VerificationSuccessDialog.show(context, contact);
-        if (context.mounted) {
+        final action = await VerificationSuccessDialog.show(
+          context,
+          contact,
+          // They were a contact before, and may not have verified the user.
+          message: context.lang.verifiedPublicKey(
+            getContactDisplayName(contact),
+          ),
+          offerChat: true,
+        );
+        if (action == VerificationSuccessAction.openChat) {
+          await KeyVerificationService.openChat(contact);
+        } else if (context.mounted) {
           await context.push(Routes.profileContact(contact.userId));
         }
       case QrCodeLinkStatus.ownProfile:
@@ -185,14 +202,8 @@ Future<bool> _handleTwonlyLink(BuildContext context, Uri uri) async {
 
   final contact = contacts.first;
   if (publicKey == null) {
-    await VerificationFailureDialog.show(
-      context,
-      title: context.lang.couldNotVerifyUsername(
-        getContactDisplayName(contact),
-      ),
-      message: context.lang.verificationLinkInvalid,
-      contact: contact,
-    );
+    // The pictures to share a profile carry no key, there is nothing to verify.
+    await context.push(Routes.profileContact(contact.userId));
     return true;
   }
 

@@ -1,39 +1,17 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:twonly/core/bridge/wrapper/signal.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/utils/qr.utils.dart';
 import 'package:twonly/src/visual/components/contact_request_badge.comp.dart';
 import 'package:twonly/src/visual/components/profile_qr_code.comp.dart';
+import 'package:twonly/src/visual/components/share_profile_sheet.comp.dart';
 import 'package:twonly/src/visual/elements/better_list_title.element.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
 
-class PublicProfileView extends StatefulWidget {
+class PublicProfileView extends StatelessWidget {
   const PublicProfileView({super.key});
-
-  @override
-  State<PublicProfileView> createState() => _PublicProfileViewState();
-}
-
-class _PublicProfileViewState extends State<PublicProfileView> {
-  Uint8List? _publicKey;
-
-  @override
-  void initState() {
-    super.initState();
-    initAsync();
-  }
-
-  Future<void> initAsync() async {
-    _publicKey = await RustSignal.getUserPublicKey();
-    if (mounted) setState(() {});
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,28 +26,6 @@ class _PublicProfileViewState extends State<PublicProfileView> {
         children: [
           Container(width: double.infinity),
           const SizedBox(height: 10),
-          GestureDetector(
-            onTap: () => context.push(Routes.settingsHelpFaqVerifyBadge),
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 30),
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-              decoration: BoxDecoration(
-                color: context.color.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Text(context.lang.verificationBadgeNote),
-                  ),
-                  const SizedBox(width: 10),
-                  const MyIcon(MyIcons.chevronRight),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
           const ProfileQrCodeComp(),
           const SizedBox(height: 20),
           Text(
@@ -93,18 +49,10 @@ class _PublicProfileViewState extends State<PublicProfileView> {
           BetterListTile(
             icon: MyIcons.iosShareRounded,
             text: context.lang.shareYourProfile,
-            subtitle: (_publicKey == null)
-                ? null
-                : Text(
-                    'https://me.twonly.eu/${userService.currentUser.username}',
-                  ),
-            onTap: () {
-              final params = ShareParams(
-                text:
-                    'https://me.twonly.eu/${userService.currentUser.username}#${base64Url.encode(_publicKey!)}',
-              );
-              SharePlus.instance.share(params);
-            },
+            subtitle: Text(
+              QrCodeUtils.usernameLink(userService.currentUser.username),
+            ),
+            onTap: () => showShareProfileSheet(context),
           ),
         ],
       ),

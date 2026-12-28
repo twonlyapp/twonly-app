@@ -8,16 +8,28 @@ Writes Header, Search, iPhone 6.1/6.3-inch and iPad 12.9/13-inch assets to
 docs/screenshots/output/app-store/<language>/. iPad exports use the same iPhone
 captures, fitted proportionally onto a larger canvas. All exports are RGB PNGs.
 The screenshots follow the Instagram slides (docs/screenshots/compose_instagram.py).
-Open Sans is bundled with its license in docs/screenshots/fixtures/fonts/.
+The fonts are bundled with their licenses in docs/screenshots/fixtures/fonts/.
 """
 
 import argparse
 import json
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from generate_feature_graphics import COPY, CREAM, GREEN, INK, MUTED, ROOT
+from generate_feature_graphics import (
+    COLUMN_END,
+    COPY,
+    CREAM,
+    GREEN,
+    INK,
+    MUTED,
+    ROOT,
+    font_file,
+    is_arabic,
+)
 
 
 DEVICES = {
@@ -27,12 +39,11 @@ DEVICES = {
     "ipad-13": (2064, 2752),
 }
 CREATIVES = {"header": (3840, 1646), "search": (3840, 2560)}
-FONT = ROOT / "docs/screenshots/fixtures/fonts/OpenSans.ttf"
 LOCALES = {copy["language"]: locale for locale, copy in COPY.items()}
 
 
-def font(size, style="Regular"):
-    face = ImageFont.truetype(str(FONT), round(size))
+def font(size, style="Regular", value=""):
+    face = ImageFont.truetype(str(font_file(value)), round(size))
     face.set_variation_by_name(style)
     return face
 
@@ -92,21 +103,23 @@ def screenshot(shot, caption, size):
     # One size for every title, so a set looks even; a title too long for
     # one line wraps rather than shrinks.
     title_size = 64 * unit
-    face = font(title_size, "ExtraBold")
+    face = font(title_size, "ExtraBold", caption["title"])
     lines = lines_of(draw, caption["title"], face, column)
     while any(draw.textlength(line, font=face) > column for line in lines):
         title_size -= unit
-        face = font(title_size, "ExtraBold")
+        face = font(title_size, "ExtraBold", caption["title"])
         lines = lines_of(draw, caption["title"], face, column)
     line_height = round(face.size * 1.2)
     top = round(110 * unit)
     for index, line in enumerate(lines):
-        draw.text((center, top + index * line_height), line, font=face, fill=INK, anchor="mt")
+        # On the baseline, so that letters without ascenders keep the distance.
+        draw.text((center, top + index * line_height + face.size * 0.74), line,
+                  font=face, fill=INK, anchor="ms")
     y = top + len(lines) * line_height + round(18 * unit)
 
-    sub = font(37 * unit)
+    sub = font(37 * unit, value=caption["subtitle"])
     for line in lines_of(draw, caption["subtitle"], sub, column):
-        draw.text((center, y), line, font=sub, fill=MUTED, anchor="mt")
+        draw.text((center, y + sub.size * 0.74), line, font=sub, fill=MUTED, anchor="ms")
         y += round(sub.size * 1.35)
 
     # The same height on every screenshot of a set, unless the text is long.
@@ -178,35 +191,45 @@ def creative(copy, captures, size):
     def text(position, value, face, fill=INK):
         if draw.textlength(value, font=face) > 495 * scale:
             raise ValueError(f"Creative text exceeds its column: {value}")
+        if is_arabic(value):
+            # Arabic starts at the right edge of the column.
+            draw.text(box((COLUMN_END, position[1])), value, font=face, fill=fill, anchor="rt")
+            return
         draw.text(box(position), value, font=face, fill=fill, anchor="lt")
 
     draw.ellipse(box((600, -30, 1170, logical_height + 40)), fill=(132, 222, 181))
     title_size = 60
-    face = font(title_size * scale, "ExtraBold")
+    headline = "".join(copy["headline"])
+    face = font(title_size * scale, "ExtraBold", headline)
     while max(draw.textlength(line, font=face) for line in copy["headline"]) > 495 * scale:
         title_size -= 1
-        face = font(title_size * scale, "ExtraBold")
+        face = font(title_size * scale, "ExtraBold", headline)
     second_width = draw.textlength(copy["headline"][1], font=face) / scale
-    draw.rounded_rectangle(box((51, 207 + offset, 78 + second_width, 283 + offset)),
+    rtl = is_arabic(headline)
+    left = COLUMN_END - second_width if rtl else 64
+    draw.rounded_rectangle(box((left - 13, 207 + offset, left + 14 + second_width, 283 + offset)),
                            radius=round(13 * scale), fill=CREAM)
-    text((64, 141 + offset), copy["headline"][0], face)
-    text((64, 213 + offset), copy["headline"][1], face)
-    draw.line(box((64, 315 + offset, 110, 315 + offset)),
+    # A smaller headline stays in the middle of its box.
+    lower = (60 - title_size) * 0.4
+    text((64, 141 + lower * 1.5 + offset), copy["headline"][0], face)
+    text((64, 213 + lower + offset), copy["headline"][1], face)
+    rule = COLUMN_END - 46 if rtl else 64
+    draw.line(box((rule, 315 + offset, rule + 46, 315 + offset)),
               fill=INK, width=round(2 * scale))
-    text((64, 333 + offset), copy["encryption"], font(17 * scale, "Bold"))
-    text((64, 360 + offset), copy["privacy"], font(17 * scale), MUTED)
+    text((64, 333 + offset), copy["encryption"], font(17 * scale, "Bold", copy["encryption"]))
+    text((64, 360 + offset), copy["privacy"], font(17 * scale, value=copy["privacy"]), MUTED)
     # Both screens at the same size, so neither looks scaled.
     card_height = min(logical_height * 0.78, 476)
     place_card(canvas, captures["01_chat_list"], (860, logical_height * 0.49),
                card_height, -8, scale)
-    place_card(canvas, captures["02_share_image"], (718, logical_height * 0.51),
+    place_card(canvas, captures["02_face_filter"], (718, logical_height * 0.51),
                card_height, 7, scale)
     return canvas.convert("RGB")
 
 
 def save(image, path):
     path.parent.mkdir(parents=True, exist_ok=True)
-    image.save(path, format="PNG", optimize=True)
+    image.save(path, format="PNG")
     with Image.open(path) as exported:
         if exported.mode != "RGB" or exported.size != image.size:
             raise ValueError(f"Invalid export: {path}")
@@ -235,7 +258,7 @@ def overview(images, labels, path):
 def write_guide(output):
     lines = [
         "# App Store assets", "",
-        "German assets are in `de/`; English assets are in `en/`.", "",
+        "Each language has its own folder.", "",
         "| Asset | Location within each language folder | Size |",
         "| --- | --- | --- |",
     ]
@@ -256,6 +279,39 @@ def write_guide(output):
     (output / "README.md").write_text("\n".join(lines))
 
 
+def export_language(language, args, captions):
+    locale = LOCALES[language]
+    exports = []
+    source_dir = args.raw_dir / language
+    if not source_dir.is_dir():
+        return exports
+    captures = {
+        name: load_capture(source_dir / f"{name}.png") for name in captions
+        if (source_dir / f"{name}.png").is_file()
+        and (source_dir / f"{name}.json").is_file()
+    }
+    if not captures:
+        return exports
+    target = args.output / language
+    creatives = CREATIVES if {"01_chat_list", "02_face_filter"} <= captures.keys() else {}
+    for placement, size in creatives.items():
+        image = creative(COPY[locale], captures, size)
+        exports.append(save(image, target / f"{placement}.png"))
+        print(f"{language}: {placement} at {size[0]} x {size[1]}", flush=True)
+    for device, size in DEVICES.items():
+        images = []
+        for name, localized in captions.items():
+            if name not in captures:
+                continue
+            image = screenshot(captures[name], localized[language], size)
+            exports.append(save(image, target / device / f"{name}.png"))
+            images.append(image)
+        overview(images, list(captures), args.output / "previews" / f"{device}-{language}.png")
+        print(f"{language}: {len(images)} {device} screenshots at {size[0]} x {size[1]}",
+              flush=True)
+    return exports
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--raw-dir", type=Path,
@@ -266,35 +322,10 @@ def main():
                         default=ROOT / "docs/screenshots/output/app-store")
     args = parser.parse_args()
     captions = json.loads(args.captions.read_text())
-    exports = []
-    for language, locale in LOCALES.items():
-        source_dir = args.raw_dir / language
-        if not source_dir.is_dir():
-            continue
-        captures = {
-            name: load_capture(source_dir / f"{name}.png") for name in captions
-            if (source_dir / f"{name}.png").is_file()
-            and (source_dir / f"{name}.json").is_file()
-        }
-        if not captures:
-            continue
-        target = args.output / language
-        creatives = CREATIVES if {"01_chat_list", "02_share_image"} <= captures.keys() else {}
-        for placement, size in creatives.items():
-            image = creative(COPY[locale], captures, size)
-            exports.append(save(image, target / f"{placement}.png"))
-            print(f"{language}: {placement} at {size[0]} x {size[1]}", flush=True)
-        for device, size in DEVICES.items():
-            images = []
-            for name, localized in captions.items():
-                if name not in captures:
-                    continue
-                image = screenshot(captures[name], localized[language], size)
-                exports.append(save(image, target / device / f"{name}.png"))
-                images.append(image)
-            overview(images, list(captures), args.output / "previews" / f"{device}-{language}.png")
-            print(f"{language}: {len(images)} {device} screenshots at {size[0]} x {size[1]}",
-                  flush=True)
+    # A few at a time, as each language holds large pictures in memory.
+    with ProcessPoolExecutor(max_workers=4) as pool:
+        results = pool.map(partial(export_language, args=args, captions=captions), LOCALES)
+        exports = [export for language in results for export in language]
     if not exports:
         parser.error(f"No localized iPhone captures found in {args.raw_dir}")
     for export in exports:

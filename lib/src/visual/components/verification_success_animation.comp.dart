@@ -5,7 +5,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/elements/twonly_logo.element.dart';
-import 'package:vector_graphics/vector_graphics.dart';
 
 /// Animated chain-link logo for the "verification success" moment.
 ///
@@ -14,14 +13,18 @@ import 'package:vector_graphics/vector_graphics.dart';
 /// 2. Colour shifts from muted grey to the brand success-green.
 /// 3. A scale-pulse + expanding ripple rings signal the connection.
 /// 4. Sparkle particles radiate outward.
-/// 5. A secure-checkmark badge pops in at the centre.
+/// 5. The [child] pops in at the centre.
 class VerificationSuccessAnimation extends StatefulWidget {
   const VerificationSuccessAnimation({
+    required this.child,
     super.key,
     this.size = 200,
     this.onComplete,
     this.autoStart = true,
   });
+
+  /// What the links turn into once they are connected.
+  final Widget child;
 
   /// Logical size of the animation widget (width = height).
   final double size;
@@ -303,22 +306,14 @@ class VerificationSuccessAnimationState
                   ),
                 ),
 
-              // ── Verification badge ──
+              // ── Centre child ──
               if (_badge.value > 0)
                 Center(
                   child: Transform.scale(
                     scale: _badge.value * _idleBadgeScale.value,
                     child: Opacity(
                       opacity: _badge.value.clamp(0.0, 1.0),
-                      child: SizedBox(
-                        width: widget.size * 0.5,
-                        height: widget.size * 0.5,
-                        child: const SvgPicture(
-                          AssetBytesLoader(
-                            'assets/icons/verified_badge_green.svg.vec',
-                          ),
-                        ),
-                      ),
+                      child: widget.child,
                     ),
                   ),
                 ),

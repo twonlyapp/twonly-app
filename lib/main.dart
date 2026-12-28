@@ -21,6 +21,7 @@ import 'package:twonly/src/providers/image_editor.provider.dart';
 import 'package:twonly/src/providers/purchases.provider.dart';
 import 'package:twonly/src/providers/settings.provider.dart';
 import 'package:twonly/src/services/backup.service.dart';
+import 'package:twonly/src/services/cache_cleanup.service.dart';
 import 'package:twonly/src/services/chat_design.service.dart';
 import 'package:twonly/src/services/home_widget.service.dart';
 import 'package:twonly/src/services/live_location.service.dart';
@@ -116,6 +117,10 @@ void main() {
     yield LicenseEntryWithLineBreaks(
       ['Figtree'],
       await rootBundle.loadString('assets/licenses/figtree.txt'),
+    );
+    yield LicenseEntryWithLineBreaks(
+      ['MediaPipe face models'],
+      await rootBundle.loadString('assets/licenses/mediapipe.txt'),
     );
   });
   if (Platform.isAndroid) {
@@ -433,4 +438,5 @@ Future<void> postStartupTasks() async {
   unawaited(BackupService.checkStartupBackupFallback());
   unawaited(BackupService.requestMediaLostInRestore());
   unawaited(ChatDesignService.removeUnusedImages());
+  unawaited(CacheCleanupService.removeLeftovers());
 }

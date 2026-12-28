@@ -756,6 +756,17 @@ impl MediaFileService {
         Ok(())
     }
 
+    /// Whether any file of this media, temporary or stored, is on the device.
+    pub(crate) fn has_files(&self, media_id: &str, media_type: &str) -> Result<bool> {
+        for path in self.paths(media_id, media_type) {
+            if path.try_exists()? {
+                return Ok(true);
+            }
+        }
+
+        Ok(false)
+    }
+
     fn paths(&self, media_id: &str, media_type: &str) -> Vec<PathBuf> {
         let extension = Self::extension(media_type);
 
@@ -984,6 +995,25 @@ impl MediaFileService {
 }
 
 /// Retry committed removals without deleting files for rolled-back commands.
+/// Deletes a chat's messages through `delete`, then the files nothing needs
+/// any more. A save that is still being written finds its media through the
+/// message, so it is finished first or the Memory would be lost.
+pub(crate) async fn with_chat_media_cleanup<T>(
+    ctx: &Arc<Context>, delete: impl std::future::Future<Output = Result<T>>,
+) -> Result<T> {
+    if let Err(error) = MediaUploadService::new(ctx).store_pending_saves(None).await {
+        tracing::warn!(%error, "could not finish pending saves before deleting a chat");
+    }
+
+    let result = delete.await?;
+
+    if let Err(error) = cleanup_pending_file_removals(ctx).await {
+        tracing::warn!(%error, "pending media file cleanup will be retried");
+    }
+
+    Ok(result)
+}
+
 pub(crate) async fn cleanup_pending_file_removals(ctx: &Arc<Context>) -> Result<()> {
     let database = ctx.app_db.read().await.clone();
 

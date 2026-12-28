@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(\n                   SELECT 1 FROM user_discovery_user_relations\n                   WHERE announced_user_id = ? AND from_contact_id = ?\n                     AND announced_user_id != from_contact_id\n                     AND public_id != ? AND promotion_version > ?\n               ) AS \"superseded!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "superseded!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ea74c284718c4657d8a6be549cb457b7c548a8e3e5da1a47ee2914357d9de5f2"
+}

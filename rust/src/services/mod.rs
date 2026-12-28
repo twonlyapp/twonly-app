@@ -8,6 +8,8 @@ pub mod background;
 pub mod camera_still;
 pub mod contacts;
 pub mod direct_media_upload;
+#[cfg(any(target_os = "android", target_os = "ios", test))]
+pub mod face_filter;
 pub mod groups;
 pub mod home_widget;
 pub mod live_location;
@@ -24,4 +26,5 @@ pub mod notifications;
 pub mod outbox_dispatch;
 pub mod stickers;
 pub mod stories;
+pub(crate) mod temp_media_cleanup;
 pub mod webxdc;

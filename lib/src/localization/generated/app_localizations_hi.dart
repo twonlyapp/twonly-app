@@ -60,6 +60,54 @@ class AppLocalizationsHi extends AppLocalizations {
   String get cameraPreviewSendTo => 'इन्हें भेजें';
 
   @override
+  String get faceFilterDog => 'कुत्ता';
+
+  @override
+  String get faceFilterBigEyes => 'बड़ी आँखें';
+
+  @override
+  String get faceFilterBigMouth => 'बड़ा मुँह';
+
+  @override
+  String get faceFilterBeard => 'दाढ़ी';
+
+  @override
+  String get faceFilterSunglasses => 'धूप का चश्मा';
+
+  @override
+  String get faceFilterFaceSwap => 'चेहरों की अदला-बदली';
+
+  @override
+  String get faceFilterDevil => 'शैतान';
+
+  @override
+  String get faceFilterAngel => 'परी';
+
+  @override
+  String get faceFilterClown => 'जोकर';
+
+  @override
+  String get faceFilterMakeUp => 'मेकअप';
+
+  @override
+  String get faceFilterOldAge => 'बुढ़ापा';
+
+  @override
+  String get faceFilterRainbow => 'इंद्रधनुष';
+
+  @override
+  String get faceFilterLedVisor => 'एलईडी वाइज़र';
+
+  @override
+  String get faceFilterNeedsTwoPeople => 'तस्वीर में दो लोग होने चाहिए';
+
+  @override
+  String get faceFilterNeedsOneMorePerson => 'एक और व्यक्ति चाहिए';
+
+  @override
+  String get faceFilterOpenMouth => 'अपना मुँह खोलें';
+
+  @override
   String get cameraPermissionsBody =>
       'twonly को कैमरा और माइक्रोफ़ोन का ऐक्सेस चाहिए.';
 
@@ -138,6 +186,34 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get searchUsernameNotFound => 'यूज़रनेम नहीं मिला';
+
+  @override
+  String get searchUsernameTooMany =>
+      'बहुत ज़्यादा खोजें हो गईं. बाद में फिर कोशिश करें या अपने दोस्त का QR कोड स्कैन करें.';
+
+  @override
+  String get settingsUsernameDiscoverable => 'यूज़रनेम से खोजे जा सकते हैं';
+
+  @override
+  String get settingsUsernameDiscoverableSubtitle =>
+      'इसे बंद करने पर कोई भी आपको यूज़रनेम से नहीं खोज पाएगा. आपके QR कोड, शेयर किए गए प्रोफ़ाइल लिंक या आपसी दोस्तों के ज़रिए आपको अब भी जोड़ा जा सकता है.';
+
+  @override
+  String get unwantedRequestsHintTitle => 'बहुत ज़्यादा अनुरोध?';
+
+  @override
+  String get unwantedRequestsHintBody =>
+      'आप यूज़रनेम खोज से छिप सकते हैं या अपना यूज़रनेम बदल सकते हैं. दोस्त अब भी आपके QR कोड से आपको जोड़ सकते हैं.';
+
+  @override
+  String get unwantedRequestsHintAction => 'खोज से छिपें';
+
+  @override
+  String get unwantedRequestsHintChangeUsername => 'यूज़रनेम बदलें';
+
+  @override
+  String get unwantedRequestsHintDone =>
+      'अब आपको यूज़रनेम से नहीं खोजा जा सकता.';
 
   @override
   String get searchUsernameNewFollowerTitle => 'लंबित अनुरोध';
@@ -880,7 +956,12 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get contactRemoveBody =>
-      'संपर्क को हमेशा के लिए डिलीट करता है. अगर यह संपर्क आपको नया मैसेज भेजने की कोशिश करता है, तो पहले आपको उसे फिर से स्वीकार करना होगा.';
+      'संपर्क और आपकी सीधी चैट हमेशा के लिए डिलीट हो जाएगी. अगर यह संपर्क आपको नया मैसेज भेजता है, तो पहले आपको उसे फिर से स्वीकार करना होगा.';
+
+  @override
+  String contactRemoveSharedGroups(Object groups) {
+    return 'आप दोनों अब भी इन ग्रुप में साथ हैं: $groups. संपर्क वहाँ दिखता रहेगा.';
+  }
 
   @override
   String get undo => 'पहले जैसा करें';
@@ -1939,6 +2020,42 @@ class AppLocalizationsHi extends AppLocalizations {
   String get shareYourProfile => 'अपनी प्रोफ़ाइल शेयर करें';
 
   @override
+  String get shareProfileSheetDesc => 'अपने दोस्तों को twonly पर बुलाएँ.';
+
+  @override
+  String get shareProfileLink => 'आपका प्रोफ़ाइल लिंक';
+
+  @override
+  String get shareProfileLinkCopied => 'लिंक कॉपी हो गया';
+
+  @override
+  String get shareProfileQrCodeDesc =>
+      'दोस्त इसे स्कैन करके आपको जोड़ सकते हैं.';
+
+  @override
+  String get shareProfileScanMe => 'मुझे twonly पर जोड़ने के लिए स्कैन करें';
+
+  @override
+  String get shareProfilePicture => 'दूसरे ऐप के लिए प्रोफ़ाइल फ़ोटो';
+
+  @override
+  String get shareProfilePictureDesc =>
+      'इसे दूसरे मैसेंजर में अपनी फ़ोटो बनाएँ, ताकि सबको पता हो कि आप कहाँ मिलेंगे.';
+
+  @override
+  String get shareProfileContactMe => 'twonly पर मुझसे बात करें';
+
+  @override
+  String get shareProfileShowUsername => 'यूज़रनेम और QR कोड दिखाएँ';
+
+  @override
+  String get shareProfileMyScore => 'मेरा twonly स्कोर';
+
+  @override
+  String get shareProfileFailed =>
+      'तस्वीर नहीं बन सकी. कृपया फिर से कोशिश करें.';
+
+  @override
   String get scanOtherProfile => 'दूसरी प्रोफ़ाइल स्कैन करें';
 
   @override
@@ -1978,17 +2095,11 @@ class AppLocalizationsHi extends AppLocalizations {
       'अगर आप कभी अपना पासवर्ड भूल जाएँ, तो खाता ऐसे वापस पा सकते हैं: आपके भरोसेमंद दोस्त बिना पासवर्ड के उसे वापस पाने में आपकी मदद कर सकते हैं.';
 
   @override
-  String get passwordlessRecoveryReminderHide => 'दोबारा न दिखाएँ';
+  String get moreTrustedFriendsReminderTitle => 'और भरोसेमंद दोस्त चुनें';
 
   @override
-  String get passwordlessRecoveryReminderHideTitle => 'यह रिमाइंडर छिपाएँ?';
-
-  @override
-  String get passwordlessRecoveryReminderHideDesc =>
-      'अगर आप अपना पासवर्ड खो देते हैं, तो खाता वापस पाने का कोई और तरीका नहीं है.';
-
-  @override
-  String get passwordlessRecoveryReminderEnable => 'चालू करें';
+  String get moreTrustedFriendsReminderDesc =>
+      'अभी आपके कुछ ही भरोसेमंद दोस्त खाता वापस पाने में आपकी मदद कर सकते हैं. और दोस्त चुनें, ताकि उनमें से कुछ के निष्क्रिय होने पर भी आप अपना खाता वापस पा सकें.';
 
   @override
   String get onboardingFinishLater => 'बाद में पूरा करें';
@@ -2128,6 +2239,17 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String verificationConnectedBody(Object username) {
+    return 'आप और $username अब जुड़ गए हैं और सत्यापित हैं.';
+  }
+
+  @override
+  String get verificationOpenChat => 'चैट खोलें';
+
+  @override
+  String get verificationScanAnother => 'किसी और को स्कैन करें';
+
+  @override
   String get memoriesAYearAgo => 'एक साल पहले';
 
   @override
@@ -2199,17 +2321,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get storeAsDefault => 'डिफ़ॉल्ट के रूप में सेव करें';
 
   @override
-  String get deleteUserErrorMessage =>
-      'आप संपर्क को तभी डिलीट कर सकते हैं जब सीधी चैट डिलीट हो चुकी हो और संपर्क किसी ग्रुप का सदस्य न हो.';
-
-  @override
   String groupSizeLimitError(Object size) {
     return 'फ़िलहाल ग्रुप में ज़्यादा से ज़्यादा $size लोग हो सकते हैं!';
   }
-
-  @override
-  String get authRequestReopenImage =>
-      'इमेज फिर से खोलने के लिए आपको अपनी पहचान की पुष्टि करनी होगी.';
 
   @override
   String get shareContactsMenu => 'संपर्क';
@@ -2223,10 +2337,6 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get updateTwonlyMessage =>
       'यह मैसेज देखने के लिए आपको twonly अपडेट करना होगा.';
-
-  @override
-  String get verificationBadgeNote =>
-      'आप अपने दोस्तों का सार्वजनिक QR कोड स्कैन करके उन्हें सत्यापित कर सकते हैं. ज़्यादा जानने के लिए क्लिक करें.';
 
   @override
   String get verificationBadgeTitle => 'सत्यापन';
@@ -2283,15 +2393,6 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get scanNow => 'अभी स्कैन करें';
-
-  @override
-  String get qrScannerVerifyHint =>
-      'सत्यापन के लिए दूसरे व्यक्ति को अपना QR कोड खोलना होगा (चैट सूची > नीचे दाईं ओर QR कोड बटन)';
-
-  @override
-  String qrScannerVerifyUserHint(Object username) {
-    return 'सत्यापन के लिए $username को अपना QR कोड खोलना होगा (चैट सूची > नीचे दाईं ओर QR कोड बटन)';
-  }
 
   @override
   String get openQrCode => 'QR कोड खोलें';

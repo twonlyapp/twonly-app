@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO key_verifications(contact_id, type) VALUES (1, 'qrScanned')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "2111db8151d4881ea87127c438ef406f5fb87cb62f896a8b06dc80fcb4b97c95"
+}

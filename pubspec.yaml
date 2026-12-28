@@ -3,7 +3,7 @@ description: "Open-source, end-to-end encrypted Snapchat alternative."
 
 publish_to: 'none'
 
-version: 0.9.3+254
+version: 0.9.4+260
 
 environment:
   sdk: ^3.11.0
@@ -165,12 +165,14 @@ flutter:
   assets:
     # Add assets from the images directory to the application.
     - assets/images/
+    - assets/images/face_filters/
     - assets/maps/countries.json.gz
     - path: assets/licenses/u2net.txt
       platforms: [android]
     - path: assets/licenses/noto_emoji.txt
       platforms: [android]
     - assets/licenses/figtree.txt
+    - assets/licenses/mediapipe.txt
     # The other icons are in the MyIcons font, so their SVGs are not bundled.
     - assets/icons/verification_badge_numeric/verified_badge_1.svg.vec
     - assets/icons/verification_badge_numeric/verified_badge_2.svg.vec

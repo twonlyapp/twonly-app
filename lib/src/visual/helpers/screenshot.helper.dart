@@ -41,23 +41,24 @@ class ScreenshotImageHelper {
   }
 
   /// Whether [image] really holds a picture: a camera capture fills its whole
-  /// area with opaque pixels, one taken before the preview was painted is
-  /// transparent. Checks a grid of pixels, not every one.
-  Future<bool> showsOpaquePicture() async {
+  /// area, one taken before the preview was painted is fully transparent.
+  /// Pixels that are only partly see-through count as picture. Checks a grid of
+  /// pixels, not every one.
+  Future<bool> showsPicture() async {
     final image = this.image;
     final pixels = await this.pixels();
     if (image == null || pixels == null) return false;
     const grid = 32;
-    var opaque = 0;
+    var painted = 0;
     for (var row = 0; row < grid; row++) {
       final y = ((row + 0.5) * image.height / grid).floor();
       for (var column = 0; column < grid; column++) {
         final x = ((column + 0.5) * image.width / grid).floor();
-        if (pixels.getUint8((y * image.width + x) * 4 + 3) == 255) opaque++;
+        if (pixels.getUint8((y * image.width + x) * 4 + 3) != 0) painted++;
       }
     }
-    // A real capture is opaque everywhere; allow a few odd pixels.
-    return opaque >= grid * grid * 0.95;
+    // A real capture is painted everywhere; allow a few odd pixels.
+    return painted >= grid * grid * 0.95;
   }
 
   Future<Uint8List?> getBytes() {

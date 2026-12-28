@@ -6,20 +6,17 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
-import 'package:twonly/core/database/app/groups/table.dart' as db_groups;
 import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/core/database/app/patch.dart';
 import 'package:twonly/core/database/app/stickers/table.dart';
 import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
-import 'package:twonly/src/model/database_snapshots.dart';
 import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/permission_requests.dart';
 import 'package:twonly/src/services/stickers/sticker.service.dart';
 import 'package:twonly/src/services/voice_recorder.service.dart';
-import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
@@ -139,7 +136,6 @@ class _MessageInputState extends State<MessageInput>
   RecordingState _recordingState = RecordingState.none;
   Timer? _nextTypingIndicator;
   DateTime? _lastTextChangeTime;
-  int? _contactId;
   Timer? _recordingTimer;
   Timer? _keyboardTransitionTimer;
   DateTime? _recordingStartTime;
@@ -204,7 +200,6 @@ class _MessageInputState extends State<MessageInput>
       });
     }
     _initializeControllers();
-    _loadContactId();
   }
 
   @override
@@ -561,27 +556,6 @@ class _MessageInputState extends State<MessageInput>
       return;
     }
     _showPicker(ChatInputPanel.additional);
-  }
-
-  Future<void> _loadContactId() async {
-    if (widget.group.isDirectChat) {
-      final members = joinedGroupContacts(
-        await watchRustDatabase(
-          (control) => rust_groups.watchGroupContacts(
-            input: db_groups.GroupMembersQuery(
-              groupId: widget.group.groupId,
-              orderForChats: true,
-            ),
-            control: control,
-          ),
-        ).first,
-      ).map((row) => row.$1).toList(growable: false);
-      if (members.isNotEmpty && mounted) {
-        setState(() {
-          _contactId = members.first.userId;
-        });
-      }
-    }
   }
 
   /// The plus button, the input pill and the send button share this height,
@@ -1358,19 +1332,18 @@ class _MessageInputState extends State<MessageInput>
       children: [
         UserDiscoveryManualApprovalComp(group: widget.group),
         AskForFriendPromotionsComp(group: widget.group),
-        if (_contactId != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Material(
-              color: context.color.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(16),
-              clipBehavior: Clip.antiAlias,
-              child: RestoreFlameComp(
-                contactId: _contactId!,
-                flameOnRightSide: true,
-              ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Material(
+            color: context.color.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: RestoreFlameComp(
+              groupId: widget.group.groupId,
+              flameOnRightSide: true,
             ),
           ),
+        ),
         if (_recordingState != RecordingState.recording)
           MentionSuggestions(
             group: widget.group,

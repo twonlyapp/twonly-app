@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE user_discovery_other_promotions SET public_key_verified_timestamp = NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "c7afaa1b721dd4bb37c4c7e111ff870de34ac199dd902775824af397e9057072"
+}

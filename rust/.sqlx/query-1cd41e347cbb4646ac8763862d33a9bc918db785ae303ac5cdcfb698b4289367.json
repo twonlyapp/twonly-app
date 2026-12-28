@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO media_files(media_id, type, upload_state, stored, size_in_bytes,\n             stored_file_hash) VALUES (?, 'image', ?, 1, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "1cd41e347cbb4646ac8763862d33a9bc918db785ae303ac5cdcfb698b4289367"
+}

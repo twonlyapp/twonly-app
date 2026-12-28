@@ -170,10 +170,21 @@ impl Server {
     pub async fn get_user_by_username(
         ctx: &Arc<Context>, username: String,
     ) -> Result<ServerResult<proto::server_to_client::response::UserData>> {
+        Self::get_user_by_profile_link(ctx, username, None).await
+    }
+
+    /// Like [`Self::get_user_by_username`], with the public key a profile link
+    /// carries. It also finds users who cannot be found by their username.
+    pub async fn get_user_by_profile_link(
+        ctx: &Arc<Context>, username: String, public_identity_key: Option<Vec<u8>>,
+    ) -> Result<ServerResult<proto::server_to_client::response::UserData>> {
         let bytes = Self::application(
             ctx,
             client_to_server::application_data::ApplicationData::GetUserByUsername(
-                client_to_server::application_data::GetUserByUsername { username },
+                client_to_server::application_data::GetUserByUsername {
+                    username,
+                    public_identity_key,
+                },
             ),
         )
         .await?;
@@ -182,6 +193,21 @@ impl Server {
             ResponseOk::Userdata(user) => Some(user),
             _ => None,
         })
+    }
+
+    /// Whether others find this account by searching for its username.
+    pub async fn set_username_discoverable(
+        ctx: &Arc<Context>, discoverable: bool,
+    ) -> Result<ServerResult<()>> {
+        server_ok!(
+            Self::application(
+                ctx,
+                client_to_server::application_data::ApplicationData::SetUsernameDiscoverable(
+                    client_to_server::application_data::SetUsernameDiscoverable { discoverable },
+                ),
+            )
+            .await?
+        )
     }
 
     pub async fn remove_additional_user(

@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT type AS media_type, stored AS \"stored: bool\", size_in_bytes, stored_file_hash\n           FROM media_files WHERE media_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "media_type",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "name": "stored: bool",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "stored"
+          }
+        }
+      },
+      {
+        "name": "size_in_bytes",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "size_in_bytes"
+          }
+        }
+      },
+      {
+        "name": "stored_file_hash",
+        "ordinal": 3,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "stored_file_hash"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "8d7f773924e1c0d562125f7ebc24b702435f1318fa12d0ce63c8d49b83ab0164"
+}

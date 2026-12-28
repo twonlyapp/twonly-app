@@ -1,0 +1,15 @@
+W twonly udostępniasz zdjęcia i filmy tylko swoim znajomym. Zdjęcia, filmy i wiadomości są szyfrowane end-to-end, więc tylko Ty i Twoi znajomi możecie je przeczytać lub obejrzeć. Nie ma reklam. Nie śledzimy Cię i nie sprzedajemy Twoich danych.
+
+- Rób zdjęcia i filmy z zabawnymi filtrami twarzy, które działają tylko na Twoim telefonie
+- Edytuj zdjęcia i filmy, dodając tekst, rysunki i naklejki
+- Ustaw licznik czasu i decyduj, jak długo widać wysłane zdjęcia
+- Wysyłaj zdjęcia prosto na ekran główny znajomych
+- Wysyłaj wiadomości tekstowe i głosowe w rozmowach prywatnych i grupowych
+- Udostępniaj relacje na 24 godziny
+- Twórz własne naklejki ze zdjęć
+- Grajcie razem w minigry prosto na czacie
+- Zapisuj zdjęcia i filmy we Wspomnieniach i twórz ich kopię w chmurze z szyfrowaniem end-to-end
+
+Do rejestracji nie potrzebujesz numeru telefonu ani adresu e-mail.
+
+twonly to aplikacja open source hostowana w Europie. Finansuje ją opcjonalna subskrypcja.

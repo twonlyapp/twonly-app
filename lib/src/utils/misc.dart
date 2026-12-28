@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
 import 'package:convert/convert.dart';
@@ -271,12 +272,28 @@ String formatRelativeDateTime(BuildContext context, DateTime? dateTime) {
   }
 }
 
-String formatBytes(int bytes) {
+/// A file size for the user, such as `585 KB` or `1.3 GB`. From megabytes on
+/// it has one decimal, since a rounded `2 GB` can be off by almost half.
+String formatBytes(int bytes, {String? locale}) {
   if (bytes <= 0) return '0 Bytes';
   const units = <String>['Bytes', 'KB', 'MB', 'GB', 'TB'];
-  final unitIndex = (log(bytes) / log(1000)).floor();
-  final formattedSize = bytes / pow(1000, unitIndex);
-  return '${formattedSize.ceil()} ${units[unitIndex]}';
+  var unit = 0;
+  var size = bytes.toDouble();
+  // Compares the rounded value, so 999,999 bytes are 1 MB and not 1000 KB.
+  while (unit < units.length - 1 &&
+      (unit < 2 ? size.round() : (size * 10).round() / 10) >= 1000) {
+    size /= 1000;
+    unit++;
+  }
+  final format = NumberFormat(
+    unit < 2 ? '0' : '0.#',
+    Intl.verifiedLocale(
+      locale ?? ui.PlatformDispatcher.instance.locale.toString(),
+      NumberFormat.localeExists,
+      onFailure: (_) => 'en',
+    ),
+  );
+  return '${format.format(size)} ${units[unit]}';
 }
 
 bool isUUIDNewer(String uuid1, String uuid2) {

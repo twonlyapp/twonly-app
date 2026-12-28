@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM media_files\n                   WHERE media_id = ?\n                     AND upload_state IS NULL AND download_state = 'ready' AND stored = 0\n                     AND cloud_state = 'none'\n                     AND is_draft_media = 0 AND is_widget_media = 0\n                     AND gallery_export_pending = 0\n                     AND NOT EXISTS (\n                       SELECT 1 FROM messages m WHERE m.media_id = media_files.media_id\n                     )\n                     AND NOT EXISTS (\n                       SELECT 1 FROM imported_memories i WHERE i.media_id = media_files.media_id\n                     )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "bd5f17384fa150e31a1546cda1f796dec77ab92139c1146e075fc85adca3facc"
+}

@@ -28,6 +28,13 @@ const SharedContact$json = {
       '10': 'publicIdentityKey'
     },
     {'1': 'display_name', '3': 3, '4': 1, '5': 9, '10': 'displayName'},
+    {
+      '1': 'personally_verified',
+      '3': 4,
+      '4': 1,
+      '5': 8,
+      '10': 'personallyVerified'
+    },
   ],
 };
 
@@ -35,7 +42,8 @@ const SharedContact$json = {
 final $typed_data.Uint8List sharedContactDescriptor = $convert.base64Decode(
     'Cg1TaGFyZWRDb250YWN0EhcKB3VzZXJfaWQYASABKANSBnVzZXJJZBIuChNwdWJsaWNfaWRlbn'
     'RpdHlfa2V5GAIgASgMUhFwdWJsaWNJZGVudGl0eUtleRIhCgxkaXNwbGF5X25hbWUYAyABKAlS'
-    'C2Rpc3BsYXlOYW1l');
+    'C2Rpc3BsYXlOYW1lEi8KE3BlcnNvbmFsbHlfdmVyaWZpZWQYBCABKAhSEnBlcnNvbmFsbHlWZX'
+    'JpZmllZA==');
 
 @$core.Deprecated('Use additionalMessageDataDescriptor instead')
 const AdditionalMessageData$json = {

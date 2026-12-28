@@ -211,10 +211,14 @@ class UserConfig {
 
   /// Set once the user declined the Memories Backup reminder.
   bool hideMemoriesBackupReminder;
-
-  /// Set once the user declined the trusted-friends recovery reminder.
-  bool hidePasswordlessRecoveryReminder;
   bool hideWidgetShareExplainer;
+
+  /// The user opted out of being found by their username. The server
+  /// enforces it, this only remembers what it was told.
+  bool hiddenFromUsernameSearch;
+
+  /// Set once the user dismissed the hint about unwanted contact requests.
+  bool hideUnwantedRequestsHint;
 
   /// Asks for an App Store or Play Store review on the chat list. Only
   /// offered on the Tester plan; cleared by "Don't show again" or once the
@@ -302,8 +306,9 @@ class UserConfig {
     this.lastReleaseNotesVersion,
     required this.hideMemoriesBackupPromo,
     required this.hideMemoriesBackupReminder,
-    required this.hidePasswordlessRecoveryReminder,
     required this.hideWidgetShareExplainer,
+    required this.hiddenFromUsernameSearch,
+    required this.hideUnwantedRequestsHint,
     required this.showStoreReviewPrompt,
     required this.updateFcmToken,
     required this.canUseLoginTokenForAuth,
@@ -381,8 +386,9 @@ class UserConfig {
       lastReleaseNotesVersion.hashCode ^
       hideMemoriesBackupPromo.hashCode ^
       hideMemoriesBackupReminder.hashCode ^
-      hidePasswordlessRecoveryReminder.hashCode ^
       hideWidgetShareExplainer.hashCode ^
+      hiddenFromUsernameSearch.hashCode ^
+      hideUnwantedRequestsHint.hashCode ^
       showStoreReviewPrompt.hashCode ^
       updateFcmToken.hashCode ^
       canUseLoginTokenForAuth.hashCode ^
@@ -470,9 +476,9 @@ class UserConfig {
           lastReleaseNotesVersion == other.lastReleaseNotesVersion &&
           hideMemoriesBackupPromo == other.hideMemoriesBackupPromo &&
           hideMemoriesBackupReminder == other.hideMemoriesBackupReminder &&
-          hidePasswordlessRecoveryReminder ==
-              other.hidePasswordlessRecoveryReminder &&
           hideWidgetShareExplainer == other.hideWidgetShareExplainer &&
+          hiddenFromUsernameSearch == other.hiddenFromUsernameSearch &&
+          hideUnwantedRequestsHint == other.hideUnwantedRequestsHint &&
           showStoreReviewPrompt == other.showStoreReviewPrompt &&
           updateFcmToken == other.updateFcmToken &&
           canUseLoginTokenForAuth == other.canUseLoginTokenForAuth &&

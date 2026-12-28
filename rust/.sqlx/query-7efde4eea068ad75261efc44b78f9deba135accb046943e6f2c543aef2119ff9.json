@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(SELECT 1 FROM pragma_table_info('signal_kyber_pre_keys')\n           WHERE name = 'retired_at') AS \"value!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "value!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7efde4eea068ad75261efc44b78f9deba135accb046943e6f2c543aef2119ff9"
+}

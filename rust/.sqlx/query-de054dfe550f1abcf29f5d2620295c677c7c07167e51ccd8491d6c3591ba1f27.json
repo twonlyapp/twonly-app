@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE signal_kyber_pre_keys SET retired_at = ? WHERE kyber_pre_key_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "de054dfe550f1abcf29f5d2620295c677c7c07167e51ccd8491d6c3591ba1f27"
+}

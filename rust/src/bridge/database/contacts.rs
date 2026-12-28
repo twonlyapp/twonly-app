@@ -53,11 +53,22 @@ pub async fn update_contact(
 }
 
 pub async fn delete_contact(id: i64, transaction: &DatabaseSession) -> Result<()> {
-    let mut tx = CommandTransaction::begin(transaction).await?;
+    let delete = async {
+        let mut tx = CommandTransaction::begin(transaction).await?;
 
-    let result = writes::delete(tx.transaction(), id).await;
+        let result = writes::delete(tx.transaction(), id).await;
 
-    tx.finish(result).await
+        tx.finish(result).await
+    };
+
+    // Inside a caller's transaction the files go when that one commits.
+    if transaction.transaction.is_some() {
+        return delete.await;
+    }
+
+    let ctx = crate::context::Context::get_static()?;
+
+    crate::services::mediafiles::with_chat_media_cleanup(ctx, delete).await
 }
 
 pub async fn reset_contacts_recovery(transaction: &DatabaseSession) -> Result<()> {

@@ -7,6 +7,7 @@ import 'package:twonly/src/constants/routes.keys.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/utils/username_search.utils.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/components/location_setting.dart';
 import 'package:twonly/src/visual/views/settings/components/settings_layout.dart';
@@ -20,6 +21,7 @@ class PrivacyView extends StatefulWidget {
 
 class _PrivacyViewState extends State<PrivacyView> {
   bool _isUpdatingLocationSetting = false;
+  bool _isUpdatingUsernameSearch = false;
 
   Future<void> toggleAuthRequirementOnStartup() async {
     final isAuth = await authenticateUser(
@@ -32,6 +34,16 @@ class _PrivacyViewState extends State<PrivacyView> {
       u.screenLockEnabled = !u.screenLockEnabled;
     });
     setState(() {});
+  }
+
+  Future<void> toggleUsernameDiscoverable() async {
+    if (_isUpdatingUsernameSearch) return;
+    setState(() => _isUpdatingUsernameSearch = true);
+    await setUsernameDiscoverable(
+      context,
+      discoverable: !isUsernameDiscoverable,
+    );
+    if (mounted) setState(() => _isUpdatingUsernameSearch = false);
   }
 
   Future<void> toggleTypingIndicators() async {
@@ -100,6 +112,22 @@ class _PrivacyViewState extends State<PrivacyView> {
               await context.push(Routes.settingsPrivacyUserDiscovery);
               setState(() {});
             },
+          ),
+          ListTile(
+            title: Text(context.lang.settingsUsernameDiscoverable),
+            subtitle: Text(
+              context.lang.settingsUsernameDiscoverableSubtitle,
+              style: subtitleStyle,
+            ),
+            onTap: _isUpdatingUsernameSearch
+                ? null
+                : toggleUsernameDiscoverable,
+            trailing: Switch.adaptive(
+              value: isUsernameDiscoverable,
+              onChanged: _isUpdatingUsernameSearch
+                  ? null
+                  : (_) => toggleUsernameDiscoverable(),
+            ),
           ),
           const SettingsDivider(),
           ListTile(

@@ -1,3 +1,4 @@
+pub(crate) mod declined;
 pub mod queries;
 pub mod table;
 #[cfg(test)]
