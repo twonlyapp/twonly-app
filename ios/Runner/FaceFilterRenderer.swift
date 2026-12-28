@@ -87,6 +87,9 @@ final class FaceFilterRenderer {
           color.sourceRGBBlendFactor = .sourceAlpha
           color.destinationRGBBlendFactor = .oneMinusSourceAlpha
         }
+        // Only the photo writes alpha, which is 1 everywhere. Soft edges and fur
+        // would leave holes in it, which end up in the captured picture.
+        if fur || blend { descriptor.colorAttachments[0].writeMask = [.red, .green, .blue] }
         if fragment == nil { descriptor.colorAttachments[0].writeMask = [] }
       }
       return try? device.makeRenderPipelineState(descriptor: descriptor)

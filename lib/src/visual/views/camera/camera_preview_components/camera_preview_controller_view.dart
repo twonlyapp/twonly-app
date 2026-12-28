@@ -675,7 +675,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     for (var attempt = 1; attempt <= attempts; attempt++) {
       final image = await controller.capture(pixelRatio: pixelRatio);
       if (!mounted) return null;
-      if (image != null && await image.showsOpaquePicture()) return image;
+      if (image != null && await image.showsPicture()) return image;
       image?.image?.dispose();
       Log.warn('Camera capture $attempt of $attempts was transparent');
       await SchedulerBinding.instance.endOfFrame;
