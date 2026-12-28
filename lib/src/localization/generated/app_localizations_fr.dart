@@ -97,6 +97,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get faceFilterRainbow => 'Arc-en-ciel';
 
   @override
+  String get faceFilterLedVisor => 'Visière LED';
+
+  @override
   String get faceFilterNeedsTwoPeople => 'Il faut deux personnes dans l’image';
 
   @override

@@ -96,6 +96,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get faceFilterRainbow => 'इंद्रधनुष';
 
   @override
+  String get faceFilterLedVisor => 'एलईडी वाइज़र';
+
+  @override
   String get faceFilterNeedsTwoPeople => 'तस्वीर में दो लोग होने चाहिए';
 
   @override

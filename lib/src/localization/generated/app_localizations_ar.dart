@@ -96,6 +96,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get faceFilterRainbow => 'قوس قزح';
 
   @override
+  String get faceFilterLedVisor => 'قناع LED';
+
+  @override
   String get faceFilterNeedsTwoPeople => 'يجب أن يظهر شخصان في الصورة';
 
   @override

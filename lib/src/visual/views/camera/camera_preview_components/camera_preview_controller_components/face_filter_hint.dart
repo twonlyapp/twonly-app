@@ -5,7 +5,7 @@ import 'package:twonly/src/services/face_filter.service.dart';
 import 'package:twonly/src/utils/misc.dart';
 
 /// Says so when the selected filter needs more people than there are in the
-/// picture, and for a moment that the rainbow needs an open mouth. Takes no
+/// picture, and for a moment that it needs an open mouth. Takes no
 /// touches, so the camera below keeps its gestures.
 class FaceFilterHint extends StatefulWidget {
   const FaceFilterHint({super.key});
@@ -26,7 +26,7 @@ class _FaceFilterHintState extends State<FaceFilterHint> {
   void _onSelected() {
     _mouthTimer?.cancel();
     _mouthTimer = null;
-    if (FaceFilterService.selected.value == FaceFilterType.rainbow) {
+    if (FaceFilterService.selected.value.wantsOpenMouth) {
       _mouthTimer = Timer(const Duration(seconds: 4), () {
         setState(() => _mouthTimer = null);
       });

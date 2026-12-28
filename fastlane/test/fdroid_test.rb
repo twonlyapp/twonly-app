@@ -239,6 +239,212 @@ class PromoteLaneTest < Minitest::Test
   end
 end
 
+class StoreLaneTest < Minitest::Test
+  PLAY = %w[ar da-DK de-DE en-US es-ES fr-FR hi-IN pl-PL pt-BR]
+  APP_STORE = %w[ar-SA da de-DE en-US es-ES fr-FR hi pl pt-BR]
+  APP = %w[ar da de en es fr hi pl pt]
+
+  def setup
+    @root = File.realpath(Dir.mktmpdir("twonly-store-test"))
+    write("pubspec.yaml", "version: 1.2.3+42\n")
+    write("CHANGELOG.md", "## 1.2.3\n\n- New: Filters\n")
+    FileUtils.mkdir_p(File.join(@root, "fastlane"))
+    write("docs/screenshots/take_screenshots.sh", "")
+    PLAY.each do |code|
+      write("metadata/#{code}/title.txt", "twonly\n")
+      write("metadata/#{code}/short_description.txt", "Short #{code}")
+      write("metadata/#{code}/full_description.txt", "Full #{code}")
+      write("metadata/#{code}/images/featureGraphic.png", "banner #{code}")
+      write("metadata/#{code}/images/phoneScreenshots/02_face_filter.png", "0 #{code}")
+      write("metadata/#{code}/images/phoneScreenshots/01_chat_list.png", "1 #{code}")
+    end
+    APP_STORE.each { |code| write("fastlane/app_store/#{code}/legal.txt", "Legal #{code}") }
+    APP.each do |code|
+      write("docs/screenshots/output/app-store/#{code}/02_face_filter.png", "iphone #{code}")
+      write("docs/screenshots/output/app-store/#{code}/header.png", "header")
+      write("docs/screenshots/output/app-store/#{code}/search.png", "search")
+      write("docs/screenshots/output/app-store/#{code}/ipad-13/02_face_filter.png", "ipad #{code}")
+    end
+    @lane = LaneHarness.new(@root)
+  end
+
+  def teardown
+    FileUtils.remove_entry(@root)
+  end
+
+  def write(path, text)
+    path = File.join(@root, path)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, text)
+  end
+
+  def test_screenshots_are_taken_and_go_to_both_stores_without_texts
+    @lane.run_store(:store_screenshots)
+
+    assert_equal [[File.join(@root, "docs/screenshots/take_screenshots.sh"), "-m", "-n"]], @lane.commands
+    play = @lane.play_uploads.fetch(0)
+    assert play.fetch(:skip_upload_metadata)
+    refute play.fetch(:skip_upload_screenshots)
+    assert play.fetch(:skip_upload_aab)
+    assert_empty play.fetch(:changelogs)
+    store = @lane.app_store_uploads.fetch(0)
+    assert store.fetch(:skip_metadata)
+    refute store.fetch(:submit_for_review)
+    assert_equal "1.2.3", store.fetch(:app_version)
+    assert_equal (APP_STORE + ["en-GB"]).flat_map { |code| ["#{code}/ipad_02_face_filter.png", "#{code}/iphone_02_face_filter.png"] }.sort, store.fetch(:files).keys.sort
+    assert_equal "ipad en", store.fetch(:files).fetch("en-GB/ipad_02_face_filter.png")
+    assert_equal "ipad hi", store.fetch(:files).fetch("hi/ipad_02_face_filter.png")
+  end
+
+  def test_texts_go_to_both_stores_without_taking_screenshots
+    @lane.run_store(:store_texts)
+
+    assert_empty @lane.commands
+    assert_equal PLAY, @lane.play_uploads.fetch(0).fetch(:changelogs).keys.map { |file| file.split("/").first }.uniq.sort
+    store = @lane.app_store_uploads.fetch(0)
+    assert store.fetch(:skip_screenshots)
+    refute store.key?(:creative_assets)
+    assert_equal "Full da-DK\n\nLegal da", store.fetch(:files).fetch("da/description.txt")
+    assert_equal "- New: Filters", store.fetch(:files).fetch("da/release_notes.txt")
+    refute store.fetch(:files).key?("de-DE/release_notes.txt")
+    assert_equal "Full en-US\n\nLegal en-US", store.fetch(:files).fetch("en-GB/description.txt")
+  end
+
+  def test_nothing_is_uploaded_when_a_language_is_incomplete
+    FileUtils.rm(File.join(@root, "docs/screenshots/output/app-store/pl/ipad-13/02_face_filter.png"))
+    error = assert_raises(LaneError) { @lane.run_store(:store_screenshots, skip_capture: true) }
+    assert_match(/pl has 0 for ipad/, error.message)
+    write("metadata/fr-FR/short_description.txt", "x" * 81)
+    assert_raises(LaneError) { @lane.run_store(:store_texts) }
+    assert_empty @lane.play_uploads
+    assert_empty @lane.app_store_uploads
+  end
+
+  def test_header_and_search_pictures_go_to_every_app_store_language
+    @lane.run_store(:store_headers)
+    @lane.run_store(:store_screenshots, skip_capture: true, store: "app_store")
+
+    headers, screenshots = @lane.app_store_uploads
+    assert headers.fetch(:skip_metadata)
+    assert headers.fetch(:skip_screenshots)
+    refute headers.fetch(:submit_for_review)
+    assert_empty headers.fetch(:files)
+    assert_equal headers.fetch(:creative_assets), screenshots.fetch(:creative_assets)
+    assets = headers.fetch(:creative_assets)
+    assert_equal (APP_STORE + ["en-GB"]).sort, assets.map { |asset| asset.fetch(:locale) }.uniq.sort
+    assert_equal 20, assets.uniq { |asset| asset.values_at(:locale, :placement_type) }.length
+    search = assets.find { |asset| asset[:locale] == "en-GB" && asset[:placement_type] == "APP_STORE_SEARCH_RESULTS_ASSET" }
+    assert search.fetch(:path).end_with?("app-store/en/search.png")
+
+    FileUtils.rm(File.join(@root, "docs/screenshots/output/app-store/hi/search.png"))
+    assert_raises(LaneError) { @lane.run_store(:store_screenshots, skip_capture: true) }
+    assert_empty @lane.play_uploads
+    assert_equal 2, @lane.app_store_uploads.length
+  end
+
+  def test_a_test_run_only_goes_to_google_play
+    @lane.run_store(:store_entries, skip_capture: true, validate_only: true)
+
+    assert @lane.play_uploads.fetch(0).fetch(:validate_only)
+    assert_empty @lane.app_store_uploads
+    assert_raises(LaneError) { @lane.run_store(:store_texts, store: "app_store", validate_only: true) }
+    assert_raises(LaneError) { @lane.run_store(:store_texts, store: "amazon") }
+  end
+end
+
+class AppStorePromoteTest < Minitest::Test
+  Build = Struct.new(:id, :app_version, :version, :processing_state, :expired)
+  Review = Struct.new(:state)
+  Language = Struct.new(:locale, :notes) do
+    def update(attributes:)
+      self.notes = attributes.fetch(:whats_new)
+    end
+  end
+  Version = Struct.new(:version_string, :languages, :build_id) do
+    def get_app_store_version_localizations
+      languages
+    end
+
+    def select_build(build_id:)
+      self.build_id = build_id
+    end
+  end
+  # Lists a new version only at the second look, like App Store Connect may do.
+  class App
+    attr_accessor :live, :review, :edit, :builds
+
+    def get_live_app_store_version(platform:)
+      live
+    end
+
+    def get_in_progress_review_submission(platform:)
+      review
+    end
+
+    def ensure_version!(version, platform:)
+      @created = Version.new(version, %w[de-DE en-US fr-FR].map { |locale| Language.new(locale, "Old") })
+    end
+
+    def get_edit_app_store_version(platform:)
+      found = edit
+      self.edit = @created
+      found
+    end
+  end
+
+  def setup
+    @root = File.realpath(Dir.mktmpdir("twonly-app-store-test"))
+    FileUtils.mkdir_p(File.join(@root, "fastlane"))
+    # The project may already be ahead of the build in TestFlight.
+    File.write(File.join(@root, "pubspec.yaml"), "version: 1.2.4+43\n")
+    File.write(File.join(@root, "CHANGELOG.md"), "## 1.2.4\n\n- Next\n\n## 1.2.3\n\n- New: Filters\n")
+    @app = App.new
+    @app.live = Version.new("1.2.2", [])
+    @app.builds = [Build.new("bad", "1.2.4", "43", "INVALID", false), Build.new("new", "1.2.3", "42", "VALID", false), Build.new("old", "1.2.2", "41", "VALID", false)]
+    @lane = LaneHarness.new(@root)
+    app = @app
+    @lane.define_singleton_method(:app_store_app) { |_username| app }
+    @lane.define_singleton_method(:testflight_builds) { |_app| app.builds }
+  end
+
+  def teardown
+    FileUtils.remove_entry(@root)
+  end
+
+  def test_prepares_the_latest_build_with_the_english_changelog_in_every_language
+    @lane.run_ios_promote
+
+    assert_equal "1.2.3", @app.edit.version_string
+    assert_equal "new", @app.edit.build_id
+    assert_equal ["- New: Filters"], @app.edit.languages.map(&:notes).uniq
+    assert_equal [5], @lane.delays
+    assert_empty @lane.commands
+  end
+
+  def test_a_rejected_version_can_get_a_new_build
+    @app.review = Review.new("UNRESOLVED_ISSUES")
+    @lane.run_ios_promote
+    assert_equal "new", @app.edit.build_id
+  end
+
+  def test_changes_nothing_when_the_build_cannot_be_promoted
+    cases = {
+      /still processing/ => -> { @app.builds[1].processing_state = "PROCESSING" },
+      /no usable build/ => -> { @app.builds = [] },
+      /already in the App Store/ => -> { @app.live = Version.new("1.2.3", []) },
+      /in review/ => -> { @app.review = Review.new("WAITING_FOR_REVIEW") }
+    }
+    cases.each do |message, prepare|
+      setup
+      prepare.call
+      assert_match message, assert_raises(LaneError) { @lane.run_ios_promote }.message
+      assert_nil @app.instance_variable_get(:@created)
+      FileUtils.remove_entry(@root)
+    end
+    setup
+  end
+end
+
 class LaneHarness
   EXPECTED_CERTIFICATE = "e3c44d568c67f932ac8c3390998ab95ee8ff2d7a073c24e3667793e6eacd770a"
 
@@ -278,12 +484,15 @@ class LaneHarness
   end
 
   def default_platform(_platform); end
-  def platform(_platform, &block)
+  def platform(platform, &block)
+    @platform = platform
     instance_eval(&block)
   end
   def desc(_description); end
   def lane(name, &block)
     @lanes[name] = block
+    # Both platforms have a promote lane.
+    @lanes[:"#{@platform}_#{name}"] = block
   end
   def run(options = {})
     Dir.chdir(File.join(@root, "fastlane")) { @lanes.fetch(:fdroid).call(options) }
@@ -292,7 +501,10 @@ class LaneHarness
     Dir.chdir(File.join(@root, "fastlane")) { @lanes.fetch(:internal).call }
   end
   def run_promote(options = {})
-    @lanes.fetch(:promote).call(options)
+    @lanes.fetch(:android_promote).call(options)
+  end
+  def run_ios_promote(options = {})
+    Dir.chdir(File.join(@root, "fastlane")) { @lanes.fetch(:ios_promote).call(options) }
   end
   def run_beta(options = {})
     Dir.chdir(File.join(@root, "fastlane")) { @lanes.fetch(:beta).call(options) }
@@ -310,6 +522,18 @@ class LaneHarness
     end
     @play_uploads << (options[:aab] ? options.merge(bundle: File.read(options[:aab])) : options)
     raise LaneError, "Play upload failed" if fail_play_upload
+  end
+  def run_store(name, options = {})
+    Dir.chdir(File.join(@root, "fastlane")) { @lanes.fetch(name).call(options) }
+  end
+  def upload_to_app_store(**options)
+    files = [options[:metadata_path], options[:screenshots_path]].flat_map do |folder|
+      Dir.glob(File.join(folder, "**", "*")).select { |file| File.file?(file) }.map { |file| [file.delete_prefix("#{folder}/"), File.read(file)] }
+    end
+    (@app_store_uploads ||= []) << options.merge(files: files.to_h)
+  end
+  def app_store_uploads
+    @app_store_uploads || []
   end
   def sleep(seconds)
     @delays << seconds
@@ -334,6 +558,7 @@ class LaneHarness
       ipa_exports.each { |name| File.write(File.join(ipa_dir, name), "fresh IPA") }
       return "Built"
     end
+    return "Taken" if command.first.end_with?("/take_screenshots.sh")
     if command == ["flutter build appbundle --release"]
       @bundle_build_directories << Dir.pwd
       raise LaneError, "Build failed" if fail_build

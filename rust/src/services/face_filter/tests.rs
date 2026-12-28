@@ -2,8 +2,8 @@ use super::maths::Pose;
 use super::output::{Layer, Output, CAPACITY, HEADER, PEOPLE, PERSON, WARPS};
 use super::tracker::{canonical, Face, LANDMARKS, SKIN};
 use super::{
-    angel, beard, clown, devil, dog, face_swap, make_up, old_age, rainbow, solid, sunglasses,
-    warps, FaceFilter, Filter, Step,
+    angel, beard, clown, devil, dog, face_swap, led_visor, make_up, old_age, rainbow, solid,
+    sunglasses, warps, FaceFilter, Filter, Step,
 };
 
 /// The average face, turned by `yaw`, in the middle of a portrait picture.
@@ -64,11 +64,13 @@ fn pose_recovers_a_turned_head() {
 fn every_filter_fits_the_output_on_two_people() {
     let mut data = vec![0.0; CAPACITY];
     let faces = [face(0.3, 4.0), face(-0.4, 3.0)];
+    let closed = [face(0.3, 0.0), face(-0.4, 0.0)];
     let mut dogs = [dog::Dog::default(), dog::Dog::default()];
     let mut sunglasses = [(); 2].map(|()| sunglasses::Sunglasses::default());
     let mut rainbows = [(); 2].map(|()| rainbow::Rainbow::default());
+    let mut visors = [(); 2].map(|()| led_visor::LedVisor::default());
 
-    for which in 0..9 {
+    for which in 0..11 {
         // The dog's tongue and the rainbow come out over the first frames.
         for frame in 0..60 {
             let time = frame as f32 / 30.0;
@@ -91,7 +93,13 @@ fn every_filter_fits_the_output_on_two_people() {
                         make_up::draw(face, &pose, 1.0, &mut output);
                     }
                     7 => old_age::draw(face, &pose, 1.0, &mut output),
-                    _ => rainbows[i].draw(face, &pose, 1.0, 1.0 / 30.0, time, &mut output),
+                    8 => rainbows[i].draw(face, &pose, 1.0, 1.0 / 30.0, time, &mut output),
+                    // Its padlock, and with closed mouths its hearts.
+                    9 => visors[i].draw(face, &pose, 1.0, 1.0 / 30.0, time, &mut output),
+                    _ => {
+                        let face = &closed[i];
+                        visors[i].draw(face, &pose, 1.0, 1.0 / 30.0, time, &mut output);
+                    }
                 }
             }
         }
@@ -100,7 +108,7 @@ fn every_filter_fits_the_output_on_two_people() {
         println!("filter {which}: {used} of {CAPACITY}");
         // Make-up is only paint.
         assert_eq!(solids > 0.0, which != 6);
-        assert_eq!(data[PEOPLE + 9] > 0.0, which > 2);
+        assert_eq!(data[PEOPLE + 9] > 0.0, (3..9).contains(&which));
         assert!(used < CAPACITY, "{used} of {CAPACITY}");
         assert!(data[..used].iter().all(|v| v.is_finite()));
 

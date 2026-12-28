@@ -3,12 +3,15 @@ require "tempfile"
 require "tmpdir"
 require "fileutils"
 
-def release_notes_for(project_root)
+def project_version(project_root)
   pubspec_path = File.join(project_root, "pubspec.yaml")
   UI.user_error!("Could not find pubspec.yaml at #{pubspec_path}") unless File.file?(pubspec_path)
   version_match = File.read(pubspec_path).match(/^version:[ \t]*([^+\r\n]+)/)
   UI.user_error!("Could not extract version from pubspec.yaml") unless version_match
-  version = version_match[1].strip
+  version_match[1].strip
+end
+
+def release_notes_for(project_root, version = project_version(project_root))
 
   changelog_path = File.join(project_root, "CHANGELOG.md")
   if File.file?(changelog_path)
@@ -25,7 +28,245 @@ def release_notes_for(project_root)
   [version, notes]
 end
 
+# Every language of the app, with its code in both stores. The texts are in
+# metadata/<Google Play code>; the App Store takes the same ones, plus what only
+# it has from fastlane/app_store/<App Store code>. also_app_store gets the same
+# entry again: British English is there already, but US stores do not show it.
+STORE_LANGUAGES = [
+  { app: "ar", play: "ar", app_store: "ar-SA" },
+  { app: "da", play: "da-DK", app_store: "da" },
+  { app: "de", play: "de-DE", app_store: "de-DE" },
+  { app: "en", play: "en-US", app_store: "en-US", also_app_store: "en-GB" },
+  { app: "es", play: "es-ES", app_store: "es-ES" },
+  { app: "fr", play: "fr-FR", app_store: "fr-FR" },
+  { app: "hi", play: "hi-IN", app_store: "hi" },
+  { app: "pl", play: "pl-PL", app_store: "pl" },
+  { app: "pt", play: "pt-BR", app_store: "pt-BR" }
+].freeze unless defined?(STORE_LANGUAGES)
+
+def store_text(path, limit:, required: true)
+  text = File.file?(path) ? File.read(path, encoding: "UTF-8").strip : ""
+  UI.user_error!("Missing store text #{path}") if text.empty? && required
+  UI.user_error!("#{path} has #{text.length} characters, the store allows #{limit}") if text.length > limit
+  text
+end
+
+# Which stores to update, from the store: option.
+def stores_for(options)
+  store = options[:store].to_s.strip
+  stores = { "" => %w[play app_store], "all" => %w[play app_store], "play" => %w[play], "app_store" => %w[app_store] }[store]
+  UI.user_error!("Unknown store #{store}. Choose store:play, store:app_store or store:all.") unless stores
+  stores
+end
+
+# Puts what Google Play gets into a folder of its own, checked and complete, so
+# that nothing is uploaded when a language lacks something.
+def stage_play_store(project_root, target, texts:, screenshots:)
+  STORE_LANGUAGES.each do |language|
+    source = File.join(project_root, "metadata", language[:play])
+    folder = File.join(target, language[:play])
+    FileUtils.mkdir_p(folder)
+    if texts
+      { "title" => 30, "short_description" => 80, "full_description" => 4000 }.each do |name, limit|
+        File.write(File.join(folder, "#{name}.txt"), store_text(File.join(source, "#{name}.txt"), limit: limit))
+      end
+    end
+    next unless screenshots
+
+    images = Dir.glob(File.join(source, "images/phoneScreenshots/*.png"))
+    banner = File.join(source, "images/featureGraphic.png")
+    UI.user_error!("Google Play takes 2 to 8 screenshots, #{language[:play]} has #{images.length}") unless images.length.between?(2, 8)
+    UI.user_error!("Missing banner #{banner}") unless File.file?(banner)
+    FileUtils.mkdir_p(File.join(folder, "images/phoneScreenshots"))
+    FileUtils.cp(images, File.join(folder, "images/phoneScreenshots"))
+    FileUtils.cp(banner, File.join(folder, "images"))
+  end
+end
+
+def copy_app_store_entry(target, language)
+  return unless language[:also_app_store]
+
+  copy = File.join(target, language[:also_app_store])
+  FileUtils.cp_r(File.join(target, language[:app_store]), copy)
+end
+
+def stage_app_store_texts(project_root, target)
+  _version, release_notes = release_notes_for(project_root)
+  STORE_LANGUAGES.each do |language|
+    source = File.join(project_root, "metadata", language[:play])
+    extra = File.join(project_root, "fastlane/app_store", language[:app_store])
+    folder = File.join(target, language[:app_store])
+    FileUtils.mkdir_p(folder)
+    legal = store_text(File.join(extra, "legal.txt"), limit: 1000)
+    description = store_text(File.join(source, "full_description.txt"), limit: 4000)
+    description = "#{description}\n\n#{legal}"
+    UI.user_error!("The App Store description for #{language[:app_store]} is too long") if description.length > 4000
+    File.write(File.join(folder, "name.txt"), store_text(File.join(source, "title.txt"), limit: 30))
+    File.write(File.join(folder, "description.txt"), description)
+    # Files that are not there keep what App Store Connect has.
+    { "subtitle" => 30, "keywords" => 100, "support_url" => 255, "privacy_url" => 255 }.each do |name, limit|
+      text = store_text(File.join(extra, "#{name}.txt"), limit: limit, required: false)
+      File.write(File.join(folder, "#{name}.txt"), text) unless text.empty?
+    end
+    # Apple wants release notes in every language of an update. ios promote
+    # writes the same ones into the languages that are already there; German
+    # ones stay as they are here, in case they were written by hand.
+    File.write(File.join(folder, "release_notes.txt"), release_notes) unless language[:app] == "de"
+    copy_app_store_entry(target, language)
+  end
+end
+
+def stage_app_store_screenshots(project_root, target)
+  STORE_LANGUAGES.each do |language|
+    source = File.join(project_root, "docs/screenshots/output/app-store", language[:app])
+    folder = File.join(target, language[:app_store])
+    FileUtils.mkdir_p(folder)
+    # Apple scales these two sizes down for all other devices.
+    { "iphone" => source, "ipad" => File.join(source, "ipad-13") }.each do |device, images_dir|
+      images = Dir.glob(File.join(images_dir, "[0-9][0-9]_*.png"))
+      UI.user_error!("The App Store takes 1 to 10 screenshots, #{language[:app]} has #{images.length} for #{device}") unless images.length.between?(1, 10)
+      images.each { |image| FileUtils.cp(image, File.join(folder, "#{device}_#{File.basename(image)}")) }
+    end
+    copy_app_store_entry(target, language)
+  end
+end
+
+def update_play_store(project_root, texts:, screenshots:, validate_only:)
+  Dir.mktmpdir("twonly-play-store") do |metadata_path|
+    stage_play_store(project_root, metadata_path, texts: texts, screenshots: screenshots)
+    upload_to_play_store(
+      track: "production",
+      metadata_path: metadata_path,
+      validate_only: validate_only,
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_changelogs: true,
+      skip_upload_metadata: !texts,
+      skip_upload_images: !screenshots,
+      skip_upload_screenshots: !screenshots,
+      # Uploads only pictures that changed.
+      sync_image_upload: true
+    )
+  end
+end
+
+# The wide picture on top of the product page and the one in the search results.
+def app_store_headers(project_root)
+  STORE_LANGUAGES.flat_map do |language|
+    [language[:app_store], language[:also_app_store]].compact.flat_map do |locale|
+      { "header" => "PRODUCT_PAGE_HEADER_ASSET", "search" => "APP_STORE_SEARCH_RESULTS_ASSET" }.map do |name, placement|
+        path = File.join(project_root, "docs/screenshots/output/app-store", language[:app], "#{name}.png")
+        UI.user_error!("Missing App Store picture #{path}") unless File.file?(path)
+        { locale: locale, path: path, placement_type: placement, placement_group: "DEFAULT_PROFILE" }
+      end
+    end
+  end
+end
+
+def update_app_store(project_root, texts:, screenshots:, username:, headers: screenshots)
+  Dir.mktmpdir("twonly-app-store") do |folder|
+    metadata_path = File.join(folder, "metadata")
+    screenshots_path = File.join(folder, "screenshots")
+    FileUtils.mkdir_p([metadata_path, screenshots_path])
+    stage_app_store_texts(project_root, metadata_path) if texts
+    stage_app_store_screenshots(project_root, screenshots_path) if screenshots
+    version, _notes = release_notes_for(project_root)
+    upload_options = {
+      app_identifier: "eu.twonly",
+      app_version: version,
+      metadata_path: metadata_path,
+      screenshots_path: screenshots_path,
+      skip_binary_upload: true,
+      skip_metadata: !texts,
+      skip_screenshots: !screenshots,
+      overwrite_screenshots: screenshots,
+      submit_for_review: false,
+      run_precheck_before_submit: false,
+      # Without the preview page that waits for an answer.
+      force: true
+    }
+    if headers
+      upload_options[:creative_assets] = app_store_headers(project_root)
+      upload_options[:overwrite_creative_assets] = true
+    end
+    username = [username, ENV["PILOT_USERNAME"], ENV["FASTLANE_USER"]].map { |name| name.to_s.strip }.find { |name| !name.empty? }
+    api_key_configured = %w[DELIVER_API_KEY_PATH APP_STORE_CONNECT_API_KEY_PATH DELIVER_API_KEY APP_STORE_CONNECT_API_KEY].any? do |name|
+      !ENV[name].to_s.strip.empty?
+    end
+    upload_options[:username] = username if username && !api_key_configured
+    upload_to_app_store(**upload_options)
+  end
+end
+
+def update_stores(options, texts:, screenshots:)
+  project_root = File.expand_path("..", __dir__)
+  stores = stores_for(options)
+  validate_only = options[:validate_only].to_s == "true"
+  # App Store Connect has no test run, so a test run only goes to Google Play.
+  stores -= ["app_store"] if validate_only
+  UI.user_error!("validate_only:true works for Google Play only") if stores.empty?
+
+  if screenshots && options[:skip_capture].to_s != "true"
+    script = File.join(project_root, "docs/screenshots/take_screenshots.sh")
+    UI.user_error!("Missing #{script}, which takes the screenshots") unless File.file?(script)
+    sh(script, "-m", "-n")
+  end
+  # Checks both stores before the first upload.
+  Dir.mktmpdir("twonly-store-check") do |folder|
+    stage_play_store(project_root, File.join(folder, "play"), texts: texts, screenshots: screenshots) if stores.include?("play")
+    if stores.include?("app_store")
+      stage_app_store_texts(project_root, File.join(folder, "texts")) if texts
+      stage_app_store_screenshots(project_root, File.join(folder, "screenshots")) if screenshots
+      app_store_headers(project_root) if screenshots
+    end
+  end
+  update_play_store(project_root, texts: texts, screenshots: screenshots, validate_only: validate_only) if stores.include?("play")
+  update_app_store(project_root, texts: texts, screenshots: screenshots, username: options[:username]) if stores.include?("app_store")
+end
+
+# Logs in to App Store Connect and returns the app.
+def app_store_app(username)
+  require "spaceship"
+  key_path = [ENV["APP_STORE_CONNECT_API_KEY_PATH"], ENV["DELIVER_API_KEY_PATH"]].map { |path| path.to_s.strip }.find { |path| !path.empty? }
+  if key_path
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(filepath: key_path)
+  else
+    username = [username, ENV["PILOT_USERNAME"], ENV["FASTLANE_USER"]].map { |name| name.to_s.strip }.find { |name| !name.empty? }
+    username ||= UI.input("Apple Developer account email:").to_s.strip
+    UI.user_error!("App Store Connect needs a login. Set PILOT_USERNAME or pass username:your-email.") if username.empty?
+    Spaceship::ConnectAPI.login(username, nil, use_portal: false, use_tunes: true)
+  end
+  app = Spaceship::ConnectAPI::App.find("eu.twonly")
+  UI.user_error!("Could not find eu.twonly in App Store Connect") unless app
+  app
+end
+
+# The iOS builds in TestFlight, newest first.
+def testflight_builds(app)
+  Spaceship::ConnectAPI::Build.all(app_id: app.id, platform: "IOS", sort: "-uploadedDate")
+end
+
 default_platform(:android)
+
+desc "Take the store screenshots in every language and upload them to Google Play and the App Store (skip_capture:true uploads the last ones, store:play or store:app_store picks one store, validate_only:true only tests Google Play)"
+lane :store_screenshots do |options|
+  update_stores(options, texts: false, screenshots: true)
+end
+
+desc "Upload the store texts in every language to Google Play and the App Store; takes the same options"
+lane :store_texts do |options|
+  update_stores(options, texts: true, screenshots: false)
+end
+
+desc "Upload texts and screenshots together; a new language needs this once, as Google Play takes pictures only for languages that have texts"
+lane :store_entries do |options|
+  update_stores(options, texts: true, screenshots: true)
+end
+
+desc "Upload only the header and search pictures of every language to the App Store; store_screenshots includes them"
+lane :store_headers do |options|
+  update_app_store(File.expand_path("..", __dir__), texts: false, screenshots: false, headers: true, username: options[:username])
+end
 
 platform :ios do
   desc "Build a release IPA and upload it to TestFlight (skip_build:true re-exports the existing archive)"
@@ -93,6 +334,53 @@ platform :ios do
 
     # App-specific passwords stay in Fastlane's Keychain or its password env var.
     upload_to_testflight(**upload_options.merge(ipa: ipas.first))
+  end
+
+  desc "Prepare the latest TestFlight build as an App Store version, with the English changelog in every language; submitting it for review stays manual"
+  lane :promote do |options|
+    project_root = File.expand_path("..", __dir__)
+    app = app_store_app(options[:username])
+
+    build = testflight_builds(app).find { |candidate| !candidate.expired && !%w[FAILED INVALID].include?(candidate.processing_state) }
+    UI.user_error!("There is no usable build in TestFlight. Run fastlane ios beta first.") unless build
+    version = build.app_version
+    # An older build must not go out in place of the one just uploaded.
+    if build.processing_state != "VALID"
+      UI.user_error!("Apple is still processing #{version} (#{build.version}). Try again in a few minutes.")
+    end
+
+    live = app.get_live_app_store_version(platform: "IOS")
+    if live && live.version_string == version
+      UI.user_error!("#{version} is already in the App Store. Raise the version in pubspec.yaml and upload a new build.")
+    end
+    # A rejected version may be changed, one that Apple is looking at may not.
+    review = app.get_in_progress_review_submission(platform: "IOS")
+    if review && %w[WAITING_FOR_REVIEW IN_REVIEW].include?(review.state)
+      UI.user_error!("A version is in review. Wait for the result or cancel the review in App Store Connect.")
+    end
+
+    _version, release_notes = release_notes_for(project_root, version)
+    UI.user_error!("The changelog of #{version} has #{release_notes.length} characters, the App Store allows 4000") if release_notes.length > 4000
+
+    UI.message("Preparing #{version} (#{build.version}) for the App Store...")
+    # Creates the version, or renames the one that is still being prepared.
+    app.ensure_version!(version, platform: "IOS")
+    # App Store Connect may need a moment until it lists a new version.
+    app_store_version = nil
+    languages = []
+    10.times do |attempt|
+      sleep(5) if attempt.positive?
+      app_store_version = app.get_edit_app_store_version(platform: "IOS")
+      next unless app_store_version && app_store_version.version_string == version
+
+      languages = app_store_version.get_app_store_version_localizations
+      break unless languages.empty?
+    end
+    UI.user_error!("App Store Connect does not list version #{version} yet. Run the lane again.") if languages.empty?
+
+    app_store_version.select_build(build_id: build.id)
+    languages.each { |language| language.update(attributes: { whats_new: release_notes }) }
+    UI.message("#{version} (#{build.version}) is ready with release notes in #{languages.map(&:locale).sort.join(", ")}. Submit it for review in App Store Connect.")
   end
 end
 

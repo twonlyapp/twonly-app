@@ -1,5 +1,6 @@
 Mit twonly teilst du Fotos und Videos nur mit deinen Freunden. Fotos, Videos und Nachrichten sind Ende-zu-Ende verschlüsselt, sodass nur du und deine Freunde sie lesen oder ansehen können. Es gibt keine Werbung. Wir tracken dich nicht und verkaufen deine Daten nicht.
 
+- Fotos und Videos mit witzigen Gesichtsfiltern aufnehmen, die nur auf deinem Handy laufen
 - Bilder oder Videos mit Text, Zeichnungen und Stickern bearbeiten
 - Mit einem Timer festlegen, wie lange gesendete Bilder sichtbar sind
 - Fotos direkt an den Startbildschirm deiner Freunde senden

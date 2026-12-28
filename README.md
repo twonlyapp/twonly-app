@@ -6,7 +6,7 @@
 
 <p align="center">
   <img src="metadata/en-US/images/phoneScreenshots/01_chat_list.png" height="400" alt="Chat list" />
-  <img src="metadata/en-US/images/phoneScreenshots/02_share_image.png" height="400" alt="Share moments" />
+  <img src="metadata/en-US/images/phoneScreenshots/02_face_filter.png" height="400" alt="Face filters" />
   <img src="metadata/en-US/images/phoneScreenshots/07_story_map.png" height="400" alt="Friends’ stories on a map" />
 </p>
 

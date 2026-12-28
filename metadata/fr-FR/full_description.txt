@@ -1,0 +1,15 @@
+Avec twonly, tu partages tes photos et tes vidéos uniquement avec tes amis. Les photos, les vidéos et les messages sont chiffrés de bout en bout : seuls toi et tes amis pouvez les lire ou les voir. Il n’y a pas de publicité. Nous ne te suivons pas et ne vendons pas tes données.
+
+- Prends des photos et des vidéos avec des filtres amusants qui tournent uniquement sur ton téléphone
+- Modifie tes photos et vidéos avec du texte, des dessins et des stickers
+- Choisis avec un minuteur combien de temps les photos envoyées restent visibles
+- Envoie des photos directement sur l’écran d’accueil de tes amis
+- Envoie des messages écrits et vocaux, à un ami ou en groupe
+- Partage des stories pendant 24 heures
+- Crée tes propres stickers à partir de photos
+- Jouez ensemble à des mini-jeux directement dans le chat
+- Garde tes photos et vidéos dans Souvenirs et sauvegarde-les dans le cloud, chiffrées de bout en bout
+
+Pas besoin de numéro de téléphone ni d’adresse e-mail pour t’inscrire.
+
+twonly est open source et hébergée en Europe. L’application est financée par un abonnement facultatif.

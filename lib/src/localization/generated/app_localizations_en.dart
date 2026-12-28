@@ -96,6 +96,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get faceFilterRainbow => 'Rainbow';
 
   @override
+  String get faceFilterLedVisor => 'LED visor';
+
+  @override
   String get faceFilterNeedsTwoPeople => 'Get two people in the picture';
 
   @override

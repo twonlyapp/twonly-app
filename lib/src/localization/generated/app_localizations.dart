@@ -277,6 +277,12 @@ abstract class AppLocalizations {
   /// **'Rainbow'**
   String get faceFilterRainbow;
 
+  /// No description provided for @faceFilterLedVisor.
+  ///
+  /// In en, this message translates to:
+  /// **'LED visor'**
+  String get faceFilterLedVisor;
+
   /// No description provided for @faceFilterNeedsTwoPeople.
   ///
   /// In en, this message translates to:

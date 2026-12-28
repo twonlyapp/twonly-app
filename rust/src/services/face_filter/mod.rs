@@ -27,6 +27,7 @@ mod devil;
 mod dog;
 mod face_swap;
 mod ffi;
+mod led_visor;
 mod make_up;
 mod maths;
 mod old_age;
@@ -63,6 +64,7 @@ pub enum Filter {
     MakeUp,
     OldAge,
     Rainbow,
+    LedVisor,
 }
 
 impl Filter {
@@ -80,6 +82,7 @@ impl Filter {
             10 => Self::MakeUp,
             11 => Self::OldAge,
             12 => Self::Rainbow,
+            13 => Self::LedVisor,
             _ => Self::None,
         }
     }
@@ -125,6 +128,7 @@ struct Wearer {
     dog: dog::Dog,
     sunglasses: sunglasses::Sunglasses,
     rainbow: rainbow::Rainbow,
+    led_visor: led_visor::LedVisor,
 }
 
 impl Wearer {
@@ -136,6 +140,7 @@ impl Wearer {
             dog: dog::Dog::default(),
             sunglasses: sunglasses::Sunglasses::default(),
             rainbow: rainbow::Rainbow::default(),
+            led_visor: led_visor::LedVisor::default(),
         }
     }
 
@@ -271,6 +276,12 @@ impl FaceFilter {
                     let time = wearer.time;
                     wearer
                         .rainbow
+                        .draw(face, pose, grown, elapsed, time, output);
+                }
+                Filter::LedVisor => {
+                    let time = wearer.time;
+                    wearer
+                        .led_visor
                         .draw(face, pose, grown, elapsed, time, output);
                 }
             }

@@ -1,0 +1,15 @@
+Med twonly deler du kun billeder og videoer med dine venner. Billeder, videoer og beskeder er end-to-end-krypteret, så kun du og dine venner kan læse eller se dem. Der er ingen reklamer. Vi sporer dig ikke og sælger ikke dine data.
+
+- Tag billeder og videoer med sjove ansigtsfiltre, der kun kører på din telefon
+- Rediger billeder og videoer med tekst, tegninger og stickers
+- Bestem med en timer, hvor længe sendte billeder kan ses
+- Send billeder direkte til dine venners hjemmeskærm
+- Send tekst- og talebeskeder til enkelte venner og i gruppechats
+- Del stories i 24 timer
+- Lav dine egne stickers ud fra billeder
+- Spil minispil sammen direkte i chatten
+- Gem billeder og videoer i Minder, og sikkerhedskopiér dem end-to-end-krypteret i skyen
+
+Du behøver hverken telefonnummer eller e-mailadresse for at oprette dig.
+
+twonly er open source og hostes i Europa. Appen finansieres af et valgfrit abonnement.

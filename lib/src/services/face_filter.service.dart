@@ -20,7 +20,8 @@ enum FaceFilterType {
   clown('clown'),
   makeUp('make_up'),
   oldAge('old_age'),
-  rainbow('rainbow');
+  rainbow('rainbow'),
+  ledVisor('led_visor');
 
   const FaceFilterType(this._image, {this.people = 1});
 
@@ -28,6 +29,9 @@ enum FaceFilterType {
 
   /// How many people have to be in the picture.
   final int people;
+
+  /// Whether an open mouth is needed to see all of it.
+  bool get wantsOpenMouth => this == rainbow || this == ledVisor;
 
   /// For screen readers; no filter has no preview to name.
   String label(AppLocalizations lang) => switch (this) {
@@ -44,6 +48,7 @@ enum FaceFilterType {
     makeUp => lang.faceFilterMakeUp,
     oldAge => lang.faceFilterOldAge,
     rainbow => lang.faceFilterRainbow,
+    ledVisor => lang.faceFilterLedVisor,
   };
 
   /// What the filter looks like, or null for no filter.
