@@ -14,6 +14,8 @@ class DualCameraStream {
     required this.height,
     required this.quarterTurns,
     required this.mirror,
+    this.minZoom = 1,
+    this.maxZoom = 1,
   });
 
   factory DualCameraStream.fromMap(Map<Object?, Object?> map) {
@@ -23,6 +25,8 @@ class DualCameraStream {
       height: (map['height']! as num).toDouble(),
       quarterTurns: map['quarterTurns']! as int,
       mirror: map['mirror']! as bool,
+      minZoom: (map['minZoom']! as num).toDouble(),
+      maxZoom: (map['maxZoom']! as num).toDouble(),
     );
   }
 
@@ -37,6 +41,10 @@ class DualCameraStream {
 
   /// Whether the upright frames still have to be mirrored, for the selfie.
   final bool mirror;
+
+  /// How far this camera zooms. It starts at 1.
+  final double minZoom;
+  final double maxZoom;
 
   /// Size of the picture once it stands upright.
   Size get uprightSize =>
@@ -108,6 +116,21 @@ abstract final class DualCamera {
         result['front']! as Map<Object?, Object?>,
       ),
     );
+  }
+
+  /// Zooms one of the running cameras; the other keeps its zoom.
+  static Future<void> setZoom({
+    required bool front,
+    required double level,
+  }) async {
+    try {
+      await _channel.invokeMethod<void>('setZoom', {
+        'front': front,
+        'level': level,
+      });
+    } on PlatformException catch (error) {
+      Log.warn('Could not zoom the dual camera: $error');
+    }
   }
 
   static Future<void> stop() async {

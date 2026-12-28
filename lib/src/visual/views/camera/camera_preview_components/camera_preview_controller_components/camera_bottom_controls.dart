@@ -52,7 +52,7 @@ class CameraBottomControls extends StatelessWidget {
                 padding: EdgeInsets.only(bottom: 14),
                 child: FaceFilterHint(),
               ),
-            if (mc.cameraController?.value.isInitialized == true &&
+            if (mc.showsCamera &&
                 mc.selectedCameraDetails.isZoomAble &&
                 !isVideoRecording)
               SizedBox(
@@ -63,7 +63,7 @@ class CameraBottomControls extends StatelessWidget {
                   updateScaleFactor: updateScaleFactor,
                   selectCamera: mc.selectCamera,
                   selectedCameraDetails: mc.selectedCameraDetails,
-                  controller: mc.cameraController!,
+                  controller: mc.isDualCamera ? null : mc.cameraController,
                 ),
               ),
             const SizedBox(height: 30),

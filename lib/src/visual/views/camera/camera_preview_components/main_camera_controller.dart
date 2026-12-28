@@ -238,6 +238,10 @@ class MainCameraController {
   /// its controls stay up while it starts again.
   bool get hasCamera => cameraController != null || dualCameraPreview != null;
 
+  /// Whether a camera is set up, single or dual, so it can be zoomed.
+  bool get showsCamera =>
+      isDualCamera || cameraController?.value.isInitialized == true;
+
   /// Whether the camera runs, rather than being closed or suspended.
   bool get cameraRunning => hasCamera && !_suspended;
 
@@ -385,6 +389,10 @@ class MainCameraController {
   /// Whether the selfie fills the screen and the back camera is the inset.
   bool dualFrontIsMain = false;
 
+  /// The zoom of the dual camera's inset, for when it fills the screen. The
+  /// large camera's zoom is in [selectedCameraDetails], like a single one's.
+  double _dualInsetScale = 1;
+
   /// The inset camera's box, to tell a tap on it.
   GlobalKey dualInsetKey = GlobalKey();
 
@@ -445,7 +453,33 @@ class MainCameraController {
   void swapDualCameras() {
     if (!isDualCamera) return;
     dualFrontIsMain = !dualFrontIsMain;
+    // Each camera keeps its own zoom.
+    final scale = _dualInsetScale;
+    _dualInsetScale = selectedCameraDetails.scaleFactor;
+    _showDualZoom(scale);
     setState?.call();
+  }
+
+  /// Offers the zoom of the dual camera's large picture, now at [scale].
+  void _showDualZoom(double scale) {
+    final preview = dualCameraPreview;
+    if (preview == null) return;
+    final main = dualFrontIsMain ? preview.front : preview.back;
+    selectedCameraDetails
+      ..minAvailableZoom = main.minZoom
+      ..maxAvailableZoom = main.maxZoom
+      ..isZoomAble = main.maxZoom != main.minZoom
+      ..scaleFactor = scale;
+  }
+
+  /// Zooms the camera that fills the screen, single or dual.
+  Future<void> setZoomLevel(double level) async {
+    if (isDualCamera) {
+      return DualCamera.setZoom(front: dualFrontIsMain, level: level);
+    }
+    final controller = cameraController;
+    if (controller == null || !controller.value.isInitialized) return;
+    await controller.setZoomLevel(level);
   }
 
   Future<void> _startDualCamera(int sessionId) async {
@@ -481,9 +515,10 @@ class MainCameraController {
       }
       dualCameraPreview = preview;
       livePreview.value = true;
-      selectedCameraDetails
-        ..isZoomAble = false
-        ..cameraLoaded = true;
+      selectedCameraDetails.cameraLoaded = true;
+      // Both cameras start at 1x.
+      _dualInsetScale = 1;
+      _showDualZoom(1);
       setState?.call();
     } catch (error, stackTrace) {
       // Any failure falls back to the single camera rather than leaving the
@@ -504,6 +539,10 @@ class MainCameraController {
     if (dualCameraPreview == null) return;
     dualCameraPreview = null;
     livePreview.value = false;
+    // The zoom was the dual camera's; the single one starts at 1x.
+    selectedCameraDetails
+      ..isZoomAble = false
+      ..scaleFactor = 1;
     setState?.call();
     // Let the textures leave the widget tree before they are released.
     await Future<void>.delayed(const Duration(milliseconds: 100));

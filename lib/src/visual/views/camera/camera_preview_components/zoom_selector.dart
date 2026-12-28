@@ -27,7 +27,8 @@ class CameraZoomButtons extends StatelessWidget {
     super.key,
   });
 
-  final CameraController controller;
+  /// The single camera, or null while the dual camera runs.
+  final CameraController? controller;
   final double scaleFactor;
   final Function updateScaleFactor;
   final SelectedCameraDetails selectedCameraDetails;
@@ -50,14 +51,16 @@ class CameraZoomButtons extends StatelessWidget {
       wideCameraIndex = index;
     }
 
-    final isFront =
-        controller.description.lensDirection == CameraLensDirection.front;
+    // The dual camera cannot change to another back lens while it runs.
+    final isSingleBack =
+        controller != null &&
+        controller!.description.lensDirection != CameraLensDirection.front;
 
     final showWideAngleZoomIOS =
         !showWideAngleZoom &&
         Platform.isIOS &&
         wideCameraIndex != null &&
-        !isFront;
+        isSingleBack;
 
     final zoomButtonStyle = TextButton.styleFrom(
       padding: EdgeInsets.zero,
@@ -110,7 +113,9 @@ class CameraZoomButtons extends StatelessWidget {
                         await selectCamera(wideCameraIndex, true);
                       }
                     } else {
-                      final level = await controller.getMinZoomLevel();
+                      final level =
+                          await controller?.getMinZoomLevel() ??
+                          selectedCameraDetails.minAvailableZoom;
                       updateScaleFactor(level);
                     }
                   },
@@ -154,7 +159,8 @@ class CameraZoomButtons extends StatelessWidget {
                 ),
                 onPressed: () async {
                   final level = min(
-                    await controller.getMaxZoomLevel(),
+                    await controller?.getMaxZoomLevel() ??
+                        selectedCameraDetails.maxAvailableZoom,
                     2,
                   ).toDouble();
 

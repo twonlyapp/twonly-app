@@ -336,19 +336,16 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
   }
 
   Future<void> updateScaleFactor(double newScale) async {
-    if (mc.selectedCameraDetails.scaleFactor == newScale ||
-        mc.cameraController == null) {
+    if (mc.selectedCameraDetails.scaleFactor == newScale || !mc.hasCamera) {
       return;
     }
     try {
-      if (mc.cameraController!.value.isInitialized) {
-        await mc.cameraController!.setZoomLevel(
-          newScale.clamp(
-            mc.selectedCameraDetails.minAvailableZoom,
-            mc.selectedCameraDetails.maxAvailableZoom,
-          ),
-        );
-      }
+      await mc.setZoomLevel(
+        newScale.clamp(
+          mc.selectedCameraDetails.minAvailableZoom,
+          mc.selectedCameraDetails.maxAvailableZoom,
+        ),
+      );
     } on CameraException catch (e) {
       Log.warn('Failed to set zoom level: $e');
     }
@@ -358,10 +355,8 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
   }
 
   bool get _canPinchZoom {
-    final controller = mc.cameraController;
     return widget.isVisible &&
-        controller != null &&
-        controller.value.isInitialized &&
+        mc.showsCamera &&
         mc.selectedCameraDetails.isZoomAble &&
         !mc.isSharePreviewIsShown &&
         // While the shutter is held for a recording, that finger zooms.
@@ -418,10 +413,8 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
   /// frame, several frames later, so waiting for it made the zoom trail the
   /// fingers. CameraX keeps only the newest request and cancels older ones.
   Future<void> _applyZoom(double level) async {
-    final controller = mc.cameraController;
-    if (controller == null || !controller.value.isInitialized) return;
     try {
-      await controller.setZoomLevel(level);
+      await mc.setZoomLevel(level);
     } on CameraException catch (e) {
       Log.warn('Failed to set zoom level: $e');
     }
@@ -789,10 +782,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
     if (details == null) {
       return;
     }
-    if (mc.cameraController == null ||
-        !mc.cameraController!.value.isInitialized) {
-      return;
-    }
+    if (!mc.showsCamera) return;
 
     // Check if the finger moved over the lock button during video recording
     if (mc.isVideoRecording && !_videoRecordingLocked) {
@@ -837,12 +827,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
               .clamp(1, mc.selectedCameraDetails.maxAvailableZoom);
     });
     try {
-      if (mc.cameraController != null &&
-          mc.cameraController!.value.isInitialized) {
-        await mc.cameraController!.setZoomLevel(
-          mc.selectedCameraDetails.scaleFactor,
-        );
-      }
+      await mc.setZoomLevel(mc.selectedCameraDetails.scaleFactor);
     } on CameraException catch (e) {
       Log.warn('Failed to set zoom level: $e');
     }
