@@ -190,6 +190,35 @@ class AppLocalizationsFr extends AppLocalizations {
   String get searchUsernameNotFound => 'Nom d’utilisateur introuvable';
 
   @override
+  String get searchUsernameTooMany =>
+      'Trop de recherches. Réessaie plus tard ou scanne le code QR de ton ami.';
+
+  @override
+  String get settingsUsernameDiscoverable => 'Trouvable par nom d’utilisateur';
+
+  @override
+  String get settingsUsernameDiscoverableSubtitle =>
+      'Si tu désactives cette option, personne ne pourra te trouver par ton nom d’utilisateur. On pourra toujours t’ajouter avec ton code QR, ton lien de profil partagé ou via des amis en commun.';
+
+  @override
+  String get unwantedRequestsHintTitle => 'Trop de demandes ?';
+
+  @override
+  String get unwantedRequestsHintBody =>
+      'Tu peux te masquer de la recherche par nom d’utilisateur ou changer de nom d’utilisateur. Tes amis pourront toujours t’ajouter avec ton code QR.';
+
+  @override
+  String get unwantedRequestsHintAction => 'Me masquer de la recherche';
+
+  @override
+  String get unwantedRequestsHintChangeUsername =>
+      'Changer de nom d’utilisateur';
+
+  @override
+  String get unwantedRequestsHintDone =>
+      'On ne peut plus te trouver par ton nom d’utilisateur.';
+
+  @override
   String get searchUsernameNewFollowerTitle => 'Demandes en attente';
 
   @override

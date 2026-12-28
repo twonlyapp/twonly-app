@@ -483,6 +483,23 @@ pub(crate) async fn record_incoming_event(
 
     let conversation_id = content.group_id.clone();
 
+    // Nothing was stored for them, see `contacts::declined`. They can still
+    // be a member of a shared group, whose messages alert as usual.
+    if crate::database::app::contacts::declined::is_active(transaction, from_user_id).await? {
+        let asks_for_contact = match conversation_id.as_deref() {
+            _ if content.contact_request.is_some() => true,
+            Some(group_id) => {
+                let own_id = ctx.user_id().await?;
+                crate::database::app::groups::native::Group::direct_chat_id(own_id, from_user_id)
+                    == group_id
+            }
+            None => false,
+        };
+        if asks_for_contact {
+            return Ok(());
+        }
+    }
+
     let now = current_time().timestamp();
 
     let draft = if let Some(message) = content.text_message.as_ref() {

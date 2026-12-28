@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(\n            SELECT 1 FROM declined_contact_requests WHERE contact_id = ? AND declined_at > ?\n        ) AS \"active!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "active!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1dbca461bfd8d8b67f72abed4295e991078fe0df2b59681bf524d9c342cfa7e8"
+}

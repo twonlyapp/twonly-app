@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE declined_contact_requests SET declined_at = declined_at - ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "7acd90f6ac0ed7833e0cbf592ae72546e23a4d306921fff54d376883cb37f068"
+}

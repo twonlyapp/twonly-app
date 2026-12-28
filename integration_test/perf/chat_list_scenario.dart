@@ -360,6 +360,8 @@ class ChatListScenario {
             hideChangeLog: true,
             hideMemoriesBackupPromo: true,
             hideWidgetShareExplainer: true,
+            hiddenFromUsernameSearch: false,
+            hideUnwantedRequestsHint: true,
             updateFcmToken: false,
             canUseLoginTokenForAuth: false,
             isBackupEnabled: false,

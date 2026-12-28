@@ -54,6 +54,8 @@ UserConfig testUserConfig({
   hideMemoriesBackupPromo: false,
   hideMemoriesBackupReminder: false,
   hideWidgetShareExplainer: false,
+  hiddenFromUsernameSearch: false,
+  hideUnwantedRequestsHint: false,
   showStoreReviewPrompt: true,
   updateFcmToken: true,
   canUseLoginTokenForAuth: true,

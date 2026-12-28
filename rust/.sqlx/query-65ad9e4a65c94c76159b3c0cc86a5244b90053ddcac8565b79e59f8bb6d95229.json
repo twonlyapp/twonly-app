@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM declined_contact_requests WHERE declined_at <= ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "65ad9e4a65c94c76159b3c0cc86a5244b90053ddcac8565b79e59f8bb6d95229"
+}

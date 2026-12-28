@@ -188,6 +188,34 @@ class AppLocalizationsHi extends AppLocalizations {
   String get searchUsernameNotFound => 'यूज़रनेम नहीं मिला';
 
   @override
+  String get searchUsernameTooMany =>
+      'बहुत ज़्यादा खोजें हो गईं. बाद में फिर कोशिश करें या अपने दोस्त का QR कोड स्कैन करें.';
+
+  @override
+  String get settingsUsernameDiscoverable => 'यूज़रनेम से खोजे जा सकते हैं';
+
+  @override
+  String get settingsUsernameDiscoverableSubtitle =>
+      'इसे बंद करने पर कोई भी आपको यूज़रनेम से नहीं खोज पाएगा. आपके QR कोड, शेयर किए गए प्रोफ़ाइल लिंक या आपसी दोस्तों के ज़रिए आपको अब भी जोड़ा जा सकता है.';
+
+  @override
+  String get unwantedRequestsHintTitle => 'बहुत ज़्यादा अनुरोध?';
+
+  @override
+  String get unwantedRequestsHintBody =>
+      'आप यूज़रनेम खोज से छिप सकते हैं या अपना यूज़रनेम बदल सकते हैं. दोस्त अब भी आपके QR कोड से आपको जोड़ सकते हैं.';
+
+  @override
+  String get unwantedRequestsHintAction => 'खोज से छिपें';
+
+  @override
+  String get unwantedRequestsHintChangeUsername => 'यूज़रनेम बदलें';
+
+  @override
+  String get unwantedRequestsHintDone =>
+      'अब आपको यूज़रनेम से नहीं खोजा जा सकता.';
+
+  @override
   String get searchUsernameNewFollowerTitle => 'लंबित अनुरोध';
 
   @override

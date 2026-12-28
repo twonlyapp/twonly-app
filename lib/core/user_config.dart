@@ -213,6 +213,13 @@ class UserConfig {
   bool hideMemoriesBackupReminder;
   bool hideWidgetShareExplainer;
 
+  /// The user opted out of being found by their username. The server
+  /// enforces it, this only remembers what it was told.
+  bool hiddenFromUsernameSearch;
+
+  /// Set once the user dismissed the hint about unwanted contact requests.
+  bool hideUnwantedRequestsHint;
+
   /// Asks for an App Store or Play Store review on the chat list. Only
   /// offered on the Tester plan; cleared by "Don't show again" or once the
   /// store page was opened.
@@ -300,6 +307,8 @@ class UserConfig {
     required this.hideMemoriesBackupPromo,
     required this.hideMemoriesBackupReminder,
     required this.hideWidgetShareExplainer,
+    required this.hiddenFromUsernameSearch,
+    required this.hideUnwantedRequestsHint,
     required this.showStoreReviewPrompt,
     required this.updateFcmToken,
     required this.canUseLoginTokenForAuth,
@@ -378,6 +387,8 @@ class UserConfig {
       hideMemoriesBackupPromo.hashCode ^
       hideMemoriesBackupReminder.hashCode ^
       hideWidgetShareExplainer.hashCode ^
+      hiddenFromUsernameSearch.hashCode ^
+      hideUnwantedRequestsHint.hashCode ^
       showStoreReviewPrompt.hashCode ^
       updateFcmToken.hashCode ^
       canUseLoginTokenForAuth.hashCode ^
@@ -466,6 +477,8 @@ class UserConfig {
           hideMemoriesBackupPromo == other.hideMemoriesBackupPromo &&
           hideMemoriesBackupReminder == other.hideMemoriesBackupReminder &&
           hideWidgetShareExplainer == other.hideWidgetShareExplainer &&
+          hiddenFromUsernameSearch == other.hiddenFromUsernameSearch &&
+          hideUnwantedRequestsHint == other.hideUnwantedRequestsHint &&
           showStoreReviewPrompt == other.showStoreReviewPrompt &&
           updateFcmToken == other.updateFcmToken &&
           canUseLoginTokenForAuth == other.canUseLoginTokenForAuth &&

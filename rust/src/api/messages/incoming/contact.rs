@@ -6,6 +6,7 @@
 use super::messages::queue_encrypted_content;
 use crate::api::proto::client::{encrypted_content, EncryptedContent};
 use crate::context::Context;
+use crate::database::app::contacts::declined;
 use crate::database::app::contacts::table::{Contact, UpdateContact};
 use crate::database::app::groups::history::{GroupHistoryType, InsertGroupHistories};
 use crate::database::app::groups::native::Group;
@@ -266,6 +267,8 @@ pub(crate) async fn handle_contact_request(
                     true,
                 )
                 .await?;
+            } else if declined::is_active(tr, from_user_id).await? {
+                tracing::info!("Ignoring a contact request from someone declined recently");
             } else {
                 // The sender already exists with server-confirmed metadata.
                 // A scheduled refresh can update it independently of this request.

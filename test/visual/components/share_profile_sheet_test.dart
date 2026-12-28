@@ -56,6 +56,7 @@ void main() {
     WidgetTester tester, {
     required int score,
     Locale locale = const Locale('en'),
+    bool hiddenFromUsernameSearch = false,
   }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -70,7 +71,7 @@ void main() {
       subscriptionPlan: 'Free',
       currentSetupPage: null,
       appVersion: 192,
-    );
+    )..hiddenFromUsernameSearch = hiddenFromUsernameSearch;
     await tester.pumpWidget(
       MaterialApp(
         theme: lightTheme,
@@ -119,6 +120,20 @@ void main() {
       }
     });
   }
+
+  testWidgets('the QR codes work without being found by the username', (
+    tester,
+  ) async {
+    await openSheet(tester, score: 0, hiddenFromUsernameSearch: true);
+    await swipe(tester);
+    expect(
+      tester.widget<QrCodePoster>(find.byType(QrCodePoster)).link,
+      QrCodeUtils.usernameLink('maxmustermnn', publicKey: Uint8List(33)),
+    );
+    // The picture with nothing but the username would lead nowhere.
+    await swipe(tester);
+    expect(find.byType(ContactMePoster), findsNothing);
+  });
 
   testWidgets('swiping sideways moves through the options', (tester) async {
     await openSheet(tester, score: 0);

@@ -643,6 +643,35 @@ impl RustApi {
             .await
     }
 
+    /// Declines a contact request. The same person cannot ask again for 30 days.
+    pub async fn reject_contact_request(contact_id: i64) -> Result<()> {
+        let ctx = Context::get_static()?;
+
+        ContactService::new(ctx)
+            .reject_request(contact_id, false)
+            .await
+    }
+
+    /// How many people had their contact request declined in the last 30 days.
+    pub async fn count_declined_contact_requests() -> Result<i64> {
+        let ctx = Context::get_static()?;
+
+        let database = ctx.app_db.read().await.clone();
+
+        crate::database::app::contacts::declined::count(
+            &mut *crate::performance::acquire(&database.read_pool).await?,
+        )
+        .await
+    }
+
+    pub async fn set_username_discoverable(discoverable: bool) -> Result<()> {
+        let ctx = Context::get_static()?;
+
+        Server::set_username_discoverable(ctx, discoverable)
+            .await
+            .and_then(api_result)
+    }
+
     pub async fn try_request_contact_by_id(contact_id: i64, expected_public_key: Vec<u8>) -> bool {
         let result = match Context::get_static() {
             Ok(ctx) => {
@@ -900,10 +929,14 @@ impl RustApi {
             .and_then(api_result)
     }
 
-    pub async fn get_user_data(username: String) -> Result<FrbUserData> {
+    /// `public_identity_key` comes from a profile link, see
+    /// `Server::get_user_by_profile_link`.
+    pub async fn get_user_data(
+        username: String, public_identity_key: Option<Vec<u8>>,
+    ) -> Result<FrbUserData> {
         let ctx = Context::get_static()?;
 
-        let res = Server::get_user_by_username(ctx, username)
+        let res = Server::get_user_by_profile_link(ctx, username, public_identity_key)
             .await
             .and_then(api_result)?;
 

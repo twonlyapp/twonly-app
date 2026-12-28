@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO contacts(user_id, username, deleted_by_user) VALUES (7, 'stranger', 1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "b2c5b6c96b5a4a78e4fc1ab74762b0cff64f2265f47c4fe7c2772332df5630b1"
+}

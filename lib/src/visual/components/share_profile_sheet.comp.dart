@@ -13,6 +13,7 @@ import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/utils/qr.utils.dart';
+import 'package:twonly/src/utils/username_search.utils.dart';
 import 'package:twonly/src/visual/components/share_profile_posters.comp.dart';
 import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
@@ -59,6 +60,10 @@ class _ShareProfileSheetState extends State<ShareProfileSheet> {
   int _page = 0;
   bool _busy = false;
   bool _showUsername = true;
+
+  /// The link the QR codes carry. Whoever turned off being found by their
+  /// username can only be added with the key in it.
+  String _qrLink = QrCodeUtils.usernameLink(userService.currentUser.username);
   late final StreamSubscription<int> _twonlyScoreSub;
 
   @override
@@ -67,6 +72,12 @@ class _ShareProfileSheetState extends State<ShareProfileSheet> {
     _twonlyScoreSub = watchRustDatabase(
       (control) => rust_groups.watchGroupsTotalMedia(control: control),
     ).listen((score) => setState(() => _twonlyScore = score));
+    if (!isUsernameDiscoverable) unawaited(_addKeyToQrLink());
+  }
+
+  Future<void> _addKeyToQrLink() async {
+    final link = await _linkWithKey();
+    if (mounted) setState(() => _qrLink = link);
   }
 
   @override
@@ -90,27 +101,29 @@ class _ShareProfileSheetState extends State<ShareProfileSheet> {
         title: lang.profileYourQrCode,
         description: lang.shareProfileQrCodeDesc,
         fileName: 'twonly_qr_code.png',
-        shareText: link,
+        shareText: _qrLink,
         poster: QrCodePoster(
-          link: link,
+          link: _qrLink,
           displayName: user.displayName,
           username: user.username,
         ),
       ),
-      _ShareOption(
-        title: lang.shareProfilePicture,
-        description: lang.shareProfilePictureDesc,
-        fileName: 'twonly_profile_picture.png',
-        poster: ContactMePoster(username: user.username),
-      ),
+      // It only shows the username, which nobody would find.
+      if (isUsernameDiscoverable)
+        _ShareOption(
+          title: lang.shareProfilePicture,
+          description: lang.shareProfilePictureDesc,
+          fileName: 'twonly_profile_picture.png',
+          poster: ContactMePoster(username: user.username),
+        ),
       if (_twonlyScore > 0)
         _ShareOption(
           title: lang.yourTwonlyScore,
           // The link has the username in it.
-          shareText: _showUsername ? link : null,
+          shareText: _showUsername ? _qrLink : null,
           fileName: 'twonly_score.png',
           poster: ScorePoster(
-            link: link,
+            link: _qrLink,
             username: _showUsername ? user.username : null,
             score: NumberFormat.decimalPattern(
               Localizations.localeOf(context).toString(),

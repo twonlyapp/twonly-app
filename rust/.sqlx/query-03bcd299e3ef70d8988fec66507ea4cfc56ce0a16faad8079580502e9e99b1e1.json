@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO declined_contact_requests(contact_id, declined_at) VALUES (?, ?)\n         ON CONFLICT(contact_id) DO UPDATE SET declined_at = excluded.declined_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "03bcd299e3ef70d8988fec66507ea4cfc56ce0a16faad8079580502e9e99b1e1"
+}

@@ -86,22 +86,31 @@ async fn test_connect_to_dev_server() -> anyhow::Result<()> {
             .wait_for_contact_state(tester_b.user_id, false, false)
             .await?;
 
-        // Tester A requests Tester B again
+        // Tester A requests Tester B again, which is ignored for 30 days after
+        // the rejection. The request is sent blocking and B handles its
+        // mailbox in order, so B asking back below comes after it.
         ContactService::new(&tester_a.context)
             .request_by_username(tester_b.username.clone(), true)
             .await?;
 
+        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+
         tester_b
-            .wait_for_contact_state(tester_a.user_id, false, true)
+            .wait_for_contact_state(tester_a.user_id, false, false)
             .await?;
 
-        // Tester B accepts Tester A
+        // Tester B changes their mind and asks. Tester A is still waiting for
+        // an answer, so this accepts on both sides.
         ContactService::new(&tester_b.context)
-            .accept_request(tester_a.user_id, true)
+            .request_by_username(tester_a.username.clone(), true)
             .await?;
 
         tester_a
             .wait_for_contact_state(tester_b.user_id, true, false)
+            .await?;
+
+        tester_b
+            .wait_for_contact_state(tester_a.user_id, true, false)
             .await?;
     }
 

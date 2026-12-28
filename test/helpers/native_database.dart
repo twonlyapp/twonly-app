@@ -33,7 +33,8 @@ Future<void> pumpNative(WidgetTester tester, {bool Function()? until}) async {
     );
     await tester.pump(const Duration(milliseconds: 16));
     if (until?.call() ?? !tester.binding.hasScheduledFrame) return;
-  } while (elapsed.elapsed < const Duration(seconds: 5));
+    // Generous, since native work is slow while the whole suite runs.
+  } while (elapsed.elapsed < const Duration(seconds: 20));
   throw TestFailure('Native widget work did not reach the expected state');
 }
 

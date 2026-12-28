@@ -128,6 +128,14 @@ message ApplicationData {
 
   message GetUserByUsername {
     string username = 1;
+    // The key from a profile link. When it is the account's own, the account
+    // is found even if it opted out of being found by its username.
+    optional bytes public_identity_key = 2;
+  }
+
+  // Whether others find this account by searching for its username.
+  message SetUsernameDiscoverable {
+    bool discoverable = 1;
   }
 
   message ChangeUsername {
@@ -289,6 +297,7 @@ message ApplicationData {
     ListMemoryImporters list_memory_importers = 45;
     RevokeMemoryImporter revoke_memory_importer = 46;
     DeleteMemoryImporterUploads delete_memory_importer_uploads = 47;
+    SetUsernameDiscoverable set_username_discoverable = 48;
   }
 }
 

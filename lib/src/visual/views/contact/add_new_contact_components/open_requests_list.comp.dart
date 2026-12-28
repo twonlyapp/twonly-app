@@ -76,28 +76,9 @@ class OpenRequestsListComp extends StatelessWidget {
     await RustApi.sendContactProfile(contactId: contact.userId);
   }
 
-  Future<void> _decline(Contact contact) async {
-    await RustApi.sendEncryptedContent(
-      contactId: contact.userId,
-      content: EncryptedContent(
-        contactRequest: EncryptedContent_ContactRequest(
-          type: EncryptedContent_ContactRequest_Type.REJECT,
-        ),
-      ).writeToBuffer(),
-      onlySendIfNoReceiptsAreOpen: false,
-      onlyReturnEncryptedData: false,
-      blocking: true,
-    );
-    await rust_contacts.updateContact(
-      id: contact.userId,
-      patch: const ContactPatch(
-        accepted: false,
-        requested: false,
-        deletedByUser: true,
-      ),
-      transaction: currentDatabaseSession(),
-    );
-  }
+  /// They cannot ask again for 30 days, which Rust keeps track of.
+  Future<void> _decline(Contact contact) =>
+      RustApi.rejectContactRequest(contactId: contact.userId);
 
   Widget _subtitle(BuildContext context, Contact contact) {
     final style = TextStyle(

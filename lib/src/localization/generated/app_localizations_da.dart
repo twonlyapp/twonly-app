@@ -188,6 +188,34 @@ class AppLocalizationsDa extends AppLocalizations {
   String get searchUsernameNotFound => 'Brugernavnet blev ikke fundet';
 
   @override
+  String get searchUsernameTooMany =>
+      'For mange søgninger. Prøv igen senere, eller scan din vens QR-kode.';
+
+  @override
+  String get settingsUsernameDiscoverable => 'Kan findes via brugernavn';
+
+  @override
+  String get settingsUsernameDiscoverableSubtitle =>
+      'Hvis du slår dette fra, kan ingen finde dig via dit brugernavn. Du kan stadig tilføjes med din QR-kode, dit delte profillink eller via fælles venner.';
+
+  @override
+  String get unwantedRequestsHintTitle => 'For mange anmodninger?';
+
+  @override
+  String get unwantedRequestsHintBody =>
+      'Du kan skjule dig fra søgning på brugernavn eller ændre dit brugernavn. Venner kan stadig tilføje dig med din QR-kode.';
+
+  @override
+  String get unwantedRequestsHintAction => 'Skjul fra søgning';
+
+  @override
+  String get unwantedRequestsHintChangeUsername => 'Skift brugernavn';
+
+  @override
+  String get unwantedRequestsHintDone =>
+      'Du kan ikke længere findes via dit brugernavn.';
+
+  @override
   String get searchUsernameNewFollowerTitle => 'Åbne anmodninger';
 
   @override

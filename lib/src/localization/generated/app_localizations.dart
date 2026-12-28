@@ -457,6 +457,54 @@ abstract class AppLocalizations {
   /// **'Username not found'**
   String get searchUsernameNotFound;
 
+  /// No description provided for @searchUsernameTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many searches. Please try again later or scan your friend\'s QR code.'**
+  String get searchUsernameTooMany;
+
+  /// No description provided for @settingsUsernameDiscoverable.
+  ///
+  /// In en, this message translates to:
+  /// **'Findable by username'**
+  String get settingsUsernameDiscoverable;
+
+  /// No description provided for @settingsUsernameDiscoverableSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'If you turn this off, nobody can find you by your username. You can still be added with your QR code, your shared profile link or through mutual friends.'**
+  String get settingsUsernameDiscoverableSubtitle;
+
+  /// No description provided for @unwantedRequestsHintTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many unwanted requests?'**
+  String get unwantedRequestsHintTitle;
+
+  /// No description provided for @unwantedRequestsHintBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You can hide from the username search or change your username. Friends can still add you with your QR code.'**
+  String get unwantedRequestsHintBody;
+
+  /// No description provided for @unwantedRequestsHintAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide from username search'**
+  String get unwantedRequestsHintAction;
+
+  /// No description provided for @unwantedRequestsHintChangeUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Change username'**
+  String get unwantedRequestsHintChangeUsername;
+
+  /// No description provided for @unwantedRequestsHintDone.
+  ///
+  /// In en, this message translates to:
+  /// **'You can no longer be found by your username.'**
+  String get unwantedRequestsHintDone;
+
   /// No description provided for @searchUsernameNewFollowerTitle.
   ///
   /// In en, this message translates to:

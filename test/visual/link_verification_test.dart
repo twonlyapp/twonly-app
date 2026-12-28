@@ -30,6 +30,7 @@ class _LinkApi extends NativeTestApi {
   @override
   Future<FrbUserData> crateBridgeApiRustApiGetUserData({
     required String username,
+    Uint8List? publicIdentityKey,
   }) async => FrbUserData(
     userId: 7,
     username: Uint8List.fromList(utf8.encode(username)),
