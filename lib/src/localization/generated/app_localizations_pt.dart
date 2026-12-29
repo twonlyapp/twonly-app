@@ -3130,6 +3130,87 @@ class AppLocalizationsPt extends AppLocalizations {
   String get emptyChatListAddUsernameBtn => 'Por nome de usuário';
 
   @override
+  String get avatarPartSkin => 'Tom de pele';
+
+  @override
+  String get avatarPartEyes => 'Olhos';
+
+  @override
+  String get avatarPartEyebrows => 'Sobrancelhas';
+
+  @override
+  String get avatarPartNose => 'Nariz';
+
+  @override
+  String get avatarPartMouth => 'Boca';
+
+  @override
+  String get avatarPartHair => 'Penteado';
+
+  @override
+  String get avatarPartHairColor => 'Cor do cabelo';
+
+  @override
+  String get avatarPartFacialHair => 'Barba e bigode';
+
+  @override
+  String get avatarPartFacialHairColor => 'Cor da barba';
+
+  @override
+  String get avatarPartOutfit => 'Roupa';
+
+  @override
+  String get avatarPartOutfitColor => 'Cor da roupa';
+
+  @override
+  String get avatarPartAccessories => 'Acessórios';
+
+  @override
+  String get avatarPartShape => 'Formato do rosto';
+
+  @override
+  String get avatarPartSkinDetail => 'Detalhes';
+
+  @override
+  String get avatarPartEyeColor => 'Cor dos olhos';
+
+  @override
+  String get avatarPartEyeMakeup => 'Maquilhagem';
+
+  @override
+  String get avatarPartBrowColor => 'Cor das sobrancelhas';
+
+  @override
+  String get avatarPartLipstick => 'Batom';
+
+  @override
+  String get avatarPartHairEffect => 'Estilo';
+
+  @override
+  String get avatarPartHairAccent => 'Contraste';
+
+  @override
+  String get avatarPartHeadwear => 'Chapéus';
+
+  @override
+  String get avatarPartHeadwearColor => 'Cor do chapéu';
+
+  @override
+  String get avatarPartEarrings => 'Brincos';
+
+  @override
+  String get avatarPartPiercing => 'Piercings';
+
+  @override
+  String get avatarPartGlasses => 'Óculos';
+
+  @override
+  String get avatarPartMatchHair => 'Igual ao cabelo';
+
+  @override
+  String get avatarPartNothing => 'Nenhum';
+
+  @override
   String get avatarCustomizeRandomize => 'Aleatório';
 
   @override

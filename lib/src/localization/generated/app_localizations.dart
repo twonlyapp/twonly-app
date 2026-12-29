@@ -5287,6 +5287,168 @@ abstract class AppLocalizations {
   /// **'By Username'**
   String get emptyChatListAddUsernameBtn;
 
+  /// No description provided for @avatarPartSkin.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin tone'**
+  String get avatarPartSkin;
+
+  /// No description provided for @avatarPartEyes.
+  ///
+  /// In en, this message translates to:
+  /// **'Eyes'**
+  String get avatarPartEyes;
+
+  /// No description provided for @avatarPartEyebrows.
+  ///
+  /// In en, this message translates to:
+  /// **'Eyebrows'**
+  String get avatarPartEyebrows;
+
+  /// No description provided for @avatarPartNose.
+  ///
+  /// In en, this message translates to:
+  /// **'Nose'**
+  String get avatarPartNose;
+
+  /// No description provided for @avatarPartMouth.
+  ///
+  /// In en, this message translates to:
+  /// **'Mouth'**
+  String get avatarPartMouth;
+
+  /// No description provided for @avatarPartHair.
+  ///
+  /// In en, this message translates to:
+  /// **'Hairstyle'**
+  String get avatarPartHair;
+
+  /// No description provided for @avatarPartHairColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Hair color'**
+  String get avatarPartHairColor;
+
+  /// No description provided for @avatarPartFacialHair.
+  ///
+  /// In en, this message translates to:
+  /// **'Facial hair'**
+  String get avatarPartFacialHair;
+
+  /// No description provided for @avatarPartFacialHairColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Facial hair color'**
+  String get avatarPartFacialHairColor;
+
+  /// No description provided for @avatarPartOutfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Outfit'**
+  String get avatarPartOutfit;
+
+  /// No description provided for @avatarPartOutfitColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Outfit color'**
+  String get avatarPartOutfitColor;
+
+  /// No description provided for @avatarPartAccessories.
+  ///
+  /// In en, this message translates to:
+  /// **'Accessories'**
+  String get avatarPartAccessories;
+
+  /// No description provided for @avatarPartShape.
+  ///
+  /// In en, this message translates to:
+  /// **'Face shape'**
+  String get avatarPartShape;
+
+  /// No description provided for @avatarPartSkinDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get avatarPartSkinDetail;
+
+  /// No description provided for @avatarPartEyeColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Eye color'**
+  String get avatarPartEyeColor;
+
+  /// No description provided for @avatarPartEyeMakeup.
+  ///
+  /// In en, this message translates to:
+  /// **'Makeup'**
+  String get avatarPartEyeMakeup;
+
+  /// No description provided for @avatarPartBrowColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Brow color'**
+  String get avatarPartBrowColor;
+
+  /// No description provided for @avatarPartLipstick.
+  ///
+  /// In en, this message translates to:
+  /// **'Lipstick'**
+  String get avatarPartLipstick;
+
+  /// No description provided for @avatarPartHairEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get avatarPartHairEffect;
+
+  /// No description provided for @avatarPartHairAccent.
+  ///
+  /// In en, this message translates to:
+  /// **'Accent'**
+  String get avatarPartHairAccent;
+
+  /// No description provided for @avatarPartHeadwear.
+  ///
+  /// In en, this message translates to:
+  /// **'Headwear'**
+  String get avatarPartHeadwear;
+
+  /// No description provided for @avatarPartHeadwearColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Hat color'**
+  String get avatarPartHeadwearColor;
+
+  /// No description provided for @avatarPartEarrings.
+  ///
+  /// In en, this message translates to:
+  /// **'Earrings'**
+  String get avatarPartEarrings;
+
+  /// No description provided for @avatarPartPiercing.
+  ///
+  /// In en, this message translates to:
+  /// **'Piercings'**
+  String get avatarPartPiercing;
+
+  /// No description provided for @avatarPartGlasses.
+  ///
+  /// In en, this message translates to:
+  /// **'Glasses'**
+  String get avatarPartGlasses;
+
+  /// No description provided for @avatarPartMatchHair.
+  ///
+  /// In en, this message translates to:
+  /// **'Match hair'**
+  String get avatarPartMatchHair;
+
+  /// No description provided for @avatarPartNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get avatarPartNothing;
+
   /// No description provided for @avatarCustomizeRandomize.
   ///
   /// In en, this message translates to:

@@ -67,66 +67,14 @@ class _CreditsViewState extends State<CreditsView> {
       body: ListView(
         children: [
           const UrlListTitle(
-            title: 'twonly Logo',
-            subtitle: 'by Font Awesome (modified)',
-            url: 'https://fontawesome.com/icons/link?f=classic&s=solid',
-          ),
-          const UrlListTitle(
             title: 'Animated Emoji',
             subtitle: 'CC BY 4.0',
             url: 'https://googlefonts.github.io/noto-emoji-animation/',
           ),
           const UrlListTitle(
-            title: 'Avatar Icons',
-            url: 'https://github.com/RoadTripMoustache/avatar_maker',
-          ),
-          const UrlListTitle(
             title: 'Sticker background removal: U²-Net-P',
             subtitle: 'Apache-2.0 · Xuebin Qin and contributors',
             url: 'https://github.com/xuebinqin/U-2-Net',
-          ),
-          const Divider(),
-          const ListTile(
-            title: Center(
-              child: Text(
-                'Animations',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ),
-          const UrlListTitle(
-            title: 'send mail Animation',
-            subtitle: 'jignesh gajjar',
-            url: 'https://lottiefiles.com/free-animation/send-mail-3pvzm2kmNq',
-          ),
-          const UrlListTitle(
-            title: 'Present for you Animation',
-            subtitle: 'Tatsiana Melnikova',
-            url:
-                'https://lottiefiles.com/free-animation/present-for-you-QalWyuNptY',
-          ),
-          const UrlListTitle(
-            title: 'Take a photo Animation',
-            subtitle: 'Nguyễn Như Lân',
-            url:
-                'https://lottiefiles.com/free-animation/take-a-photo-CzOUerxwPP?color-palette=true',
-          ),
-          const UrlListTitle(
-            title: "Valentine's Day-Animation",
-            subtitle: 'Strezha',
-            url:
-                'https://lottiefiles.com/de/free-animation/valentines-day-1UiMkPHnPK?color-palette=true',
-          ),
-          const UrlListTitle(
-            title: 'success-Animation',
-            subtitle: 'Aman Awasthy',
-            url:
-                'https://lottiefiles.com/de/free-animation/success-tick-cuwjLHAR7g',
-          ),
-          const UrlListTitle(
-            title: 'Failed-Animation',
-            subtitle: 'Ahmed Shami أحمد شامي',
-            url: 'https://lottiefiles.com/de/free-animation/failed-e5cQFDEtLv',
           ),
           const Divider(),
           if (sticker.isNotEmpty)

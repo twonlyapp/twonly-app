@@ -3112,6 +3112,87 @@ class AppLocalizationsDa extends AppLocalizations {
   String get emptyChatListAddUsernameBtn => 'Via brugernavn';
 
   @override
+  String get avatarPartSkin => 'Hudtone';
+
+  @override
+  String get avatarPartEyes => 'Øjne';
+
+  @override
+  String get avatarPartEyebrows => 'Øjenbryn';
+
+  @override
+  String get avatarPartNose => 'Næse';
+
+  @override
+  String get avatarPartMouth => 'Mund';
+
+  @override
+  String get avatarPartHair => 'Frisure';
+
+  @override
+  String get avatarPartHairColor => 'Hårfarve';
+
+  @override
+  String get avatarPartFacialHair => 'Skæg';
+
+  @override
+  String get avatarPartFacialHairColor => 'Skægfarve';
+
+  @override
+  String get avatarPartOutfit => 'Tøj';
+
+  @override
+  String get avatarPartOutfitColor => 'Tøjfarve';
+
+  @override
+  String get avatarPartAccessories => 'Tilbehør';
+
+  @override
+  String get avatarPartShape => 'Ansigtsform';
+
+  @override
+  String get avatarPartSkinDetail => 'Detaljer';
+
+  @override
+  String get avatarPartEyeColor => 'Øjenfarve';
+
+  @override
+  String get avatarPartEyeMakeup => 'Makeup';
+
+  @override
+  String get avatarPartBrowColor => 'Brynfarve';
+
+  @override
+  String get avatarPartLipstick => 'Læbestift';
+
+  @override
+  String get avatarPartHairEffect => 'Stil';
+
+  @override
+  String get avatarPartHairAccent => 'Kontrast';
+
+  @override
+  String get avatarPartHeadwear => 'Hovedbeklædning';
+
+  @override
+  String get avatarPartHeadwearColor => 'Hattefarve';
+
+  @override
+  String get avatarPartEarrings => 'Øreringe';
+
+  @override
+  String get avatarPartPiercing => 'Piercinger';
+
+  @override
+  String get avatarPartGlasses => 'Briller';
+
+  @override
+  String get avatarPartMatchHair => 'Som håret';
+
+  @override
+  String get avatarPartNothing => 'Ingen';
+
+  @override
   String get avatarCustomizeRandomize => 'Tilfældig';
 
   @override

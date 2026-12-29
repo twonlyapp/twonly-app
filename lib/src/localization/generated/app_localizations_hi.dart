@@ -3117,6 +3117,87 @@ class AppLocalizationsHi extends AppLocalizations {
   String get emptyChatListAddUsernameBtn => 'यूज़रनेम से';
 
   @override
+  String get avatarPartSkin => 'त्वचा का रंग';
+
+  @override
+  String get avatarPartEyes => 'आँखें';
+
+  @override
+  String get avatarPartEyebrows => 'भौहें';
+
+  @override
+  String get avatarPartNose => 'नाक';
+
+  @override
+  String get avatarPartMouth => 'मुँह';
+
+  @override
+  String get avatarPartHair => 'हेयरस्टाइल';
+
+  @override
+  String get avatarPartHairColor => 'बालों का रंग';
+
+  @override
+  String get avatarPartFacialHair => 'दाढ़ी और मूँछ';
+
+  @override
+  String get avatarPartFacialHairColor => 'दाढ़ी का रंग';
+
+  @override
+  String get avatarPartOutfit => 'कपड़े';
+
+  @override
+  String get avatarPartOutfitColor => 'कपड़ों का रंग';
+
+  @override
+  String get avatarPartAccessories => 'एक्सेसरीज़';
+
+  @override
+  String get avatarPartShape => 'चेहरे का आकार';
+
+  @override
+  String get avatarPartSkinDetail => 'विवरण';
+
+  @override
+  String get avatarPartEyeColor => 'आँखों का रंग';
+
+  @override
+  String get avatarPartEyeMakeup => 'मेकअप';
+
+  @override
+  String get avatarPartBrowColor => 'भौहों का रंग';
+
+  @override
+  String get avatarPartLipstick => 'लिपस्टिक';
+
+  @override
+  String get avatarPartHairEffect => 'स्टाइल';
+
+  @override
+  String get avatarPartHairAccent => 'दूसरा रंग';
+
+  @override
+  String get avatarPartHeadwear => 'टोपी';
+
+  @override
+  String get avatarPartHeadwearColor => 'टोपी का रंग';
+
+  @override
+  String get avatarPartEarrings => 'झुमके';
+
+  @override
+  String get avatarPartPiercing => 'पियर्सिंग';
+
+  @override
+  String get avatarPartGlasses => 'चश्मा';
+
+  @override
+  String get avatarPartMatchHair => 'बालों जैसा';
+
+  @override
+  String get avatarPartNothing => 'कोई नहीं';
+
+  @override
   String get avatarCustomizeRandomize => 'रैंडम';
 
   @override

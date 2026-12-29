@@ -3158,6 +3158,87 @@ class AppLocalizationsAr extends AppLocalizations {
   String get emptyChatListAddUsernameBtn => 'بحسب اسم المستخدم';
 
   @override
+  String get avatarPartSkin => 'لون البشرة';
+
+  @override
+  String get avatarPartEyes => 'العينان';
+
+  @override
+  String get avatarPartEyebrows => 'الحاجبان';
+
+  @override
+  String get avatarPartNose => 'الأنف';
+
+  @override
+  String get avatarPartMouth => 'الفم';
+
+  @override
+  String get avatarPartHair => 'تسريحة الشعر';
+
+  @override
+  String get avatarPartHairColor => 'لون الشعر';
+
+  @override
+  String get avatarPartFacialHair => 'شعر الوجه';
+
+  @override
+  String get avatarPartFacialHairColor => 'لون شعر الوجه';
+
+  @override
+  String get avatarPartOutfit => 'الملابس';
+
+  @override
+  String get avatarPartOutfitColor => 'لون الملابس';
+
+  @override
+  String get avatarPartAccessories => 'الإكسسوارات';
+
+  @override
+  String get avatarPartShape => 'شكل الوجه';
+
+  @override
+  String get avatarPartSkinDetail => 'التفاصيل';
+
+  @override
+  String get avatarPartEyeColor => 'لون العينين';
+
+  @override
+  String get avatarPartEyeMakeup => 'المكياج';
+
+  @override
+  String get avatarPartBrowColor => 'لون الحاجبين';
+
+  @override
+  String get avatarPartLipstick => 'أحمر الشفاه';
+
+  @override
+  String get avatarPartHairEffect => 'النمط';
+
+  @override
+  String get avatarPartHairAccent => 'لون ثانوي';
+
+  @override
+  String get avatarPartHeadwear => 'غطاء الرأس';
+
+  @override
+  String get avatarPartHeadwearColor => 'لون الغطاء';
+
+  @override
+  String get avatarPartEarrings => 'الأقراط';
+
+  @override
+  String get avatarPartPiercing => 'الحلقات';
+
+  @override
+  String get avatarPartGlasses => 'النظارات';
+
+  @override
+  String get avatarPartMatchHair => 'مثل الشعر';
+
+  @override
+  String get avatarPartNothing => 'بدون';
+
+  @override
   String get avatarCustomizeRandomize => 'عشوائي';
 
   @override

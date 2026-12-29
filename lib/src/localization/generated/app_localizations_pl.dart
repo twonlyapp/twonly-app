@@ -3169,6 +3169,87 @@ class AppLocalizationsPl extends AppLocalizations {
   String get emptyChatListAddUsernameBtn => 'Po nazwie użytkownika';
 
   @override
+  String get avatarPartSkin => 'Odcień skóry';
+
+  @override
+  String get avatarPartEyes => 'Oczy';
+
+  @override
+  String get avatarPartEyebrows => 'Brwi';
+
+  @override
+  String get avatarPartNose => 'Nos';
+
+  @override
+  String get avatarPartMouth => 'Usta';
+
+  @override
+  String get avatarPartHair => 'Fryzura';
+
+  @override
+  String get avatarPartHairColor => 'Kolor włosów';
+
+  @override
+  String get avatarPartFacialHair => 'Zarost';
+
+  @override
+  String get avatarPartFacialHairColor => 'Kolor zarostu';
+
+  @override
+  String get avatarPartOutfit => 'Strój';
+
+  @override
+  String get avatarPartOutfitColor => 'Kolor stroju';
+
+  @override
+  String get avatarPartAccessories => 'Akcesoria';
+
+  @override
+  String get avatarPartShape => 'Kształt twarzy';
+
+  @override
+  String get avatarPartSkinDetail => 'Detale';
+
+  @override
+  String get avatarPartEyeColor => 'Kolor oczu';
+
+  @override
+  String get avatarPartEyeMakeup => 'Makijaż';
+
+  @override
+  String get avatarPartBrowColor => 'Kolor brwi';
+
+  @override
+  String get avatarPartLipstick => 'Szminka';
+
+  @override
+  String get avatarPartHairEffect => 'Styl';
+
+  @override
+  String get avatarPartHairAccent => 'Akcent';
+
+  @override
+  String get avatarPartHeadwear => 'Nakrycie głowy';
+
+  @override
+  String get avatarPartHeadwearColor => 'Kolor czapki';
+
+  @override
+  String get avatarPartEarrings => 'Kolczyki';
+
+  @override
+  String get avatarPartPiercing => 'Piercing';
+
+  @override
+  String get avatarPartGlasses => 'Okulary';
+
+  @override
+  String get avatarPartMatchHair => 'Jak włosy';
+
+  @override
+  String get avatarPartNothing => 'Brak';
+
+  @override
   String get avatarCustomizeRandomize => 'Losuj';
 
   @override

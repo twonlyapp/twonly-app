@@ -3109,6 +3109,87 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emptyChatListAddUsernameBtn => 'By Username';
 
   @override
+  String get avatarPartSkin => 'Skin tone';
+
+  @override
+  String get avatarPartEyes => 'Eyes';
+
+  @override
+  String get avatarPartEyebrows => 'Eyebrows';
+
+  @override
+  String get avatarPartNose => 'Nose';
+
+  @override
+  String get avatarPartMouth => 'Mouth';
+
+  @override
+  String get avatarPartHair => 'Hairstyle';
+
+  @override
+  String get avatarPartHairColor => 'Hair color';
+
+  @override
+  String get avatarPartFacialHair => 'Facial hair';
+
+  @override
+  String get avatarPartFacialHairColor => 'Facial hair color';
+
+  @override
+  String get avatarPartOutfit => 'Outfit';
+
+  @override
+  String get avatarPartOutfitColor => 'Outfit color';
+
+  @override
+  String get avatarPartAccessories => 'Accessories';
+
+  @override
+  String get avatarPartShape => 'Face shape';
+
+  @override
+  String get avatarPartSkinDetail => 'Details';
+
+  @override
+  String get avatarPartEyeColor => 'Eye color';
+
+  @override
+  String get avatarPartEyeMakeup => 'Makeup';
+
+  @override
+  String get avatarPartBrowColor => 'Brow color';
+
+  @override
+  String get avatarPartLipstick => 'Lipstick';
+
+  @override
+  String get avatarPartHairEffect => 'Style';
+
+  @override
+  String get avatarPartHairAccent => 'Accent';
+
+  @override
+  String get avatarPartHeadwear => 'Headwear';
+
+  @override
+  String get avatarPartHeadwearColor => 'Hat color';
+
+  @override
+  String get avatarPartEarrings => 'Earrings';
+
+  @override
+  String get avatarPartPiercing => 'Piercings';
+
+  @override
+  String get avatarPartGlasses => 'Glasses';
+
+  @override
+  String get avatarPartMatchHair => 'Match hair';
+
+  @override
+  String get avatarPartNothing => 'None';
+
+  @override
   String get avatarCustomizeRandomize => 'Randomize';
 
   @override

@@ -3151,6 +3151,87 @@ class AppLocalizationsFr extends AppLocalizations {
   String get emptyChatListAddUsernameBtn => 'Par nom d’utilisateur';
 
   @override
+  String get avatarPartSkin => 'Teint';
+
+  @override
+  String get avatarPartEyes => 'Yeux';
+
+  @override
+  String get avatarPartEyebrows => 'Sourcils';
+
+  @override
+  String get avatarPartNose => 'Nez';
+
+  @override
+  String get avatarPartMouth => 'Bouche';
+
+  @override
+  String get avatarPartHair => 'Coiffure';
+
+  @override
+  String get avatarPartHairColor => 'Couleur des cheveux';
+
+  @override
+  String get avatarPartFacialHair => 'Barbe et moustache';
+
+  @override
+  String get avatarPartFacialHairColor => 'Couleur de la barbe';
+
+  @override
+  String get avatarPartOutfit => 'Tenue';
+
+  @override
+  String get avatarPartOutfitColor => 'Couleur de la tenue';
+
+  @override
+  String get avatarPartAccessories => 'Accessoires';
+
+  @override
+  String get avatarPartShape => 'Forme du visage';
+
+  @override
+  String get avatarPartSkinDetail => 'Détails';
+
+  @override
+  String get avatarPartEyeColor => 'Couleur des yeux';
+
+  @override
+  String get avatarPartEyeMakeup => 'Maquillage';
+
+  @override
+  String get avatarPartBrowColor => 'Couleur des sourcils';
+
+  @override
+  String get avatarPartLipstick => 'Rouge à lèvres';
+
+  @override
+  String get avatarPartHairEffect => 'Style';
+
+  @override
+  String get avatarPartHairAccent => 'Reflets';
+
+  @override
+  String get avatarPartHeadwear => 'Couvre-chef';
+
+  @override
+  String get avatarPartHeadwearColor => 'Couleur du chapeau';
+
+  @override
+  String get avatarPartEarrings => 'Boucles d’oreilles';
+
+  @override
+  String get avatarPartPiercing => 'Piercings';
+
+  @override
+  String get avatarPartGlasses => 'Lunettes';
+
+  @override
+  String get avatarPartMatchHair => 'Comme les cheveux';
+
+  @override
+  String get avatarPartNothing => 'Aucun';
+
+  @override
   String get avatarCustomizeRandomize => 'Aléatoire';
 
   @override
