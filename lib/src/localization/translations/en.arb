@@ -680,6 +680,7 @@
   "groupActionYour": "your",
   "notificationFillerIn": "in",
   "notificationLiveLocation": "shared their live location{inGroup}.",
+  "notificationFlamesRestored": "has restored your flames{inGroup}.",
   "notificationMention": "mentioned you in a message{inGroup}.",
   "chatMentionUnknownUser": "Unknown user",
   "notificationText": "sent a message{inGroup}.",

@@ -1727,6 +1727,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String notificationFlamesRestored(Object inGroup) {
+    return 'hat eure Flammen$inGroup wiederhergestellt.';
+  }
+
+  @override
   String notificationMention(Object inGroup) {
     return 'hat dich in einer Nachricht$inGroup erwähnt.';
   }

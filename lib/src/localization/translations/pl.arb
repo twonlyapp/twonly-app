@@ -480,6 +480,7 @@
   "groupActionYour": "Ty",
   "notificationFillerIn": "w",
   "notificationLiveLocation": "udostępnia lokalizację na żywo{inGroup}.",
+  "notificationFlamesRestored": "przywraca Wasze płomyki{inGroup}.",
   "notificationMention": "wspomina o Tobie w wiadomości{inGroup}.",
   "chatMentionUnknownUser": "Nieznany użytkownik",
   "notificationText": "wysyła wiadomość{inGroup}.",

@@ -480,6 +480,7 @@
   "groupActionYour": "आप",
   "notificationFillerIn": "· ग्रुप",
   "notificationLiveLocation": "लाइव लोकेशन शेयर की{inGroup}.",
+  "notificationFlamesRestored": "आपके फ़्लेम वापस लाए{inGroup}.",
   "notificationMention": "एक मैसेज में आपका ज़िक्र किया{inGroup}.",
   "chatMentionUnknownUser": "अनजान यूज़र",
   "notificationText": "मैसेज भेजा{inGroup}.",

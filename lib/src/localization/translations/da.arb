@@ -480,6 +480,7 @@
   "groupActionYour": "dig",
   "notificationFillerIn": "i",
   "notificationLiveLocation": "har delt sin liveplacering{inGroup}.",
+  "notificationFlamesRestored": "har gendannet jeres flammer{inGroup}.",
   "notificationMention": "har nævnt dig i en besked{inGroup}.",
   "chatMentionUnknownUser": "Ukendt bruger",
   "notificationText": "har sendt en besked{inGroup}.",

@@ -499,6 +499,7 @@
   "groupActionYour": "حسابك",
   "notificationFillerIn": "في",
   "notificationLiveLocation": "شارك موقعه المباشر{inGroup}.",
+  "notificationFlamesRestored": "استعاد شعلاتكما{inGroup}.",
   "notificationMention": "أشار إليك في رسالة{inGroup}.",
   "chatMentionUnknownUser": "مستخدم غير معروف",
   "notificationText": "أرسل رسالة{inGroup}.",

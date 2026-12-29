@@ -2989,6 +2989,12 @@ abstract class AppLocalizations {
   /// **'shared their live location{inGroup}.'**
   String notificationLiveLocation(Object inGroup);
 
+  /// No description provided for @notificationFlamesRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'has restored your flames{inGroup}.'**
+  String notificationFlamesRestored(Object inGroup);
+
   /// No description provided for @notificationMention.
   ///
   /// In en, this message translates to:

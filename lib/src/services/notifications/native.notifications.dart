@@ -63,6 +63,7 @@ class NativeNotificationService {
       kind == 'response' ||
       kind == 'sticker' ||
       kind == 'live_location' ||
+      kind == 'flames_restored' ||
       kind == 'vacation' ||
       kind == 'vacation_end' ||
       kind == 'webxdc' ||

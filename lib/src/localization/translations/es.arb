@@ -480,6 +480,7 @@
   "groupActionYour": "ti",
   "notificationFillerIn": "en",
   "notificationLiveLocation": "ha compartido su ubicación en tiempo real{inGroup}.",
+  "notificationFlamesRestored": "ha restaurado vuestras llamas{inGroup}.",
   "notificationMention": "te ha mencionado en un mensaje{inGroup}.",
   "chatMentionUnknownUser": "Usuario desconocido",
   "notificationText": "ha enviado un mensaje{inGroup}.",

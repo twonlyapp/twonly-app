@@ -583,6 +583,7 @@
   "twonlySafeRecoverOr": "oder",
   "notificationFillerIn": "in",
   "notificationLiveLocation": "hat den Live-Standort{inGroup} geteilt.",
+  "notificationFlamesRestored": "hat eure Flammen{inGroup} wiederhergestellt.",
   "notificationMention": "hat dich in einer Nachricht{inGroup} erwähnt.",
   "chatMentionUnknownUser": "Unbekannter Nutzer",
   "notificationText": "hat eine Nachricht{inGroup} gesendet.",

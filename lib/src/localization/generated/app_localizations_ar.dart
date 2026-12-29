@@ -1756,6 +1756,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String notificationFlamesRestored(Object inGroup) {
+    return 'استعاد شعلاتكما$inGroup.';
+  }
+
+  @override
   String notificationMention(Object inGroup) {
     return 'أشار إليك في رسالة$inGroup.';
   }

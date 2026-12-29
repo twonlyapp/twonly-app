@@ -1718,6 +1718,11 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String notificationFlamesRestored(Object inGroup) {
+    return 'आपके फ़्लेम वापस लाए$inGroup.';
+  }
+
+  @override
   String notificationMention(Object inGroup) {
     return 'एक मैसेज में आपका ज़िक्र किया$inGroup.';
   }

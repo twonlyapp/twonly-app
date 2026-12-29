@@ -36,6 +36,9 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+/// The message type of the chat entry that says a lost streak was restored.
+pub(crate) const RESTORED_FLAMES_MESSAGE_TYPE: &str = "restoreFlameCounter";
+
 const DEFAULT_DELETE_MS: i64 = 86_400_000;
 
 /// How long to wait before asking the same member for its group public key
@@ -390,7 +393,7 @@ impl GroupService {
         MessageService::new(&self.ctx)
             .insert_and_send_additional_data(
                 group_id.clone(),
-                "restoreFlameCounter".into(),
+                RESTORED_FLAMES_MESSAGE_TYPE.into(),
                 data,
                 false,
             )

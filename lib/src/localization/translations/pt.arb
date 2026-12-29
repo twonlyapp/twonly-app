@@ -480,6 +480,7 @@
   "groupActionYour": "você",
   "notificationFillerIn": "em",
   "notificationLiveLocation": "compartilhou a localização em tempo real{inGroup}.",
+  "notificationFlamesRestored": "restaurou as chamas de vocês{inGroup}.",
   "notificationMention": "mencionou você em uma mensagem{inGroup}.",
   "chatMentionUnknownUser": "Usuário desconhecido",
   "notificationText": "enviou uma mensagem{inGroup}.",

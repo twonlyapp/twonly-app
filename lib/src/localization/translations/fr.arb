@@ -480,6 +480,7 @@
   "groupActionYour": "toi",
   "notificationFillerIn": "dans",
   "notificationLiveLocation": "a partagé sa position en direct{inGroup}.",
+  "notificationFlamesRestored": "a restauré vos flammes{inGroup}.",
   "notificationMention": "t’a mentionné dans un message{inGroup}.",
   "chatMentionUnknownUser": "Utilisateur inconnu",
   "notificationText": "a envoyé un message{inGroup}.",
