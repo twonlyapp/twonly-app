@@ -1703,6 +1703,10 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get groupActionUnknownAdminKey =>
+      'En ukendt nøgle kan nu ændre denne gruppe.';
+
+  @override
   String get groupActionYou => 'dig';
 
   @override
@@ -1829,6 +1833,32 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get groupNetworkIssue => 'Netværksproblem. Prøv igen senere.';
+
+  @override
+  String get groupUnknownAdminKeyTitle => 'Ukendt adminadgang';
+
+  @override
+  String get groupUnknownAdminKeySubtitle =>
+      'En nøgle, der ikke tilhører nogen af gruppens admins, kan ændre denne gruppe.';
+
+  @override
+  String get groupUnknownAdminKeyBody =>
+      'En nøgle, der ikke tilhører nogen af de synlige admins, kan ændre denne gruppe. Det kan være en admins gamle telefon, eller nogen har skaffet sig skjult adgang.';
+
+  @override
+  String get groupUnknownAdminKeyRemoveQuestion =>
+      'De synlige admins mister ikke noget. Vil du fjerne adgangen?';
+
+  @override
+  String get groupUnknownAdminKeyRemoveBtn => 'Fjern adgang';
+
+  @override
+  String get groupUnknownAdminKeyAskAdmin =>
+      'En admin kan fjerne denne adgang.';
+
+  @override
+  String get groupUnknownAdminKeyKeyMissing =>
+      'En af gruppens admins mangler stadig sin nøgle her, så den ukendte nøgle kan være vedkommendes. Prøv igen, når alle admins har været online.';
 
   @override
   String get leaveGroupSelectOtherAdminTitle => 'Vælg en anden admin';

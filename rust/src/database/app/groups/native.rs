@@ -736,9 +736,10 @@ impl UpdateGroup {
 
         let state_version_id = self.state_version_id.map(|v| v as i64);
 
-        // Note: For partial updates, it's easier to coalesce in SQL, but sqlx query!
-        // requires static queries. If we want to dynamically update, we might
-        // need a specific query for apply_state and others. For apply_state:
+        // Note: For partial updates, it's easier to coalesce in SQL, but sqlx
+        // query! requires static queries. If we want to dynamically update, we
+        // might need a specific query for apply_state and others. For
+        // apply_state:
         if let (
             Some(group_name),
             Some(delete_ms),
@@ -977,7 +978,8 @@ impl GetUnjoinedGroups {
         self, pool: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
     ) -> Result<Vec<String>> {
         let ids = sqlx::query_scalar!(
-            "SELECT group_id FROM groups WHERE joined_group = 0 AND left_group = 0"
+            "SELECT group_id FROM groups WHERE (joined_group = 0 AND left_group = 0) OR \
+             refresh_pending = 1"
         )
         .fetch_all(pool)
         .await?;
@@ -1127,7 +1129,8 @@ mod tests {
             assert_eq!(Group::direct_chat_id(a, b), expected, "({a:#x}, {b:#x})");
         }
 
-        // The Dart version threw here; a peer can send any ID, so this must not.
+        // The Dart version threw here; a peer can send any ID, so this must
+        // not.
         assert_eq!(
             Group::direct_chat_id(-1, 7),
             "00000000-0000-0007-ffff-ffffffffffff"

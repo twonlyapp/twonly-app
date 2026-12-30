@@ -26,4 +26,5 @@ enum GroupActionType {
   changeDisplayMaxTime,
   updatedContactUsername,
   updatedContactDisplayName,
+  unknownAdminKey,
 }

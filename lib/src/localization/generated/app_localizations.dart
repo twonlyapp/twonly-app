@@ -2965,6 +2965,12 @@ abstract class AppLocalizations {
   /// **'{maker} has left the group.'**
   String makerLeftGroup(Object maker);
 
+  /// No description provided for @groupActionUnknownAdminKey.
+  ///
+  /// In en, this message translates to:
+  /// **'An unknown key can now change this group.'**
+  String get groupActionUnknownAdminKey;
+
   /// No description provided for @groupActionYou.
   ///
   /// In en, this message translates to:
@@ -3150,6 +3156,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Network issue. Try again later.'**
   String get groupNetworkIssue;
+
+  /// No description provided for @groupUnknownAdminKeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown admin access'**
+  String get groupUnknownAdminKeyTitle;
+
+  /// No description provided for @groupUnknownAdminKeySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A key that belongs to none of the admins can change this group.'**
+  String get groupUnknownAdminKeySubtitle;
+
+  /// No description provided for @groupUnknownAdminKeyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A key that belongs to none of the visible admins can change this group. It can be an admin\'s old phone, or somebody gave themselves hidden access.'**
+  String get groupUnknownAdminKeyBody;
+
+  /// No description provided for @groupUnknownAdminKeyRemoveQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing it takes nothing from the visible admins. Remove the access?'**
+  String get groupUnknownAdminKeyRemoveQuestion;
+
+  /// No description provided for @groupUnknownAdminKeyRemoveBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove access'**
+  String get groupUnknownAdminKeyRemoveBtn;
+
+  /// No description provided for @groupUnknownAdminKeyAskAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'An admin can remove this access.'**
+  String get groupUnknownAdminKeyAskAdmin;
+
+  /// No description provided for @groupUnknownAdminKeyKeyMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The key of one of the admins is still missing, so the unknown key could be theirs. Try again once they have been online.'**
+  String get groupUnknownAdminKeyKeyMissing;
 
   /// No description provided for @leaveGroupSelectOtherAdminTitle.
   ///

@@ -1742,6 +1742,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get groupActionUnknownAdminKey =>
+      'يمكن الآن لمفتاح غير معروف تغيير هذه المجموعة.';
+
+  @override
   String get groupActionYou => 'حسابك';
 
   @override
@@ -1866,6 +1870,32 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get groupNetworkIssue => 'خلل في الشبكة. عاود الكرة لاحقًا.';
+
+  @override
+  String get groupUnknownAdminKeyTitle => 'وصول إشراف غير معروف';
+
+  @override
+  String get groupUnknownAdminKeySubtitle =>
+      'يمكن لمفتاح لا يخص أيًا من المشرفين تغيير هذه المجموعة.';
+
+  @override
+  String get groupUnknownAdminKeyBody =>
+      'يمكن لمفتاح لا يخص أيًا من المشرفين الظاهرين تغيير هذه المجموعة. قد يكون هاتفًا قديمًا لأحد المشرفين، أو أن شخصًا ما منح نفسه وصولًا مخفيًا.';
+
+  @override
+  String get groupUnknownAdminKeyRemoveQuestion =>
+      'لن يفقد المشرفون الظاهرون أي شيء. هل تريد إزالة هذا الوصول؟';
+
+  @override
+  String get groupUnknownAdminKeyRemoveBtn => 'إزالة الوصول';
+
+  @override
+  String get groupUnknownAdminKeyAskAdmin =>
+      'يمكن لأحد المشرفين إزالة هذا الوصول.';
+
+  @override
+  String get groupUnknownAdminKeyKeyMissing =>
+      'ما زال مفتاح أحد المشرفين مفقودًا، لذا قد يكون المفتاح غير المعروف له. حاول مرة أخرى بعد أن يتصل جميع المشرفين بالإنترنت.';
 
   @override
   String get leaveGroupSelectOtherAdminTitle => 'اختر مشرفًا آخر';

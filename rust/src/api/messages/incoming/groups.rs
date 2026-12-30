@@ -14,7 +14,6 @@ use crate::database::app::groups::native::{Group, MAX_FUTURE_TIMESTAMP_SKEW_SECO
 use crate::error::{Result, TwonlyError};
 use crate::services::groups::GroupService;
 use crate::utils::{current_time, is_today, milliseconds_to_seconds, new_uuid_v4};
-use rand::SeedableRng;
 use sqlx::{Sqlite, Transaction};
 
 pub(crate) async fn ensure_group_member(
@@ -35,7 +34,14 @@ pub(crate) async fn handle_group_create(
     ctx: &std::sync::Arc<crate::context::Context>, t: &mut Transaction<'_, Sqlite>,
     from_user_id: i64, group_id: &str, create: encrypted_content::GroupCreate,
 ) -> Result<()> {
-    match store_group_invitation(t, from_user_id, group_id, create).await? {
+    let new_key = ctx
+        .key_manager
+        .lock()
+        .await
+        .main_key
+        .derive_group_identity(group_id)?;
+
+    match store_group_invitation(t, from_user_id, group_id, create, &new_key).await? {
         Invitation::Accepted => {
             GroupService::spawn_state_refresh_and_announce(ctx, group_id.to_owned());
 
@@ -46,9 +52,10 @@ pub(crate) async fn handle_group_create(
             );
         }
         Invitation::Repeated => {
-            // Our existing key is already announced through the reliable outbox.
-            // A repair must not fan out another GroupJoin to every member, or
-            // restart app sync. A peer missing our key can request it directly.
+            // Our existing key is already announced through the reliable
+            // outbox. A repair must not fan out another GroupJoin to every
+            // member, or restart app sync. A peer missing our key can request
+            // it directly.
             tracing::info!(
                 group_id,
                 from_user_id,
@@ -57,6 +64,7 @@ pub(crate) async fn handle_group_create(
 
             GroupService::spawn_state_refresh(ctx, Some(group_id.to_owned()));
         }
+        Invitation::Declined => GroupService::spawn_leave_again(ctx, group_id.to_owned()),
         Invitation::Ignored => {}
     }
 
@@ -69,6 +77,8 @@ enum Invitation {
     /// Dropped: it came from a blocked contact, or carried a state key other
     /// than the one this group already has.
     Ignored,
+    /// A repair of a group that this user left on purpose.
+    Declined,
     /// For a group already held with our key: nothing to announce.
     Repeated,
     /// A new membership, or our first key for this group: it needs an initial
@@ -78,7 +88,7 @@ enum Invitation {
 
 async fn store_group_invitation(
     t: &mut Transaction<'_, Sqlite>, from_user_id: i64, group_id: &str,
-    create: encrypted_content::GroupCreate,
+    create: encrypted_content::GroupCreate, new_key: &libsignal_protocol::IdentityKeyPair,
 ) -> Result<Invitation> {
     Contact::ensure_exists(t, from_user_id).await?;
 
@@ -101,17 +111,17 @@ async fn store_group_invitation(
     }
 
     let existing = sqlx::query!(
-        "SELECT state_encryption_key, my_group_private_key, left_group FROM groups WHERE group_id \
-         = ?",
+        "SELECT state_encryption_key, my_group_private_key, left_group, left_in_version FROM \
+         groups WHERE group_id = ?",
         group_id,
     )
     .fetch_optional(&mut **t)
     .await?;
 
     // The state key is what makes the group server's member list authoritative:
-    // whoever chose it can write any membership they like. A group keeps the key
-    // it was created with, so an invitation carrying another one is not from
-    // this group, and taking it would hand the group to its sender.
+    // whoever chose it can write any membership they like. A group keeps the
+    // key it was created with, so an invitation carrying another one is not
+    // from this group, and taking it would hand the group to its sender.
     let other_key = existing
         .as_ref()
         .and_then(|group| group.state_encryption_key.as_deref())
@@ -127,6 +137,22 @@ async fn store_group_invitation(
         return Ok(Invitation::Ignored);
     }
 
+    // Somebody whose list still names us noticed that we do not answer. That is
+    // no reason to come back: only somebody adding us again is.
+    if create.is_repair == Some(true)
+        && existing
+            .as_ref()
+            .is_some_and(|group| group.left_in_version.is_some())
+    {
+        tracing::info!(
+            group_id,
+            from_user_id,
+            "declined the repair of a group this user left"
+        );
+
+        return Ok(Invitation::Declined);
+    }
+
     // Membership repair sends GroupCreate too, potentially from several peers.
     // It must neither invent another join nor replace the key peers already
     // know (an admin's key also authorizes updates on the group server).
@@ -138,13 +164,7 @@ async fn store_group_invitation(
 
     let private_key = existing
         .and_then(|group| group.my_group_private_key)
-        .unwrap_or_else(|| {
-            let mut rng = rand::rngs::StdRng::from_os_rng();
-
-            libsignal_protocol::IdentityKeyPair::generate(&mut rng)
-                .serialize()
-                .to_vec()
-        });
+        .unwrap_or_else(|| new_key.serialize().to_vec());
 
     let group_name = create.group_name.unwrap_or_default();
 
@@ -161,7 +181,8 @@ async fn store_group_invitation(
             state_encryption_key = COALESCE(state_encryption_key, excluded.state_encryption_key),
             my_group_private_key = excluded.my_group_private_key,
             deleted_content = CASE WHEN left_group = 1 THEN 0 ELSE deleted_content END,
-            left_group = 0
+            left_group = 0,
+            left_in_version = NULL
         "#,
         group_id,
         create.state_key,
@@ -203,6 +224,15 @@ async fn store_group_invitation(
     })
 }
 
+/// What a member's announced key changed.
+#[derive(Debug, PartialEq)]
+pub(crate) enum JoinOutcome {
+    Stored,
+    /// The group server may not know the new key of this admin yet.
+    AdminKeyChanged,
+    NotAMember,
+}
+
 /// Stores the group public key a member announces.
 ///
 /// A join never adds anyone. Members come only from the group server's state,
@@ -210,8 +240,22 @@ async fn store_group_invitation(
 pub(crate) async fn handle_group_join(
     t: &mut Transaction<'_, Sqlite>, from_user_id: i64, group_id: &str,
     join: encrypted_content::GroupJoin,
-) -> Result<bool> {
+) -> Result<JoinOutcome> {
     Group::ensure_exists(t, group_id).await?;
+
+    // Another admin's phone has to register the new key on the group server.
+    let replaces_admin_key = sqlx::query_scalar!(
+        r#"SELECT EXISTS(
+               SELECT 1 FROM group_members gm JOIN groups g ON g.group_id = gm.group_id
+               WHERE gm.group_id = ? AND gm.contact_id = ? AND gm.member_state = 'admin'
+                 AND g.is_group_admin = 1 AND gm.group_public_key IS NOT ?
+           ) AS "replaces!: bool""#,
+        group_id,
+        from_user_id,
+        join.group_public_key,
+    )
+    .fetch_one(&mut **t)
+    .await?;
 
     // A direct chat has no group keys, so a key naming one is never applied.
     let updated = sqlx::query!(
@@ -233,10 +277,14 @@ pub(crate) async fn handle_group_join(
             "ignored a group public key from someone who is not a member, or for a direct chat"
         );
 
-        return Ok(true);
+        return Ok(JoinOutcome::NotAMember);
     }
 
-    Ok(false)
+    Ok(if replaces_admin_key {
+        JoinOutcome::AdminKeyChanged
+    } else {
+        JoinOutcome::Stored
+    })
 }
 
 pub(crate) async fn handle_resend_group_public_key(
@@ -298,6 +346,22 @@ pub(crate) async fn handle_group_update(
         );
 
         return Ok(());
+    }
+
+    if super::announces_own_departure(Some(&update), from_user_id) {
+        let left_in_version = update
+            .state_version
+            .and_then(|version| i64::try_from(version).ok());
+
+        sqlx::query!(
+            "UPDATE group_members SET left_in_version = COALESCE(?, left_in_version) WHERE \
+             group_id = ? AND contact_id = ?",
+            left_in_version,
+            group_id,
+            from_user_id,
+        )
+        .execute(&mut **t)
+        .await?;
     }
 
     if update.group_action_type == "updatedGroupName" {
@@ -427,8 +491,9 @@ pub(crate) async fn handle_flame_sync(
 
     // A restore marks both directions exchanged on the sender. Apply that same
     // baseline here: copying only the count leaves it expired in flame_state,
-    // and the next media exchange would reset it to zero again. Use the original
-    // restore time so delayed delivery cannot grant extra days or undo newer media.
+    // and the next media exchange would reset it to zero again. Use the
+    // original restore time so delayed delivery cannot grant extra days or undo
+    // newer media.
     let restored_at = flame.force_update.then_some(last_flame_counter_change);
 
     let last_flame_counter_change = group.last_flame_counter_change.max(restored_at);
@@ -515,19 +580,27 @@ mod invitation_tests {
     async fn invite_with_state_key(
         db: &AppDatabase, sender: i64, public_key: Vec<u8>, state_key: Vec<u8>,
     ) -> Result<Invitation> {
-        let mut t = db.pool.begin().await?;
-
-        let invitation = store_group_invitation(
-            &mut t,
+        invite_with(
+            db,
             sender,
-            "chat",
             encrypted_content::GroupCreate {
                 state_key,
                 group_public_key: public_key,
                 group_name: Some("Chat".into()),
+                is_repair: None,
             },
         )
-        .await?;
+        .await
+    }
+
+    async fn invite_with(
+        db: &AppDatabase, sender: i64, create: encrypted_content::GroupCreate,
+    ) -> Result<Invitation> {
+        let mut t = db.pool.begin().await?;
+
+        let new_key = crate::keys::MainKey::generate().derive_group_identity("chat")?;
+
+        let invitation = store_group_invitation(&mut t, sender, "chat", create, &new_key).await?;
 
         t.commit().await?;
 
@@ -659,6 +732,54 @@ mod invitation_tests {
         Ok(())
     }
 
+    /// Members whose list still names somebody who left invite them again when
+    /// their phone does not know the sender. That brought them back.
+    #[tokio::test]
+    async fn only_being_added_again_brings_back_somebody_who_left() -> Result<()> {
+        let (_directory, db) = database().await?;
+
+        let create = |is_repair| encrypted_content::GroupCreate {
+            state_key: vec![1; 32],
+            group_public_key: vec![7],
+            group_name: Some("Chat".into()),
+            is_repair,
+        };
+
+        // A repair is how a phone that lost the group gets it back.
+        assert_eq!(
+            invite_with(&db, 7, create(Some(true))).await?,
+            Invitation::Accepted
+        );
+
+        sqlx::query("UPDATE groups SET left_group = 1, left_in_version = 5")
+            .execute(&db.pool)
+            .await?;
+
+        let state = || async {
+            sqlx::query_as::<_, (i64, Option<i64>)>(
+                "SELECT left_group, left_in_version FROM groups",
+            )
+            .fetch_one(&db.pool)
+            .await
+        };
+
+        assert_eq!(
+            invite_with(&db, 7, create(Some(true))).await?,
+            Invitation::Declined
+        );
+
+        assert_eq!(state().await?, (1, Some(5)));
+
+        assert_eq!(
+            invite_with(&db, 7, create(None)).await?,
+            Invitation::Accepted
+        );
+
+        assert_eq!(state().await?, (0, None));
+
+        Ok(())
+    }
+
     #[tokio::test]
 
     async fn incomplete_group_gets_a_key_without_a_false_join_action() -> Result<()> {
@@ -751,10 +872,12 @@ mod invitation_tests {
         Ok(())
     }
 
-    async fn join(db: &AppDatabase, sender: i64, group_id: &str, key: Vec<u8>) -> Result<bool> {
+    async fn join(
+        db: &AppDatabase, sender: i64, group_id: &str, key: Vec<u8>,
+    ) -> Result<JoinOutcome> {
         let mut t = db.pool.begin().await?;
 
-        let unknown = handle_group_join(
+        let outcome = handle_group_join(
             &mut t,
             sender,
             group_id,
@@ -766,7 +889,7 @@ mod invitation_tests {
 
         t.commit().await?;
 
-        Ok(unknown)
+        Ok(outcome)
     }
 
     async fn members(db: &AppDatabase, group_id: &str) -> Result<Vec<(i64, Option<Vec<u8>>)>> {
@@ -790,13 +913,35 @@ mod invitation_tests {
 
         // 8 is not in the group: nothing is stored, and the caller is told to
         // let the group server settle it.
-        assert!(join(&db, 8, "chat", vec![8]).await?);
+        assert_eq!(
+            join(&db, 8, "chat", vec![8]).await?,
+            JoinOutcome::NotAMember
+        );
 
         assert_eq!(members(&db, "chat").await?, vec![(7, None)]);
 
-        assert!(!join(&db, 7, "chat", vec![9]).await?);
+        assert_eq!(join(&db, 7, "chat", vec![9]).await?, JoinOutcome::Stored);
 
         assert_eq!(members(&db, "chat").await?, vec![(7, Some(vec![9]))]);
+
+        // An admin with another key, as after restoring their phone, needs
+        // one of the other admins to register it.
+        for (own_admin, key, outcome) in [
+            (0, vec![10], JoinOutcome::Stored),
+            (1, vec![10], JoinOutcome::Stored),
+            (1, vec![11], JoinOutcome::AdminKeyChanged),
+        ] {
+            sqlx::query("UPDATE group_members SET member_state = 'admin'")
+                .execute(&db.pool)
+                .await?;
+
+            sqlx::query("UPDATE groups SET is_group_admin = ?")
+                .bind(own_admin)
+                .execute(&db.pool)
+                .await?;
+
+            assert_eq!(join(&db, 7, "chat", key).await?, outcome);
+        }
 
         Ok(())
     }
@@ -865,10 +1010,17 @@ mod invitation_tests {
             .execute(&db.pool)
             .await?;
 
-        assert!(join(&db, 8, "direct", vec![8]).await?);
+        assert_eq!(
+            join(&db, 8, "direct", vec![8]).await?,
+            JoinOutcome::NotAMember
+        );
 
-        // Not even the person the chat is with: a direct chat has no group keys.
-        assert!(join(&db, 7, "direct", vec![7]).await?);
+        // Not even the person the chat is with: a direct chat has no group
+        // keys.
+        assert_eq!(
+            join(&db, 7, "direct", vec![7]).await?,
+            JoinOutcome::NotAMember
+        );
 
         assert_eq!(members(&db, "direct").await?, vec![(7, None)]);
 
@@ -1154,7 +1306,8 @@ mod flame_tests {
 
         let lapsed = start_of_local_day()? - 4 * DAY;
 
-        // Either participant can restore, including the one who stopped sending.
+        // Either participant can restore, including the one who stopped
+        // sending.
         for restorer_sent_recently in [true, false] {
             let mut databases = Vec::new();
 

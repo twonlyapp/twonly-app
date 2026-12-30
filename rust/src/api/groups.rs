@@ -17,6 +17,9 @@ use rand::SeedableRng;
 pub struct GroupApi;
 
 impl GroupApi {
+    /// `None` only if the group server itself says that the group does not
+    /// exist. A proxy that cannot reach it also answers `404`, which must not
+    /// end the group.
     pub(crate) async fn fetch_group_state(group_id: &str) -> Result<Option<GroupState>> {
         let response = client()?
             .get(url(&format!("state/{group_id}")))
@@ -24,7 +27,9 @@ impl GroupApi {
             .await
             .map_err(crate::api::http::request_error)?;
 
-        if response.status() == reqwest::StatusCode::NOT_FOUND {
+        if response.status() == reqwest::StatusCode::NOT_FOUND
+            && response.headers().contains_key("x-group-unknown")
+        {
             return Ok(None);
         }
 
@@ -76,23 +81,6 @@ impl GroupApi {
             signature,
         })
         .await
-    }
-
-    pub(crate) async fn load_state(group: &GroupRecord) -> Result<(u64, EncryptedGroupState)> {
-        let server = GroupApi::fetch_group_state(&group.group_id)
-            .await?
-            .ok_or_else(|| TwonlyError::Generic("group state does not exist".into()))?;
-
-        // An update built on a replayed state would write the rollback itself.
-        group.ensure_not_older(server.version_id)?;
-
-        let raw = crypto::decrypt(group.state_key()?, &server.encrypted_group_state)?;
-
-        Ok((
-            server.version_id,
-            EncryptedGroupState::decode(raw.as_slice())
-                .map_err(|error| TwonlyError::Generic(error.to_string()))?,
-        ))
     }
 
     pub(crate) async fn create(value: NewGroupState) -> Result<()> {

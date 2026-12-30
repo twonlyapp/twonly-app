@@ -5,6 +5,7 @@
 
 pub(crate) mod crypto;
 pub(crate) mod model;
+mod protection;
 pub(crate) mod vacation;
 
 use crate::api::groups::GroupApi;
@@ -31,6 +32,7 @@ use crate::services::messages::MessageService;
 use crate::utils::{current_time, new_uuid_v4, start_of_local_day};
 use model::GroupRecord;
 use prost::Message;
+use protection::{AdminKeys, OpenedState};
 use rand::{RngCore, SeedableRng};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, LazyLock, Mutex};
@@ -38,6 +40,9 @@ use std::time::{Duration, Instant};
 
 /// The message type of the chat entry that says a lost streak was restored.
 pub(crate) const RESTORED_FLAMES_MESSAGE_TYPE: &str = "restoreFlameCounter";
+
+/// The chat entry that says a key of no visible admin may change the group.
+const UNKNOWN_ADMIN_KEY_ACTION: &str = "unknownAdminKey";
 
 const DEFAULT_DELETE_MS: i64 = 86_400_000;
 
@@ -78,30 +83,43 @@ fn group_state_lock(group_id: &str) -> Arc<tokio::sync::Mutex<()>> {
 const STATE_UPDATE_ATTEMPTS: usize = 3;
 
 /// The admin rights a state update grants or revokes alongside the new state.
-#[derive(Default)]
+#[derive(Debug, Default, PartialEq)]
 
-struct AdminKeys {
+struct KeyChange {
     add: Option<Vec<u8>>,
     remove: Option<Vec<u8>>,
 }
 
-/// A folded-down group state that still has to reach the group server.
+/// A tidied group state that still has to reach the group server: without
+/// those who left, and with the key a restored admin signs with now.
 ///
-/// Every admin that reads a member's leave-append removes them from its own
-/// copy of the state; whoever pushes first wins, and the losers' rejections
-/// are of no consequence. It is carried out of the inbound transaction because
-/// pushing it is a network round trip and the app database has one connection.
-struct PendingCompaction {
+/// Every admin that reads the same state comes to the same one; whoever pushes
+/// first wins, and the losers' rejections are of no consequence. It is carried
+/// out of the transaction because pushing it is a network round trip and the
+/// app database has one connection.
+struct PendingTidying {
     group: GroupRecord,
     version_id: u64,
     state: EncryptedGroupState,
+    keys: KeyChange,
+}
+
+/// How far a member got with leaving.
+enum Departure {
+    /// Admins leave by writing a list without themselves.
+    IsAdmin,
+    /// The server stored it, as this version.
+    Announced(u64),
+    /// Nothing to do. `listed` while the departure waits next to a list that
+    /// still names the user.
+    AlreadyOut { version: u64, listed: bool },
 }
 
 /// What applying a fetched group state leaves for after its transaction, where
 /// network round trips are allowed again.
 struct AppliedGroupState {
     updated: bool,
-    compaction: Option<PendingCompaction>,
+    tidying: Option<PendingTidying>,
     /// Members stored as `[Unknown]` contacts, whose usernames still have to
     /// be looked up.
     unknown_members: Vec<i64>,
@@ -268,6 +286,8 @@ where
 
 impl GroupService {
     pub async fn on_connected(&self) -> Result<()> {
+        self.settle_deliberate_departures().await?;
+
         self.fetch_group_states_for_unjoined_groups().await?;
 
         self.fetch_missing_group_public_keys(None, false).await?;
@@ -498,6 +518,7 @@ impl GroupService {
                             state_key: group.state_key()?.to_vec(),
                             group_public_key: group.identity()?.identity_key().serialize().to_vec(),
                             group_name: Some(group.group_name.clone()),
+                            is_repair: Some(true),
                         }),
                         ..Default::default()
                     },
@@ -536,9 +557,13 @@ impl GroupService {
 
         rand::rng().fill_bytes(&mut key);
 
-        let mut rng = rand::rngs::StdRng::from_os_rng();
-
-        let identity = libsignal_protocol::IdentityKeyPair::generate(&mut rng);
+        let identity = self
+            .ctx
+            .key_manager
+            .lock()
+            .await
+            .main_key
+            .derive_group_identity(&group_id)?;
 
         let members: Vec<i64> = std::iter::once(local)
             .chain(member_ids.iter().copied())
@@ -599,6 +624,7 @@ impl GroupService {
                         state_key: key,
                         group_public_key: identity.identity_key().serialize().to_vec(),
                         group_name: Some(group_name),
+                        is_repair: None,
                     }),
                     ..Default::default()
                 }
@@ -650,15 +676,29 @@ impl GroupService {
             active_member_ids(&database.pool, &group_id).await?
         };
 
-        let server = GroupApi::fetch_group_state(&group_id).await?;
+        let server = GroupApi::fetch_group_state(&group_id).await;
 
         let database = self.ctx.app_db.read().await.clone();
+
+        // Without an answer, ask again after the next connect. An answer that
+        // cannot be applied is one, and would be the same next time.
+        let pending = server.is_err();
+
+        sqlx::query!(
+            "UPDATE groups SET refresh_pending = ?1 WHERE group_id = ?2 AND refresh_pending != ?1",
+            pending,
+            group_id,
+        )
+        .execute(&database.pool)
+        .await?;
+
+        let server = server?;
 
         let mut t = database.pool.begin().await?;
 
         let AppliedGroupState {
             updated,
-            compaction,
+            tidying,
             unknown_members,
         } = self
             .apply_fetched_group_state(&mut t, &group_id, server)
@@ -683,22 +723,22 @@ impl GroupService {
             .reconcile_group_recipients(Some(&group_id))
             .await?;
 
-        if let Some(compaction) = compaction {
+        if let Some(tidying) = tidying {
             // Every admin that reads the same leave-append folds it away, and
             // the group server takes whichever gets there first. A rejection
             // means another admin already did the work, so the state this
             // refresh applied stands either way and the next refresh reads the
             // folded version.
             if let Err(error) = GroupApi::update_remote(
-                &compaction.group,
-                compaction.version_id,
-                &compaction.state,
-                None,
-                None,
+                &tidying.group,
+                tidying.version_id,
+                &tidying.state,
+                tidying.keys.add,
+                tidying.keys.remove,
             )
             .await
             {
-                tracing::warn!(group_id, %error, "group-state compaction was not accepted");
+                tracing::warn!(group_id, %error, "tidied group state was not accepted");
             }
         }
 
@@ -774,128 +814,197 @@ impl GroupService {
         let group = GroupRecord::load_in_transaction(t, group_id).await?;
 
         let Some(server) = server else {
-            UpdateGroup::builder()
-                .group_id(group_id.to_owned())
-                .left_group(true)
-                .build()
-                .execute(t)
-                .await?;
+            sqlx::query!(
+                "UPDATE groups SET left_group = 1, left_in_version = NULL, unknown_admin_keys = 0 \
+                 WHERE group_id = ?",
+                group_id,
+            )
+            .execute(&mut **t)
+            .await?;
 
             return Ok(AppliedGroupState {
                 updated: false,
-                compaction: None,
+                tidying: None,
                 unknown_members: Vec::new(),
             });
         };
 
-        group.ensure_not_older(server.version_id)?;
-
-        let state_key = group.state_key()?;
-
-        let raw = crypto::decrypt(state_key, &server.encrypted_group_state)?;
-
-        let mut group_state = EncryptedGroupState::decode(raw.as_slice())
-            .map_err(|error| TwonlyError::Generic(error.to_string()))?;
-
         let local_user_id = self.ctx.user_id().await?;
 
-        let local_public_key = group.identity()?.identity_key().serialize();
+        let members = protection::known_members(&mut **t, &group, local_user_id).await?;
 
-        let mut appended_changes = false;
+        let mut opened = protection::open(&group, &members, server)?;
 
-        // Every step below that touches `appended` skips the entry instead of
-        // returning. The group server accepts appends without checking group
-        // membership, and it stores them forever, so one malformed entry would
-        // otherwise break this group's state sync on every later refresh.
-        for appended in &server.appended_group_states {
-            let Some(tbs) = &appended.append_tbs else {
-                continue;
-            };
+        // Whoever left stays out while the list still names them: an older app
+        // may have overwritten the departure. Only a list that names them after
+        // one that did not is a new membership.
+        if group.left_in_version.is_some() {
+            if opened.written.member_ids.contains(&local_user_id) {
+                opened.state.member_ids.retain(|id| *id != local_user_id);
 
-            // Resolve the author first: an append signed by a key that is not a
-            // member of this group is dropped before any of its bytes are parsed.
-            let leaving_id = if tbs.public_key.as_slice() == local_public_key.as_ref() {
-                Some(local_user_id)
+                opened.state.admin_ids.retain(|id| *id != local_user_id);
             } else {
-                sqlx::query_scalar!(
-                    "SELECT contact_id FROM group_members WHERE group_id = ? AND group_public_key \
-                     = ?",
+                sqlx::query!(
+                    "UPDATE groups SET left_in_version = NULL WHERE group_id = ?",
                     group_id,
-                    tbs.public_key,
                 )
-                .fetch_optional(&mut **t)
-                .await?
-            };
-
-            let Some(leaving_id) = leaving_id else {
-                tracing::warn!(group_id, "ignored group-state append from a non-member");
-
-                continue;
-            };
-
-            let Ok(public_key) = libsignal_protocol::PublicKey::try_from(tbs.public_key.as_slice())
-            else {
-                tracing::warn!(group_id, "ignored group-state append with an unusable key");
-
-                continue;
-            };
-
-            if !public_key.verify_signature(&tbs.encode_to_vec(), &appended.signature) {
-                tracing::warn!(
-                    group_id,
-                    "ignored group-state append with invalid signature"
-                );
-
-                continue;
+                .execute(&mut **t)
+                .await?;
             }
-
-            let raw = match crypto::decrypt(state_key, &tbs.encrypted_group_state_append) {
-                Ok(raw) => raw,
-                Err(error) => {
-                    tracing::warn!(group_id, %error, "ignored undecryptable group-state append");
-
-                    continue;
-                }
-            };
-
-            let Ok(append) = EncryptedAppendedGroupState::decode(raw.as_slice()) else {
-                tracing::warn!(
-                    group_id,
-                    "ignored group-state append with an invalid payload"
-                );
-
-                continue;
-            };
-
-            if append.r#type != encrypted_appended_group_state::Type::LeftGroup as i32 {
-                continue;
-            }
-
-            group_state.member_ids.retain(|id| *id != leaving_id);
-
-            group_state.admin_ids.retain(|id| *id != leaving_id);
-
-            appended_changes = true;
         }
 
-        let compaction =
-            (appended_changes & group_state.admin_ids.contains(&local_user_id)).then(|| {
-                PendingCompaction {
-                    group: group.clone(),
-                    version_id: server.version_id,
-                    state: group_state.clone(),
-                }
-            });
+        let admin_keys = AdminKeys::compare(&opened, &members);
+
+        Self::note_unknown_admin_keys(t, group_id, admin_keys.hidden()).await?;
+
+        let tidying = Self::tidying(&group, &opened, &admin_keys, local_user_id)?;
 
         let unknown_members = self
-            .apply_state(t, group_id, server.version_id as i64, &group_state)
+            .apply_state(t, group_id, opened.version_id as i64, &opened.state)
             .await?;
 
         Ok(AppliedGroupState {
             updated: true,
-            compaction,
+            tidying,
             unknown_members,
         })
+    }
+
+    /// What this device, as an admin, has to write back after reading a state.
+    fn tidying(
+        group: &GroupRecord, opened: &OpenedState, admin_keys: &AdminKeys, local_user_id: i64,
+    ) -> Result<Option<PendingTidying>> {
+        let own_key = group.identity()?.identity_key().serialize();
+
+        let registered = &opened.admin_public_keys;
+
+        // The server refuses an update signed with a key it does not have.
+        let may_write = opened.state.admin_ids.contains(&local_user_id)
+            && (registered.is_empty()
+                || registered
+                    .iter()
+                    .any(|key| key.as_slice() == own_key.as_ref()));
+
+        if !may_write {
+            return Ok(None);
+        }
+
+        let keys = admin_keys.repair().filter(|keys| {
+            keys.add
+                .as_ref()
+                .is_some_and(|key| protection::claim_key_repair(&group.group_id, key))
+        });
+
+        if keys.is_none() && opened.state == opened.written {
+            return Ok(None);
+        }
+
+        Ok(Some(PendingTidying {
+            group: group.clone(),
+            version_id: opened.version_id,
+            state: opened.state.clone(),
+            keys: keys.unwrap_or_default(),
+        }))
+    }
+
+    /// Stores how many keys belong to no visible admin, and puts a notice into
+    /// the chat when the first one appears.
+    async fn note_unknown_admin_keys(
+        t: &mut sqlx::Transaction<'_, sqlx::Sqlite>, group_id: &str, count: usize,
+    ) -> Result<()> {
+        let count = count as i64;
+
+        let before = sqlx::query_scalar!(
+            "SELECT unknown_admin_keys FROM groups WHERE group_id = ?",
+            group_id,
+        )
+        .fetch_one(&mut **t)
+        .await?;
+
+        if before == count {
+            return Ok(());
+        }
+
+        sqlx::query!(
+            "UPDATE groups SET unknown_admin_keys = ? WHERE group_id = ?",
+            count,
+            group_id,
+        )
+        .execute(&mut **t)
+        .await?;
+
+        if before == 0 {
+            tracing::warn!(
+                group_id,
+                count,
+                "keys of no visible admin may change the group"
+            );
+
+            Self::history(t, group_id, UNKNOWN_ADMIN_KEY_ACTION, None, None, None).await?;
+        }
+
+        Ok(())
+    }
+
+    /// How many keys may change the group that belong to none of its admins.
+    pub async fn unknown_admin_keys(&self, group_id: &str) -> Result<i64> {
+        let database = self.ctx.app_db.read().await.clone();
+
+        Ok(sqlx::query_scalar!(
+            "SELECT unknown_admin_keys FROM groups WHERE group_id = ?",
+            group_id,
+        )
+        .fetch_optional(&database.pool)
+        .await?
+        .unwrap_or(0))
+    }
+
+    /// Takes the right to change the group from every key that belongs to none
+    /// of its admins. `false` while the key of a visible admin is missing: one
+    /// of the others may be theirs.
+    pub async fn remove_unknown_admin_keys(&self, group_id: String) -> Result<bool> {
+        let (db, group) = self.load_group(&group_id).await?;
+
+        let user_id = self.ctx.user_id().await?;
+
+        let members = protection::known_members(&db.pool, &group, user_id).await?;
+
+        // The server takes one key per update.
+        loop {
+            let mut complete = false;
+
+            let written = self
+                .update_state_with_retry(&group, |opened| {
+                    let keys = AdminKeys::compare(opened, &members);
+
+                    complete = keys.unexplained.is_empty();
+
+                    Ok(keys.next_removal())
+                })
+                .await?;
+
+            if written.is_none() {
+                self.fetch_group_state(group_id).await?;
+
+                return Ok(complete);
+            }
+        }
+    }
+
+    /// Reads the current state for a change: without those who left since the
+    /// list was written, as the change would bring them back.
+    async fn load_state(&self, group: &GroupRecord) -> Result<OpenedState> {
+        let server = GroupApi::fetch_group_state(&group.group_id)
+            .await?
+            .ok_or_else(|| TwonlyError::Generic("group state does not exist".into()))?;
+
+        let user_id = self.ctx.user_id().await?;
+
+        let database = self.ctx.app_db.read().await.clone();
+
+        let members = protection::known_members(&database.pool, group, user_id).await?;
+
+        protection::open(group, &members, server)
     }
 
     /// Reads the group state, applies `change`, and writes it back, re-reading
@@ -910,22 +1019,26 @@ impl GroupService {
     /// applied again to the version that won.
     ///
     /// `change` returning `None` means there is nothing left to write, which
-    /// this reports back as `false`.
+    /// this reports back as `None`. Otherwise it answers the version it wrote.
     async fn update_state_with_retry(
         &self, group: &GroupRecord,
-        mut change: impl FnMut(&mut EncryptedGroupState) -> Result<Option<AdminKeys>>,
-    ) -> Result<bool> {
+        mut change: impl FnMut(&mut OpenedState) -> Result<Option<KeyChange>>,
+    ) -> Result<Option<u64>> {
         let mut attempt = 1;
 
         loop {
-            let (version, mut state) = GroupApi::load_state(group).await?;
+            let mut opened = self.load_state(group).await?;
 
-            let Some(keys) = change(&mut state)? else {
-                return Ok(false);
+            let Some(keys) = change(&mut opened)? else {
+                return Ok(None);
             };
 
-            match GroupApi::update_remote(group, version, &state, keys.add, keys.remove).await {
-                Ok(()) => return Ok(true),
+            let version = opened.version_id;
+
+            match GroupApi::update_remote(group, version, &opened.state, keys.add, keys.remove)
+                .await
+            {
+                Ok(()) => return Ok(Some(version + 1)),
                 Err(TwonlyError::GroupStateConflict) if attempt < STATE_UPDATE_ATTEMPTS => {
                     attempt += 1;
 
@@ -943,12 +1056,13 @@ impl GroupService {
     pub async fn update_group_name(&self, group_id: String, name: String) -> Result<bool> {
         let (db, g) = self.load_group(&group_id).await?;
 
-        self.update_state_with_retry(&g, |state| {
-            state.group_name = name.clone();
+        let version = self
+            .update_state_with_retry(&g, |opened| {
+                opened.state.group_name = name.clone();
 
-            Ok(Some(AdminKeys::default()))
-        })
-        .await?;
+                Ok(Some(KeyChange::default()))
+            })
+            .await?;
 
         self.announce(
             &group_id,
@@ -956,6 +1070,7 @@ impl GroupService {
             None,
             Some(name.clone()),
             None,
+            version,
         )
         .await?;
 
@@ -979,15 +1094,23 @@ impl GroupService {
     pub async fn update_chat_deletion_time(&self, group_id: String, ms: i64) -> Result<bool> {
         let (db, g) = self.load_group(&group_id).await?;
 
-        self.update_state_with_retry(&g, |state| {
-            state.delete_messages_after_milliseconds = Some(ms);
+        let version = self
+            .update_state_with_retry(&g, |opened| {
+                opened.state.delete_messages_after_milliseconds = Some(ms);
 
-            Ok(Some(AdminKeys::default()))
-        })
-        .await?;
-
-        self.announce(&group_id, "changeDisplayMaxTime", None, None, Some(ms))
+                Ok(Some(KeyChange::default()))
+            })
             .await?;
+
+        self.announce(
+            &group_id,
+            "changeDisplayMaxTime",
+            None,
+            None,
+            Some(ms),
+            version,
+        )
+        .await?;
 
         let mut tr = db.pool.begin().await?;
 
@@ -1045,21 +1168,24 @@ impl GroupService {
             "promoteToAdmin"
         };
 
-        self.update_state_with_retry(&g, |state| {
-            if remove {
-                state.admin_ids.retain(|x| *x != contact_id)
-            } else if !state.admin_ids.contains(&contact_id) {
-                state.admin_ids.push(contact_id)
-            };
+        let version = self
+            .update_state_with_retry(&g, |opened| {
+                let state = &mut opened.state;
 
-            Ok(Some(AdminKeys {
-                add: (!remove).then(|| public_key.clone()),
-                remove: remove.then(|| public_key.clone()),
-            }))
-        })
-        .await?;
+                if remove {
+                    state.admin_ids.retain(|x| *x != contact_id)
+                } else if !state.admin_ids.contains(&contact_id) {
+                    state.admin_ids.push(contact_id)
+                };
 
-        self.announce(&group_id, kind, Some(contact_id), None, None)
+                Ok(Some(KeyChange {
+                    add: (!remove).then(|| public_key.clone()),
+                    remove: remove.then(|| public_key.clone()),
+                }))
+            })
+            .await?;
+
+        self.announce(&group_id, kind, Some(contact_id), None, None, version)
             .await?;
 
         let mut tr = db.pool.begin().await?;
@@ -1074,21 +1200,24 @@ impl GroupService {
     pub async fn add_members(&self, group_id: String, ids: Vec<i64>) -> Result<bool> {
         let (db, g) = self.load_group(&group_id).await?;
 
-        self.update_state_with_retry(&g, |state| {
-            for id in &ids {
-                if !state.member_ids.contains(id) {
-                    state.member_ids.push(*id)
-                }
-            }
+        let version = self
+            .update_state_with_retry(&g, |opened| {
+                let state = &mut opened.state;
 
-            Ok(Some(AdminKeys::default()))
-        })
-        .await?;
+                for id in &ids {
+                    if !state.member_ids.contains(id) {
+                        state.member_ids.push(*id)
+                    }
+                }
+
+                Ok(Some(KeyChange::default()))
+            })
+            .await?;
 
         let identity = g.identity()?;
 
         for id in ids {
-            self.announce(&group_id, "addMember", Some(id), None, None)
+            self.announce(&group_id, "addMember", Some(id), None, None, version)
                 .await?;
 
             let mut tr = db.pool.begin().await?;
@@ -1107,6 +1236,7 @@ impl GroupService {
                             state_key: g.state_key()?.to_vec(),
                             group_public_key: identity.identity_key().serialize().to_vec(),
                             group_name: Some(g.group_name.clone()),
+                            is_repair: None,
                         }),
                         ..Default::default()
                     }
@@ -1138,7 +1268,9 @@ impl GroupService {
             .ok();
 
         let removed = self
-            .update_state_with_retry(&g, |state| {
+            .update_state_with_retry(&g, |opened| {
+                let state = &mut opened.state;
+
                 if !state.member_ids.contains(&contact_id) {
                     return Ok(None);
                 }
@@ -1150,7 +1282,7 @@ impl GroupService {
                 state.admin_ids.retain(|x| *x != contact_id);
 
                 if !was_admin {
-                    return Ok(Some(AdminKeys::default()));
+                    return Ok(Some(KeyChange::default()));
                 }
 
                 let revoked = public_key.clone().ok_or_else(|| {
@@ -1159,20 +1291,27 @@ impl GroupService {
                     ))
                 })?;
 
-                Ok(Some(AdminKeys {
+                Ok(Some(KeyChange {
                     add: None,
                     remove: Some(revoked),
                 }))
             })
             .await?;
 
-        if !removed {
+        if removed.is_none() {
             // Somebody else already took them out of the group.
             return Ok(true);
         }
 
-        self.announce(&group_id, "removedMember", Some(contact_id), None, None)
-            .await?;
+        self.announce(
+            &group_id,
+            "removedMember",
+            Some(contact_id),
+            None,
+            None,
+            removed,
+        )
+        .await?;
 
         let mut tr = db.pool.begin().await?;
 
@@ -1186,6 +1325,10 @@ impl GroupService {
         )
         .await?;
 
+        if contact_id == self.ctx.user_id().await? {
+            Self::mark_left(&mut tr, &group_id, removed).await?;
+        }
+
         tr.commit().await?;
 
         self.fetch_group_state(group_id).await
@@ -1196,23 +1339,70 @@ impl GroupService {
 
         let user_id = self.ctx.user_id().await?;
 
+        let left_in_version = match self.append_departure(&group, user_id).await? {
+            Departure::IsAdmin => return self.remove_member(group_id, user_id).await,
+            Departure::Announced(version) => Some(version),
+            Departure::AlreadyOut { version, listed } => listed.then_some(version),
+        };
+
+        self.announce(&group_id, "leftGroup", None, None, None, left_in_version)
+            .await?;
+
+        let mut tr = db.pool.begin().await?;
+
+        Self::history(&mut tr, &group_id, "leftGroup", None, None, None).await?;
+
+        Self::mark_left(&mut tr, &group_id, left_in_version).await?;
+
+        tr.commit().await?;
+
+        Ok(true)
+    }
+
+    async fn mark_left(
+        t: &mut sqlx::Transaction<'_, sqlx::Sqlite>, group_id: &str, left_in_version: Option<u64>,
+    ) -> Result<()> {
+        let left_in_version = left_in_version.map(|version| version as i64);
+
+        sqlx::query!(
+            "UPDATE groups SET left_group = 1, left_in_version = ? WHERE group_id = ?",
+            left_in_version,
+            group_id,
+        )
+        .execute(&mut **t)
+        .await?;
+
+        Ok(())
+    }
+
+    /// Tells the group server that this user leaves.
+    ///
+    /// The append is addressed to the version the server holds right now, not
+    /// to the local mirror of it: an admin promoting somebody, or anyone else's
+    /// leave, moves the group on without this member having refreshed, and the
+    /// server rejects an append that does not follow its current version.
+    /// Reading it here is also what decides which way out of the group applies.
+    async fn append_departure(&self, group: &GroupRecord, user_id: i64) -> Result<Departure> {
         let identity = group.identity()?;
 
         let public_key = identity.identity_key().serialize().to_vec();
 
-        // The append is addressed to the version the server holds right now,
-        // not to the local mirror of it: an admin promoting somebody, or
-        // anyone else's leave, moves the group on without this member having
-        // refreshed, and the server rejects an append that does not follow its
-        // current version. Reading it here is also what decides which of the
-        // two ways out of a group applies.
         let mut attempt = 1;
 
         loop {
-            let (version, group_state) = GroupApi::load_state(&group).await?;
+            let opened = self.load_state(group).await?;
 
-            if group_state.admin_ids.contains(&user_id) {
-                return self.remove_member(group_id, user_id).await;
+            if opened.state.admin_ids.contains(&user_id) {
+                return Ok(Departure::IsAdmin);
+            }
+
+            let version = opened.version_id;
+
+            if !opened.state.member_ids.contains(&user_id) {
+                return Ok(Departure::AlreadyOut {
+                    version,
+                    listed: opened.written.member_ids.contains(&user_id),
+                });
             }
 
             let append = EncryptedAppendedGroupState {
@@ -1225,7 +1415,7 @@ impl GroupService {
                     &append.encode_to_vec(),
                 )?,
                 public_key: public_key.clone(),
-                group_id: group_id.clone(),
+                group_id: group.group_id.clone(),
                 nonce: GroupApi::get_challenge(&public_key).await?,
             };
 
@@ -1244,12 +1434,12 @@ impl GroupService {
             })
             .await
             {
-                Ok(()) => break,
+                Ok(()) => return Ok(Departure::Announced(version + 1)),
                 Err(TwonlyError::GroupStateConflict) if attempt < STATE_UPDATE_ATTEMPTS => {
                     attempt += 1;
 
                     tracing::info!(
-                        group_id,
+                        group_id = group.group_id,
                         attempt,
                         "group state moved on while leaving it, appending to the new version"
                     );
@@ -1257,24 +1447,95 @@ impl GroupService {
                 Err(error) => return Err(error),
             }
         }
+    }
 
-        self.announce(&group_id, "leftGroup", None, None, None)
+    /// Leaves a group once more that this user already left, if its list still
+    /// names them: somebody overwrote their departure.
+    pub async fn leave_again(&self, group_id: String) -> Result<()> {
+        let (db, group) = self.load_group(&group_id).await?;
+
+        // Added again meanwhile, or never left on purpose.
+        if group.left_in_version.is_none() {
+            return Ok(());
+        }
+
+        let departure = self
+            .append_departure(&group, self.ctx.user_id().await?)
             .await?;
+
+        let left_in_version = match departure {
+            // Leaving took the admin rights away, so this is a new membership,
+            // and its invitation is on the way.
+            Departure::IsAdmin | Departure::AlreadyOut { listed: true, .. } => return Ok(()),
+            Departure::AlreadyOut { listed: false, .. } => None,
+            Departure::Announced(version) => Some(version),
+        };
 
         let mut tr = db.pool.begin().await?;
 
-        Self::history(&mut tr, &group_id, "leftGroup", None, None, None).await?;
-
-        UpdateGroup::builder()
-            .group_id(group_id.clone())
-            .left_group(true)
-            .build()
-            .execute(&mut tr)
-            .await?;
+        Self::mark_left(&mut tr, &group_id, left_in_version).await?;
 
         tr.commit().await?;
 
-        Ok(true)
+        if left_in_version.is_some() {
+            self.announce(&group_id, "leftGroup", None, None, None, left_in_version)
+                .await?;
+        }
+
+        Ok(())
+    }
+
+    /// Schedules [`Self::leave_again`]. The sender of the invitation decides
+    /// how often this runs, so it shares the interval of
+    /// [`Self::spawn_stale_membership_refresh`].
+    pub fn spawn_leave_again(ctx: &Arc<Context>, group_id: String) {
+        if !claim_stale_membership_refresh(&group_id) {
+            return;
+        }
+
+        let ctx = ctx.clone();
+
+        crate::database::lifecycle::spawn(async move {
+            if let Err(error) = Self::new(&ctx).leave_again(group_id.clone()).await {
+                tracing::warn!(group_id, %error, "could not leave the group again");
+            }
+        });
+    }
+
+    /// Settles the groups an earlier version marked as left without noting
+    /// whether the person did it. Those they left, or whose chat they deleted,
+    /// stay left. All others are asked for once, by the refresh after this.
+    async fn settle_deliberate_departures(&self) -> Result<()> {
+        let user_id = self.ctx.user_id().await?;
+
+        let database = self.ctx.app_db.read().await.clone();
+
+        sqlx::query!(
+            r#"
+            UPDATE groups
+            SET refresh_pending = 0,
+                left_in_version = COALESCE(left_in_version, state_version_id)
+            WHERE refresh_pending = 1 AND left_group = 1 AND (
+                left_in_version IS NOT NULL
+                OR deleted_content = 1
+                OR (
+                    SELECT MAX(action_at) FROM group_histories h
+                    WHERE h.group_id = groups.group_id AND h.contact_id IS NULL
+                      AND (h.type = 'leftGroup'
+                           OR (h.type = 'removedMember' AND h.affected_contact_id = ?))
+                ) >= COALESCE((
+                    SELECT MAX(action_at) FROM group_histories h
+                    WHERE h.group_id = groups.group_id AND h.contact_id IS NOT NULL
+                      AND h.type = 'addMember' AND h.affected_contact_id IS NULL
+                ), 0)
+            )
+            "#,
+            user_id,
+        )
+        .execute(&database.pool)
+        .await?;
+
+        Ok(())
     }
 
     pub async fn add_hidden_contact(&self, contact_id: i64) -> Result<bool> {
@@ -1409,6 +1670,23 @@ impl GroupService {
         Self::spawn_state_refresh(ctx, Some(group_id));
     }
 
+    /// Compares the key an admin announced with those the group server has, and
+    /// registers it if it is missing. The sender decides how often this runs,
+    /// so it shares the interval of [`Self::spawn_stale_membership_refresh`].
+    pub fn spawn_admin_key_refresh(ctx: &Arc<Context>, group_id: String, contact_id: i64) {
+        if !claim_stale_membership_refresh(&group_id) {
+            return;
+        }
+
+        tracing::info!(
+            group_id,
+            contact_id,
+            "an admin announced a new group public key; refreshing the group state"
+        );
+
+        Self::spawn_state_refresh(ctx, Some(group_id));
+    }
+
     /// Settles a message from someone the group, as this device knows it, does
     /// not list. Their message is parked meanwhile; a refresh that lists them
     /// retries it at once, see [`Self::release_messages_from_new_members`].
@@ -1486,7 +1764,8 @@ impl GroupService {
         Ok(())
     }
 
-    /// Refreshes every group this client has not joined yet.
+    /// Refreshes every group this client has not joined yet, and those whose
+    /// last refresh got no answer.
     ///
     /// The ids are read on their own connection and each group is then
     /// refreshed by [`Self::fetch_group_state`], so no connection is held
@@ -1598,7 +1877,7 @@ impl GroupService {
 
     async fn announce(
         &self, group_id: &str, action: &str, affected: Option<i64>, name: Option<String>,
-        delete_ms: Option<i64>,
+        delete_ms: Option<i64>, state_version: Option<u64>,
     ) -> Result<()> {
         MessageService::new(&self.ctx)
             .send_to_group(
@@ -1609,6 +1888,7 @@ impl GroupService {
                         affected_contact_id: affected,
                         new_group_name: name,
                         new_delete_messages_after_milliseconds: delete_ms,
+                        state_version,
                     }),
                     ..Default::default()
                 }
@@ -1708,11 +1988,14 @@ impl GroupService {
                 .await?;
         }
 
+        protection::discard_messages_to_former_members(t, group_id).await?;
+
         // The server state carries member ids but no per-member keys, and a
         // member announces its own key only once, when it first learns the
         // group exists -- so nobody announces themselves to a member who joined
         // later. Asking here is what closes that gap for both sides: whoever
-        // refreshes first discovers the other with an empty key and requests it.
+        // refreshes first discovers the other with an empty key and requests
+        // it.
         Self::queue_missing_group_public_key_requests(t, group_id).await?;
 
         Ok(unknown_members)
@@ -2144,6 +2427,7 @@ mod state_apply_tests {
                     .encode_to_vec(),
                 )?,
                 appended_group_states: vec![],
+                admin_public_keys: vec![],
             })
         };
 

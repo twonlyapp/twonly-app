@@ -1743,6 +1743,10 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get groupActionUnknownAdminKey =>
+      'Nieznany klucz może teraz zmieniać tę grupę.';
+
+  @override
   String get groupActionYou => 'Ty';
 
   @override
@@ -1867,6 +1871,32 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get groupNetworkIssue => 'Problem z siecią. Spróbuj ponownie później.';
+
+  @override
+  String get groupUnknownAdminKeyTitle => 'Nieznany dostęp administratora';
+
+  @override
+  String get groupUnknownAdminKeySubtitle =>
+      'Klucz, który nie należy do żadnego administratora, może zmieniać tę grupę.';
+
+  @override
+  String get groupUnknownAdminKeyBody =>
+      'Klucz, który nie należy do żadnego z widocznych administratorów, może zmieniać tę grupę. Może to być stary telefon administratora albo ktoś przyznał sobie ukryty dostęp.';
+
+  @override
+  String get groupUnknownAdminKeyRemoveQuestion =>
+      'Widoczni administratorzy niczego nie stracą. Usunąć ten dostęp?';
+
+  @override
+  String get groupUnknownAdminKeyRemoveBtn => 'Usuń dostęp';
+
+  @override
+  String get groupUnknownAdminKeyAskAdmin =>
+      'Administrator może usunąć ten dostęp.';
+
+  @override
+  String get groupUnknownAdminKeyKeyMissing =>
+      'Wciąż brakuje klucza jednego z administratorów, więc nieznany klucz może należeć do tej osoby. Spróbuj ponownie, gdy wszyscy administratorzy będą już online.';
 
   @override
   String get leaveGroupSelectOtherAdminTitle => 'Wybierz innego administratora';

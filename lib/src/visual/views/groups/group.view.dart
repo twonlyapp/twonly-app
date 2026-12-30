@@ -15,6 +15,7 @@ import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/utils/database_values.dart';
+import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
 import 'package:twonly/src/visual/components/alert.dialog.dart';
 import 'package:twonly/src/visual/components/avatar_icon.comp.dart';
@@ -53,6 +54,10 @@ class _GroupViewState extends State<GroupView> {
   /// them is left out otherwise, and the view waits for the answer so the
   /// list does not shift when it arrives.
   bool? _hasChatApps;
+
+  /// Whether a key that belongs to none of the visible admins can change the
+  /// group.
+  bool _hasUnknownAdminKeys = false;
 
   List<(Contact, GroupMember)> members = [];
 
@@ -103,6 +108,8 @@ class _GroupViewState extends State<GroupView> {
         setState(() {
           _group = update;
         });
+        // The count lies in the watched row, so every change of it leads here.
+        unawaited(_loadUnknownAdminKeys());
       }
     });
     final membersStream = watchRustDatabase(
@@ -125,6 +132,43 @@ class _GroupViewState extends State<GroupView> {
         );
       });
     });
+  }
+
+  Future<void> _loadUnknownAdminKeys() async {
+    final count = await rust_groups.unknownAdminKeys(groupId: widget.groupId);
+    if (mounted) setState(() => _hasUnknownAdminKeys = count > 0);
+  }
+
+  Future<void> _showUnknownAdminKeys() async {
+    final lang = context.lang;
+    if (!_group!.isGroupAdmin) {
+      await showAlertDialog(
+        context,
+        lang.groupUnknownAdminKeyTitle,
+        '${lang.groupUnknownAdminKeyBody}\n\n${lang.groupUnknownAdminKeyAskAdmin}',
+        customCancel: '',
+      );
+      return;
+    }
+    final ok = await showAlertDialog(
+      context,
+      lang.groupUnknownAdminKeyTitle,
+      '${lang.groupUnknownAdminKeyBody}\n\n${lang.groupUnknownAdminKeyRemoveQuestion}',
+      customOk: lang.groupUnknownAdminKeyRemoveBtn,
+    );
+    if (!ok) return;
+    try {
+      final removed = await rust_groups.removeUnknownAdminKeys(
+        groupId: widget.groupId,
+      );
+      if (!removed && mounted) {
+        showSnackbar(context, lang.groupUnknownAdminKeyKeyMissing);
+      }
+    } catch (error) {
+      Log.warn('Could not remove unknown admin keys: $error');
+      if (mounted) showNetworkIssue(context);
+    }
+    await _loadUnknownAdminKeys();
   }
 
   Future<void> _setNotificationsMuted(bool muted) async {
@@ -257,6 +301,14 @@ class _GroupViewState extends State<GroupView> {
             ],
           ),
           const SizedBox(height: 50),
+          if (_hasUnknownAdminKeys && !_group!.leftGroup)
+            BetterListTile(
+              icon: MyIcons.warningAmberRounded,
+              color: context.color.error,
+              text: context.lang.groupUnknownAdminKeyTitle,
+              subtitle: Text(context.lang.groupUnknownAdminKeySubtitle),
+              onTap: _showUnknownAdminKeys,
+            ),
           if (_group!.isGroupAdmin && !_group!.leftGroup)
             BetterListTile(
               icon: MyIcons.editOutlined,

@@ -1704,6 +1704,10 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get groupActionUnknownAdminKey =>
+      'अब एक अज्ञात कुंजी इस ग्रुप को बदल सकती है.';
+
+  @override
   String get groupActionYou => 'आप';
 
   @override
@@ -1830,6 +1834,31 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get groupNetworkIssue =>
       'नेटवर्क की समस्या. बाद में फिर से कोशिश करें.';
+
+  @override
+  String get groupUnknownAdminKeyTitle => 'अज्ञात एडमिन एक्सेस';
+
+  @override
+  String get groupUnknownAdminKeySubtitle =>
+      'एक कुंजी, जो किसी भी एडमिन की नहीं है, इस ग्रुप को बदल सकती है.';
+
+  @override
+  String get groupUnknownAdminKeyBody =>
+      'एक कुंजी, जो दिखने वाले किसी भी एडमिन की नहीं है, इस ग्रुप को बदल सकती है. यह किसी एडमिन का पुराना फ़ोन हो सकता है, या किसी ने छिपा हुआ एक्सेस ले लिया है.';
+
+  @override
+  String get groupUnknownAdminKeyRemoveQuestion =>
+      'दिखने वाले एडमिन का कुछ नहीं बदलेगा. एक्सेस हटाएँ?';
+
+  @override
+  String get groupUnknownAdminKeyRemoveBtn => 'एक्सेस हटाएँ';
+
+  @override
+  String get groupUnknownAdminKeyAskAdmin => 'कोई एडमिन यह एक्सेस हटा सकता है.';
+
+  @override
+  String get groupUnknownAdminKeyKeyMissing =>
+      'एक एडमिन की कुंजी अभी नहीं मिली है, इसलिए अज्ञात कुंजी उनकी हो सकती है. सभी एडमिन के ऑनलाइन आने के बाद फिर से कोशिश करें.';
 
   @override
   String get leaveGroupSelectOtherAdminTitle => 'दूसरा एडमिन चुनें';

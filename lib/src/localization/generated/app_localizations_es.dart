@@ -1717,6 +1717,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get groupActionUnknownAdminKey =>
+      'Ahora una clave desconocida puede cambiar este grupo.';
+
+  @override
   String get groupActionYou => 'ti';
 
   @override
@@ -1842,6 +1846,32 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get groupNetworkIssue => 'Problema de red. Inténtalo más tarde.';
+
+  @override
+  String get groupUnknownAdminKeyTitle => 'Acceso de administrador desconocido';
+
+  @override
+  String get groupUnknownAdminKeySubtitle =>
+      'Una clave que no pertenece a ningún administrador puede cambiar este grupo.';
+
+  @override
+  String get groupUnknownAdminKeyBody =>
+      'Una clave que no pertenece a ninguno de los administradores visibles puede cambiar este grupo. Puede ser el teléfono antiguo de un administrador, o alguien se ha dado acceso oculto.';
+
+  @override
+  String get groupUnknownAdminKeyRemoveQuestion =>
+      'Los administradores visibles no pierden nada. ¿Quitar el acceso?';
+
+  @override
+  String get groupUnknownAdminKeyRemoveBtn => 'Quitar acceso';
+
+  @override
+  String get groupUnknownAdminKeyAskAdmin =>
+      'Un administrador puede quitar este acceso.';
+
+  @override
+  String get groupUnknownAdminKeyKeyMissing =>
+      'Todavía falta la clave de un administrador, así que la clave desconocida podría ser suya. Inténtalo de nuevo cuando todos los administradores hayan estado en línea.';
 
   @override
   String get leaveGroupSelectOtherAdminTitle => 'Elegir otro administrador';

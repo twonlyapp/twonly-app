@@ -145,6 +145,18 @@ Future<bool> removeMemberFromGroup({
 Future<bool> leaveGroup({required String groupId}) =>
     RustLib.instance.api.crateBridgeGroupsLeaveGroup(groupId: groupId);
 
+/// How many keys may change the group although they belong to none of its
+/// admins.
+Future<PlatformInt64> unknownAdminKeys({required String groupId}) =>
+    RustLib.instance.api.crateBridgeGroupsUnknownAdminKeys(groupId: groupId);
+
+/// Takes the right to change the group from those keys. Returns `false` while
+/// the key of a visible admin is missing, as one of them may be theirs.
+Future<bool> removeUnknownAdminKeys({required String groupId}) => RustLib
+    .instance
+    .api
+    .crateBridgeGroupsRemoveUnknownAdminKeys(groupId: groupId);
+
 /// What the "On Vacation" picker offers.
 class VacationOptions {
   final List<String> icons;

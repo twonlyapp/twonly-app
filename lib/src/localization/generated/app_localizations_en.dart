@@ -1700,6 +1700,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get groupActionUnknownAdminKey =>
+      'An unknown key can now change this group.';
+
+  @override
   String get groupActionYou => 'you';
 
   @override
@@ -1825,6 +1829,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get groupNetworkIssue => 'Network issue. Try again later.';
+
+  @override
+  String get groupUnknownAdminKeyTitle => 'Unknown admin access';
+
+  @override
+  String get groupUnknownAdminKeySubtitle =>
+      'A key that belongs to none of the admins can change this group.';
+
+  @override
+  String get groupUnknownAdminKeyBody =>
+      'A key that belongs to none of the visible admins can change this group. It can be an admin\'s old phone, or somebody gave themselves hidden access.';
+
+  @override
+  String get groupUnknownAdminKeyRemoveQuestion =>
+      'Removing it takes nothing from the visible admins. Remove the access?';
+
+  @override
+  String get groupUnknownAdminKeyRemoveBtn => 'Remove access';
+
+  @override
+  String get groupUnknownAdminKeyAskAdmin => 'An admin can remove this access.';
+
+  @override
+  String get groupUnknownAdminKeyKeyMissing =>
+      'The key of one of the admins is still missing, so the unknown key could be theirs. Try again once they have been online.';
 
   @override
   String get leaveGroupSelectOtherAdminTitle => 'Select another admin';
