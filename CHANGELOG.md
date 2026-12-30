@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.5
+
+- Improve: New avatar designs
+
 ## 0.9.4
 
 - New: Face filters for the camera
