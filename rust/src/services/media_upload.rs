@@ -2684,7 +2684,7 @@ fn render_fingerprint(media: &MediaRow) -> String {
     let (start, end) = trim_bounds(media);
 
     format!(
-        "v2;remove_audio={};trim={}..{}",
+        "v3;remove_audio={};trim={}..{}",
         media.remove_audio.unwrap_or(0) != 0,
         start.map_or_else(|| "-".to_owned(), |value| value.to_string()),
         end.map_or_else(|| "-".to_owned(), |value| value.to_string()),

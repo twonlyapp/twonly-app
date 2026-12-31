@@ -3,6 +3,7 @@
 ## 0.9.5
 
 - Improve: New avatar designs
+- Fix: Multiple bug fixes
 
 ## 0.9.4
 
