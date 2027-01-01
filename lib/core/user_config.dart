@@ -142,6 +142,9 @@ class UserConfig {
   /// Exports Memories to the system gallery. Off by default.
   bool storeMediaFilesInGallery;
 
+  /// Leaves Memories that are saved in a chat out of the Memories tab.
+  bool hideChatMemories;
+
   /// Adds the capture location to locally stored Memories and gallery
   /// exports. Disabled by default and never added to outgoing media.
   bool storeLocationInMemories;
@@ -273,6 +276,7 @@ class UserConfig {
     this.preSelectedEmojies,
     this.autoDownloadOptions,
     required this.storeMediaFilesInGallery,
+    required this.hideChatMemories,
     required this.storeLocationInMemories,
     required this.locationFilter,
     required this.hqImages,
@@ -353,6 +357,7 @@ class UserConfig {
       preSelectedEmojies.hashCode ^
       autoDownloadOptions.hashCode ^
       storeMediaFilesInGallery.hashCode ^
+      hideChatMemories.hashCode ^
       storeLocationInMemories.hashCode ^
       locationFilter.hashCode ^
       hqImages.hashCode ^
@@ -437,6 +442,7 @@ class UserConfig {
           preSelectedEmojies == other.preSelectedEmojies &&
           autoDownloadOptions == other.autoDownloadOptions &&
           storeMediaFilesInGallery == other.storeMediaFilesInGallery &&
+          hideChatMemories == other.hideChatMemories &&
           storeLocationInMemories == other.storeLocationInMemories &&
           locationFilter == other.locationFilter &&
           hqImages == other.hqImages &&

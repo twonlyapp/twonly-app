@@ -255,6 +255,12 @@ class AppLocalizationsHi extends AppLocalizations {
   String get contextMenuViewAgain => 'फिर से देखें';
 
   @override
+  String get contextMenuSaveInChat => 'चैट में सेव करें';
+
+  @override
+  String get saveInChatFailed => 'मीडिया को चैट में सेव नहीं किया जा सका.';
+
+  @override
   String get mediaViewerAuthReason =>
       'यह twonly देखने के लिए अपनी पहचान की पुष्टि करें!';
 
@@ -352,6 +358,13 @@ class AppLocalizationsHi extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get hideChatMemoriesTitle => 'चैट में सेव की गई यादें छिपाएँ';
+
+  @override
+  String get hideChatMemoriesSubtitle =>
+      'चैट में सेव की गई यादें सिर्फ़ उसी चैट में दिखेंगी, यादें टैब में नहीं.';
 
   @override
   String get memoryLocationTitle => 'यादों में लोकेशन सेव करें';

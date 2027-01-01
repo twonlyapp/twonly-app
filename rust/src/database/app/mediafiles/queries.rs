@@ -143,18 +143,28 @@ pub async fn list(connection: &mut SqliteConnection, input: &MediaQuery) -> Resu
         ),
         MediaFilter::Stored => select!(
             r#"
-                WHERE f.stored = 1 OR f.cloud_state = 'uploaded' GROUP BY COALESCE(f.stored_file_hash, f.media_id)
-                ORDER BY f.rowid
-            "#
+                WHERE (f.stored = 1 OR f.cloud_state = 'uploaded')
+                AND (? = 0 OR NOT EXISTS (
+                    SELECT 1 FROM messages m WHERE m.media_id = f.media_id
+                        AND m.media_stored = 1 AND m.is_story = 0
+                ))
+                GROUP BY COALESCE(f.stored_file_hash, f.media_id) ORDER BY f.rowid
+            "#,
+            input.exclude_saved_in_chats
         ),
         MediaFilter::Geotagged => select!(
             r#"
                 WHERE (f.stored = 1 OR f.cloud_state = 'uploaded') AND f.is_draft_media = 0 AND f.is_widget_media = 0
                 AND f.type != 'audio' AND f.location_latitude BETWEEN -90 AND 90
                 AND f.location_longitude BETWEEN -180 AND 180 AND (? = 0 OR f.is_favorite = 1)
+                AND (? = 0 OR NOT EXISTS (
+                    SELECT 1 FROM messages m WHERE m.media_id = f.media_id
+                        AND m.media_stored = 1 AND m.is_story = 0
+                ))
                 GROUP BY COALESCE(f.stored_file_hash, f.media_id) ORDER BY f.created_at DESC, f.media_id
             "#,
-            input.favorites_only
+            input.favorites_only,
+            input.exclude_saved_in_chats
         ),
         MediaFilter::Group => select!(
             r#"

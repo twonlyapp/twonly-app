@@ -18148,14 +18148,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MediaQuery dco_decode_media_query(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return MediaQuery(
       filter: dco_decode_media_filter(arr[0]),
       ids: dco_decode_list_String(arr[1]),
       groupId: dco_decode_opt_String(arr[2]),
       hash: dco_decode_opt_list_prim_u_8_strict(arr[3]),
       favoritesOnly: dco_decode_bool(arr[4]),
+      excludeSavedInChats: dco_decode_bool(arr[5]),
     );
   }
 
@@ -19211,8 +19212,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   UserConfig dco_decode_user_config(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 76)
-      throw Exception('unexpected arr length: expect 76 but see ${arr.length}');
+    if (arr.length != 77)
+      throw Exception('unexpected arr length: expect 77 but see ${arr.length}');
     return UserConfig(
       userId: dco_decode_i_64(arr[0]),
       username: dco_decode_String(arr[1]),
@@ -19242,59 +19243,60 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       preSelectedEmojies: dco_decode_opt_list_String(arr[25]),
       autoDownloadOptions: dco_decode_opt_Map_String_list_String_None(arr[26]),
       storeMediaFilesInGallery: dco_decode_bool(arr[27]),
-      storeLocationInMemories: dco_decode_bool(arr[28]),
-      locationFilter: dco_decode_bool(arr[29]),
-      hqImages: dco_decode_bool(arr[30]),
-      autoStoreAllSendUnlimitedMediaFiles: dco_decode_bool(arr[31]),
-      typingIndicators: dco_decode_bool(arr[32]),
-      storyNotifications: dco_decode_bool(arr[33]),
-      notificationsDisabled: dco_decode_bool(arr[34]),
-      reactionNotificationsDisabled: dco_decode_bool(arr[35]),
-      alwaysShowStories: dco_decode_bool(arr[36]),
-      showRestoreFlame: dco_decode_bool(arr[37]),
-      streakEmoji: dco_decode_opt_String(arr[38]),
-      animateStreakIcon: dco_decode_bool(arr[39]),
-      myBestFriendGroupId: dco_decode_opt_String(arr[40]),
+      hideChatMemories: dco_decode_bool(arr[28]),
+      storeLocationInMemories: dco_decode_bool(arr[29]),
+      locationFilter: dco_decode_bool(arr[30]),
+      hqImages: dco_decode_bool(arr[31]),
+      autoStoreAllSendUnlimitedMediaFiles: dco_decode_bool(arr[32]),
+      typingIndicators: dco_decode_bool(arr[33]),
+      storyNotifications: dco_decode_bool(arr[34]),
+      notificationsDisabled: dco_decode_bool(arr[35]),
+      reactionNotificationsDisabled: dco_decode_bool(arr[36]),
+      alwaysShowStories: dco_decode_bool(arr[37]),
+      showRestoreFlame: dco_decode_bool(arr[38]),
+      streakEmoji: dco_decode_opt_String(arr[39]),
+      animateStreakIcon: dco_decode_bool(arr[40]),
+      myBestFriendGroupId: dco_decode_opt_String(arr[41]),
       signalLastSignedPreKeyUpdated: dco_decode_opt_box_autoadd_Chrono_Utc(
-        arr[41],
-      ),
-      signalLastPqcPreKeysUploaded: dco_decode_opt_box_autoadd_Chrono_Utc(
         arr[42],
       ),
-      allowErrorTrackingViaSentry: dco_decode_bool(arr[43]),
-      screenLockEnabled: dco_decode_bool(arr[44]),
-      isCloudBackupEnabled: dco_decode_bool(arr[45]),
-      twonlyScoreVisibility: dco_decode_twonly_score_visibility(arr[46]),
-      isUserDiscoveryEnabled: dco_decode_bool(arr[47]),
-      requiredSendImages: dco_decode_i_64(arr[48]),
-      userDiscoveryThreshold: dco_decode_u_8(arr[49]),
-      userDiscoveryRequiresManualApproval: dco_decode_bool(arr[50]),
-      userDiscoverySharePromotion: dco_decode_bool(arr[51]),
-      userDiscoveryInitializationError: dco_decode_bool(arr[52]),
-      askForFriendPromotions: dco_decode_bool(arr[53]),
-      currentPreKeyIndexStart: dco_decode_i_64(arr[54]),
-      currentSignedPreKeyIndexStart: dco_decode_i_64(arr[55]),
-      lastChangeLogHash: dco_decode_opt_list_prim_u_8_strict(arr[56]),
-      hideChangeLog: dco_decode_bool(arr[57]),
-      lastReleaseNotesVersion: dco_decode_opt_String(arr[58]),
-      hideMemoriesBackupPromo: dco_decode_bool(arr[59]),
-      hideMemoriesBackupReminder: dco_decode_bool(arr[60]),
-      hideWidgetShareExplainer: dco_decode_bool(arr[61]),
-      hiddenFromUsernameSearch: dco_decode_bool(arr[62]),
-      hideUnwantedRequestsHint: dco_decode_bool(arr[63]),
-      showStoreReviewPrompt: dco_decode_bool(arr[64]),
-      updateFcmToken: dco_decode_bool(arr[65]),
-      canUseLoginTokenForAuth: dco_decode_bool(arr[66]),
-      twonlySafeBackup: dco_decode_opt_box_autoadd_twonly_safe_backup(arr[67]),
-      isBackupEnabled: dco_decode_bool(arr[68]),
+      signalLastPqcPreKeysUploaded: dco_decode_opt_box_autoadd_Chrono_Utc(
+        arr[43],
+      ),
+      allowErrorTrackingViaSentry: dco_decode_bool(arr[44]),
+      screenLockEnabled: dco_decode_bool(arr[45]),
+      isCloudBackupEnabled: dco_decode_bool(arr[46]),
+      twonlyScoreVisibility: dco_decode_twonly_score_visibility(arr[47]),
+      isUserDiscoveryEnabled: dco_decode_bool(arr[48]),
+      requiredSendImages: dco_decode_i_64(arr[49]),
+      userDiscoveryThreshold: dco_decode_u_8(arr[50]),
+      userDiscoveryRequiresManualApproval: dco_decode_bool(arr[51]),
+      userDiscoverySharePromotion: dco_decode_bool(arr[52]),
+      userDiscoveryInitializationError: dco_decode_bool(arr[53]),
+      askForFriendPromotions: dco_decode_bool(arr[54]),
+      currentPreKeyIndexStart: dco_decode_i_64(arr[55]),
+      currentSignedPreKeyIndexStart: dco_decode_i_64(arr[56]),
+      lastChangeLogHash: dco_decode_opt_list_prim_u_8_strict(arr[57]),
+      hideChangeLog: dco_decode_bool(arr[58]),
+      lastReleaseNotesVersion: dco_decode_opt_String(arr[59]),
+      hideMemoriesBackupPromo: dco_decode_bool(arr[60]),
+      hideMemoriesBackupReminder: dco_decode_bool(arr[61]),
+      hideWidgetShareExplainer: dco_decode_bool(arr[62]),
+      hiddenFromUsernameSearch: dco_decode_bool(arr[63]),
+      hideUnwantedRequestsHint: dco_decode_bool(arr[64]),
+      showStoreReviewPrompt: dco_decode_bool(arr[65]),
+      updateFcmToken: dco_decode_bool(arr[66]),
+      canUseLoginTokenForAuth: dco_decode_bool(arr[67]),
+      twonlySafeBackup: dco_decode_opt_box_autoadd_twonly_safe_backup(arr[68]),
+      isBackupEnabled: dco_decode_bool(arr[69]),
       passwordLessRecovery:
-          dco_decode_opt_box_autoadd_passwordless_recovery_config(arr[69]),
-      fcmToken: dco_decode_opt_String(arr[70]),
-      lastFcmWakeupAt: dco_decode_opt_box_autoadd_i_64(arr[71]),
-      lastServerMessageAt: dco_decode_opt_box_autoadd_i_64(arr[72]),
-      currentSetupPage: dco_decode_opt_String(arr[73]),
-      skipSetupPages: dco_decode_bool(arr[74]),
-      hasZoomed: dco_decode_bool(arr[75]),
+          dco_decode_opt_box_autoadd_passwordless_recovery_config(arr[70]),
+      fcmToken: dco_decode_opt_String(arr[71]),
+      lastFcmWakeupAt: dco_decode_opt_box_autoadd_i_64(arr[72]),
+      lastServerMessageAt: dco_decode_opt_box_autoadd_i_64(arr[73]),
+      currentSetupPage: dco_decode_opt_String(arr[74]),
+      skipSetupPages: dco_decode_bool(arr[75]),
+      hasZoomed: dco_decode_bool(arr[76]),
     );
   }
 
@@ -22769,12 +22771,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_groupId = sse_decode_opt_String(deserializer);
     var var_hash = sse_decode_opt_list_prim_u_8_strict(deserializer);
     var var_favoritesOnly = sse_decode_bool(deserializer);
+    var var_excludeSavedInChats = sse_decode_bool(deserializer);
     return MediaQuery(
       filter: var_filter,
       ids: var_ids,
       groupId: var_groupId,
       hash: var_hash,
       favoritesOnly: var_favoritesOnly,
+      excludeSavedInChats: var_excludeSavedInChats,
     );
   }
 
@@ -24126,6 +24130,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       deserializer,
     );
     var var_storeMediaFilesInGallery = sse_decode_bool(deserializer);
+    var var_hideChatMemories = sse_decode_bool(deserializer);
     var var_storeLocationInMemories = sse_decode_bool(deserializer);
     var var_locationFilter = sse_decode_bool(deserializer);
     var var_hqImages = sse_decode_bool(deserializer);
@@ -24213,6 +24218,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       preSelectedEmojies: var_preSelectedEmojies,
       autoDownloadOptions: var_autoDownloadOptions,
       storeMediaFilesInGallery: var_storeMediaFilesInGallery,
+      hideChatMemories: var_hideChatMemories,
       storeLocationInMemories: var_storeLocationInMemories,
       locationFilter: var_locationFilter,
       hqImages: var_hqImages,
@@ -27715,6 +27721,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.groupId, serializer);
     sse_encode_opt_list_prim_u_8_strict(self.hash, serializer);
     sse_encode_bool(self.favoritesOnly, serializer);
+    sse_encode_bool(self.excludeSavedInChats, serializer);
   }
 
   @protected
@@ -28850,6 +28857,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       serializer,
     );
     sse_encode_bool(self.storeMediaFilesInGallery, serializer);
+    sse_encode_bool(self.hideChatMemories, serializer);
     sse_encode_bool(self.storeLocationInMemories, serializer);
     sse_encode_bool(self.locationFilter, serializer);
     sse_encode_bool(self.hqImages, serializer);

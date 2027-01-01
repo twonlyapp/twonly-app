@@ -14,6 +14,7 @@ use crate::context::Context;
 use crate::database::app::contacts::table::Contact;
 use crate::database::app::groups::native::Group;
 use crate::error::{Result, TwonlyError};
+use crate::services::media_upload::MediaUploadService;
 use crate::user_config::UserConfig;
 use prost::Message as _;
 use std::sync::Arc;
@@ -782,6 +783,7 @@ impl MessageService {
             return Ok(());
         }
 
+        let opened_ids = serde_json::to_string(&message_ids)?;
         let timestamp = chrono::Utc::now().timestamp_millis();
 
         let content = proto::EncryptedContent {
@@ -822,7 +824,33 @@ impl MessageService {
         )
         .await?;
 
+        let pending_saves = sqlx::query_scalar!(
+            r#"SELECT DISTINCT f.media_id AS "media_id!"
+               FROM messages m JOIN media_files f ON f.media_id = m.media_id
+               WHERE m.media_stored = 1 AND f.stored = 0
+                 AND m.message_id IN (SELECT value FROM json_each(?))"#,
+            opened_ids,
+        )
+        .fetch_all(&mut *transaction)
+        .await?;
+
         transaction.commit().await?;
+
+        // Saved in the chat before it was opened here; it could not be kept
+        // until now. The regular sweep finishes what this task cannot.
+        if !pending_saves.is_empty() {
+            let ctx = self.ctx.clone();
+
+            crate::database::lifecycle::spawn(async move {
+                let uploads = MediaUploadService::new(&ctx);
+
+                for media_id in pending_saves {
+                    if let Err(error) = uploads.store_pending_saves(Some(&media_id)).await {
+                        tracing::warn!(media_id, %error, "could not keep the opened media");
+                    }
+                }
+            });
+        }
 
         Ok(())
     }

@@ -2,6 +2,8 @@
 
 ## 0.9.5
 
+- New: Save images in the chat with a long press, including your own
+- New: Option to hide Memories saved in chats
 - Improve: New avatar designs
 - Fix: Multiple bug fixes
 

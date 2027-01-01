@@ -368,6 +368,7 @@ fn retained_transactions_are_rolled_back_native_callbacks_run_and_resume_preserv
                 group_id: None,
                 hash: None,
                 favorites_only: false,
+                exclude_saved_in_chats: false,
             },
             &DatabaseSession::new(),
         )

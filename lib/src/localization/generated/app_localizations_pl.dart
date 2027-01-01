@@ -256,6 +256,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get contextMenuViewAgain => 'Zobacz ponownie';
 
   @override
+  String get contextMenuSaveInChat => 'Zapisz na czacie';
+
+  @override
+  String get saveInChatFailed => 'Nie udało się zapisać multimediów na czacie.';
+
+  @override
   String get mediaViewerAuthReason =>
       'Uwierzytelnij się, aby zobaczyć ten twonly!';
 
@@ -355,6 +361,13 @@ class AppLocalizationsPl extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get hideChatMemoriesTitle => 'Ukryj Wspomnienia zapisane na czatach';
+
+  @override
+  String get hideChatMemoriesSubtitle =>
+      'Wspomnienia zapisane na czacie są widoczne tylko na tym czacie, a nie w karcie Wspomnienia.';
 
   @override
   String get memoryLocationTitle => 'Zapisuj lokalizację we Wspomnieniach';

@@ -320,7 +320,7 @@ class _ResponsePreviewState extends State<ResponsePreview> {
 
     final hasImage =
         _message != null &&
-        (_message!.mediaStored || _storyAlive) &&
+        (_message!.showsSavedMedia(_mediaService?.mediaFile) || _storyAlive) &&
         _mediaService != null &&
         _mediaService!.mediaFile.type != MediaType.audio;
 

@@ -258,6 +258,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get contextMenuViewAgain => 'Revoir';
 
   @override
+  String get contextMenuSaveInChat => 'Enregistrer dans le chat';
+
+  @override
+  String get saveInChatFailed =>
+      'Impossible d’enregistrer le média dans le chat.';
+
+  @override
   String get mediaViewerAuthReason => 'Authentifie-toi pour voir ce twonly !';
 
   @override
@@ -355,6 +362,14 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get hideChatMemoriesTitle =>
+      'Masquer les Souvenirs enregistrés dans les chats';
+
+  @override
+  String get hideChatMemoriesSubtitle =>
+      'Les Souvenirs enregistrés dans un chat n’apparaissent que dans ce chat, pas dans l’onglet Souvenirs.';
 
   @override
   String get memoryLocationTitle =>

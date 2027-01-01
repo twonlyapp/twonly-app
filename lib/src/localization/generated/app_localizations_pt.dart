@@ -256,6 +256,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get contextMenuViewAgain => 'Ver de novo';
 
   @override
+  String get contextMenuSaveInChat => 'Salvar no chat';
+
+  @override
+  String get saveInChatFailed => 'Não foi possível salvar a mídia no chat.';
+
+  @override
   String get mediaViewerAuthReason => 'Autentique-se para ver este twonly!';
 
   @override
@@ -352,6 +358,13 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get hideChatMemoriesTitle => 'Ocultar Memórias salvas em chats';
+
+  @override
+  String get hideChatMemoriesSubtitle =>
+      'As Memórias salvas em um chat aparecem apenas nesse chat, não na aba Memórias.';
 
   @override
   String get memoryLocationTitle => 'Salvar a localização nas Memórias';

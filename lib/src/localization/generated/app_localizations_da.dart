@@ -255,6 +255,12 @@ class AppLocalizationsDa extends AppLocalizations {
   String get contextMenuViewAgain => 'Se igen';
 
   @override
+  String get contextMenuSaveInChat => 'Gem i chatten';
+
+  @override
+  String get saveInChatFailed => 'Mediet kunne ikke gemmes i chatten.';
+
+  @override
   String get mediaViewerAuthReason => 'Godkend for at se denne twonly!';
 
   @override
@@ -351,6 +357,13 @@ class AppLocalizationsDa extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get hideChatMemoriesTitle => 'Skjul Minder, der er gemt i chats';
+
+  @override
+  String get hideChatMemoriesSubtitle =>
+      'Minder, der er gemt i en chat, vises kun i den chat og ikke på fanen Minder.';
 
   @override
   String get memoryLocationTitle => 'Gem placering i Minder';

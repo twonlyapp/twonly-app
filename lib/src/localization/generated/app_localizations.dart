@@ -583,6 +583,18 @@ abstract class AppLocalizations {
   /// **'View again'**
   String get contextMenuViewAgain;
 
+  /// No description provided for @contextMenuSaveInChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Save in chat'**
+  String get contextMenuSaveInChat;
+
+  /// No description provided for @saveInChatFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The media could not be saved in the chat.'**
+  String get saveInChatFailed;
+
   /// No description provided for @mediaViewerAuthReason.
   ///
   /// In en, this message translates to:
@@ -756,6 +768,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Saved in chat} other{Saved in chats}}'**
   String memoryDetailsSavedInChats(int count);
+
+  /// No description provided for @hideChatMemoriesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Memories saved in chats'**
+  String get hideChatMemoriesTitle;
+
+  /// No description provided for @hideChatMemoriesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Memories that are saved in a chat only appear in that chat, not in the Memories tab.'**
+  String get hideChatMemoriesSubtitle;
 
   /// No description provided for @memoryLocationTitle.
   ///

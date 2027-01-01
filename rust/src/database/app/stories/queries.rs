@@ -75,6 +75,7 @@ pub async fn received(
             group_id: None,
             hash: None,
             favorites_only: false,
+            exclude_saved_in_chats: false,
         },
     )
     .await?;
@@ -120,6 +121,7 @@ pub async fn own(connection: &mut SqliteConnection, cutoff: i64) -> Result<OwnSt
             group_id: None,
             hash: None,
             favorites_only: false,
+            exclude_saved_in_chats: false,
         },
     )
     .await?;

@@ -256,6 +256,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get contextMenuViewAgain => 'عرض مرة أخرى';
 
   @override
+  String get contextMenuSaveInChat => 'حفظ في المحادثة';
+
+  @override
+  String get saveInChatFailed => 'تعذّر حفظ الوسائط في المحادثة.';
+
+  @override
   String get mediaViewerAuthReason => 'يُرجى المصادقة لرؤية هذا twonly!';
 
   @override
@@ -352,6 +358,13 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get hideChatMemoriesTitle => 'إخفاء الذكريات المحفوظة في المحادثات';
+
+  @override
+  String get hideChatMemoriesSubtitle =>
+      'تظهر الذكريات المحفوظة في محادثة داخل تلك المحادثة فقط، وليس في علامة تبويب الذكريات.';
 
   @override
   String get memoryLocationTitle => 'حفظ الموقع في الذكريات';

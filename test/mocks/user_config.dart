@@ -26,6 +26,7 @@ UserConfig testUserConfig({
   showShowImagePreviewWhenSending: false,
   startWithCameraOpen: true,
   storeMediaFilesInGallery: true,
+  hideChatMemories: false,
   storeLocationInMemories: false,
   locationFilter: false,
   hqImages: false,

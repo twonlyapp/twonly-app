@@ -20157,12 +20157,14 @@ impl SseDecode for crate::database::app::mediafiles::table::MediaQuery {
         let mut var_groupId = <Option<String>>::sse_decode(deserializer);
         let mut var_hash = <Option<Vec<u8>>>::sse_decode(deserializer);
         let mut var_favoritesOnly = <bool>::sse_decode(deserializer);
+        let mut var_excludeSavedInChats = <bool>::sse_decode(deserializer);
         return crate::database::app::mediafiles::table::MediaQuery {
             filter: var_filter,
             ids: var_ids,
             group_id: var_groupId,
             hash: var_hash,
             favorites_only: var_favoritesOnly,
+            exclude_saved_in_chats: var_excludeSavedInChats,
         };
     }
 }
@@ -21592,6 +21594,7 @@ impl SseDecode for crate::user_config::UserConfig {
         let mut var_autoDownloadOptions =
             <Option<std::collections::HashMap<String, Vec<String>>>>::sse_decode(deserializer);
         let mut var_storeMediaFilesInGallery = <bool>::sse_decode(deserializer);
+        let mut var_hideChatMemories = <bool>::sse_decode(deserializer);
         let mut var_storeLocationInMemories = <bool>::sse_decode(deserializer);
         let mut var_locationFilter = <bool>::sse_decode(deserializer);
         let mut var_hqImages = <bool>::sse_decode(deserializer);
@@ -21675,6 +21678,7 @@ impl SseDecode for crate::user_config::UserConfig {
             pre_selected_emojies: var_preSelectedEmojies,
             auto_download_options: var_autoDownloadOptions,
             store_media_files_in_gallery: var_storeMediaFilesInGallery,
+            hide_chat_memories: var_hideChatMemories,
             store_location_in_memories: var_storeLocationInMemories,
             location_filter: var_locationFilter,
             hq_images: var_hqImages,
@@ -24406,6 +24410,7 @@ impl flutter_rust_bridge::IntoDart for crate::database::app::mediafiles::table::
             self.group_id.into_into_dart().into_dart(),
             self.hash.into_into_dart().into_dart(),
             self.favorites_only.into_into_dart().into_dart(),
+            self.exclude_saved_in_chats.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -25718,6 +25723,7 @@ impl flutter_rust_bridge::IntoDart for crate::user_config::UserConfig {
             self.store_media_files_in_gallery
                 .into_into_dart()
                 .into_dart(),
+            self.hide_chat_memories.into_into_dart().into_dart(),
             self.store_location_in_memories.into_into_dart().into_dart(),
             self.location_filter.into_into_dart().into_dart(),
             self.hq_images.into_into_dart().into_dart(),
@@ -28746,6 +28752,7 @@ impl SseEncode for crate::database::app::mediafiles::table::MediaQuery {
         <Option<String>>::sse_encode(self.group_id, serializer);
         <Option<Vec<u8>>>::sse_encode(self.hash, serializer);
         <bool>::sse_encode(self.favorites_only, serializer);
+        <bool>::sse_encode(self.exclude_saved_in_chats, serializer);
     }
 }
 
@@ -29886,6 +29893,7 @@ impl SseEncode for crate::user_config::UserConfig {
             serializer,
         );
         <bool>::sse_encode(self.store_media_files_in_gallery, serializer);
+        <bool>::sse_encode(self.hide_chat_memories, serializer);
         <bool>::sse_encode(self.store_location_in_memories, serializer);
         <bool>::sse_encode(self.location_filter, serializer);
         <bool>::sse_encode(self.hq_images, serializer);

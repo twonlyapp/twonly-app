@@ -255,6 +255,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get contextMenuViewAgain => 'Nochmal anschauen';
 
   @override
+  String get contextMenuSaveInChat => 'Im Chat speichern';
+
+  @override
+  String get saveInChatFailed =>
+      'Die Aufnahme konnte nicht im Chat gespeichert werden.';
+
+  @override
   String get mediaViewerAuthReason =>
       'Bitte authentifiziere dich, um diesen twonly zu sehen!';
 
@@ -352,6 +359,14 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get hideChatMemoriesTitle =>
+      'In Chats gespeicherte Memories ausblenden';
+
+  @override
+  String get hideChatMemoriesSubtitle =>
+      'Memories, die in einem Chat gespeichert sind, erscheinen nur dort und nicht im Memories-Tab.';
 
   @override
   String get memoryLocationTitle => 'Standort in Memories speichern';

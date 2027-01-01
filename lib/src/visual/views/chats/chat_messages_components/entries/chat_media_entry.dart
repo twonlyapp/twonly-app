@@ -165,10 +165,11 @@ class _ChatMediaEntryState extends State<ChatMediaEntry> {
   /// Such a message shows the compact status bubble. A save that has not
   /// finished yet still has the download or the bytes Rust stores it from.
   bool get _reservesStoredPreviewSpace {
-    if (!widget.message.mediaStored || widget.message.isWidgetMedia) {
+    final media = widget.mediaService.mediaFile;
+    if (!widget.message.showsSavedMedia(media) ||
+        widget.message.isWidgetMedia) {
       return false;
     }
-    final media = widget.mediaService.mediaFile;
     if (media.stored || media.hasThumbnail) return true;
     final downloadState = media.downloadState;
     if (downloadState != null && downloadState != DownloadState.ready) {
@@ -229,7 +230,8 @@ class _ChatMediaEntryState extends State<ChatMediaEntry> {
     Widget additionalMessageData = Container();
 
     final link = _link;
-    if (link != null && widget.message.mediaStored) {
+    if (link != null &&
+        widget.message.showsSavedMedia(widget.mediaService.mediaFile)) {
       imageBorderRadius = widget.borderRadius.copyWith(
         bottomLeft: const Radius.circular(5),
         bottomRight: const Radius.circular(5),

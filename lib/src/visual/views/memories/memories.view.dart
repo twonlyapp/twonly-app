@@ -86,7 +86,7 @@ class MemoriesViewState extends State<MemoriesView>
   @override
   void initState() {
     super.initState();
-    _service = MemoriesService();
+    _service = MemoriesService(isMemoriesTab: true);
     _activeMediaIdNotifier.addListener(_onActiveMediaChanged);
     _checkUsage();
   }

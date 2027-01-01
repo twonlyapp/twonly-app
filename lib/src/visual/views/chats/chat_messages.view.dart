@@ -1222,7 +1222,8 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
           }
         }
       }
-      if (msg.type == MessageType.media.name && msg.mediaStored) {
+      if (msg.type == MessageType.media.name &&
+          msg.showsSavedMedia(_data.mediaFilesById[msg.mediaId])) {
         storedMediaFiles.add(msg);
       }
 
@@ -1338,7 +1339,10 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
         _data.allMessages
             .where(
               (message) =>
-                  message.type == MessageType.media.name && message.mediaStored,
+                  message.type == MessageType.media.name &&
+                  message.showsSavedMedia(
+                    _data.mediaFilesById[message.mediaId],
+                  ),
             )
             .toList();
     final messageIds = storedMediaMessages

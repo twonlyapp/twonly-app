@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT DISTINCT f.media_id AS \"media_id!\"\n               FROM messages m JOIN media_files f ON f.media_id = m.media_id\n               WHERE m.media_stored = 1 AND f.stored = 0\n                 AND m.message_id IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [
+      {
+        "name": "media_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_files",
+            "name": "media_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "46b905a9d4360059c497da2e3e1cab68cb62269b5a94d642c5c59aee3d04140b"
+}

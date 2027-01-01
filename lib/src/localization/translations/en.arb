@@ -79,6 +79,8 @@
   "contextMenuUnpin": "Unpin",
   "contextMenuUnmute": "Unmute",
   "contextMenuViewAgain": "View again",
+  "contextMenuSaveInChat": "Save in chat",
+  "saveInChatFailed": "The media could not be saved in the chat.",
   "mediaViewerAuthReason": "Please authenticate to see this twonly!",
   "mediaViewerTwonlyTapToOpen": "Tap to open your twonly!",
   "messageSendState_Received": "Received",
@@ -115,6 +117,8 @@
       }
     }
   },
+  "hideChatMemoriesTitle": "Hide Memories saved in chats",
+  "hideChatMemoriesSubtitle": "Memories that are saved in a chat only appear in that chat, not in the Memories tab.",
   "memoryLocationTitle": "Store location in Memories",
   "memoryLocationSubtitle": "Capture coordinates for Memories and gallery exports. These coordinates are never sent to contacts.",
   "liveLocationMenu": "Location",
