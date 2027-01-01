@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT unknown_admin_keys FROM groups WHERE group_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "unknown_admin_keys",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "unknown_admin_keys"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "022217a900058bc3d1bce2f85c1d46c027b98fb713907a0fab0bec87a8d9a9f9"
+}

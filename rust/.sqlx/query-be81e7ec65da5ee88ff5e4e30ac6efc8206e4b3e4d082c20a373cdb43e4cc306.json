@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT group_id FROM groups WHERE joined_group = 0 AND left_group = 0",
+  "query": "SELECT group_id FROM groups WHERE (joined_group = 0 AND left_group = 0) OR refresh_pending = 1",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "dfe45f9a925ea0d08a5195335a8d14d257d083543df4c3c8530304f6ba33b09f"
+  "hash": "be81e7ec65da5ee88ff5e4e30ac6efc8206e4b3e4d082c20a373cdb43e4cc306"
 }

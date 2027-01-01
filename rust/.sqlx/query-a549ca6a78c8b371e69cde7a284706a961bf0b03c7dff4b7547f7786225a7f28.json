@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            UPDATE groups\n            SET refresh_pending = 0,\n                left_in_version = COALESCE(left_in_version, state_version_id)\n            WHERE refresh_pending = 1 AND left_group = 1 AND (\n                left_in_version IS NOT NULL\n                OR deleted_content = 1\n                OR (\n                    SELECT MAX(action_at) FROM group_histories h\n                    WHERE h.group_id = groups.group_id AND h.contact_id IS NULL\n                      AND (h.type = 'leftGroup'\n                           OR (h.type = 'removedMember' AND h.affected_contact_id = ?))\n                ) >= COALESCE((\n                    SELECT MAX(action_at) FROM group_histories h\n                    WHERE h.group_id = groups.group_id AND h.contact_id IS NOT NULL\n                      AND h.type = 'addMember' AND h.affected_contact_id IS NULL\n                ), 0)\n            )\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "a549ca6a78c8b371e69cde7a284706a961bf0b03c7dff4b7547f7786225a7f28"
+}

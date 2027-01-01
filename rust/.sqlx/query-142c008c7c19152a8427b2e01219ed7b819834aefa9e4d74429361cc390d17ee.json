@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT contact_id, group_public_key, left_in_version FROM group_members WHERE group_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "contact_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "group_members",
+            "name": "contact_id"
+          }
+        }
+      },
+      {
+        "name": "group_public_key",
+        "ordinal": 1,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "group_members",
+            "name": "group_public_key"
+          }
+        }
+      },
+      {
+        "name": "left_in_version",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "group_members",
+            "name": "left_in_version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "142c008c7c19152a8427b2e01219ed7b819834aefa9e4d74429361cc390d17ee"
+}

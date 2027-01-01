@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(\n               SELECT 1 FROM group_members gm JOIN groups g ON g.group_id = gm.group_id\n               WHERE gm.group_id = ? AND gm.contact_id = ? AND gm.member_state = 'admin'\n                 AND g.is_group_admin = 1 AND gm.group_public_key IS NOT ?\n           ) AS \"replaces!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "replaces!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "af02ec1bd970d07cfd697be31f7c25ed7cc5c7e0cb95af7d8651eba9c9467cfe"
+}

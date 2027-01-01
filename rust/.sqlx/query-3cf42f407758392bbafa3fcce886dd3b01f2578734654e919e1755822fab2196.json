@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT group_id, group_name, state_version_id,\n                      state_encryption_key, my_group_private_key\n               FROM groups WHERE group_id = ?",
+  "query": "SELECT group_id, group_name, state_version_id,\n                      state_encryption_key, my_group_private_key, left_in_version\n               FROM groups WHERE group_id = ?",
   "describe": {
     "columns": [
       {
@@ -57,6 +57,17 @@
             "name": "my_group_private_key"
           }
         }
+      },
+      {
+        "name": "left_in_version",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "left_in_version"
+          }
+        }
       }
     ],
     "parameters": {
@@ -67,8 +78,9 @@
       false,
       false,
       true,
+      true,
       true
     ]
   },
-  "hash": "408e8205bae9e1640fbaf2f91eef3e3896323fce641a76b9cab489cd40e4506c"
+  "hash": "3cf42f407758392bbafa3fcce886dd3b01f2578734654e919e1755822fab2196"
 }
