@@ -42,6 +42,7 @@
   "shareImagedEditorSaveImage": "Zapisz",
   "shareImagedEditorSavedImage": "Zapisano",
   "imageLoadFailed": "Nie udało się wczytać tego obrazu.",
+  "videoLoadFailed": "Nie udało się wczytać tego filmu.",
   "retry": "Spróbuj ponownie",
   "shareImageSearchAllContacts": "Szukaj we wszystkich kontaktach",
   "startNewChatSearchHint": "Imię, nazwa użytkownika lub nazwa grupy",

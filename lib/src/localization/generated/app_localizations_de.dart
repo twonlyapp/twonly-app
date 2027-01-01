@@ -139,6 +139,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get imageLoadFailed => 'Dieses Bild konnte nicht geladen werden.';
 
   @override
+  String get videoLoadFailed => 'Dieses Video konnte nicht geladen werden.';
+
+  @override
   String get retry => 'Erneut versuchen';
 
   @override

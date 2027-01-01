@@ -3,6 +3,7 @@
   "subscriptionHqImages": "HQ-Fotos direkt von der Kamera",
   "@@locale": "de",
   "imageLoadFailed": "Dieses Bild konnte nicht geladen werden.",
+  "videoLoadFailed": "Dieses Video konnte nicht geladen werden.",
   "retry": "Erneut versuchen",
   "onboardingHeadline": "Momente",
   "onboardingHeadlineHighlight": "privat teilen.",

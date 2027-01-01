@@ -170,7 +170,8 @@ enum NativeErrorReporting {
     let reason = failureReason(error)
     // The supervisor closes a notification run on its deadline, even if the
     // extension has not called finalize yet. Its durable work retries later.
-    return reason == "cancelled" || operation.hasSuffix("_expired")
+    // SQLite is only interrupted by cancelling the operation it runs in.
+    return reason == "cancelled" || reason == "database_interrupted" || operation.hasSuffix("_expired")
       || (operation == "notification_finalize" && reason == "notification_run_closed")
   }
 

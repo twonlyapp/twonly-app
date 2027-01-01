@@ -442,7 +442,11 @@ class _ShareImageView extends State<ShareImageView> {
         storyAudience: _hasStory ? _storyTarget.toAudience() : null,
       );
     } on Object catch (error, stack) {
-      Log.error('Could not share media', error: error, stackTrace: stack);
+      if (isBackgroundCancellation(error)) {
+        Log.warn('Could not share media', error, stack);
+      } else {
+        Log.error('Could not share media', error: error, stackTrace: stack);
+      }
       if (!mounted) return;
       setState(() => sendingImage = false);
       showSnackbar(

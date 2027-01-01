@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database/groups.dart' as rust_groups;
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
@@ -25,6 +26,7 @@ import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/utils/keyvalue.dart';
 import 'package:twonly/src/utils/log.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/components/snackbar.dart';
 import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/helpers/media_view_sizing.helper.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
@@ -226,10 +228,13 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
     isDisposed = true;
     layerStack.clear();
     videoController?.dispose();
-    rust_mediafiles.updateMediaFiles(
-      id: media.mediaId,
-      patch: const MediaFilePatch(isDraftMedia: false),
-      transaction: currentDatabaseSession(),
+    unawaitedRustCall(
+      rust_mediafiles.updateMediaFiles(
+        id: media.mediaId,
+        patch: const MediaFilePatch(isDraftMedia: false),
+        transaction: currentDatabaseSession(),
+      ),
+      'Clear the draft state',
     );
     _closeCameraTimer?.cancel();
     unawaited(_widgetGroupsSubscription.cancel());
@@ -336,23 +341,39 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
       sendingOrLoadingImage = false;
       loadingImage = false;
     });
-    videoController = VideoPlayerController.file(
+    final controller = VideoPlayerController.file(
       mediaService.originalPath,
       videoPlayerOptions: VideoPlayerOptions(),
     );
-    videoController?.setLooping(true);
-    videoController
-        ?.initialize()
-        .then((_) async {
-          _loadStoredTrim();
-          if (_trimStart > Duration.zero) {
-            await videoController!.seekTo(_trimStart);
-          }
-          await videoController!.play();
-          setState(() {});
-        })
-        // ignore: argument_type_not_assignable_to_error_handler
-        .catchError(Log.error);
+    videoController = controller;
+    unawaited(_startVideo(controller));
+  }
+
+  Future<void> _startVideo(VideoPlayerController controller) async {
+    try {
+      await controller.setLooping(true);
+      await controller.initialize();
+      if (!mounted) return;
+      _loadStoredTrim();
+      if (_trimStart > Duration.zero) await controller.seekTo(_trimStart);
+      await controller.play();
+      if (mounted) setState(() {});
+    } on Object catch (error, stackTrace) {
+      if (error is! PlatformException || error.code != 'VideoError') {
+        Log.error(
+          'Could not start the editor video',
+          error: error,
+          stackTrace: stackTrace,
+        );
+        return;
+      }
+      // A recording stopped right after it started can hold no frame, which no
+      // player opens. The recipient could not watch it either.
+      Log.warn('Could not open the editor video', error, stackTrace);
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      showSnackbar(context, context.lang.videoLoadFailed);
+      Navigator.pop(context, false);
+    }
   }
 
   /// Restores a cut made before the editor was closed and reopened on the same
@@ -864,16 +885,30 @@ class _ShareImageEditorView extends State<ShareImageEditorView> {
     widget.mainCameraController?.onImageSend();
 
     final metadata = getAdditionalData();
-    // must be awaited so the widget for the screenshot is not already disposed when sending..
-    await storeImageAsOriginal();
+    try {
+      // must be awaited so the widget for the screenshot is not already disposed when sending..
+      await storeImageAsOriginal();
 
-    // Insert media file into the messages database and start uploading process in the background
-    await RustApi.sendMediaToGroups(
-      mediaId: mediaService.mediaFile.mediaId,
-      groupIds: [widget.sendToGroup!.groupId],
-      additionalMessageData: metadata?.writeToBuffer(),
-      widgetOnly: _sendToWidget,
-    );
+      // Insert media file into the messages database and start uploading process in the background
+      await RustApi.sendMediaToGroups(
+        mediaId: mediaService.mediaFile.mediaId,
+        groupIds: [widget.sendToGroup!.groupId],
+        additionalMessageData: metadata?.writeToBuffer(),
+        widgetOnly: _sendToWidget,
+      );
+    } on Object catch (error, stackTrace) {
+      // Leaving the app while the send starts closes the database under it.
+      // Nothing was sent then, so the user gets the send button back.
+      if (isBackgroundCancellation(error)) {
+        Log.warn('Could not send media', error, stackTrace);
+      } else {
+        Log.error('Could not send media', error: error, stackTrace: stackTrace);
+      }
+      if (!mounted) return;
+      setState(() => sendingOrLoadingImage = false);
+      showSnackbar(context, context.lang.mediaSendFailed);
+      return;
+    }
 
     if (mounted) {
       Navigator.pop(context, true);

@@ -42,6 +42,7 @@
   "shareImagedEditorSaveImage": "Guardar",
   "shareImagedEditorSavedImage": "Guardado",
   "imageLoadFailed": "No se pudo cargar esta imagen.",
+  "videoLoadFailed": "No se pudo cargar este vídeo.",
   "retry": "Reintentar",
   "shareImageSearchAllContacts": "Buscar en todos los contactos",
   "startNewChatSearchHint": "Nombre, nombre de usuario o nombre del grupo",

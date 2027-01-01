@@ -153,6 +153,13 @@ class NativeErrorReportingTest {
     }
 
     @Test
+    fun interruptedDatabaseWorkIsDeferred() {
+        NativeErrorReporting.setEnabled(context, true)
+        NativeErrorReporting.rustFailure(context, "outbox_flush", "error returned from database: (code: 9) interrupted")
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
     fun rustFailuresStillRequireConsent() {
         NativeErrorReporting.rustFailure(context, "media_preparation", "background maintenance panicked")
         assertTrue(events.isEmpty())
@@ -166,7 +173,6 @@ class NativeErrorReportingTest {
             "error returned from database: (code: 517) database is locked" to "database_locked",
             "error returned from database: (code: 261) database is locked" to "database_locked",
             "error returned from database: (code: 3594) disk I/O error" to "unknown",
-            "error returned from database: (code: 9) interrupted" to "database_interrupted",
             "error returned from database: (code: 13) database or disk is full" to "storage_full",
             "error returned from database: (code: 26) file is not a database" to "database_not_readable",
             "API error code 500 private-response" to "api_error",

@@ -38,6 +38,7 @@ dependencies:
         and allow repeated preview surface cleanup. Reject camera provider callbacks
         after engine detachment before the Pigeon codec tries to encode them. Let the
         app put a CameraEffect on the preview and recording (CameraEffectProvider).
+        Keep a finished recording when the photo output cannot be bound again.
     commit: b4f7d807a822a8ce327aae21353ac2217e928f6d
   flutter_sharing_intent:
     git: https://github.com/bhagat-techind/flutter_sharing_intent.git

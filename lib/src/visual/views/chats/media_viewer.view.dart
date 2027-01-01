@@ -933,10 +933,9 @@ class _MediaViewerViewState extends State<MediaViewerView>
         transaction: currentDatabaseSession(),
       );
 
+      // Only unopened messages are returned, so a message that is already
+      // marked as opened is missing.
       if (!messageIds.contains(message.messageId)) {
-        Log.error(
-          'Original message ID was not returned from `getMessageIdsByMediaHash`.',
-        );
         messageIds.add(message.messageId);
       }
 

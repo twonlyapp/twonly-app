@@ -42,6 +42,7 @@
   "shareImagedEditorSaveImage": "Gem",
   "shareImagedEditorSavedImage": "Gemt",
   "imageLoadFailed": "Billedet kunne ikke indlæses.",
+  "videoLoadFailed": "Videoen kunne ikke indlæses.",
   "retry": "Prøv igen",
   "shareImageSearchAllContacts": "Søg i alle kontakter",
   "startNewChatSearchHint": "Navn, brugernavn eller gruppenavn",

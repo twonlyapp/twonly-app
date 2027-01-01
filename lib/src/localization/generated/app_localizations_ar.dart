@@ -139,6 +139,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get imageLoadFailed => 'تعذّر تحميل هذه الصورة.';
 
   @override
+  String get videoLoadFailed => 'تعذّر تحميل هذا الفيديو.';
+
+  @override
   String get retry => 'إعادة المحاولة';
 
   @override

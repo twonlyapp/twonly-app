@@ -1,6 +1,7 @@
 {
   "@@locale": "ar",
   "imageLoadFailed": "تعذّر تحميل هذه الصورة.",
+  "videoLoadFailed": "تعذّر تحميل هذا الفيديو.",
   "retry": "إعادة المحاولة",
   "subscriptionAllApps": "الوصول إلى جميع التطبيقات",
   "subscriptionHqImages": "صور بجودة عالية مباشرة من الكاميرا",

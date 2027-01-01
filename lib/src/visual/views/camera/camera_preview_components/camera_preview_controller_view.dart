@@ -1023,6 +1023,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
       mc.isSharePreviewIsShown = true;
     });
 
+    final controller = mc.cameraController;
     var previewPaused = false;
     try {
       final videoPath = await mc.cameraController?.stopVideoRecording();
@@ -1061,7 +1062,21 @@ class _CameraPreviewViewState extends State<CameraPreviewView>
         if (previewPaused) await _resumePreviewAfterFailedHandoff();
         if (mounted) setState(() => mc.isSharePreviewIsShown = false);
       }
+      // A failed stop leaves the controller believing it still records, which
+      // would ignore every later recording.
+      if (mounted &&
+          controller != null &&
+          identical(controller, mc.cameraController) &&
+          controller.value.isRecordingVideo) {
+        unawaited(_reopenCamera());
+      }
     }
+  }
+
+  Future<void> _reopenCamera() async {
+    final cameraId = mc.selectedCameraDetails.cameraId;
+    await mc.closeCamera();
+    if (mounted) await mc.selectCamera(cameraId, false);
   }
 
   Future<void> _resumePreviewAfterFailedHandoff() async {

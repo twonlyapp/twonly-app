@@ -139,6 +139,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get imageLoadFailed => 'Billedet kunne ikke indlæses.';
 
   @override
+  String get videoLoadFailed => 'Videoen kunne ikke indlæses.';
+
+  @override
   String get retry => 'Prøv igen';
 
   @override

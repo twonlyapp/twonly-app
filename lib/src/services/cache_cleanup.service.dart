@@ -27,7 +27,7 @@ class CacheCleanupService {
     // Photos and recordings of the camera.
     RegExp(r'^CAP\d+\.jpg$'),
     RegExp(r'^REC\d+\.mp4$'),
-    RegExp(r'^recording\.m4a$'),
+    RegExp(r'^recording(-\d+)?\.m4a$'),
     // The downloaded backup, and the database copy of the developer settings.
     RegExp(r'^archive\.bin$'),
     RegExp(r'^twonly_copy\.sqlite(-\w+)?$'),

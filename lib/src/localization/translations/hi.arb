@@ -42,6 +42,7 @@
   "shareImagedEditorSaveImage": "सेव करें",
   "shareImagedEditorSavedImage": "सेव हो गया",
   "imageLoadFailed": "यह इमेज लोड नहीं हो सकी.",
+  "videoLoadFailed": "यह वीडियो लोड नहीं हो सका.",
   "retry": "फिर से कोशिश करें",
   "shareImageSearchAllContacts": "सभी संपर्कों में खोजें",
   "startNewChatSearchHint": "नाम, यूज़रनेम या ग्रुप का नाम",

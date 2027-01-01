@@ -139,6 +139,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get imageLoadFailed => 'Nie udało się wczytać tego obrazu.';
 
   @override
+  String get videoLoadFailed => 'Nie udało się wczytać tego filmu.';
+
+  @override
   String get retry => 'Spróbuj ponownie';
 
   @override

@@ -73,6 +73,7 @@ void main() {
         'CAP123456789.jpg',
         'REC123456789.mp4',
         'recording.m4a',
+        'recording-1767225600000000.m4a',
         'archive.bin',
         'twonly_copy.sqlite',
         'twonly_copy.sqlite-wal',

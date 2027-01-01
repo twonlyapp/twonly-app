@@ -361,6 +361,12 @@ abstract class AppLocalizations {
   /// **'Could not load this image.'**
   String get imageLoadFailed;
 
+  /// No description provided for @videoLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this video.'**
+  String get videoLoadFailed;
+
   /// No description provided for @retry.
   ///
   /// In en, this message translates to:

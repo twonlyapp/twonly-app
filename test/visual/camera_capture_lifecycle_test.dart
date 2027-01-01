@@ -242,6 +242,9 @@ void main() {
     await state.stopVideoRecording(force: true);
     expect(controller.isSharePreviewIsShown, isFalse);
     expect(controller.isVideoRecording, isFalse);
+    // It still claims to record, so the next video needs a new controller.
+    expect(controller.cameraController, isNot(same(camera)));
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);
   });

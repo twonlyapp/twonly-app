@@ -481,7 +481,11 @@ class _MessageInputState extends State<MessageInput>
       });
     });
     await HapticFeedback.heavyImpact();
-    final audioTmpPath = '${AppEnvironment.cacheDir}/recording.m4a';
+    // Every recording has its own file: one started while the previous is still
+    // being sent would otherwise replace or delete it.
+    final audioTmpPath =
+        '${AppEnvironment.cacheDir}/'
+        'recording-${clock.now().microsecondsSinceEpoch}.m4a';
     unawaited(
       _voiceRecorder.start(audioTmpPath).catchError((Object e) {
         Log.error('Could not start the voice recording: $e');

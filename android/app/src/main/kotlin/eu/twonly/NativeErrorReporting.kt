@@ -124,7 +124,8 @@ object NativeErrorReporting {
     fun rustFailure(context: Context, operation: String, error: String?, diagnostics: Map<String, Any> = emptyMap()) {
         if (!isAllowed(context)) return
         val reason = failureReason(error)
-        if (reason == "cancelled" ||
+        // SQLite is only interrupted by cancelling the operation it runs in.
+        if (reason == "cancelled" || reason == "database_interrupted" ||
             (operation == "notification_finalize" && reason == "notification_run_closed")) {
             breadcrumb(context, "${operation}_cancelled")
             return
