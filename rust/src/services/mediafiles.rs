@@ -35,6 +35,9 @@ fn download_lock(media_id: &str) -> Arc<Mutex<()>> {
     locks.entry(media_id.to_owned()).or_default().clone()
 }
 
+/// How long a download may go without receiving anything.
+const DOWNLOAD_STALL_TIMEOUT: Duration = Duration::from_secs(30);
+
 fn download_url(token: &[u8]) -> String {
     format!(
         "{}download/{}",
@@ -410,18 +413,36 @@ impl MediaFileService {
     /// Returns `false` when the object is gone from the server and a reupload
     /// has been requested instead.
     async fn fetch_encrypted(&self, media: &DownloadMedia, encrypted_path: &Path) -> Result<bool> {
-        let media_id = &media.media_id;
-
         let token = media
             .download_token
             .as_deref()
             .ok_or_else(|| TwonlyError::Generic("media has no download token".into()))?;
 
+        self.fetch_from(
+            &download_url(token),
+            DOWNLOAD_STALL_TIMEOUT,
+            media,
+            encrypted_path,
+        )
+        .await
+    }
+
+    /// Gives up once nothing arrived for `stall`. There is no limit for the
+    /// whole transfer: each attempt starts from zero, so on a slow connection
+    /// a large video would never get through.
+    async fn fetch_from(
+        &self, url: &str, stall: Duration, media: &DownloadMedia, encrypted_path: &Path,
+    ) -> Result<bool> {
+        let media_id = &media.media_id;
+
+        // The server answers with a redirect to the object storage, which the
+        // client follows on its own.
         let response = crate::api::http::client_builder()
+            .connect_timeout(stall)
+            .read_timeout(stall)
             .build()
             .map_err(|error| TwonlyError::Generic(error.to_string()))?
-            .get(download_url(token))
-            .timeout(Duration::from_secs(30))
+            .get(url)
             .send()
             .await
             // reqwest includes the URL in Display, including the secret token.
@@ -1158,5 +1179,108 @@ mod tests {
                 .await?;
         assert_eq!(state, "pending");
         Ok(())
+    }
+
+    const STALL: Duration = Duration::from_millis(500);
+
+    /// Answers one request with `head` and then each of `chunks`, `pause`
+    /// apart. Keeps the connection open for a while after the last one.
+    fn serve_once(
+        head: String, chunks: Vec<&'static [u8]>, pause: Duration,
+    ) -> (String, std::thread::JoinHandle<()>) {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/file", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (socket, _) = listener.accept().unwrap();
+            let mut stream = BufReader::new(socket);
+            let mut line = String::new();
+            while line != "\r\n" {
+                line.clear();
+                assert_ne!(stream.read_line(&mut line).unwrap(), 0);
+            }
+            // The client may be gone by now.
+            let _ = stream.get_mut().write_all(head.as_bytes());
+            for chunk in chunks {
+                std::thread::sleep(pause);
+                let _ = stream.get_mut().write_all(chunk);
+            }
+            std::thread::sleep(STALL * 3);
+        });
+        (url, server)
+    }
+
+    /// The outcome of a download from `url`, and the file it left behind.
+    async fn fetch(url: &str) -> (Result<bool>, Option<Vec<u8>>) {
+        let directory = tempfile::tempdir().unwrap();
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await
+                .unwrap();
+        let media = DownloadMedia {
+            media_id: "media".into(),
+            media_type: "video".into(),
+            download_token: None,
+            encryption_key: None,
+            encryption_mac: None,
+            encryption_nonce: None,
+        };
+        let service = MediaFileService::new(&ctx);
+        let path = service.encrypted_path(&media.media_id, &media.media_type);
+        let result = service.fetch_from(url, STALL, &media, &path).await;
+        (result, std::fs::read(path).ok())
+    }
+
+    #[tokio::test]
+    async fn a_slow_download_may_take_longer_than_the_timeout() {
+        let head = "HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\n".to_owned();
+        let (url, server) = serve_once(head, vec![b"ab"; 10], STALL / 4);
+        let started = std::time::Instant::now();
+        let (result, file) = fetch(&url).await;
+        assert!(result.unwrap());
+        assert!(started.elapsed() > STALL * 2);
+        assert_eq!(file.unwrap(), b"ab".repeat(10));
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_download_that_stops_halfway_is_tried_again_later() {
+        let head = "HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\n".to_owned();
+        let (url, server) = serve_once(head, vec![b"ab"; 3], Duration::ZERO);
+        let result = tokio::time::timeout(Duration::from_secs(10), fetch(&url));
+        let (result, file) = result.await.expect("still waiting");
+        assert!(matches!(
+            result,
+            Err(TwonlyError::MediaDownloadUnavailable(_))
+        ));
+        assert_eq!(file, None, "half a file was kept");
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_download_follows_the_redirect_to_the_storage() {
+        for (status, outcome, content) in [
+            ("200 OK", Some(true), Some(b"ab".to_vec())),
+            // Gone from the storage, so the sender is asked for it again.
+            ("404 Not Found", Some(false), None),
+            ("503 Service Unavailable", None, None),
+        ] {
+            let head = format!("HTTP/1.1 {status}\r\nContent-Length: 2\r\n\r\n");
+            let (storage, stored) = serve_once(head, vec![b"ab"], Duration::ZERO);
+            let head =
+                format!("HTTP/1.1 302 Found\r\nLocation: {storage}\r\nContent-Length: 0\r\n\r\n");
+            let (url, server) = serve_once(head, vec![], Duration::ZERO);
+            let (result, file) = fetch(&url).await;
+            match outcome {
+                Some(outcome) => assert_eq!(result.unwrap(), outcome),
+                None => assert!(matches!(
+                    result,
+                    Err(TwonlyError::MediaDownloadUnavailable(_))
+                )),
+            }
+            assert_eq!(file, content);
+            server.join().unwrap();
+            stored.join().unwrap();
+        }
     }
 }

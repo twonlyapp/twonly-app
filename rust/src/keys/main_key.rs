@@ -4,7 +4,7 @@
  */
 
 use crate::error::Result;
-use aes_gcm::aead::{Aead, Generate, KeyInit};
+use aes_gcm::aead::{Aead, AeadInOut, Generate, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
 use hkdf::Hkdf;
 use rand::TryRngCore;
@@ -71,6 +71,26 @@ impl MainKey {
     /// The backup key is derived using HKDF from the main key.
     pub fn encrypt_backup(&self, backup_payload: &[u8]) -> Vec<u8> {
         self.encrypt_with_info(b"backup_key", backup_payload)
+    }
+
+    /// Writes what `encrypt_backup` returns. It encrypts the payload in place,
+    /// so that a large backup is not held in memory a second time.
+    pub fn write_encrypted_backup(
+        &self, mut backup_payload: zeroize::Zeroizing<Vec<u8>>, output: &mut impl std::io::Write,
+    ) -> Result<()> {
+        let cipher = Aes256Gcm::new(&self.derive_key(b"backup_key").into());
+
+        let nonce = Nonce::generate();
+
+        let tag = cipher
+            .encrypt_inout_detached(&nonce, b"", backup_payload.as_mut_slice().into())
+            .expect("encryption failure!");
+
+        output.write_all(&nonce)?;
+        output.write_all(&backup_payload)?;
+        output.write_all(&tag)?;
+
+        Ok(())
     }
 
     /// Decrypts a backup payload.
@@ -341,6 +361,19 @@ mod tests {
             key.derive_import_id_key(),
             key.derive_key(b"cloud_media_key_app")
         );
+    }
+
+    #[test]
+    fn a_backup_encrypted_in_place_has_the_same_format() {
+        let key = MainKey::generate();
+        let payload = b"a backup payload".repeat(10_000);
+        let mut encrypted = Vec::new();
+
+        key.write_encrypted_backup(zeroize::Zeroizing::new(payload.clone()), &mut encrypted)
+            .unwrap();
+
+        assert_eq!(encrypted.len(), key.encrypt_backup(&payload).len());
+        assert_eq!(key.decrypt_backup(&encrypted).unwrap(), payload);
     }
 
     #[test]

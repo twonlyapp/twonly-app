@@ -11,9 +11,20 @@ use crate::keys::BackupPasswordKeys;
 use crate::user_config::UserConfig;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use std::io::{Cursor, Read};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
+
+/// How long a whole request may take that carries little or no data.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// How long an archive upload may make no progress. There is no limit for the
+/// whole upload, since a large archive takes long on a slow connection. The
+/// server reads nothing while it stores a part, which takes up to two minutes.
+const UPLOAD_STALL_TIMEOUT: Duration = Duration::from_secs(3 * 60);
+
+const UPLOAD_CHUNK_BYTES: u64 = 64 * 1024;
 
 static UPLOADS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
@@ -143,6 +154,7 @@ async fn delete_retired(ctx: &Context, client: &reqwest::Client, base_url: &str)
         }
         match client
             .delete(format!("{base_url}backup/identity/{id}"))
+            .timeout(REQUEST_TIMEOUT)
             .send()
             .await
         {
@@ -180,7 +192,7 @@ pub(crate) async fn change_password(
     ctx: &Arc<Context>, user_id: i64, password: &str, operation: &Operation,
 ) -> Result<()> {
     let client = crate::api::http::client_builder()
-        .timeout(Duration::from_secs(60))
+        .timeout(REQUEST_TIMEOUT)
         .build()
         .map_err(|error| TwonlyError::Generic(error.to_string()))?;
     change_password_with_client(
@@ -284,8 +296,8 @@ async fn store_password(ctx: &Context, keys: BackupPasswordKeys) -> Result<()> {
 }
 
 pub(crate) async fn run(ctx: &Arc<Context>, force: bool, operation: &Operation) -> Result<bool> {
+    // Every request sets its own limit; the archive has none in total.
     let client = crate::api::http::client_builder()
-        .timeout(Duration::from_secs(10 * 60))
         .build()
         .map_err(|error| TwonlyError::Generic(error.to_string()))?;
     run_with_client(
@@ -294,24 +306,25 @@ pub(crate) async fn run(ctx: &Arc<Context>, force: bool, operation: &Operation) 
         operation,
         &client,
         &RustApi::api_base_url("https".into()),
+        UPLOAD_STALL_TIMEOUT,
     )
     .await
 }
 
 async fn run_with_client(
     ctx: &Arc<Context>, force: bool, operation: &Operation, client: &reqwest::Client,
-    base_url: &str,
+    base_url: &str, stall: Duration,
 ) -> Result<bool> {
     tokio::select! {
         biased;
         _ = operation.until_cancelled() => operation.check().map(|_| false),
-        result = upload(ctx, force, operation, client, base_url) => result,
+        result = upload(ctx, force, operation, client, base_url, stall) => result,
     }
 }
 
 async fn upload(
     ctx: &Arc<Context>, force: bool, operation: &Operation, client: &reqwest::Client,
-    base_url: &str,
+    base_url: &str, stall: Duration,
 ) -> Result<bool> {
     let _uploads = UPLOADS.lock().await;
     operation.check()?;
@@ -379,6 +392,7 @@ async fn upload(
                 let started = std::time::Instant::now();
                 let result = client
                     .put(format!("{base_url}backup/identity/{id}"))
+                    .timeout(REQUEST_TIMEOUT)
                     .header("Content-Type", "application/octet-stream")
                     .header(reqwest::header::CONTENT_LENGTH, bytes.len())
                     .body(upload_body(bytes, BackupStage::UploadingIdentity))
@@ -421,37 +435,16 @@ async fn upload(
             let (token, archive) =
                 BackupArchive::create_backup_with_operation(ctx, operation.clone()).await?;
             create_ms = started.elapsed().as_millis() as u64;
-            let bytes = std::fs::read(archive)?;
+            let file = std::fs::File::open(archive)?;
+            let size = file.metadata()?.len();
             status.archive_state = UploadState::Pending;
-            status.archive_size = Some(bytes.len() as u64);
+            status.archive_size = Some(size);
             save_status(ctx, &status)?;
-            // Preserve the server's multipart `file` contract without adding a
-            // second HTTP stack or requiring a Flutter engine for the upload.
-            let boundary = format!("twonly-{}", uuid::Uuid::new_v4());
-            let mut body = format!(
-                "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; \
-                 filename=\"archive.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n"
-            )
-            .into_bytes();
-            body.extend_from_slice(&bytes);
-            body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
-            let mut request = client
-                .post(format!("{base_url}backup/archive/{token}"))
-                .header(
-                    "Content-Type",
-                    format!("multipart/form-data; boundary={boundary}"),
-                );
+            let mut request = client.post(format!("{base_url}backup/archive/{token}"));
             for (name, value) in headers {
                 request = request.header(name, value);
             }
-            Ok::<_, TwonlyError>(accepted(
-                request
-                    .header(reqwest::header::CONTENT_LENGTH, body.len())
-                    .body(upload_body(body, BackupStage::UploadingArchive))
-                    .send()
-                    .await,
-                "archive",
-            ))
+            Ok::<_, TwonlyError>(send_archive(request, file, size, stall).await)
         }
         .await;
         match result {
@@ -483,21 +476,82 @@ async fn upload(
     Ok(successful)
 }
 
-fn upload_body(bytes: Vec<u8>, stage: BackupStage) -> reqwest::Body {
-    let total = bytes.len();
-    progress::bytes(stage, 0, total as u64);
-    reqwest::Body::wrap_stream(futures_util::stream::unfold(
-        (bytes, 0),
-        move |(bytes, offset)| async move {
-            if offset == bytes.len() {
-                return None;
+/// Sends the archive from disk, as it can be too large to hold in memory. Gives
+/// up once the connection took nothing for `stall`, or no answer followed.
+async fn send_archive(
+    request: reqwest::RequestBuilder, file: std::fs::File, size: u64, stall: Duration,
+) -> bool {
+    // Preserve the server's multipart `file` contract without adding a
+    // second HTTP stack or requiring a Flutter engine for the upload.
+    let boundary = format!("twonly-{}", uuid::Uuid::new_v4());
+    let prefix = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; \
+         filename=\"archive.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+    )
+    .into_bytes();
+    let suffix = format!("\r\n--{boundary}--\r\n").into_bytes();
+    let total = prefix.len() as u64 + size + suffix.len() as u64;
+    let body = Cursor::new(prefix)
+        .chain(file.take(size))
+        .chain(Cursor::new(suffix));
+
+    let active = Arc::new(tokio::sync::Notify::new());
+    let progressed = active.clone();
+    let sending = request
+        .header(
+            "Content-Type",
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .header(reqwest::header::CONTENT_LENGTH, total)
+        .body(reqwest::Body::wrap_stream(read_chunks(
+            body,
+            total,
+            move |sent| {
+                progress::bytes(BackupStage::UploadingArchive, sent, total);
+                progressed.notify_one();
+            },
+        )))
+        .send();
+    tokio::pin!(sending);
+    loop {
+        tokio::select! {
+            biased;
+            result = &mut sending => return accepted(result, "archive"),
+            _ = active.notified() => {}
+            _ = tokio::time::sleep(stall) => {
+                tracing::warn!(kind = "archive", "backup upload stalled; will retry");
+                return false;
             }
-            let end = (offset + 64 * 1024).min(bytes.len());
-            let chunk = bytes[offset..end].to_vec();
-            progress::bytes(stage, end as u64, total as u64);
-            Some((Ok::<_, std::convert::Infallible>(chunk), (bytes, end)))
+        }
+    }
+}
+
+fn upload_body(bytes: Vec<u8>, stage: BackupStage) -> reqwest::Body {
+    let total = bytes.len() as u64;
+    reqwest::Body::wrap_stream(read_chunks(Cursor::new(bytes), total, move |sent| {
+        progress::bytes(stage, sent, total)
+    }))
+}
+
+/// Reads each chunk only once the connection asks for it, and reports how many
+/// bytes it took so far. A source shorter than `total` fails the request.
+fn read_chunks(
+    source: impl Read + Send + 'static, total: u64, report: impl Fn(u64) + Send + 'static,
+) -> impl futures_util::Stream<Item = std::io::Result<Vec<u8>>> + Send + 'static {
+    report(0);
+    futures_util::stream::try_unfold(
+        (source, 0, report),
+        move |(mut source, sent, report)| async move {
+            if sent == total {
+                return Ok(None);
+            }
+            let mut chunk = vec![0; UPLOAD_CHUNK_BYTES.min(total - sent) as usize];
+            source.read_exact(&mut chunk)?;
+            let sent = sent + chunk.len() as u64;
+            report(sent);
+            Ok(Some((chunk, (source, sent, report))))
         },
-    ))
+    )
 }
 
 fn accepted(result: std::result::Result<reqwest::Response, reqwest::Error>, kind: &str) -> bool {
@@ -521,7 +575,8 @@ fn accepted(result: std::result::Result<reqwest::Response, reqwest::Error>, kind
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{BufRead, BufReader, Read, Write};
+    use futures_util::StreamExt;
+    use std::io::{BufRead, BufReader, Write};
 
     async fn context() -> (tempfile::TempDir, Arc<Context>) {
         let directory = tempfile::tempdir().unwrap();
@@ -551,10 +606,16 @@ mod tests {
     }
 
     async fn attempt(ctx: &Arc<Context>, force: bool, url: &str) -> Result<bool> {
+        attempt_with_stall(ctx, force, url, UPLOAD_STALL_TIMEOUT).await
+    }
+
+    async fn attempt_with_stall(
+        ctx: &Arc<Context>, force: bool, url: &str, stall: Duration,
+    ) -> Result<bool> {
         let operation = Operation::new(Duration::from_secs(10));
         let client = crate::api::http::client_builder().build().unwrap();
         let result = operation
-            .scope(run_with_client(ctx, force, &operation, &client, url))
+            .scope(run_with_client(ctx, force, &operation, &client, url, stall))
             .await;
         operation.cancel();
         operation.drain().await;
@@ -739,6 +800,110 @@ mod tests {
         assert_eq!(status.identity_last_success_full, identity_date);
     }
 
+    /// Reads the request's header and returns the length of its body.
+    fn read_header(stream: &mut impl BufRead) -> u64 {
+        let mut length = 0;
+        loop {
+            let mut line = String::new();
+            assert_ne!(stream.read_line(&mut line).unwrap(), 0);
+            if line == "\r\n" {
+                return length;
+            }
+            if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length: ") {
+                length = value.trim().parse().unwrap();
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_slow_archive_upload_may_take_longer_than_the_stall_limit() {
+        const MIB: u64 = 1024 * 1024;
+        const SIZE: u64 = 64 * MIB;
+        let stall = Duration::from_secs(1);
+        // Far more than the sockets buffer, so that the server sets the pace.
+        let file = tempfile::tempfile().unwrap();
+        file.set_len(SIZE).unwrap();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let worker = std::thread::spawn(move || {
+            let mut stream = BufReader::new(listener.accept().unwrap().0);
+            let length = read_header(&mut stream);
+            let mut received = 0;
+            while received < length {
+                std::thread::sleep(Duration::from_millis(50));
+                let part = MIB.min(length - received);
+                let read =
+                    std::io::copy(&mut (&mut stream).take(part), &mut std::io::sink()).unwrap();
+                if read < part {
+                    return false;
+                }
+                received += read;
+            }
+            write!(
+                stream.get_mut(),
+                "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"
+            )
+            .unwrap();
+            length > SIZE
+        });
+        let client = crate::api::http::client_builder().build().unwrap();
+        let started = std::time::Instant::now();
+        assert!(send_archive(client.post(url), file, SIZE, stall).await);
+        assert!(started.elapsed() > stall * 2);
+        assert!(worker.join().unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_stalled_archive_upload_fails_and_stays_due() {
+        let (_directory, ctx) = context().await;
+        let mut status = successful();
+        status.archive_state = UploadState::Failed;
+        let last_success = status.archive_last_success_full;
+        save_status(&ctx, &status).unwrap();
+        // Connections are accepted by the system, but nobody reads or answers.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let stall = Duration::from_millis(300);
+        assert!(!attempt_with_stall(&ctx, false, &url, stall).await.unwrap());
+        let status = load_status(&ctx).unwrap();
+        assert_eq!(status.archive_state, UploadState::Failed);
+        assert_eq!(status.archive_last_success_full, last_success);
+        assert!(status.archive_size.unwrap() > 0);
+    }
+
+    #[tokio::test]
+    async fn an_upload_is_read_piece_by_piece() {
+        struct Counting(Arc<std::sync::atomic::AtomicU64>);
+        impl Read for Counting {
+            fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+                self.0
+                    .fetch_add(buffer.len() as u64, std::sync::atomic::Ordering::Relaxed);
+                Ok(buffer.len())
+            }
+        }
+        let read = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let total = 100_000_000;
+        let chunks = read_chunks(Counting(read.clone()), total, |_| {});
+        tokio::pin!(chunks);
+        assert_eq!(read.load(std::sync::atomic::Ordering::Relaxed), 0);
+        let mut received = 0;
+        while let Some(chunk) = chunks.next().await {
+            received += chunk.unwrap().len() as u64;
+            assert_eq!(read.load(std::sync::atomic::Ordering::Relaxed), received);
+            assert!(received == total || received.is_multiple_of(UPLOAD_CHUNK_BYTES));
+        }
+        assert_eq!(received, total);
+    }
+
+    #[tokio::test]
+    async fn an_archive_shorter_than_announced_fails_the_upload() {
+        let chunks = read_chunks(Cursor::new(vec![0; 100_000]), 200_000, |_| {});
+        tokio::pin!(chunks);
+        assert!(chunks.next().await.unwrap().is_ok());
+        assert!(chunks.next().await.unwrap().is_err());
+        assert!(chunks.next().await.is_none());
+    }
+
     #[tokio::test]
     async fn simultaneous_scheduled_requests_upload_only_once() {
         let (_directory, ctx) = context().await;
@@ -776,7 +941,14 @@ mod tests {
         });
         let client = crate::api::http::client_builder().build().unwrap();
         assert!(operation
-            .scope(run_with_client(&ctx, false, &operation, &client, &url))
+            .scope(run_with_client(
+                &ctx,
+                false,
+                &operation,
+                &client,
+                &url,
+                UPLOAD_STALL_TIMEOUT,
+            ))
             .await
             .is_err());
         operation.drain().await;
