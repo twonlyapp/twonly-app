@@ -67,6 +67,10 @@ pub struct Contact {
     /// Nothing this contact sends raises a notification on this device.
     #[frb(name = "notificationsMutedFlag")]
     pub notifications_muted: i64,
+    /// The server takes no messages for this contact at the moment, see
+    /// `mark_banned`. The UI only calls them unavailable.
+    #[frb(name = "bannedFlag")]
+    pub banned: i64,
 }
 
 #[derive(bon::Builder)]
@@ -233,7 +237,8 @@ impl Contact {
                     widget_sharing_granted AS "widget_sharing_granted!",
                     twonly_score AS "twonly_score?",
                     joined_at AS "joined_at?",
-                    notifications_muted AS "notifications_muted!"
+                    notifications_muted AS "notifications_muted!",
+                    banned AS "banned!"
                 FROM contacts WHERE user_id = ?
             "#,
             user_id,

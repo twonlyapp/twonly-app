@@ -141,6 +141,36 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('message info names the member who is unavailable', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(320, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await runNative(tester, () async {
+      await testDatabase.customStatement(
+        "INSERT INTO contacts(user_id, username, banned) VALUES (7, 'Reachable', 0), (8, 'Someone-with-a-long-name', 1)",
+      );
+      await testDatabase.customStatement(
+        "INSERT INTO group_members(group_id, contact_id) VALUES ('chat', 7), ('chat', 8)",
+      );
+      await testDatabase.customStatement(
+        "INSERT INTO message_actions(message_id, contact_id, type) VALUES ('message', 7, 'sendFailed'), ('message', 8, 'sendFailed')",
+      );
+    });
+    await openInfo(tester);
+    await pumpNative(
+      tester,
+      until: () =>
+          find.text('This user is currently unavailable').evaluate().isNotEmpty,
+    );
+    expect(find.text('This user is currently unavailable'), findsOneWidget);
+    expect(find.text('User inactive'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('removing a member updates an already open message info', (
     tester,
   ) async {

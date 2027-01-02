@@ -1201,6 +1201,7 @@
   "memoriesMapVisibleCount": "{count, plural, =1{1 minde i dette område} other{{count} minder i dette område}}",
   "mediaSendFailed": "Afsendelse mislykkedes",
   "messageSendFailedUserInactive": "Bruger inaktiv",
+  "userUnavailable": "Denne bruger er ikke tilgængelig i øjeblikket",
   "messageSendDeferred": "Sendes senere",
   "messageSendDeferredExplanation": "Serveren holder denne besked tilbage indtil videre, som regel fordi modtageren endnu ikke har hentet dine tidligere beskeder. twonly sender den automatisk senere.",
   "mailboxSyncTitle": "Synkroniserer twonly",

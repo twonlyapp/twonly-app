@@ -1220,6 +1220,7 @@
   "memoriesMapVisibleCount": "{count, plural, =0 {لا تُوجد ذكريات في هذه المنطقة} =1 {ذكرى واحدة في هذه المنطقة} =2 {ذكريان في هذه المنطقة} few {{count} ذكريات في هذه المنطقة} many {{count} ذكرى في هذه المنطقة} other {{count} ذكرى في هذه المنطقة}}",
   "mediaSendFailed": "تعذّر الإرسال",
   "messageSendFailedUserInactive": "المستخدم غير نشط",
+  "userUnavailable": "هذا المستخدم غير متاح حاليًا",
   "messageSendDeferred": "سيتم الإرسال لاحقًا",
   "messageSendDeferredExplanation": "يحتجز الخادم هذه الرسالة مؤقتًا، غالبًا لأن المستلم لم يستلم رسائلك السابقة بعد. سيرسلها twonly تلقائيًا لاحقًا.",
   "mailboxSyncTitle": "جارٍ مزامنة twonly",

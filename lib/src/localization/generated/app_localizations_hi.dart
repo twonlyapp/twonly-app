@@ -4341,6 +4341,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get messageSendFailedUserInactive => 'निष्क्रिय यूज़र';
 
   @override
+  String get userUnavailable => 'यह यूज़र फ़िलहाल उपलब्ध नहीं है';
+
+  @override
   String get messageSendDeferred => 'बाद में भेजा जाएगा';
 
   @override

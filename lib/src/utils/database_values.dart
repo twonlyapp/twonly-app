@@ -52,6 +52,10 @@ extension ContactValues on Contact {
   bool get widgetSharingGranted => widgetSharingGrantedFlag != 0;
   DateTime? get joinedAt => databaseDate(joinedAtSeconds);
   bool get notificationsMuted => notificationsMutedFlag != 0;
+
+  /// The server takes no messages for this contact at the moment. Shown only
+  /// as being unavailable.
+  bool get banned => bannedFlag != 0;
 }
 
 extension GroupValues on Group {

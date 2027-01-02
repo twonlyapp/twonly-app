@@ -895,6 +895,15 @@ async fn handle_message(
                     .execute(&mut *t)
                     .await?;
 
+                    // Nor can a banned user write. This may still be a message
+                    // from before the ban; then the next refusal says so again.
+                    sqlx::query!(
+                        "UPDATE contacts SET banned = 0 WHERE user_id = ? AND banned = 1",
+                        from_user_id,
+                    )
+                    .execute(&mut *t)
+                    .await?;
+
                     sqlx::query!(
                         "UPDATE user_discovery_announced_users SET account_deleted = 0 WHERE \
                          announced_user_id = ? AND account_deleted = 1",

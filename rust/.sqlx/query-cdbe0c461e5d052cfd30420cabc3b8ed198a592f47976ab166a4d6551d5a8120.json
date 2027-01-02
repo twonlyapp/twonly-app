@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE contacts SET banned = 1 WHERE user_id = ? AND banned = 0",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "cdbe0c461e5d052cfd30420cabc3b8ed198a592f47976ab166a4d6551d5a8120"
+}

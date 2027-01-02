@@ -4433,6 +4433,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get messageSendFailedUserInactive => 'Użytkownik nieaktywny';
 
   @override
+  String get userUnavailable => 'Ten użytkownik jest obecnie niedostępny';
+
+  @override
   String get messageSendDeferred => 'Wysyłka później';
 
   @override

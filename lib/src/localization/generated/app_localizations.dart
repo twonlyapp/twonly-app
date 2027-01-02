@@ -7315,6 +7315,12 @@ abstract class AppLocalizations {
   /// **'User inactive'**
   String get messageSendFailedUserInactive;
 
+  /// No description provided for @userUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This user is currently unavailable'**
+  String get userUnavailable;
+
   /// No description provided for @messageSendDeferred.
   ///
   /// In en, this message translates to:

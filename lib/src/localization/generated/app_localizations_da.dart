@@ -4339,6 +4339,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get messageSendFailedUserInactive => 'Bruger inaktiv';
 
   @override
+  String get userUnavailable => 'Denne bruger er ikke tilgængelig i øjeblikket';
+
+  @override
   String get messageSendDeferred => 'Sendes senere';
 
   @override

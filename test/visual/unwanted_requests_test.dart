@@ -29,6 +29,11 @@ class _Api extends NativeTestApi {
   final searches = <(String, List<int>?)>[];
   final discoverable = <bool>[];
   final usernames = <String>[];
+  Future<void> Function()? onRefreshBanned;
+
+  @override
+  Future<void> crateBridgeApiRustApiRefreshBannedRequests() async =>
+      onRefreshBanned?.call();
 
   @override
   Future<void> crateBridgeApiRustApiChangeUsername({
@@ -90,6 +95,7 @@ void main() {
     );
     api
       ..error = null
+      ..onRefreshBanned = null
       ..searches.clear()
       ..discoverable.clear()
       ..usernames.clear();
@@ -169,6 +175,25 @@ void main() {
     expect(api.discoverable, [false]);
     expect(userService.currentUser.hiddenFromUsernameSearch, isTrue);
     expect(hint(), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('opening the requests hides those of banned users', (
+    tester,
+  ) async {
+    await request(tester, [1, 2]);
+    api.onRefreshBanned = () => testDatabase.customStatement(
+      'UPDATE contacts SET banned = 1 WHERE user_id = 2',
+    );
+    await open(tester, const AddNewUserView());
+    await settle(
+      tester,
+      until: () =>
+          find.text('stranger1').evaluate().isNotEmpty &&
+          find.text('stranger2').evaluate().isEmpty,
+    );
+    expect(find.text('stranger1'), findsOneWidget);
+    expect(find.text('stranger2'), findsNothing);
     await close(tester);
   });
 

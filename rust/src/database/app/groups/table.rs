@@ -202,4 +202,7 @@ pub struct ChatListContact {
     /// The contact is muted, shown next to a direct chat's name.
     #[frb(default = false)]
     pub notifications_muted: bool,
+    /// Explains why messages to them failed, see `mark_banned`.
+    #[frb(default = false)]
+    pub banned: bool,
 }

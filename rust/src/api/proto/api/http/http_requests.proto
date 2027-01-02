@@ -72,6 +72,9 @@ enum AttachmentState {
 message AttachmentStatus {
   AttachmentState state = 1;
   string rejection_reason = 2;
+  // Recipients the media was not delivered to because they are banned. Only
+  // the status request fills this in.
+  repeated int64 banned_recipient_ids = 3;
 }
 
 message UpdateGroupState {

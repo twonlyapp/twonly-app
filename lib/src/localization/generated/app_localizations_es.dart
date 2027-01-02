@@ -4374,6 +4374,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get messageSendFailedUserInactive => 'Usuario inactivo';
 
   @override
+  String get userUnavailable =>
+      'Este usuario no está disponible en este momento';
+
+  @override
   String get messageSendDeferred => 'Se enviará más tarde';
 
   @override

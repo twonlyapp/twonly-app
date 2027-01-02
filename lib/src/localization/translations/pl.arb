@@ -1201,6 +1201,7 @@
   "memoriesMapVisibleCount": "{count, plural, =1{1 wspomnienie w tym obszarze} few{{count} wspomnienia w tym obszarze} many{{count} wspomnień w tym obszarze} other{{count} wspomnienia w tym obszarze}}",
   "mediaSendFailed": "Wysyłanie nie powiodło się",
   "messageSendFailedUserInactive": "Użytkownik nieaktywny",
+  "userUnavailable": "Ten użytkownik jest obecnie niedostępny",
   "messageSendDeferred": "Wysyłka później",
   "messageSendDeferredExplanation": "Serwer na razie wstrzymuje tę wiadomość, zwykle dlatego, że odbiorca nie pobrał jeszcze Twoich wcześniejszych wiadomości. twonly wyśle ją później automatycznie.",
   "mailboxSyncTitle": "Synchronizowanie twonly",

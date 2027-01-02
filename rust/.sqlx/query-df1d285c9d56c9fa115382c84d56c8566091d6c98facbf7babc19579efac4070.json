@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n        SELECT r.contact_id, r.message, r.message_id, r.contact_will_sends_receipt,\n               r.wake_receiver, r.online_only, c.account_deleted, c.signal_version,\n               r.ack_by_server_at, r.last_retry\n        FROM receipts r\n        JOIN contacts c ON c.user_id = r.contact_id\n        WHERE r.receipt_id = ? AND r.mark_for_retry_after_accepted IS NULL\n        ",
+  "query": "\n        SELECT r.contact_id, r.message, r.message_id, r.contact_will_sends_receipt,\n               r.wake_receiver, r.online_only, c.account_deleted, c.banned,\n               c.signal_version,\n               r.ack_by_server_at, r.last_retry\n        FROM receipts r\n        JOIN contacts c ON c.user_id = r.contact_id\n        WHERE r.receipt_id = ? AND r.mark_for_retry_after_accepted IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -81,8 +81,19 @@
         }
       },
       {
-        "name": "signal_version",
+        "name": "banned",
         "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "contacts",
+            "name": "banned"
+          }
+        }
+      },
+      {
+        "name": "signal_version",
+        "ordinal": 8,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -93,7 +104,7 @@
       },
       {
         "name": "ack_by_server_at",
-        "ordinal": 8,
+        "ordinal": 9,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -104,7 +115,7 @@
       },
       {
         "name": "last_retry",
-        "ordinal": 9,
+        "ordinal": 10,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -126,9 +137,10 @@
       false,
       false,
       false,
+      false,
       true,
       true
     ]
   },
-  "hash": "0e6dff9e7d78b744c454beb3cea39e851a51879056d63ed77a572a0d85fe50a4"
+  "hash": "df1d285c9d56c9fa115382c84d56c8566091d6c98facbf7babc19579efac4070"
 }

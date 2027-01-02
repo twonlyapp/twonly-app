@@ -1785,6 +1785,7 @@
   },
   "mediaSendFailed": "Send failed",
   "messageSendFailedUserInactive": "User inactive",
+  "userUnavailable": "This user is currently unavailable",
   "messageSendDeferred": "Sending later",
   "messageSendDeferredExplanation": "The server is holding this message back for now, usually because the recipient hasn't fetched your earlier messages yet. twonly sends it automatically later.",
   "mailboxSyncTitle": "Synchronizing twonly",

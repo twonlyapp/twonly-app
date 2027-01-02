@@ -43,7 +43,8 @@ enum ErrorCode {
   ForegroundSessionConnected(1036),
   NoRecoveryData(1037),
   InvalidRecoveryData(1038),
-  LoginTokenNotRegistered(1046);
+  LoginTokenNotRegistered(1046),
+  ReceiverBanned(1048);
 
   const ErrorCode(this.value);
   final int value;

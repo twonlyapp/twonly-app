@@ -25,6 +25,9 @@ class ChatListContact {
   /// The contact is muted, shown next to a direct chat's name.
   final bool notificationsMuted;
 
+  /// Explains why messages to them failed, see `mark_banned`.
+  final bool banned;
+
   const ChatListContact({
     this.hasSvgAvatar = false,
     required this.groupId,
@@ -36,6 +39,7 @@ class ChatListContact {
     this.preferPhotoAvatar,
     required this.accountDeleted,
     this.notificationsMuted = false,
+    this.banned = false,
   });
 
   @override
@@ -49,7 +53,8 @@ class ChatListContact {
       senderProfileCounter.hashCode ^
       preferPhotoAvatar.hashCode ^
       accountDeleted.hashCode ^
-      notificationsMuted.hashCode;
+      notificationsMuted.hashCode ^
+      banned.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -65,7 +70,8 @@ class ChatListContact {
           senderProfileCounter == other.senderProfileCounter &&
           preferPhotoAvatar == other.preferPhotoAvatar &&
           accountDeleted == other.accountDeleted &&
-          notificationsMuted == other.notificationsMuted;
+          notificationsMuted == other.notificationsMuted &&
+          banned == other.banned;
 }
 
 class Group {

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE receipts SET deferred_until_session = CAST(strftime('%s', 'now') AS INTEGER)\n           WHERE contact_id = ?\n             AND deferred_until_session IS NULL\n             AND will_be_retried_by_media_upload = 0\n             AND online_only = 0\n             AND (ack_by_server_at IS NULL OR mark_for_retry IS NOT NULL)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "0fa10ba92e3abd613af4ec0e7964297c489aa5fe74e7125054116b14b74964a4"
+}

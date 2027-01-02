@@ -81,9 +81,11 @@ class FriendlyMessageTime extends StatelessWidget {
               message.messageId,
             ) ??
             false)) {
-      // Media fails for several reasons. Text only fails when the contact
-      // has no keys on the server, meaning they have not opened a current
-      // app version, so say so next to the icon.
+      final receiverUnavailable =
+          ChatMessageActionScope.maybeOf(context)?.receiverUnavailable ?? false;
+      // Media fails for several reasons. Text only fails when the server takes
+      // nothing for the contact, or when they have no keys there, meaning they
+      // have not opened a current app version, so say so next to the icon.
       if (message.type == MessageType.text.name ||
           message.type == MessageType.webxdcApp.name) {
         return Padding(
@@ -97,13 +99,19 @@ class FriendlyMessageTime extends StatelessWidget {
                 color: errorColor,
               ),
               const SizedBox(width: 2),
-              Text(
-                context.lang.messageSendFailedUserInactive,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: errorColor,
-                  decoration: TextDecoration.none,
-                  fontWeight: FontWeight.normal,
+              // Wraps, as a long reason would leave no width for the message.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 110),
+                child: Text(
+                  receiverUnavailable
+                      ? context.lang.userUnavailable
+                      : context.lang.messageSendFailedUserInactive,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: errorColor,
+                    decoration: TextDecoration.none,
+                    fontWeight: FontWeight.normal,
+                  ),
                 ),
               ),
             ],
@@ -113,7 +121,9 @@ class FriendlyMessageTime extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.only(left: 4),
         child: Tooltip(
-          message: context.lang.mediaSendFailed,
+          message: receiverUnavailable
+              ? context.lang.userUnavailable
+              : context.lang.mediaSendFailed,
           child: MyIcon(
             MyIcons.errorOutline,
             size: 12,
@@ -218,6 +228,7 @@ class ChatMessageActionScope extends InheritedWidget {
     required super.child,
     this.failedMessageIds = const {},
     this.deferredMessageIds = const {},
+    this.receiverUnavailable = false,
     super.key,
   });
 
@@ -228,6 +239,10 @@ class ChatMessageActionScope extends InheritedWidget {
   /// reached. They stay queued and are retried with a growing delay.
   final Set<String> deferredMessageIds;
 
+  /// The server takes no messages for the contact of this direct chat, which
+  /// is then the reason why messages in it failed.
+  final bool receiverUnavailable;
+
   static ChatMessageActionScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ChatMessageActionScope>();
 
@@ -235,7 +250,8 @@ class ChatMessageActionScope extends InheritedWidget {
   bool updateShouldNotify(ChatMessageActionScope oldWidget) =>
       ackedMessageIds != oldWidget.ackedMessageIds ||
       failedMessageIds != oldWidget.failedMessageIds ||
-      deferredMessageIds != oldWidget.deferredMessageIds;
+      deferredMessageIds != oldWidget.deferredMessageIds ||
+      receiverUnavailable != oldWidget.receiverUnavailable;
 }
 
 String friendlyTime(BuildContext context, DateTime dt) {

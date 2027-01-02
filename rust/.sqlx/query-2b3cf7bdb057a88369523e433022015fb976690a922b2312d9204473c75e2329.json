@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO message_actions(message_id, contact_id, type)\n                   SELECT message_id, contact_id, 'sendFailed' FROM receipts\n                   WHERE receipt_id = ? AND message_id IS NOT NULL\n                   ON CONFLICT(message_id, contact_id, type) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "2b3cf7bdb057a88369523e433022015fb976690a922b2312d9204473c75e2329"
+}

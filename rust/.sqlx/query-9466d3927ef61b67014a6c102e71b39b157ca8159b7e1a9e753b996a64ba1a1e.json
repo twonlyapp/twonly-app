@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO message_actions(message_id, contact_id, type)\n           SELECT r.message_id, r.contact_id, 'sendFailed'\n           FROM receipts r\n           JOIN messages m ON m.message_id = r.message_id\n           WHERE r.contact_id = ?\n             AND r.ack_by_server_at IS NULL\n             AND r.will_be_retried_by_media_upload = 0\n             AND m.sender_id IS NULL\n           ON CONFLICT(message_id, contact_id, type) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "9466d3927ef61b67014a6c102e71b39b157ca8159b7e1a9e753b996a64ba1a1e"
+}

@@ -85,6 +85,7 @@ class _ChatViewData {
   List<StoredReaction> reactions = [];
   Map<String, List<StoredReaction>> reactionsByMessageId = {};
   Set<String> ackedMessageIds = {};
+  List<MessageAction> sendFailures = const [];
   Set<String> failedMessageIds = {};
   Set<String> deferredMessageIds = {};
 
@@ -1062,10 +1063,10 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
               .where((action) => action.type == MessageActionType.ackByUserAt)
               .map((action) => action.messageId)
               .toSet();
-          final failed = actions
+          _data.sendFailures = actions
               .where((action) => action.type == MessageActionType.sendFailed)
-              .map((action) => action.messageId)
-              .toSet();
+              .toList();
+          final failed = _failedMessageIds();
           final deferred = actions
               .where((action) => action.type == MessageActionType.sendDeferred)
               .map((action) => action.messageId)
@@ -1088,6 +1089,20 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
         actionsReady.future,
       ]).then((_) {}),
     );
+  }
+
+  /// One unavailable member must not make every message to a group look failed:
+  /// the others got it, and the message info names who did not.
+  Set<String> _failedMessageIds() {
+    final direct = _group?.isDirectChat ?? true;
+    return _data.sendFailures
+        .where(
+          (action) =>
+              direct ||
+              !(_data.contactsById[action.contactId]?.banned ?? false),
+        )
+        .map((action) => action.messageId)
+        .toSet();
   }
 
   void _watchRelevantContacts() {
@@ -1124,7 +1139,9 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
               for (final contact in contacts) contact.userId: contact,
             };
             if (mapEquals(byId, _data.contactsById)) return;
-            _data.contactsById = byId;
+            _data
+              ..contactsById = byId
+              ..failedMessageIds = _failedMessageIds();
             _notifyMessageDataChanged();
           },
         );
@@ -1502,6 +1519,8 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
                         ackedMessageIds: _data.ackedMessageIds,
                         failedMessageIds: _data.failedMessageIds,
                         deferredMessageIds: _data.deferredMessageIds,
+                        receiverUnavailable:
+                            _directContact(group)?.banned ?? false,
                         child: NotificationListener<ScrollMetricsNotification>(
                           onNotification: (n) {
                             _trackListScrollable(n.depth, n.metrics, n.context);

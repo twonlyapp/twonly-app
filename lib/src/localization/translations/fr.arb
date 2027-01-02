@@ -1201,6 +1201,7 @@
   "memoriesMapVisibleCount": "{count, plural, =1{{count} souvenir dans cette zone} other{{count} souvenirs dans cette zone}}",
   "mediaSendFailed": "Échec de l’envoi",
   "messageSendFailedUserInactive": "Utilisateur inactif",
+  "userUnavailable": "Cet utilisateur est actuellement indisponible",
   "messageSendDeferred": "Envoi ultérieur",
   "messageSendDeferredExplanation": "Le serveur retient ce message pour le moment, généralement parce que le destinataire n’a pas encore récupéré tes messages précédents. twonly l’enverra automatiquement plus tard.",
   "mailboxSyncTitle": "Synchronisation de twonly",

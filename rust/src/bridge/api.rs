@@ -915,6 +915,13 @@ impl RustApi {
         Server::refresh_contact_joined_dates(ctx).await
     }
 
+    /// Hides open contact requests of banned users.
+    pub async fn refresh_banned_requests() -> Result<()> {
+        let ctx = Context::get_static()?;
+
+        crate::services::contacts::refresh_banned_requests(ctx).await
+    }
+
     pub async fn check_for_deleted_usernames() -> Result<()> {
         let ctx = Context::get_static()?;
 

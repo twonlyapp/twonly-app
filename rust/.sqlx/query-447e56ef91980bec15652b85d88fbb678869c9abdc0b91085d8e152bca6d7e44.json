@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT user_id FROM contacts WHERE requested = 1 AND accepted = 0 AND blocked = 0 AND deleted_by_user = 0 AND account_deleted = 0 ORDER BY user_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "user_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "contacts",
+            "name": "user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "447e56ef91980bec15652b85d88fbb678869c9abdc0b91085d8e152bca6d7e44"
+}

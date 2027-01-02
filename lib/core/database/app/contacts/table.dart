@@ -44,6 +44,10 @@ class Contact {
   /// Nothing this contact sends raises a notification on this device.
   final PlatformInt64 notificationsMutedFlag;
 
+  /// The server takes no messages for this contact at the moment, see
+  /// `mark_banned`. The UI only calls them unavailable.
+  final PlatformInt64 bannedFlag;
+
   const Contact({
     required this.userId,
     required this.username,
@@ -78,6 +82,7 @@ class Contact {
     this.twonlyScore,
     this.joinedAtSeconds,
     required this.notificationsMutedFlag,
+    required this.bannedFlag,
   });
 
   @override
@@ -114,7 +119,8 @@ class Contact {
       widgetSharingGrantedFlag.hashCode ^
       twonlyScore.hashCode ^
       joinedAtSeconds.hashCode ^
-      notificationsMutedFlag.hashCode;
+      notificationsMutedFlag.hashCode ^
+      bannedFlag.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -155,7 +161,8 @@ class Contact {
           widgetSharingGrantedFlag == other.widgetSharingGrantedFlag &&
           twonlyScore == other.twonlyScore &&
           joinedAtSeconds == other.joinedAtSeconds &&
-          notificationsMutedFlag == other.notificationsMutedFlag;
+          notificationsMutedFlag == other.notificationsMutedFlag &&
+          bannedFlag == other.bannedFlag;
 }
 
 enum ContactCount {

@@ -140,6 +140,56 @@ void main() {
     expect(find.byTooltip('Send failed'), findsOneWidget);
   });
 
+  testWidgets('an unavailable receiver is named as the reason', (tester) async {
+    final message = (await runNative(
+      tester,
+      () => rust_messages.getMessage(
+        id: 'direct',
+        transaction: currentDatabaseSession(),
+      ),
+    ))!;
+    Widget app(StoredMessage message, {required bool unavailable}) =>
+        MaterialApp(
+          theme: lightTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ChatMessageActionScope(
+              ackedMessageIds: const {},
+              failedMessageIds: const {'direct', 'text'},
+              receiverUnavailable: unavailable,
+              child: Column(
+                children: [
+                  FriendlyMessageTime(message: message),
+                  MessageSendStateIcon([message], const []),
+                ],
+              ),
+            ),
+          ),
+        );
+    const unavailable = 'This user is currently unavailable';
+    final text = (await runNative(tester, () async {
+      await testDatabase.insert(
+        const MessagePatch(messageId: 'text', groupId: 'direct', type: 'text'),
+      );
+      return rust_messages.getMessage(
+        id: 'text',
+        transaction: currentDatabaseSession(),
+      );
+    }))!;
+
+    await tester.pumpWidget(app(text, unavailable: false));
+    expect(find.text('User inactive'), findsNWidgets(2));
+
+    await tester.pumpWidget(app(text, unavailable: true));
+    expect(find.text('User inactive'), findsNothing);
+    expect(find.text(unavailable), findsOneWidget);
+    expect(find.text('Send failed'), findsOneWidget);
+
+    await tester.pumpWidget(app(message, unavailable: true));
+    expect(find.byTooltip(unavailable), findsOneWidget);
+  });
+
   testWidgets('a group with no eligible recipients does not keep spinning', (
     tester,
   ) async {

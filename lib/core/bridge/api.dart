@@ -782,6 +782,10 @@ class RustApi {
   static Future<void> purgeWidgetMedia() =>
       RustLib.instance.api.crateBridgeApiRustApiPurgeWidgetMedia();
 
+  /// Hides open contact requests of banned users.
+  static Future<void> refreshBannedRequests() =>
+      RustLib.instance.api.crateBridgeApiRustApiRefreshBannedRequests();
+
   static Future<void> refreshContactJoinedDates() =>
       RustLib.instance.api.crateBridgeApiRustApiRefreshContactJoinedDates();
 

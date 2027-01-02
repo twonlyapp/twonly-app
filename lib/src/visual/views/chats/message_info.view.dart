@@ -238,7 +238,9 @@ class _MessageInfoViewState extends State<MessageInfoView> {
         actionAt = openedByUser.$1.actionAt;
       }
       if (sendFailed != null) {
-        actionTypeText = widget.message.type == MessageType.media.name
+        actionTypeText = groupMember.$2.banned
+            ? context.lang.userUnavailable
+            : widget.message.type == MessageType.media.name
             ? context.lang.mediaSendFailed
             : context.lang.messageSendFailedUserInactive;
         actionAt = sendFailed.$1.actionAt;

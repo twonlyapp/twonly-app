@@ -4416,6 +4416,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get messageSendFailedUserInactive => 'المستخدم غير نشط';
 
   @override
+  String get userUnavailable => 'هذا المستخدم غير متاح حاليًا';
+
+  @override
   String get messageSendDeferred => 'سيتم الإرسال لاحقًا';
 
   @override

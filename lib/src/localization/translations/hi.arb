@@ -1201,6 +1201,7 @@
   "memoriesMapVisibleCount": "{count, plural, =1{इस इलाके में {count} याद} other{इस इलाके में {count} यादें}}",
   "mediaSendFailed": "भेजा नहीं जा सका",
   "messageSendFailedUserInactive": "निष्क्रिय यूज़र",
+  "userUnavailable": "यह यूज़र फ़िलहाल उपलब्ध नहीं है",
   "messageSendDeferred": "बाद में भेजा जाएगा",
   "messageSendDeferredExplanation": "सर्वर ने यह मैसेज फ़िलहाल रोक रखा है. आम तौर पर ऐसा तब होता है जब पाने वाले ने आपके पिछले मैसेज अभी नहीं लिए हैं. twonly इसे बाद में अपने आप भेज देगा.",
   "mailboxSyncTitle": "twonly सिंक हो रहा है",

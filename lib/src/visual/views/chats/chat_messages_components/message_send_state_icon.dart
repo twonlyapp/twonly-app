@@ -71,6 +71,7 @@ class MessageSendStateIcon extends StatefulWidget {
     this.lastReaction,
     this.mainAxisAlignment = MainAxisAlignment.end,
     this.iconBackground,
+    this.receiverUnavailable = false,
   });
   final List<StoredMessage> messages;
   final List<MediaFile> mediaFiles;
@@ -81,6 +82,9 @@ class MessageSendStateIcon extends StatefulWidget {
   final StoredReaction? lastReaction;
   final MainAxisAlignment mainAxisAlignment;
   final bool canBeReopened;
+
+  /// As [ChatMessageActionScope.receiverUnavailable], for use outside of it.
+  final bool receiverUnavailable;
 
   /// Shows the conversation draft in chat list previews.
   final bool showDraft;
@@ -393,7 +397,13 @@ class _MessageSendStateIconState extends State<MessageSendStateIcon> {
           size: 14,
           color: context.color.error,
         );
-        text = message.type == MessageType.media.name
+        // Names no reason if the receiver is unavailable: there is no room for
+        // it here, and calling them inactive would be wrong.
+        final receiverUnavailable =
+            widget.receiverUnavailable ||
+            (ChatMessageActionScope.maybeOf(context)?.receiverUnavailable ??
+                false);
+        text = receiverUnavailable || message.type == MessageType.media.name
             ? context.lang.mediaSendFailed
             : context.lang.messageSendFailedUserInactive;
         textWidget = null;
