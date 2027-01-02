@@ -529,3 +529,46 @@ async fn upgrade_drops_every_vouch_and_asks_its_sender_again() {
     );
     assert!(queries::is_verified(&mut tx, 7).await.unwrap());
 }
+
+#[tokio::test]
+
+async fn former_members_do_not_affect_the_group_badge() {
+    let (_directory, database) = fixture().await;
+    let mut tx = database.pool.begin().await.unwrap();
+    writes::insert(&mut tx, 2, "manual", None).await.unwrap();
+
+    // While the unverified contact 3 is a member, the group is not trusted,
+    // both when queried alone and as part of the chat list.
+    for group in [Some("g"), None] {
+        let groups = queries::groups(&mut tx, group).await.unwrap();
+        assert_eq!(groups[0].status, VerificationStatus::NotTrusted);
+        assert_eq!(groups[0].unverified_count, 1);
+    }
+
+    sqlx::query!(
+        "UPDATE group_members SET member_state = 'leftGroup'
+         WHERE group_id = 'g' AND contact_id = 3"
+    )
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    for group in [Some("g"), None] {
+        let groups = queries::groups(&mut tx, group).await.unwrap();
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].status, VerificationStatus::Trusted);
+        assert_eq!(groups[0].unverified_count, 0);
+    }
+
+    // Rejoining makes the contact count again.
+    sqlx::query!(
+        "UPDATE group_members SET member_state = 'normal'
+         WHERE group_id = 'g' AND contact_id = 3"
+    )
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    let groups = queries::groups(&mut tx, Some("g")).await.unwrap();
+    assert_eq!(groups[0].status, VerificationStatus::NotTrusted);
+    assert_eq!(groups[0].unverified_count, 1);
+}
