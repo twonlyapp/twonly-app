@@ -3,11 +3,11 @@
 
 use std::sync::{Arc, Once, OnceLock};
 
-/// Makes ring the process-wide rustls provider. stream-tungstenite enables
-/// rustls' default features, which compile in aws-lc-rs next to ring; with two
-/// providers, `rustls::ClientConfig::builder()` (used by tokio-tungstenite for
-/// the WebSocket) panics unless one is installed. Call before any WebSocket
-/// connects. Safe to call repeatedly and from any runtime.
+/// Makes ring the process-wide rustls provider. It is the only one compiled in,
+/// but a dependency that enables rustls' default features would add aws-lc-rs;
+/// with two providers, `rustls::ClientConfig::builder()` (used by
+/// tokio-tungstenite for the WebSocket) panics unless one is installed. Call
+/// before any WebSocket connects. Safe to call repeatedly and from any runtime.
 pub(crate) fn install_crypto_provider() {
     static INSTALL: Once = Once::new();
     INSTALL.call_once(|| {
@@ -140,8 +140,8 @@ mod tests {
     }
 
     /// tokio-tungstenite builds its TLS config with `ClientConfig::builder()`,
-    /// which panics while ring and aws-lc-rs are both compiled in and no
-    /// process default is installed.
+    /// which would panic if a dependency compiled in aws-lc-rs next to ring and
+    /// no process default was installed.
     #[test]
     fn websocket_tls_config_builds_after_provider_install() {
         super::install_crypto_provider();

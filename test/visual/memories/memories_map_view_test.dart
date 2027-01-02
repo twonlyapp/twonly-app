@@ -15,11 +15,13 @@ import 'package:twonly/core/database/app/mediafiles/table.dart'
 import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/globals.dart';
+import 'package:twonly/locator.dart';
 import 'package:twonly/src/localization/generated/app_localizations.dart';
 import 'package:twonly/src/model/database_snapshots.dart';
 import 'package:twonly/src/model/memory_item.model.dart';
 import 'package:twonly/src/model/protobuf/client/generated/data.pb.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
+import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
 import 'package:twonly/src/utils/database/session.dart';
 import 'package:twonly/src/visual/helpers/memory_map_countries.helper.dart';
@@ -29,6 +31,7 @@ import 'package:twonly/src/visual/views/memories/components/memories_map_gallery
 import 'package:twonly/src/visual/views/memories/memories_map.view.dart';
 
 import '../../helpers/native_database.dart';
+import '../../mocks/user_config.dart';
 
 class _MapPlatform extends MapLibrePlatform {
   @override
@@ -262,6 +265,19 @@ void main() {
 
   setUp(() async {
     database = await TestDatabase.create();
+    await locator.reset();
+    addTearDown(locator.reset);
+    locator.registerSingleton<UserService>(
+      UserService()
+        ..currentUser = testUserConfig(
+          userId: 1,
+          username: 'me',
+          displayName: 'Me',
+          subscriptionPlan: 'Free',
+          currentSetupPage: null,
+          appVersion: 1,
+        ),
+    );
 
     platform = _MapPlatform();
     final originalFactory = MapLibrePlatform.createInstance;
