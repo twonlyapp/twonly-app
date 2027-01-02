@@ -232,6 +232,9 @@ message EncryptedContent {
     // The sender is recording a voice message rather than typing. Only
     // meaningful together with is_typing; older clients show plain typing.
     bool  is_recording_audio = 4;
+    // The webxdc instance the sender has on screen instead of the chat itself.
+    // Older clients read this as a plain chat-open ping.
+    optional string open_webxdc_instance = 5;
   }
 
   message UserDiscoveryRequest  {

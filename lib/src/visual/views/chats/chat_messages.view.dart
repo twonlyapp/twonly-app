@@ -239,8 +239,27 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
     // Depending on the route makes this run again whenever isCurrent flips,
     // for example when the media viewer or a settings page is popped.
     final isCurrent = ModalRoute.of(context)?.isCurrent ?? false;
-    if (isCurrent && !_routeWasCurrent) _reportVisibleMessagesOpened();
+    if (isCurrent && !_routeWasCurrent) {
+      _reportVisibleMessagesOpened();
+      _announceChatIsBack();
+    }
     _routeWasCurrent = isCurrent;
+  }
+
+  /// A webxdc app that covered this chat announced that it was closed. Being
+  /// back here is said right away, so the indicator does not go out until the
+  /// next ping.
+  void _announceChatIsBack() {
+    // Not running yet while the chat opens, which announces itself.
+    if (_nextTypingIndicator == null ||
+        _composing.value ||
+        !userService.currentUser.typingIndicators) {
+      return;
+    }
+    unawaitedRustCall(
+      RustApi.sendTyping(groupId: widget.groupId, isTyping: false),
+      'sendTyping',
+    );
   }
 
   @override

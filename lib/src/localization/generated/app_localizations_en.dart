@@ -4026,6 +4026,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get webxdcUnavailable => 'This app could not be loaded.';
 
   @override
+  String webxdcMemberIsHere(String name) {
+    return '$name is here too';
+  }
+
+  @override
   String get webxdcDeleteConfirm =>
       'Everything this app saved on this device is deleted. Other members keep their own copy.';
 

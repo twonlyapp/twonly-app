@@ -659,23 +659,59 @@ impl MessageService {
     }
 
     pub async fn send_typing(&self, group_id: String, is_typing: bool) -> Result<()> {
-        self.send_typing_indicator(group_id, is_typing, false, false).await
+        self.send_typing_indicator(
+            group_id,
+            encrypted_content::TypingIndicator {
+                is_typing,
+                ..Default::default()
+            },
+        )
+        .await
     }
 
     /// Announces that a voice message is being recorded. Like typing, it has
     /// to be repeated to stay alive and is withdrawn with `send_typing(false)`.
     pub async fn send_recording_audio(&self, group_id: String) -> Result<()> {
-        self.send_typing_indicator(group_id, true, true, false).await
+        self.send_typing_indicator(
+            group_id,
+            encrypted_content::TypingIndicator {
+                is_typing: true,
+                is_recording_audio: true,
+                ..Default::default()
+            },
+        )
+        .await
     }
 
     /// Tells the group that the chat was left, so their indicator goes away
     /// now instead of when the last announcement expires.
     pub async fn send_chat_closed(&self, group_id: String) -> Result<()> {
-        self.send_typing_indicator(group_id, false, false, true).await
+        self.send_typing_indicator(
+            group_id,
+            encrypted_content::TypingIndicator {
+                chat_closed: true,
+                ..Default::default()
+            },
+        )
+        .await
+    }
+
+    /// Announces that a webxdc app of this chat is on screen. Has to be
+    /// repeated to stay alive and is withdrawn with `send_chat_closed`, or by
+    /// being back in the chat with `send_typing(false)`.
+    pub async fn send_webxdc_open(&self, group_id: String, instance_id: String) -> Result<()> {
+        self.send_typing_indicator(
+            group_id,
+            encrypted_content::TypingIndicator {
+                open_webxdc_instance: Some(instance_id),
+                ..Default::default()
+            },
+        )
+        .await
     }
 
     async fn send_typing_indicator(
-        &self, group_id: String, is_typing: bool, is_recording_audio: bool, chat_closed: bool,
+        &self, group_id: String, indicator: encrypted_content::TypingIndicator,
     ) -> Result<()> {
         if !UserConfig::load_from(&self.ctx)?.is_some_and(|config| config.typing_indicators) {
             return Ok(());
@@ -687,10 +723,8 @@ impl MessageService {
             group_id,
             proto::EncryptedContent {
                 typing_indicator: Some(encrypted_content::TypingIndicator {
-                    is_typing,
                     created_at: chrono::Utc::now().timestamp_millis(),
-                    chat_closed,
-                    is_recording_audio,
+                    ..indicator
                 }),
                 ..Default::default()
             }

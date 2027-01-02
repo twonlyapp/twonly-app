@@ -1136,6 +1136,7 @@
   "webxdcChatApps": "تطبيقات المحادثة",
   "webxdcChatAppsEmpty": "لم تتم إضافة أي تطبيقات لمرة واحدة إلى هذه المحادثة بعد.",
   "webxdcUnavailable": "تعذّر تحميل هذا التطبيق.",
+  "webxdcMemberIsHere": "{name} هنا أيضًا",
   "webxdcDeleteConfirm": "سيتم حذف كل ما حفظه هذا التطبيق على هذا الجهاز. يحتفظ الأعضاء الآخرون بنسختهم الخاصة.",
   "webxdcExternalLinkTitle": "مغادرة twonly؟",
   "webxdcExternalLinkBody": "يفتح هذا الرابط خارج تطبيق twonly في متصفحك:",

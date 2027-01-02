@@ -156,6 +156,7 @@ pub async fn members(
                     last_chat_opened AS "last_chat_opened?",
                     last_type_indicator AS "last_type_indicator?",
                     recording_audio AS "recording_audio!: bool",
+                    open_webxdc_instance AS "open_webxdc_instance?",
                     last_message AS "last_message?",
                     created_at AS "created_at!" FROM group_members WHERE
                 "# + $predicate + r#"
@@ -171,6 +172,7 @@ pub async fn members(
                     last_chat_opened AS "last_chat_opened?",
                     last_type_indicator AS "last_type_indicator?",
                     recording_audio AS "recording_audio!: bool",
+                    open_webxdc_instance AS "open_webxdc_instance?",
                     last_message AS "last_message?",
                     created_at AS "created_at!" FROM group_members WHERE
                 "# + $predicate + r#"

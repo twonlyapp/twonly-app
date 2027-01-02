@@ -6811,6 +6811,12 @@ abstract class AppLocalizations {
   /// **'This app could not be loaded.'**
   String get webxdcUnavailable;
 
+  /// Screen reader label of a chat member who has the same webxdc app open right now
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is here too'**
+  String webxdcMemberIsHere(String name);
+
   /// No description provided for @webxdcDeleteConfirm.
   ///
   /// In en, this message translates to:

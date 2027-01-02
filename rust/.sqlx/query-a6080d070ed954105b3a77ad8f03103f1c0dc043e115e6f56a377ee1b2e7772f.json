@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n                    SELECT group_id AS \"group_id!\",\n                    contact_id AS \"contact_id!\",\n                    member_state AS \"member_state?\",\n                    group_public_key AS \"group_public_key?\",\n                    last_chat_opened AS \"last_chat_opened?\",\n                    last_type_indicator AS \"last_type_indicator?\",\n                    recording_audio AS \"recording_audio!: bool\",\n                    last_message AS \"last_message?\",\n                    created_at AS \"created_at!\" FROM group_members WHERE\n                group_id = ?\n                    AND (? = 0 OR member_state IS NULL OR member_state != 'leftGroup') AND (? = 0\n                    OR last_type_indicator IS NOT NULL) ORDER BY rowid\n                ",
+  "query": "\n                    SELECT group_id AS \"group_id!\",\n                    contact_id AS \"contact_id!\",\n                    member_state AS \"member_state?\",\n                    group_public_key AS \"group_public_key?\",\n                    last_chat_opened AS \"last_chat_opened?\",\n                    last_type_indicator AS \"last_type_indicator?\",\n                    recording_audio AS \"recording_audio!: bool\",\n                    open_webxdc_instance AS \"open_webxdc_instance?\",\n                    last_message AS \"last_message?\",\n                    created_at AS \"created_at!\" FROM group_members WHERE\n                1\n                    AND (? = 0 OR member_state IS NULL OR member_state != 'leftGroup') AND (? = 0\n                    OR last_type_indicator IS NOT NULL) ORDER BY rowid\n                ",
   "describe": {
     "columns": [
       {
@@ -81,8 +81,19 @@
         }
       },
       {
-        "name": "last_message?",
+        "name": "open_webxdc_instance?",
         "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "group_members",
+            "name": "open_webxdc_instance"
+          }
+        }
+      },
+      {
+        "name": "last_message?",
+        "ordinal": 8,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -93,7 +104,7 @@
       },
       {
         "name": "created_at!",
-        "ordinal": 8,
+        "ordinal": 9,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -104,7 +115,7 @@
       }
     ],
     "parameters": {
-      "Right": 3
+      "Right": 2
     },
     "nullable": [
       false,
@@ -115,8 +126,9 @@
       true,
       false,
       true,
+      true,
       false
     ]
   },
-  "hash": "aa61b8dd77941be3ba6e12d8a92ada1a74ec5491bf0b344dab829fb8dc4965a7"
+  "hash": "a6080d070ed954105b3a77ad8f03103f1c0dc043e115e6f56a377ee1b2e7772f"
 }

@@ -1117,6 +1117,7 @@
   "webxdcChatApps": "Apps de la discussion",
   "webxdcChatAppsEmpty": "Aucune app à usage unique n’a encore été ajoutée à cette discussion.",
   "webxdcUnavailable": "Impossible de charger cette app.",
+  "webxdcMemberIsHere": "{name} est là aussi",
   "webxdcDeleteConfirm": "Tout ce que cette app a enregistré sur cet appareil sera supprimé. Les autres membres gardent leur propre copie.",
   "webxdcExternalLinkTitle": "Quitter twonly ?",
   "webxdcExternalLinkBody": "Ce lien s’ouvre en dehors de twonly, dans ton navigateur :",

@@ -1117,6 +1117,7 @@
   "webxdcChatApps": "चैट के ऐप्स",
   "webxdcChatAppsEmpty": "इस चैट में अभी एक बार उपयोग वाला कोई ऐप नहीं जोड़ा गया है.",
   "webxdcUnavailable": "यह ऐप लोड नहीं हो सका.",
+  "webxdcMemberIsHere": "{name} भी यहाँ है",
   "webxdcDeleteConfirm": "इस ऐप ने इस डिवाइस पर जो कुछ भी सेव किया है, वह डिलीट हो जाएगा. बाकी सदस्यों के पास उनकी अपनी कॉपी रहेगी.",
   "webxdcExternalLinkTitle": "twonly से बाहर जाएँ?",
   "webxdcExternalLinkBody": "यह लिंक twonly के बाहर, आपके ब्राउज़र में खुलेगा:",

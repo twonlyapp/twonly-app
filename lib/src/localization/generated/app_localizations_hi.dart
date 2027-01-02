@@ -4037,6 +4037,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get webxdcUnavailable => 'यह ऐप लोड नहीं हो सका.';
 
   @override
+  String webxdcMemberIsHere(String name) {
+    return '$name भी यहाँ है';
+  }
+
+  @override
   String get webxdcDeleteConfirm =>
       'इस ऐप ने इस डिवाइस पर जो कुछ भी सेव किया है, वह डिलीट हो जाएगा. बाकी सदस्यों के पास उनकी अपनी कॉपी रहेगी.';
 

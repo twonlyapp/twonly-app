@@ -1663,6 +1663,15 @@
   "webxdcChatApps": "Chat apps",
   "webxdcChatAppsEmpty": "No one-time apps have been added to this chat yet.",
   "webxdcUnavailable": "This app could not be loaded.",
+  "webxdcMemberIsHere": "{name} is here too",
+  "@webxdcMemberIsHere": {
+    "description": "Screen reader label of a chat member who has the same webxdc app open right now",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "webxdcDeleteConfirm": "Everything this app saved on this device is deleted. Other members keep their own copy.",
   "webxdcExternalLinkTitle": "Leave twonly?",
   "webxdcExternalLinkBody": "This link opens outside twonly, in your browser:",

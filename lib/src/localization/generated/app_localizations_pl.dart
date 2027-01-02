@@ -4122,6 +4122,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get webxdcUnavailable => 'Nie udało się wczytać tej aplikacji.';
 
   @override
+  String webxdcMemberIsHere(String name) {
+    return '$name też tu jest';
+  }
+
+  @override
   String get webxdcDeleteConfirm =>
       'Wszystko, co ta aplikacja zapisała na tym urządzeniu, zostanie usunięte. Inni członkowie zachowają własną kopię.';
 

@@ -5,13 +5,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/frb_generated.dart';
 import 'package:twonly/locator.dart';
+import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/services/webxdc/webxdc_host.dart';
+import 'package:twonly/src/visual/views/chats/chat_messages_components/typing_indicator.dart';
 import 'package:twonly/src/visual/views/webxdc/webxdc_app.view.dart';
+import 'package:twonly/src/visual/views/webxdc/webxdc_presence.comp.dart';
 
 import '../helpers/native_database.dart';
+import '../mocks/user_config.dart';
 
 class _WebxdcApi extends NativeTestApi {
   final visibleInstances = <String?>[];
+
+  /// What the other members were told: the app that is open, or null once it
+  /// was closed.
+  final announced = <String?>[];
+
+  @override
+  Future<void> crateBridgeApiRustApiSendWebxdcOpen({
+    required String groupId,
+    required String instanceId,
+  }) async => announced.add(instanceId);
+
+  @override
+  Future<void> crateBridgeApiRustApiSendChatClosed({
+    required String groupId,
+  }) async => announced.add(null);
 
   @override
   void crateBridgeWebxdcSetVisibleInstance({String? instanceId}) {
@@ -35,11 +54,21 @@ void main() {
   tearDownAll(RustLib.dispose);
   setUp(() async {
     api.visibleInstances.clear();
+    api.announced.clear();
     platformCalls.clear();
     hcppCalls.clear();
     WebxdcHost.hybridComposition = false;
     await locator.reset();
     await TestDatabase.create();
+    locator.registerSingleton<UserService>(UserService());
+    userService.currentUser = testUserConfig(
+      userId: 1,
+      username: 'me',
+      displayName: 'Me',
+      subscriptionPlan: 'Free',
+      currentSetupPage: null,
+      appVersion: 180,
+    );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           SystemChannels.platform_views,
@@ -92,6 +121,7 @@ void main() {
             builder: (_) => const WebxdcAppView(
               launch: WebxdcLaunch(
                 instanceId: 'game',
+                groupId: 'chat',
                 appId: 'game',
                 origin: 'origin',
                 title: 'Game',
@@ -148,6 +178,7 @@ void main() {
         builder: (_) => const WebxdcAppView(
           launch: WebxdcLaunch(
             instanceId: 'game',
+            groupId: 'chat',
             appId: 'game',
             origin: 'origin',
             title: 'Game',
@@ -198,6 +229,7 @@ void main() {
             home: WebxdcAppView(
               launch: WebxdcLaunch(
                 instanceId: '$appId-chat-a',
+                groupId: 'chat',
                 appId: appId,
                 origin: 'origin',
                 title: appId,
@@ -241,4 +273,71 @@ void main() {
       }),
     );
   }
+
+  const launch = WebxdcLaunch(
+    instanceId: 'game',
+    groupId: 'chat',
+    appId: 'game',
+    origin: 'origin',
+    title: 'Game',
+  );
+
+  testWidgets('the chat is told for as long as the app is on screen', (
+    tester,
+  ) async {
+    final navigator = GlobalKey<NavigatorState>();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        home: const Scaffold(body: Text('Chat')),
+      ),
+    );
+    navigator.currentState!.push<void>(
+      MaterialPageRoute(builder: (_) => const WebxdcAppView(launch: launch)),
+    );
+    await tester.pumpAndSettle();
+    expect(api.announced, ['game']);
+
+    await tester.pump(chatOpenPingInterval);
+    expect(api.announced, ['game', 'game']);
+
+    // In the background it says so once, and is silent from then on.
+    api.announced.clear();
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await tester.pump(chatOpenPingInterval * 3);
+    expect(api.announced, [null]);
+
+    api.announced.clear();
+    [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    expect(api.announced, ['game']);
+
+    api.announced.clear();
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    await tester.pump(chatOpenPingInterval * 3);
+    expect(api.announced, [null]);
+  });
+
+  testWidgets('with typing indicators off nothing is sent or shown', (
+    tester,
+  ) async {
+    userService.currentUser.typingIndicators = false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(
+      const MaterialApp(home: WebxdcAppView(launch: launch)),
+    );
+    await tester.pump(chatOpenPingInterval * 2);
+    expect(find.byType(WebxdcPresence), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(api.announced, isEmpty);
+  });
 }

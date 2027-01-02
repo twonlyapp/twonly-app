@@ -1117,6 +1117,7 @@
   "webxdcChatApps": "Apps del chat",
   "webxdcChatAppsEmpty": "Todavía no se ha añadido ninguna app de un solo uso a este chat.",
   "webxdcUnavailable": "No se pudo cargar esta app.",
+  "webxdcMemberIsHere": "{name} también está aquí",
   "webxdcDeleteConfirm": "Se eliminará todo lo que esta app haya guardado en este dispositivo. Los demás miembros conservan su propia copia.",
   "webxdcExternalLinkTitle": "¿Salir de twonly?",
   "webxdcExternalLinkBody": "Este enlace se abre fuera de twonly, en tu navegador:",

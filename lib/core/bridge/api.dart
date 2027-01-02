@@ -1003,6 +1003,14 @@ class RustApi {
     isTyping: isTyping,
   );
 
+  static Future<void> sendWebxdcOpen({
+    required String groupId,
+    required String instanceId,
+  }) => RustLib.instance.api.crateBridgeApiRustApiSendWebxdcOpen(
+    groupId: groupId,
+    instanceId: instanceId,
+  );
+
   static Future<void> setBackground({required bool inBackground}) => RustLib
       .instance
       .api

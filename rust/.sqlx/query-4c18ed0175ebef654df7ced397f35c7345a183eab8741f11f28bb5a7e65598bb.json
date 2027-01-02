@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT open_webxdc_instance FROM group_members WHERE group_id = ? AND contact_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "open_webxdc_instance",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "group_members",
+            "name": "open_webxdc_instance"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "4c18ed0175ebef654df7ced397f35c7345a183eab8741f11f28bb5a7e65598bb"
+}

@@ -4035,6 +4035,11 @@ class AppLocalizationsDa extends AppLocalizations {
   String get webxdcUnavailable => 'Denne app kunne ikke indlæses.';
 
   @override
+  String webxdcMemberIsHere(String name) {
+    return '$name er her også';
+  }
+
+  @override
   String get webxdcDeleteConfirm =>
       'Alt, hvad denne app har gemt på denne enhed, slettes. Andre medlemmer beholder deres egen kopi.';
 

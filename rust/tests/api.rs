@@ -273,6 +273,23 @@ async fn test_connect_to_dev_server() -> anyhow::Result<()> {
             .wait_for_recording_audio(&group_id, tester_a.user_id, false)
             .await?;
 
+        // TesterA -> TesterB: A webxdc app is open, then closed again
+        MessageService::new(&tester_a.context)
+            .send_webxdc_open(group_id.clone(), "game".to_owned())
+            .await?;
+
+        tester_b
+            .wait_for_open_webxdc(&group_id, tester_a.user_id, Some("game"))
+            .await?;
+
+        MessageService::new(&tester_a.context)
+            .send_chat_closed(group_id.clone())
+            .await?;
+
+        tester_b
+            .wait_for_open_webxdc(&group_id, tester_a.user_id, None)
+            .await?;
+
         MessageService::new(&tester_a.context)
             .send_chat_closed(group_id.clone())
             .await?;

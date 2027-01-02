@@ -1117,6 +1117,7 @@
   "webxdcChatApps": "Chat-apps",
   "webxdcChatAppsEmpty": "Der er endnu ikke tilføjet engangsapps til denne chat.",
   "webxdcUnavailable": "Denne app kunne ikke indlæses.",
+  "webxdcMemberIsHere": "{name} er her også",
   "webxdcDeleteConfirm": "Alt, hvad denne app har gemt på denne enhed, slettes. Andre medlemmer beholder deres egen kopi.",
   "webxdcExternalLinkTitle": "Forlad twonly?",
   "webxdcExternalLinkBody": "Dette link åbnes uden for twonly, i din browser:",

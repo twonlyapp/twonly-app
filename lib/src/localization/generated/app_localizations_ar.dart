@@ -4107,6 +4107,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get webxdcUnavailable => 'تعذّر تحميل هذا التطبيق.';
 
   @override
+  String webxdcMemberIsHere(String name) {
+    return '$name هنا أيضًا';
+  }
+
+  @override
   String get webxdcDeleteConfirm =>
       'سيتم حذف كل ما حفظه هذا التطبيق على هذا الجهاز. يحتفظ الأعضاء الآخرون بنسختهم الخاصة.';
 

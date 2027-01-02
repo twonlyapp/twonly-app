@@ -329,6 +329,10 @@ class GroupMember {
 
   /// The live `last_type_indicator` is a voice message being recorded.
   final bool recordingAudio;
+
+  /// The webxdc instance they have on screen. Current only for as long as
+  /// `last_chat_opened` is.
+  final String? openWebxdcInstance;
   final PlatformInt64? lastMessageSeconds;
   final PlatformInt64 createdAtSeconds;
 
@@ -340,6 +344,7 @@ class GroupMember {
     this.lastChatOpenedSeconds,
     this.lastTypeIndicatorSeconds,
     required this.recordingAudio,
+    this.openWebxdcInstance,
     this.lastMessageSeconds,
     required this.createdAtSeconds,
   });
@@ -353,6 +358,7 @@ class GroupMember {
       lastChatOpenedSeconds.hashCode ^
       lastTypeIndicatorSeconds.hashCode ^
       recordingAudio.hashCode ^
+      openWebxdcInstance.hashCode ^
       lastMessageSeconds.hashCode ^
       createdAtSeconds.hashCode;
 
@@ -368,6 +374,7 @@ class GroupMember {
           lastChatOpenedSeconds == other.lastChatOpenedSeconds &&
           lastTypeIndicatorSeconds == other.lastTypeIndicatorSeconds &&
           recordingAudio == other.recordingAudio &&
+          openWebxdcInstance == other.openWebxdcInstance &&
           lastMessageSeconds == other.lastMessageSeconds &&
           createdAtSeconds == other.createdAtSeconds;
 }

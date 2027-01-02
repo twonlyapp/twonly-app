@@ -1117,6 +1117,7 @@
   "webxdcChatApps": "Aplikacje czatu",
   "webxdcChatAppsEmpty": "Do tego czatu nie dodano jeszcze żadnych jednorazowych aplikacji.",
   "webxdcUnavailable": "Nie udało się wczytać tej aplikacji.",
+  "webxdcMemberIsHere": "{name} też tu jest",
   "webxdcDeleteConfirm": "Wszystko, co ta aplikacja zapisała na tym urządzeniu, zostanie usunięte. Inni członkowie zachowają własną kopię.",
   "webxdcExternalLinkTitle": "Opuścić twonly?",
   "webxdcExternalLinkBody": "Ten link otworzy się poza twonly, w Twojej przeglądarce:",
