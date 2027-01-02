@@ -8,7 +8,7 @@ use crate::error::Result;
 use crate::utils::milliseconds_to_seconds;
 use sqlx::{Sqlite, Transaction};
 
-/// Records a member's chat-open, typing or chat-closed announcement.
+/// Records a member's chat-open, typing, app-open or chat-closed announcement.
 ///
 /// How long an announcement is shown is measured from the time stored here.
 /// An online-only announcement (`sent_online_only`) reached this device within
@@ -38,7 +38,7 @@ pub(crate) async fn handle_typing_indicator(
             r#"
             UPDATE group_members
             SET last_chat_opened = NULL, last_type_indicator = NULL, recording_audio = 0,
-                last_presence_sent_at = NULL
+                last_presence_sent_at = NULL, open_webxdc_instance = NULL
             WHERE group_id = ? AND contact_id = ?
                 AND (last_presence_sent_at IS NULL OR last_presence_sent_at <= ?)
             "#,
@@ -59,13 +59,14 @@ pub(crate) async fn handle_typing_indicator(
         r#"
         UPDATE group_members
         SET last_chat_opened = ?, last_type_indicator = ?, recording_audio = ?,
-            last_presence_sent_at = ?
+            last_presence_sent_at = ?, open_webxdc_instance = ?
         WHERE group_id = ? AND contact_id = ?
         "#,
         shown_from,
         typing,
         recording_audio,
         sent_at_ms,
+        indicator.open_webxdc_instance,
         group_id,
         from_user_id,
     )
@@ -115,25 +116,67 @@ mod tests {
         db: &AppDatabase, created_at: i64, is_typing: bool, chat_closed: bool,
         sent_online_only: bool,
     ) -> anyhow::Result<()> {
-        let mut t = db.pool.begin().await?;
-
-        handle_typing_indicator(
-            &mut t,
-            7,
-            "chat",
+        receive(
+            db,
             encrypted_content::TypingIndicator {
                 is_typing,
                 created_at,
                 chat_closed,
                 is_recording_audio: false,
+                open_webxdc_instance: None,
             },
             sent_online_only,
         )
-        .await?;
+        .await
+    }
+
+    async fn receive(
+        db: &AppDatabase, indicator: encrypted_content::TypingIndicator, sent_online_only: bool,
+    ) -> anyhow::Result<()> {
+        let mut t = db.pool.begin().await?;
+
+        handle_typing_indicator(&mut t, 7, "chat", indicator, sent_online_only).await?;
 
         t.commit().await?;
 
         Ok(())
+    }
+
+    async fn announce_app(db: &AppDatabase, created_at: i64, app: &str) -> anyhow::Result<()> {
+        receive(
+            db,
+            encrypted_content::TypingIndicator {
+                is_typing: false,
+                created_at,
+                chat_closed: false,
+                is_recording_audio: false,
+                open_webxdc_instance: Some(app.to_owned()),
+            },
+            true,
+        )
+        .await
+    }
+
+    /// The app the member has open, as the Flutter side reads it.
+    async fn open_app(db: &AppDatabase) -> anyhow::Result<Option<String>> {
+        let mut connection = db.pool.acquire().await?;
+
+        let members = crate::database::app::groups::queries::members(
+            &mut connection,
+            &crate::database::app::groups::table::GroupMembersQuery {
+                group_id: Some("chat".to_owned()),
+                contact_id: None,
+                active_only: true,
+                typing_only: false,
+                order_for_chats: false,
+            },
+        )
+        .await?;
+
+        Ok(members
+            .into_iter()
+            .next()
+            .and_then(|member| member.open_webxdc_instance))
     }
 
     async fn presence(db: &AppDatabase) -> anyhow::Result<(Option<i64>, Option<i64>)> {
@@ -196,6 +239,43 @@ mod tests {
 
         // A close sent after the open still hides it.
         announce(&db, second + 900, false, true, true).await?;
+        assert_eq!(presence(&db).await?, (None, None));
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn an_open_app_is_named_until_the_member_is_back_in_the_chat() -> anyhow::Result<()> {
+        let (_temp, db) = database().await?;
+        let now = chrono::Utc::now().timestamp_millis();
+
+        announce_app(&db, now, "game-a").await?;
+        assert_eq!(open_app(&db).await?.as_deref(), Some("game-a"));
+        // Shown for as long as the announcement counts, like an open chat.
+        assert!(matches!(presence(&db).await?, (Some(_), None)));
+
+        announce_app(&db, now + 1, "game-b").await?;
+        assert_eq!(open_app(&db).await?.as_deref(), Some("game-b"));
+
+        // What an app that knows nothing of webxdc presence sends, too.
+        announce(&db, now + 2, false, false, true).await?;
+        assert_eq!(open_app(&db).await?, None);
+        assert!(presence(&db).await?.0.is_some());
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn closing_an_app_clears_it_unless_it_was_opened_again() -> anyhow::Result<()> {
+        let (_temp, db) = database().await?;
+        let now = chrono::Utc::now().timestamp_millis();
+
+        announce_app(&db, now + 800, "game").await?;
+        announce(&db, now + 200, false, true, true).await?;
+        assert_eq!(open_app(&db).await?.as_deref(), Some("game"));
+
+        announce(&db, now + 900, false, true, true).await?;
+        assert_eq!(open_app(&db).await?, None);
         assert_eq!(presence(&db).await?, (None, None));
 
         Ok(())

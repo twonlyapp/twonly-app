@@ -3,7 +3,7 @@
  *
  */
 
-use crate::api::messages::incoming::messages::release_deferred_receipts;
+use crate::api::messages::incoming::messages::{release_deferred_receipts, schedule_flush};
 use crate::api::messages::outgoing::send_c2c_message_to_contact;
 use crate::api::proto::client::{self as proto, encrypted_content};
 use crate::api::proto::server_to_client;
@@ -401,6 +401,144 @@ impl ContactService {
     }
 }
 
+/// The most users one lookup may name.
+const BANNED_LOOKUP_SIZE: usize = 100;
+
+/// Asks the server whether people with an open contact request are banned, and
+/// hides or shows their requests accordingly. Only these: for every other
+/// contact the app finds out when the user writes to them.
+pub(crate) async fn refresh_banned_requests(ctx: &Arc<Context>) -> Result<()> {
+    let database = ctx.app_db.read().await.clone();
+
+    let requests = sqlx::query_scalar!(
+        "SELECT user_id FROM contacts WHERE requested = 1 AND accepted = 0 AND blocked = 0 AND \
+         deleted_by_user = 0 AND account_deleted = 0 ORDER BY user_id"
+    )
+    .fetch_all(&database.read_pool)
+    .await?;
+
+    for asked in requests.chunks(BANNED_LOOKUP_SIZE) {
+        let banned = match Server::get_banned_users(ctx, asked.to_vec()).await? {
+            ServerResult::Ok(banned) => banned,
+            // An older server does not know the request.
+            ServerResult::ErrorCode(code) => {
+                tracing::info!(
+                    code,
+                    "could not check the contact requests for banned users"
+                );
+
+                return Ok(());
+            }
+        };
+
+        apply_banned_lookup(ctx, asked, &banned).await?;
+    }
+
+    Ok(())
+}
+
+async fn apply_banned_lookup(ctx: &Arc<Context>, asked: &[i64], banned: &[i64]) -> Result<()> {
+    let database = ctx.app_db.read().await.clone();
+
+    let mut released = false;
+
+    for user_id in asked {
+        if banned.contains(user_id) {
+            mark_banned(&database, *user_id).await?;
+        } else {
+            let mut transaction = database.pool.begin().await?;
+
+            released |= clear_banned(&mut transaction, *user_id).await?;
+
+            transaction.commit().await?;
+        }
+    }
+
+    if released {
+        schedule_flush(ctx);
+    }
+
+    Ok(())
+}
+
+/// Records that the server takes no messages for this contact because they are
+/// banned, and parks what is queued for them.
+///
+/// A ban can end, so unlike for a deleted account nothing is dropped. Parked
+/// messages of ours are shown as not delivered and go out after all once
+/// [`clear_banned`] releases them. Media is not parked: the upload it belongs
+/// to settles without this contact, see `fail_banned_recipients`.
+pub(crate) async fn mark_banned(
+    database: &crate::database::app::AppDatabase, user_id: i64,
+) -> Result<()> {
+    let mut transaction = database.pool.begin().await?;
+
+    sqlx::query!(
+        "UPDATE contacts SET banned = 1 WHERE user_id = ? AND banned = 0",
+        user_id
+    )
+    .execute(&mut *transaction)
+    .await?;
+
+    sqlx::query!(
+        r#"INSERT INTO message_actions(message_id, contact_id, type)
+           SELECT r.message_id, r.contact_id, 'sendFailed'
+           FROM receipts r
+           JOIN messages m ON m.message_id = r.message_id
+           WHERE r.contact_id = ?
+             AND r.ack_by_server_at IS NULL
+             AND r.will_be_retried_by_media_upload = 0
+             AND m.sender_id IS NULL
+           ON CONFLICT(message_id, contact_id, type) DO NOTHING"#,
+        user_id
+    )
+    .execute(&mut *transaction)
+    .await?;
+
+    sqlx::query!(
+        r#"UPDATE receipts SET deferred_until_session = CAST(strftime('%s', 'now') AS INTEGER)
+           WHERE contact_id = ?
+             AND deferred_until_session IS NULL
+             AND will_be_retried_by_media_upload = 0
+             AND online_only = 0
+             AND (ack_by_server_at IS NULL OR mark_for_retry IS NOT NULL)"#,
+        user_id
+    )
+    .execute(&mut *transaction)
+    .await?;
+
+    transaction.commit().await?;
+
+    Ok(())
+}
+
+/// Takes the mark of [`mark_banned`] back and puts the parked messages in the
+/// queue again. `false` if the contact was not marked.
+pub(crate) async fn clear_banned(
+    connection: &mut sqlx::SqliteConnection, user_id: i64,
+) -> Result<bool> {
+    let cleared = sqlx::query!(
+        "UPDATE contacts SET banned = 0 WHERE user_id = ? AND banned = 1",
+        user_id
+    )
+    .execute(&mut *connection)
+    .await?
+    .rows_affected()
+        > 0;
+
+    if cleared {
+        sqlx::query!(
+            "UPDATE receipts SET deferred_until_session = NULL WHERE contact_id = ? AND \
+             deferred_until_session IS NOT NULL",
+            user_id
+        )
+        .execute(connection)
+        .await?;
+    }
+
+    Ok(cleared)
+}
+
 /// Records that the server denied this account exists, and lets go of
 /// everything still queued for it.
 ///
@@ -540,6 +678,240 @@ mod tests {
             .await?;
 
         assert_eq!(left, 0);
+
+        Ok(())
+    }
+
+    /// Answers every request like a server on which the users in `banned` are
+    /// banned, and counts the messages it was given.
+    async fn connect_to_server(
+        ctx: &Arc<Context>, banned: Arc<std::sync::Mutex<Vec<i64>>>,
+    ) -> Result<Arc<std::sync::atomic::AtomicUsize>> {
+        use crate::api::proto::{client_to_server as c2s, server_to_client as s2c};
+        use c2s::application_data::ApplicationData;
+        use futures_util::{SinkExt, StreamExt};
+        use prost::Message as _;
+        use s2c::response::{ok::Ok as OkValue, Response};
+        use stream_tungstenite::tokio_tungstenite::{accept_async, tungstenite};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let address = listener.local_addr()?;
+        let messages = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = messages.clone();
+
+        tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let mut socket = accept_async(socket).await.unwrap();
+
+            while let Some(Ok(message)) = socket.next().await {
+                if !message.is_binary() {
+                    continue;
+                }
+                let request = c2s::ClientToServer::decode(message.into_data()).unwrap();
+                let Some(c2s::client_to_server::V::V0(request)) = request.v else {
+                    continue;
+                };
+                let data = match request.kind {
+                    Some(c2s::v0::Kind::Applicationdata(data)) => data.application_data,
+                    _ => None,
+                };
+                let banned = banned.lock().unwrap().clone();
+                let ok = |value| Response::Ok(s2c::response::Ok { ok: Some(value) });
+                let response = match data {
+                    Some(ApplicationData::TextMessage(message)) => {
+                        counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        if banned.contains(&message.user_id) {
+                            Response::Error(
+                                crate::api::proto::error::ErrorCode::ReceiverBanned as i32,
+                            )
+                        } else {
+                            ok(OkValue::None(true))
+                        }
+                    }
+                    Some(ApplicationData::GetBannedUsers(lookup)) => {
+                        ok(OkValue::BannedUsers(s2c::response::BannedUsers {
+                            user_ids: lookup
+                                .user_ids
+                                .into_iter()
+                                .filter(|id| banned.contains(id))
+                                .collect(),
+                        }))
+                    }
+                    _ => ok(OkValue::None(true)),
+                };
+                let response = s2c::ServerToClient {
+                    v: Some(s2c::server_to_client::V::V0(s2c::V0 {
+                        seq: request.seq,
+                        kind: Some(s2c::v0::Kind::Response(s2c::Response {
+                            response: Some(response),
+                        })),
+                    })),
+                };
+                let bytes = response.encode_to_vec().into();
+                if socket
+                    .send(tungstenite::Message::Binary(bytes))
+                    .await
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+
+        let client = crate::api::runtime::client::ApiClient::new(
+            ctx,
+            crate::bridge::api::ApiConfig {
+                websocket_url: format!("ws://{address}"),
+                legacy_user_app_version: 0,
+                in_background: true,
+                can_use_login_token_for_auth: true,
+            },
+        );
+        *ctx.api_client.get().unwrap().write().await = client.clone();
+        client.connect().await?;
+        tokio::time::timeout(std::time::Duration::from_secs(3), async {
+            while *client.state.read().await != crate::bridge::api::ApiConnectionState::Connected {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("connected");
+        UserConfig::save_json(ctx, r#"{"userId":42,"username":"me","displayName":"Me"}"#)?;
+        ctx.inject_test_user_id(42).await?;
+
+        Ok(messages)
+    }
+
+    async fn banned_flags(database: &crate::database::app::AppDatabase) -> Result<Vec<i64>> {
+        Ok(
+            sqlx::query_scalar("SELECT user_id FROM contacts WHERE banned = 1 ORDER BY user_id")
+                .fetch_all(&database.pool)
+                .await?,
+        )
+    }
+
+    async fn rows(
+        database: &crate::database::app::AppDatabase, query: &'static str,
+    ) -> Result<Vec<String>> {
+        Ok(sqlx::query_scalar(query).fetch_all(&database.pool).await?)
+    }
+
+    const PARKED: &str = "SELECT receipt_id FROM receipts WHERE deferred_until_session IS NOT \
+                          NULL ORDER BY receipt_id";
+    const FAILED: &str =
+        "SELECT message_id FROM message_actions WHERE type = 'sendFailed' ORDER BY message_id";
+
+    #[tokio::test]
+    async fn only_open_requests_are_checked_and_they_return_after_the_ban() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx = Context::init_for_testing(
+            directory.path().join("database"),
+            directory.path().join("data"),
+        )
+        .await?;
+        let database = ctx.app_db.read().await.clone();
+        sqlx::raw_sql(
+            "INSERT INTO contacts(user_id, username, requested, accepted, blocked) VALUES
+             (1, 'requesting', 1, 0, 0), (2, 'harmless', 1, 0, 0), (3, 'friend', 0, 1, 0),
+             (4, 'blocked', 1, 0, 1);",
+        )
+        .execute(&database.pool)
+        .await?;
+
+        let banned = Arc::new(std::sync::Mutex::new(vec![1, 3, 4]));
+        connect_to_server(&ctx, banned.clone()).await?;
+
+        refresh_banned_requests(&ctx).await?;
+        assert_eq!(banned_flags(&database).await?, vec![1]);
+
+        banned.lock().unwrap().clear();
+        refresh_banned_requests(&ctx).await?;
+        assert!(banned_flags(&database).await?.is_empty());
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn messages_to_a_banned_contact_wait_until_one_gets_through() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx = Context::init_for_testing(
+            directory.path().join("database"),
+            directory.path().join("data"),
+        )
+        .await?;
+        let database = ctx.app_db.read().await.clone();
+        sqlx::raw_sql(
+            "INSERT INTO contacts(user_id, username) VALUES (7, 'banned'), (8, 'friend');
+             INSERT INTO groups(group_id, group_name) VALUES ('g', 'Group');
+             INSERT INTO messages(message_id, group_id, type) VALUES
+             ('m1', 'g', 'text'), ('m2', 'g', 'text'), ('m3', 'g', 'text');",
+        )
+        .execute(&database.pool)
+        .await?;
+        // Plaintext envelopes need no session with the receiver.
+        let envelope = |receipt_id: &str| {
+            use prost::Message as _;
+            proto::Message {
+                r#type: proto::message::Type::PlaintextContent as i32,
+                receipt_id: receipt_id.into(),
+                plaintext_content: Some(proto::PlaintextContent::default()),
+                ..Default::default()
+            }
+            .encode_to_vec()
+        };
+        for (receipt, contact, message, online_only) in [
+            ("r1", 7, Some("m1"), 0),
+            ("r2", 7, Some("m2"), 0),
+            ("other", 8, None, 0),
+            ("typing", 7, None, 1),
+        ] {
+            sqlx::query(
+                "INSERT INTO receipts(receipt_id, contact_id, message_id, message, online_only, \
+                 contact_will_sends_receipt) VALUES (?, ?, ?, ?, ?, 0)",
+            )
+            .bind(receipt)
+            .bind(contact)
+            .bind(message)
+            .bind(envelope(receipt))
+            .bind(online_only)
+            .execute(&database.pool)
+            .await?;
+        }
+
+        let banned = Arc::new(std::sync::Mutex::new(vec![7]));
+        let sent = connect_to_server(&ctx, banned.clone()).await?;
+        let sent = || sent.load(std::sync::atomic::Ordering::SeqCst);
+
+        send_queued_receipt(&ctx, "r1").await?;
+        assert_eq!(sent(), 1);
+        assert_eq!(banned_flags(&database).await?, vec![7]);
+        assert_eq!(rows(&database, PARKED).await?, vec!["r1", "r2"]);
+        assert_eq!(rows(&database, FAILED).await?, vec!["m1", "m2"]);
+
+        // Nothing but what the user writes asks again.
+        send_queued_receipt(&ctx, "typing").await?;
+        assert_eq!(sent(), 1);
+
+        banned.lock().unwrap().clear();
+        sqlx::query(
+            "INSERT INTO receipts(receipt_id, contact_id, message_id, message, \
+             contact_will_sends_receipt) VALUES ('r3', 7, 'm3', ?, 0)",
+        )
+        .bind(envelope("r3"))
+        .execute(&database.pool)
+        .await?;
+        send_queued_receipt(&ctx, "r3").await?;
+        assert!(banned_flags(&database).await?.is_empty());
+
+        // The parked ones follow by themselves and are no longer failed.
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while !rows(&database, FAILED).await.unwrap().is_empty() {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("parked messages are sent");
+        assert!(rows(&database, PARKED).await?.is_empty());
 
         Ok(())
     }

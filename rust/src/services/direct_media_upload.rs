@@ -880,7 +880,13 @@ impl DirectMediaUploadService {
         );
 
         match state {
-            AttachmentState::Ready => self.settle(job, Outcome::Uploaded).await?,
+            AttachmentState::Ready => {
+                // Before the job settles, which acknowledges everybody else.
+                // Repeated if the app stops in between.
+                self.fail_banned_recipients(job, &status.banned_recipient_ids)
+                    .await?;
+                self.settle(job, Outcome::Uploaded).await?
+            }
             AttachmentState::Rejected if status.rejection_reason == "single_object_limit" => {
                 self.settle(job, Outcome::TooLarge).await?
             }
@@ -903,6 +909,56 @@ impl DirectMediaUploadService {
             }
             _ => {}
         }
+
+        Ok(())
+    }
+
+    /// The server left these recipients out of the delivery because they are
+    /// banned. Their copy of the message is failed rather than parked: the
+    /// uploaded file was never released to them, so it would have to be sent
+    /// again as a whole.
+    async fn fail_banned_recipients(&self, job: &PendingJob, banned: &[i64]) -> Result<()> {
+        if banned.is_empty() {
+            return Ok(());
+        }
+
+        let database = self.ctx.app_db.read().await.clone();
+
+        for contact_id in banned {
+            crate::services::contacts::mark_banned(&database, *contact_id).await?;
+        }
+
+        let manifest = AttachmentManifest::decode(std::fs::read(&job.manifest_path)?.as_slice())?;
+
+        let mut transaction = database.pool.begin().await?;
+
+        for dispatch in &manifest.dispatches {
+            if !banned.contains(&dispatch.recipient_user_id) {
+                continue;
+            }
+
+            let envelope =
+                crate::api::proto::client::Message::decode(dispatch.encrypted_body.as_slice())?;
+
+            sqlx::query!(
+                r#"INSERT INTO message_actions(message_id, contact_id, type)
+                   SELECT message_id, contact_id, 'sendFailed' FROM receipts
+                   WHERE receipt_id = ? AND message_id IS NOT NULL
+                   ON CONFLICT(message_id, contact_id, type) DO NOTHING"#,
+                envelope.receipt_id
+            )
+            .execute(&mut *transaction)
+            .await?;
+
+            sqlx::query!(
+                "DELETE FROM receipts WHERE receipt_id = ?",
+                envelope.receipt_id
+            )
+            .execute(&mut *transaction)
+            .await?;
+        }
+
+        transaction.commit().await?;
 
         Ok(())
     }
@@ -3177,6 +3233,81 @@ mod tests {
                 "Ready must release request files"
             );
         }
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn media_left_out_for_a_banned_recipient_fails_only_for_them() -> anyhow::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx = upload_test_context(directory.path(), 42).await?;
+        let database = ctx.app_db.read().await.clone();
+        sqlx::raw_sql(
+            "INSERT INTO contacts(user_id, username) VALUES (7, 'banned'), (8, 'friend');
+             INSERT INTO media_files(media_id, type, upload_state)
+             VALUES ('media', 'image', 'backgroundUploadTaskStarted');
+             INSERT INTO groups(group_id, group_name) VALUES ('g', 'Group');
+             INSERT INTO group_members(group_id, contact_id) VALUES ('g', 7), ('g', 8);
+             INSERT INTO messages(message_id, group_id, type, media_id)
+             VALUES ('m', 'g', 'media', 'media');
+             INSERT INTO receipts(receipt_id, contact_id, message_id, message,
+                                  will_be_retried_by_media_upload)
+             VALUES ('to-banned', 7, 'm', x'00', 1), ('to-friend', 8, 'm', x'00', 1);",
+        )
+        .execute(&database.pool)
+        .await?;
+
+        let mut job = reupload_test_job(&database, "media", "slot").await?;
+        job.manifest_path = directory.path().join("manifest.pb").display().to_string();
+        let dispatches = [(7, "to-banned"), (8, "to-friend")]
+            .map(|(recipient_user_id, receipt_id)| AttachmentDispatch {
+                recipient_user_id,
+                encrypted_body: crate::api::proto::client::Message {
+                    receipt_id: receipt_id.into(),
+                    ..Default::default()
+                }
+                .encode_to_vec(),
+                ..Default::default()
+            })
+            .to_vec();
+        std::fs::write(
+            &job.manifest_path,
+            AttachmentManifest {
+                encrypted_object_size: 1,
+                dispatches,
+            }
+            .encode_to_vec(),
+        )?;
+
+        DirectMediaUploadService::new(&ctx)
+            .apply_status(
+                &job,
+                AttachmentStatus {
+                    state: AttachmentState::Ready as i32,
+                    banned_recipient_ids: vec![7],
+                    ..Default::default()
+                },
+            )
+            .await?;
+
+        let actions: Vec<(i64, String)> = sqlx::query_as(
+            "SELECT contact_id, type FROM message_actions WHERE message_id = 'm' ORDER BY \
+             contact_id",
+        )
+        .fetch_all(&database.pool)
+        .await?;
+        assert_eq!(
+            actions,
+            vec![(7, "sendFailed".into()), (8, "ackByServerAt".into())]
+        );
+        let receipts: Vec<String> = sqlx::query_scalar("SELECT receipt_id FROM receipts")
+            .fetch_all(&database.pool)
+            .await?;
+        assert_eq!(receipts, vec!["to-friend"]);
+        let banned: Vec<i64> = sqlx::query_scalar("SELECT user_id FROM contacts WHERE banned = 1")
+            .fetch_all(&database.pool)
+            .await?;
+        assert_eq!(banned, vec![7]);
 
         Ok(())
     }

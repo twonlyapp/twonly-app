@@ -139,6 +139,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get imageLoadFailed => 'Dieses Bild konnte nicht geladen werden.';
 
   @override
+  String get videoLoadFailed => 'Dieses Video konnte nicht geladen werden.';
+
+  @override
   String get retry => 'Erneut versuchen';
 
   @override
@@ -252,6 +255,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get contextMenuViewAgain => 'Nochmal anschauen';
 
   @override
+  String get contextMenuSaveInChat => 'Im Chat speichern';
+
+  @override
+  String get saveInChatFailed =>
+      'Die Aufnahme konnte nicht im Chat gespeichert werden.';
+
+  @override
   String get mediaViewerAuthReason =>
       'Bitte authentifiziere dich, um diesen twonly zu sehen!';
 
@@ -349,6 +359,14 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get hideChatMemoriesTitle =>
+      'In Chats gespeicherte Memories ausblenden';
+
+  @override
+  String get hideChatMemoriesSubtitle =>
+      'Memories, die in einem Chat gespeichert sind, erscheinen nur dort und nicht im Memories-Tab.';
 
   @override
   String get memoryLocationTitle => 'Standort in Memories speichern';
@@ -1713,6 +1731,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get groupActionUnknownAdminKey =>
+      'Ein unbekannter Schlüssel kann jetzt diese Gruppe ändern.';
+
+  @override
   String get groupActionYou => 'dich';
 
   @override
@@ -1724,6 +1746,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String notificationLiveLocation(Object inGroup) {
     return 'hat den Live-Standort$inGroup geteilt.';
+  }
+
+  @override
+  String notificationFlamesRestored(Object inGroup) {
+    return 'hat eure Flammen$inGroup wiederhergestellt.';
   }
 
   @override
@@ -1835,6 +1862,32 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get groupNetworkIssue =>
       'Netzwerkproblem. Bitte probiere es später noch einmal.';
+
+  @override
+  String get groupUnknownAdminKeyTitle => 'Unbekannter Admin-Zugang';
+
+  @override
+  String get groupUnknownAdminKeySubtitle =>
+      'Ein Schlüssel, der zu keinem der Admins gehört, kann diese Gruppe ändern.';
+
+  @override
+  String get groupUnknownAdminKeyBody =>
+      'Ein Schlüssel, der zu keinem der sichtbaren Admins gehört, kann diese Gruppe ändern. Das kann das alte Handy eines Admins sein, oder jemand hat sich heimlich Zugang verschafft.';
+
+  @override
+  String get groupUnknownAdminKeyRemoveQuestion =>
+      'Den sichtbaren Admins wird dabei nichts entzogen. Zugang entfernen?';
+
+  @override
+  String get groupUnknownAdminKeyRemoveBtn => 'Zugang entfernen';
+
+  @override
+  String get groupUnknownAdminKeyAskAdmin =>
+      'Ein Admin kann diesen Zugang entfernen.';
+
+  @override
+  String get groupUnknownAdminKeyKeyMissing =>
+      'Der Schlüssel eines Admins fehlt noch, der unbekannte Schlüssel könnte also dazugehören. Versuche es erneut, sobald alle Admins online waren.';
 
   @override
   String get leaveGroupSelectOtherAdminTitle => 'Einen Admin auswählen';
@@ -3131,6 +3184,87 @@ class AppLocalizationsDe extends AppLocalizations {
   String get emptyChatListAddUsernameBtn => 'Per Benutzername';
 
   @override
+  String get avatarPartSkin => 'Hautton';
+
+  @override
+  String get avatarPartEyes => 'Augen';
+
+  @override
+  String get avatarPartEyebrows => 'Augenbrauen';
+
+  @override
+  String get avatarPartNose => 'Nase';
+
+  @override
+  String get avatarPartMouth => 'Mund';
+
+  @override
+  String get avatarPartHair => 'Frisur';
+
+  @override
+  String get avatarPartHairColor => 'Haarfarbe';
+
+  @override
+  String get avatarPartFacialHair => 'Bart';
+
+  @override
+  String get avatarPartFacialHairColor => 'Bartfarbe';
+
+  @override
+  String get avatarPartOutfit => 'Kleidung';
+
+  @override
+  String get avatarPartOutfitColor => 'Kleidungsfarbe';
+
+  @override
+  String get avatarPartAccessories => 'Accessoires';
+
+  @override
+  String get avatarPartShape => 'Gesichtsform';
+
+  @override
+  String get avatarPartSkinDetail => 'Details';
+
+  @override
+  String get avatarPartEyeColor => 'Augenfarbe';
+
+  @override
+  String get avatarPartEyeMakeup => 'Make-up';
+
+  @override
+  String get avatarPartBrowColor => 'Brauenfarbe';
+
+  @override
+  String get avatarPartLipstick => 'Lippenstift';
+
+  @override
+  String get avatarPartHairEffect => 'Stil';
+
+  @override
+  String get avatarPartHairAccent => 'Akzent';
+
+  @override
+  String get avatarPartHeadwear => 'Kopfbedeckung';
+
+  @override
+  String get avatarPartHeadwearColor => 'Hutfarbe';
+
+  @override
+  String get avatarPartEarrings => 'Ohrringe';
+
+  @override
+  String get avatarPartPiercing => 'Piercings';
+
+  @override
+  String get avatarPartGlasses => 'Brille';
+
+  @override
+  String get avatarPartMatchHair => 'Wie Haarfarbe';
+
+  @override
+  String get avatarPartNothing => 'Keine';
+
+  @override
   String get avatarCustomizeRandomize => 'Zufällig';
 
   @override
@@ -3936,6 +4070,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get webxdcUnavailable => 'Diese App konnte nicht geladen werden.';
 
   @override
+  String webxdcMemberIsHere(String name) {
+    return '$name ist auch hier';
+  }
+
+  @override
   String get webxdcDeleteConfirm =>
       'Alles, was diese App auf diesem Gerät gespeichert hat, wird gelöscht. Andere Mitglieder behalten ihre eigene Kopie.';
 
@@ -4239,6 +4378,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get messageSendFailedUserInactive => 'Benutzer inaktiv';
+
+  @override
+  String get userUnavailable => 'Dieser Benutzer ist derzeit nicht verfügbar';
 
   @override
   String get messageSendDeferred => 'Wird später gesendet';

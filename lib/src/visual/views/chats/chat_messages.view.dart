@@ -85,6 +85,7 @@ class _ChatViewData {
   List<StoredReaction> reactions = [];
   Map<String, List<StoredReaction>> reactionsByMessageId = {};
   Set<String> ackedMessageIds = {};
+  List<MessageAction> sendFailures = const [];
   Set<String> failedMessageIds = {};
   Set<String> deferredMessageIds = {};
 
@@ -238,8 +239,27 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
     // Depending on the route makes this run again whenever isCurrent flips,
     // for example when the media viewer or a settings page is popped.
     final isCurrent = ModalRoute.of(context)?.isCurrent ?? false;
-    if (isCurrent && !_routeWasCurrent) _reportVisibleMessagesOpened();
+    if (isCurrent && !_routeWasCurrent) {
+      _reportVisibleMessagesOpened();
+      _announceChatIsBack();
+    }
     _routeWasCurrent = isCurrent;
+  }
+
+  /// A webxdc app that covered this chat announced that it was closed. Being
+  /// back here is said right away, so the indicator does not go out until the
+  /// next ping.
+  void _announceChatIsBack() {
+    // Not running yet while the chat opens, which announces itself.
+    if (_nextTypingIndicator == null ||
+        _composing.value ||
+        !userService.currentUser.typingIndicators) {
+      return;
+    }
+    unawaitedRustCall(
+      RustApi.sendTyping(groupId: widget.groupId, isTyping: false),
+      'sendTyping',
+    );
   }
 
   @override
@@ -1062,10 +1082,10 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
               .where((action) => action.type == MessageActionType.ackByUserAt)
               .map((action) => action.messageId)
               .toSet();
-          final failed = actions
+          _data.sendFailures = actions
               .where((action) => action.type == MessageActionType.sendFailed)
-              .map((action) => action.messageId)
-              .toSet();
+              .toList();
+          final failed = _failedMessageIds();
           final deferred = actions
               .where((action) => action.type == MessageActionType.sendDeferred)
               .map((action) => action.messageId)
@@ -1088,6 +1108,20 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
         actionsReady.future,
       ]).then((_) {}),
     );
+  }
+
+  /// One unavailable member must not make every message to a group look failed:
+  /// the others got it, and the message info names who did not.
+  Set<String> _failedMessageIds() {
+    final direct = _group?.isDirectChat ?? true;
+    return _data.sendFailures
+        .where(
+          (action) =>
+              direct ||
+              !(_data.contactsById[action.contactId]?.banned ?? false),
+        )
+        .map((action) => action.messageId)
+        .toSet();
   }
 
   void _watchRelevantContacts() {
@@ -1124,7 +1158,9 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
               for (final contact in contacts) contact.userId: contact,
             };
             if (mapEquals(byId, _data.contactsById)) return;
-            _data.contactsById = byId;
+            _data
+              ..contactsById = byId
+              ..failedMessageIds = _failedMessageIds();
             _notifyMessageDataChanged();
           },
         );
@@ -1222,7 +1258,8 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
           }
         }
       }
-      if (msg.type == MessageType.media.name && msg.mediaStored) {
+      if (msg.type == MessageType.media.name &&
+          msg.showsSavedMedia(_data.mediaFilesById[msg.mediaId])) {
         storedMediaFiles.add(msg);
       }
 
@@ -1338,7 +1375,10 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
         _data.allMessages
             .where(
               (message) =>
-                  message.type == MessageType.media.name && message.mediaStored,
+                  message.type == MessageType.media.name &&
+                  message.showsSavedMedia(
+                    _data.mediaFilesById[message.mediaId],
+                  ),
             )
             .toList();
     final messageIds = storedMediaMessages
@@ -1498,6 +1538,8 @@ class _ChatMessagesViewState extends State<ChatMessagesView> {
                         ackedMessageIds: _data.ackedMessageIds,
                         failedMessageIds: _data.failedMessageIds,
                         deferredMessageIds: _data.deferredMessageIds,
+                        receiverUnavailable:
+                            _directContact(group)?.banned ?? false,
                         child: NotificationListener<ScrollMetricsNotification>(
                           onNotification: (n) {
                             _trackListScrollable(n.depth, n.metrics, n.context);

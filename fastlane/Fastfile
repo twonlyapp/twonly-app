@@ -390,7 +390,7 @@ platform :android do
     project_root = File.expand_path("..", __dir__)
     _version, release_notes = release_notes_for(project_root)
     Dir.chdir(project_root) do
-      sh("flutter build appbundle --release")
+      sh("flutter build appbundle --release --target-platform android-arm,android-arm64")
     end
 
     # Supply uploads changelogs separately from store metadata. Isolate English
@@ -469,7 +469,7 @@ platform :android do
 
         UI.message("Building Android APK...")
         Dir.chdir(File.expand_path("..", __dir__)) do
-          sh("flutter build apk --release --split-per-abi")
+          sh("flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64")
         end
       ensure
         UI.message("Restoring original key.properties...")

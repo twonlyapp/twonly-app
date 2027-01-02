@@ -75,6 +75,10 @@ class _MemoriesSettingsViewState extends State<MemoriesSettingsView> {
         !u.autoStoreAllSendUnlimitedMediaFiles,
   );
 
+  Future<void> _toggleHideChatMemories() => UserService.update(
+    (u) => u.hideChatMemories = !u.hideChatMemories,
+  );
+
   Future<void> _toggleLocation() async {
     if (_updatingLocation) return;
     setState(() => _updatingLocation = true);
@@ -136,6 +140,18 @@ class _MemoriesSettingsViewState extends State<MemoriesSettingsView> {
                 trailing: Switch.adaptive(
                   value: user.autoStoreAllSendUnlimitedMediaFiles,
                   onChanged: (_) => _toggleAutoStore(),
+                ),
+              ),
+              ListTile(
+                title: Text(lang.hideChatMemoriesTitle),
+                subtitle: Text(
+                  lang.hideChatMemoriesSubtitle,
+                  style: subtitleStyle,
+                ),
+                onTap: _toggleHideChatMemories,
+                trailing: Switch.adaptive(
+                  value: user.hideChatMemories,
+                  onChanged: (_) => _toggleHideChatMemories(),
                 ),
               ),
               ListTile(

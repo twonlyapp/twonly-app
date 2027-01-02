@@ -8,6 +8,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:twonly/core/bridge/api.dart';
 import 'package:twonly/core/bridge/database/contacts.dart' as rust_contacts;
 import 'package:twonly/core/bridge/database/key_verifications.dart'
     as rust_key_verifications;
@@ -76,6 +77,10 @@ class _SearchUsernameView extends State<AddNewUserView> {
     // Contact requests belong to no conversation, so this list is the only
     // place they can be acknowledged and taken off the app badge.
     unawaited(NativeNotificationService.clearContactRequests());
+    unawaitedRustCall(
+      RustApi.refreshBannedRequests(),
+      'refreshBannedRequests',
+    );
     _contactsStream =
         watchRustDatabase(
           (control) => rust_contacts.watchContacts(

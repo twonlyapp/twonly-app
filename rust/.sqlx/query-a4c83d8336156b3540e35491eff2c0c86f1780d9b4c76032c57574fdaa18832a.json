@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE group_members SET member_state = 'leftGroup'\n         WHERE group_id = 'g' AND contact_id = 3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "a4c83d8336156b3540e35491eff2c0c86f1780d9b4c76032c57574fdaa18832a"
+}

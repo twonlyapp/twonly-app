@@ -52,6 +52,19 @@ android {
         }
     }
 
+    // The release lanes build without android-x64 (see fastlane/Fastfile). Flutter
+    // still lets the x86_64 libraries of other dependencies into the App Bundle,
+    // so Google Play would offer the app to x86_64 devices, where it would crash
+    // without libflutter.so.
+    def targetPlatforms = project.findProperty("target-platform")
+    if (targetPlatforms && !targetPlatforms.toString().split(",").contains("android-x64")) {
+        packaging {
+            jniLibs {
+                excludes += "lib/x86_64/**"
+            }
+        }
+    }
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "eu.twonly"

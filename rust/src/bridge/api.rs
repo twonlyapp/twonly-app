@@ -915,6 +915,13 @@ impl RustApi {
         Server::refresh_contact_joined_dates(ctx).await
     }
 
+    /// Hides open contact requests of banned users.
+    pub async fn refresh_banned_requests() -> Result<()> {
+        let ctx = Context::get_static()?;
+
+        crate::services::contacts::refresh_banned_requests(ctx).await
+    }
+
     pub async fn check_for_deleted_usernames() -> Result<()> {
         let ctx = Context::get_static()?;
 
@@ -1399,6 +1406,14 @@ impl RustApi {
 
         crate::services::messages::MessageService::new(ctx)
             .send_chat_closed(group_id)
+            .await
+    }
+
+    pub async fn send_webxdc_open(group_id: String, instance_id: String) -> Result<()> {
+        let ctx = Context::get_static()?;
+
+        crate::services::messages::MessageService::new(ctx)
+            .send_webxdc_open(group_id, instance_id)
             .await
     }
 

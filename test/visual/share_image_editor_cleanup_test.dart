@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database.dart';
 import 'package:twonly/core/bridge/database/mediafiles.dart' as rust_mediafiles;
 import 'package:twonly/core/database/app/mediafiles/table.dart';
+import 'package:twonly/core/bridge/stories.dart';
+import 'package:twonly/core/database/app/groups/table.dart';
 import 'package:twonly/core/frb_generated.dart';
 import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
@@ -15,16 +18,67 @@ import 'package:twonly/src/model/protobuf/client/generated/data.pb.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
+import 'package:twonly/src/utils/database_values.dart';
 import 'package:twonly/src/visual/helpers/screenshot.helper.dart';
 import 'package:twonly/src/visual/themes/light.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor.view.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/editor_bottom_bar.dart';
 import 'package:twonly/src/visual/views/camera/share_image_editor_components/layers/sticker.layer.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import '../helpers/native_database.dart';
 import '../mocks/user_config.dart';
 
+/// A player that cannot open the file, like a recording without any frame.
+class _BrokenPlayer extends VideoPlayerPlatform {
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<void> setMixWithOthers(bool mixWithOthers) async {}
+
+  @override
+  Future<int?> createWithOptions(VideoCreationOptions options) async => 1;
+
+  @override
+  Stream<VideoEvent> videoEventsFor(int playerId) => Stream.error(
+    PlatformException(
+      code: 'VideoError',
+      message: 'Video player had error: Source error',
+    ),
+  );
+
+  @override
+  Future<void> setPreventsDisplaySleepDuringVideoPlayback(
+    int playerId,
+    bool preventsDisplaySleepDuringVideoPlayback,
+  ) async {}
+
+  @override
+  Future<void> dispose(int playerId) async {}
+}
+
 class _EditorApi extends NativeTestApi {
+  /// Fails the next sends the way a database closed in the background does.
+  bool sendFails = false;
+  int sends = 0;
+
+  @override
+  Future<void> crateBridgeApiRustApiSendMediaToGroups({
+    required String mediaId,
+    required List<String> groupIds,
+    required bool widgetOnly,
+    Uint8List? additionalMessageData,
+    StoryAudience? storyAudience,
+  }) async {
+    sends++;
+    if (sendFails) {
+      throw AnyhowException(
+        'attempted to acquire a connection on a closed pool',
+      );
+    }
+  }
+
   late Completer<void> updateFinished;
   Completer<FilterLocation?>? locationRequest;
   int locationRequests = 0;
@@ -53,6 +107,27 @@ class _EditorApi extends NativeTestApi {
   }
 }
 
+final _group = Group(
+  groupId: 'group-1',
+  isGroupAdmin: true,
+  isDirectChat: true,
+  pinned: false,
+  archived: false,
+  joinedGroup: true,
+  leftGroup: false,
+  deletedContent: false,
+  stateVersionId: 0,
+  groupName: 'Test',
+  totalMediaCounter: 1,
+  alsoBestFriend: false,
+  deleteMessagesAfterMilliseconds: 0,
+  createdAtSeconds: databaseSeconds(DateTime(2026)),
+  flameCounter: 0,
+  maxFlameCounter: 0,
+  lastMessageExchangeSeconds: databaseSeconds(DateTime(2026)),
+  notificationsMuted: false,
+);
+
 void main() {
   final api = _EditorApi();
   var precisePermission = true;
@@ -75,7 +150,9 @@ void main() {
     api
       ..updateFinished = Completer<void>()
       ..locationRequest = null
-      ..locationRequests = 0;
+      ..locationRequests = 0
+      ..sendFails = false
+      ..sends = 0;
     precisePermission = true;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -253,6 +330,101 @@ void main() {
       ('finished', 0),
     ]);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a recording that cannot be opened closes the editor', (
+    tester,
+  ) async {
+    final previous = VideoPlayerPlatform.instance;
+    VideoPlayerPlatform.instance = _BrokenPlayer();
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    final recorded = await runNative(tester, () async {
+      await testDatabase.customStatement(
+        "INSERT INTO media_files(media_id, type, is_draft_media) VALUES ('recorded', 'video', 1)",
+      );
+      return rust_mediafiles.getMediaFile(
+        id: 'recorded',
+        transaction: currentDatabaseSession(),
+      );
+    });
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        theme: lightTheme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(body: Text('camera')),
+      ),
+    );
+    navigator.currentState!.push(
+      PageRouteBuilder<bool>(
+        pageBuilder: (_, _, _) => ShareImageEditorView(
+          sharedFromGallery: false,
+          mediaFileService: MediaFileService(recorded!),
+        ),
+      ),
+    );
+    await pumpNative(
+      tester,
+      until: () =>
+          find.text('Could not load this video.').evaluate().isNotEmpty,
+    );
+    await pumpNative(tester, until: () => api.updateFinished.isCompleted);
+    expect(find.byType(ShareImageEditorView), findsNothing);
+    expect(find.text('camera'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a send cut off by the background can be repeated', (
+    tester,
+  ) async {
+    api.sendFails = true;
+    final edited = await runNative(tester, () async {
+      await testDatabase.customStatement(
+        "INSERT INTO media_files(media_id, type, is_draft_media) VALUES ('sent', 'gif', 1)",
+      );
+      return rust_mediafiles.getMediaFile(
+        id: 'sent',
+        transaction: currentDatabaseSession(),
+      );
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ShareImageEditorView(
+          sharedFromGallery: true,
+          mediaFileService: MediaFileService(edited!),
+          screenshotImage: ScreenshotImageHelper(
+            file: File('assets/images/default_avatar.png'),
+          ),
+          sendToGroup: _group,
+        ),
+      ),
+    );
+    bool sending() =>
+        find.byType(EditorBottomBar).evaluate().isEmpty ||
+        tester.widget<EditorBottomBar>(find.byType(EditorBottomBar)).isSending;
+    await pumpNative(tester, until: () => !sending());
+    final dynamic state = tester.state(find.byType(ShareImageEditorView));
+    // ignore: avoid_dynamic_calls
+    unawaited(state.sendImageToSinglePerson() as Future<void>);
+    await pumpNative(tester, until: () => api.sends == 1 && !sending());
+    expect(find.text('Send failed'), findsOneWidget);
+    expect(find.byType(ShareImageEditorView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    api.sendFails = false;
+    // ignore: avoid_dynamic_calls
+    unawaited(state.sendImageToSinglePerson() as Future<void>);
+    await pumpNative(tester, until: () => api.sends == 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpNative(tester, until: () => api.updateFinished.isCompleted);
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets(

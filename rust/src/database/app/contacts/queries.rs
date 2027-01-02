@@ -39,7 +39,8 @@ pub async fn get(connection: &mut SqliteConnection, id: i64) -> Result<Option<Co
                 widget_sharing_granted AS "widget_sharing_granted!",
                 twonly_score AS "twonly_score?",
                 joined_at AS "joined_at?",
-                notifications_muted AS "notifications_muted!"
+                notifications_muted AS "notifications_muted!",
+                banned AS "banned!"
             FROM contacts WHERE user_id = ?
         "#,
         id,
@@ -92,7 +93,8 @@ pub async fn list(connection: &mut SqliteConnection, input: &ContactQuery) -> Re
                         widget_sharing_granted AS "widget_sharing_granted!",
                         twonly_score AS "twonly_score?",
                         joined_at AS "joined_at?",
-                        notifications_muted AS "notifications_muted!"
+                        notifications_muted AS "notifications_muted!",
+                banned AS "banned!"
                     FROM contacts
                 "# + $tail,
                 $($arg),*
@@ -109,7 +111,8 @@ pub async fn list(connection: &mut SqliteConnection, input: &ContactQuery) -> Re
         ContactFilter::NotAccepted => select!(
             r#"
                 WHERE accepted = 0 AND blocked = 0 AND deleted_by_user = 0
-                  AND account_deleted = 0 AND (requested = 1 OR requested_by_user = 1)
+                  AND account_deleted = 0
+                  AND ((requested = 1 AND banned = 0) OR (requested = 0 AND requested_by_user = 1))
                 ORDER BY user_id
             "#
         ),
@@ -180,6 +183,7 @@ pub async fn count(connection: &mut SqliteConnection, metric: ContactCount) -> R
                 AND deleted_by_user = 0
                 AND blocked = 0
                 AND account_deleted = 0
+                AND banned = 0
         "#,
             )
             .fetch_one(connection)

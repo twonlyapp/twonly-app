@@ -1,4 +1,3 @@
-import 'package:avatar_maker/avatar_maker.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +6,9 @@ import 'package:twonly/core/services/avatars.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/localization/generated/app_localizations.dart';
 import 'package:twonly/src/services/user.service.dart';
+import 'package:twonly/src/visual/avatar/avatar_editor.dart';
+import 'package:twonly/src/visual/avatar/avatar_options.dart';
+import 'package:twonly/src/visual/elements/my_icon.element.dart';
 import 'package:twonly/src/visual/views/settings/profile/modify_avatar.view.dart';
 
 import '../../mocks/user_config.dart';
@@ -35,7 +37,7 @@ void main() {
       appVersion: 100,
     );
   });
-  tearDown(() async => locator.reset());
+  tearDown(locator.reset);
 
   testWidgets(
     'compact editor keeps category icons small and updates the preview',
@@ -57,23 +59,23 @@ void main() {
       await tester.tapAt(tester.getCenter(find.text('Create avatar')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      final customizer = tester.widget<AvatarMakerCustomizer>(
-        find.byType(AvatarMakerCustomizer),
+      final customizer = tester.widget<AvatarCustomizer>(
+        find.byType(AvatarCustomizer),
       );
       expect(
-        tester.getSize(find.byType(AvatarMakerCustomizer)),
+        tester.getSize(find.byType(AvatarCustomizer)),
         const Size(342, 240),
       );
       final categoryIcons = find.descendant(
         of: find.byType(TabBar),
-        matching: find.byType(SvgPicture),
+        matching: find.byType(MyIcon),
       );
       expect(categoryIcons, findsNWidgets(12));
       for (final icon in categoryIcons.evaluate()) {
         expect(tester.getSize(find.byWidget(icon.widget)).height, 24);
       }
-      final controller = customizer.controller!;
-      final initialSvg = controller.displayedAvatarSVG;
+      final controller = customizer.controller;
+      final initialSvg = controller.preview;
       final option = find
           .descendant(
             of: find.byType(GridView).first,
@@ -86,21 +88,80 @@ void main() {
         option,
       );
       await tester.pumpAndSettle();
-      expect(controller.displayedAvatarSVG, isNot(initialSvg));
-      await tester.ensureVisible(find.byType(AvatarMakerAvatar));
+      expect(controller.preview, isNot(initialSvg));
+      await tester.ensureVisible(categoryIcons.at(1));
+      await tester.pumpAndSettle();
+      await tester.tap(categoryIcons.at(1));
+      await tester.pumpAndSettle();
+      expect(find.text('Eyes'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Happy'));
+      await tester.pumpAndSettle();
+      expect(controller.selected(AvatarPart.eyes), Eyes.Happy);
+      await tester.ensureVisible(find.byType(AvatarPreview));
       await tester.pumpAndSettle();
       final preview = tester.widget<SvgPicture>(
         find.descendant(
-          of: find.byType(AvatarMakerAvatar),
+          of: find.byType(AvatarPreview),
           matching: find.byType(SvgPicture),
         ),
       );
       expect(
         preview.bytesLoader,
-        SvgStringLoader(controller.displayedAvatarSVG),
+        SvgStringLoader(controller.preview),
       );
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('grouped controls combine colors, headwear and jewelry', (
+    tester,
+  ) async {
+    final controller = AvatarEditorController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Center(child: AvatarCustomizer(controller: controller)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Finder tab(MyIcons icon) =>
+        find.byWidgetPredicate((w) => w is MyIcon && w.icon == icon);
+    await tap(find.text('Face shape'));
+    await tap(find.bySemanticsLabel('Narrow'));
+    await tap(tab(MyIcons.eye));
+    await tap(find.text('Eye color'));
+    await tap(find.bySemanticsLabel('Green'));
+    await tap(tab(MyIcons.avatarHair));
+    await tap(find.text('Headwear'));
+    await tap(find.bySemanticsLabel('BaseballCap'));
+    await tap(find.text('Hairstyle'));
+    await tap(find.bySemanticsLabel('Long'));
+    await tap(tab(MyIcons.avatarGlasses));
+    await tap(find.bySemanticsLabel('Round'));
+    await tap(find.text('Earrings'));
+    await tap(find.bySemanticsLabel('Hoops'));
+    await tap(find.text('Piercings'));
+    await tap(find.bySemanticsLabel('Septum'));
+    expect(controller.selected(AvatarPart.shape), FaceShape.Narrow);
+    expect(controller.selected(AvatarPart.eyeColor), EyeColor.Green);
+    expect(controller.selected(AvatarPart.hair), HairStyles.Long);
+    expect(controller.selected(AvatarPart.headwear), Headwear.BaseballCap);
+    expect(controller.selected(AvatarPart.accessories), Accessories.Round);
+    expect(controller.selected(AvatarPart.earrings), Earrings.Hoops);
+    expect(controller.selected(AvatarPart.piercing), Piercing.Septum);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

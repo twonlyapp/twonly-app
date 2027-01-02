@@ -291,6 +291,10 @@ pub struct UserConfig {
     #[serde(default)]
     #[frb(non_final)]
     pub store_media_files_in_gallery: bool,
+    /// Leaves Memories that are saved in a chat out of the Memories tab.
+    #[serde(default)]
+    #[frb(non_final)]
+    pub hide_chat_memories: bool,
     /// Adds the capture location to locally stored Memories and gallery
     /// exports. Disabled by default and never added to outgoing media.
     #[serde(default)]

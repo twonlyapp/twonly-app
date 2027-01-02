@@ -589,18 +589,17 @@ impl BackupArchive {
                 zip.finish()?;
             }
 
+            drop(logical_files);
+
             archive_operation.check()?;
 
             super::progress::stage(super::progress::BackupStage::Encrypting);
-            let encrypted = main_key.encrypt_backup(&zip_data);
-
-            archive_operation.check()?;
 
             let archive = directory.join("archive.ready");
 
             let mut file = File::create(&archive)?;
 
-            std::io::Write::write_all(&mut file, &encrypted)?;
+            main_key.write_encrypted_backup(zip_data, &mut file)?;
 
             file.sync_all()?;
 

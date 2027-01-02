@@ -103,6 +103,7 @@ class _UserListItem extends State<GroupListItemComp> {
   final List<MediaFile> _previewMediaFiles = [];
   bool _hasNonOpenedMediaFile = false;
   bool _receiverDeletedAccount = false;
+  bool _receiverUnavailable = false;
 
   @override
   void initState() {
@@ -153,6 +154,8 @@ class _UserListItem extends State<GroupListItemComp> {
           (shared.firstOrNull?.notificationsMuted ?? false);
       _receiverDeletedAccount =
           shared.length == 1 && shared.first.accountDeleted;
+      _receiverUnavailable =
+          widget.group.isDirectChat && (shared.firstOrNull?.banned ?? false);
       return;
     }
     if (widget.contacts == null) return;
@@ -164,6 +167,9 @@ class _UserListItem extends State<GroupListItemComp> {
         (widget.contacts!.firstOrNull?.notificationsMuted ?? false);
     _receiverDeletedAccount =
         widget.contacts!.length == 1 && widget.contacts!.first.accountDeleted;
+    _receiverUnavailable =
+        widget.group.isDirectChat &&
+        (widget.contacts!.firstOrNull?.banned ?? false);
   }
 
   void _applyMediaFiles() {
@@ -309,6 +315,7 @@ class _UserListItem extends State<GroupListItemComp> {
                     _directContactId = contacts.first.userId;
                     _directContactMuted = contacts.first.notificationsMuted;
                     _receiverDeletedAccount = contacts.first.accountDeleted;
+                    _receiverUnavailable = contacts.first.banned;
                   });
                 }
               });
@@ -633,6 +640,7 @@ class _UserListItem extends State<GroupListItemComp> {
                     lastReaction: _lastReaction,
                     group: widget.group,
                     showDraft: true,
+                    receiverUnavailable: _receiverUnavailable,
                   ),
                   const Text('•'),
                   const SizedBox(width: 5),

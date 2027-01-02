@@ -782,6 +782,10 @@ class RustApi {
   static Future<void> purgeWidgetMedia() =>
       RustLib.instance.api.crateBridgeApiRustApiPurgeWidgetMedia();
 
+  /// Hides open contact requests of banned users.
+  static Future<void> refreshBannedRequests() =>
+      RustLib.instance.api.crateBridgeApiRustApiRefreshBannedRequests();
+
   static Future<void> refreshContactJoinedDates() =>
       RustLib.instance.api.crateBridgeApiRustApiRefreshContactJoinedDates();
 
@@ -997,6 +1001,14 @@ class RustApi {
   }) => RustLib.instance.api.crateBridgeApiRustApiSendTyping(
     groupId: groupId,
     isTyping: isTyping,
+  );
+
+  static Future<void> sendWebxdcOpen({
+    required String groupId,
+    required String instanceId,
+  }) => RustLib.instance.api.crateBridgeApiRustApiSendWebxdcOpen(
+    groupId: groupId,
+    instanceId: instanceId,
   );
 
   static Future<void> setBackground({required bool inBackground}) => RustLib

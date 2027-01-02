@@ -186,7 +186,8 @@ async fn acknowledge_pending_messages(
         let result = handle_new_server_message(ctx, from_user_id, &message.body).await;
 
         match result {
-            // Committed, or recognised as a duplicate. Either way it is durable.
+            // Committed, or recognised as a duplicate. Either way it is
+            // durable.
             Ok(()) => delivery_ids.push(delivery_id),
             // An envelope that cannot be decoded, or content this client will
             // never be able to act on, stays broken however often it is
@@ -458,8 +459,8 @@ pub async fn handle_decoded_server_message(
 
         // A redelivery of a message still being handled waits here instead of
         // racing the copy in flight for the single app-database connection. The
-        // registry entry outlives the lock guard, so the receipt stays registered
-        // for as long as anything is queued on it.
+        // registry entry outlives the lock guard, so the receipt stays
+        // registered for as long as anything is queued on it.
         let in_flight = InFlightReceipt::claim(&message.receipt_id);
 
         let _in_flight = in_flight.lock.lock().await;
@@ -682,8 +683,9 @@ async fn handle_message(
     let claimed = Receipt::claim_received(&mut t, &message.receipt_id).await?;
 
     // A claim that was committed with a plaintext still parked on it belongs to
-    // a message whose handling did not commit. Its ratchet step is spent, so the
-    // redelivery has to resume from that plaintext instead of decrypting again.
+    // a message whose handling did not commit. Its ratchet step is spent, so
+    // the redelivery has to resume from that plaintext instead of decrypting
+    // again.
     let resumed_plaintext = if claimed || message_type != Type::CiphertextV2 {
         None
     } else {
@@ -727,8 +729,8 @@ async fn handle_message(
     // The outcome of decrypting again stops telling the two apart once the
     // peer opens a new session: it re-encrypts its queue under the same receipt
     // IDs, and every copy opens. Only the mark says a copy was handled, and
-    // handling it again repeats everything it did -- a reupload request answered
-    // with another full reupload.
+    // handling it again repeats everything it did -- a reupload request
+    // answered with another full reupload.
     let already_handled =
         retry_decryption && Receipt::was_handled(&mut t, &message.receipt_id).await?;
 
@@ -839,10 +841,10 @@ async fn handle_message(
                     );
                 }
                 Ok(plaintext) => {
-                    // Decryption consumed a ratchet step in the signal database,
-                    // which this transaction cannot roll back. Commit the
-                    // plaintext with the claim first, so a rollback further down
-                    // leaves a retry something to resume from instead of a
+                    // Decryption consumed a ratchet step in the signal
+                    // database, which this transaction cannot roll back. Commit
+                    // the plaintext with the claim first, so a rollback further
+                    // down leaves a retry something to resume from instead of a
                     // session that can no longer decrypt the message.
                     Receipt::store_pending_plaintext(
                         &mut t,
@@ -871,8 +873,9 @@ async fn handle_message(
 
                     // Decrypting proves the peer speaks v2, so drop any 'v1'
                     // marking left by a contact lookup that ran before the peer
-                    // published a prekey bundle. Otherwise every receipt back to
-                    // them would keep fetching a bundle the server does not have.
+                    // published a prekey bundle. Otherwise every receipt back
+                    // to them would keep fetching a bundle the server does not
+                    // have.
                     sqlx::query!(
                         "UPDATE contacts SET signal_version = 'v2' WHERE user_id = ? AND \
                          signal_version != 'v2'",
@@ -887,6 +890,15 @@ async fn handle_message(
                     sqlx::query!(
                         "UPDATE contacts SET account_deleted = 0 WHERE user_id = ? AND \
                          account_deleted = 1",
+                        from_user_id,
+                    )
+                    .execute(&mut *t)
+                    .await?;
+
+                    // Nor can a banned user write. This may still be a message
+                    // from before the ban; then the next refusal says so again.
+                    sqlx::query!(
+                        "UPDATE contacts SET banned = 0 WHERE user_id = ? AND banned = 1",
                         from_user_id,
                     )
                     .execute(&mut *t)
@@ -1380,9 +1392,9 @@ async fn handle_encrypted_inner(
     let Some(group_id) = content.group_id else {
         // Everything below is group-scoped. Reaching here without a group ID is
         // normal for a content that only carries sender metadata (a profile
-        // counter, a user-discovery version, a friend-promotion request), all of
-        // which has already been applied above. Failing it would only make the
-        // server redeliver a message there is nothing left to do with.
+        // counter, a user-discovery version, a friend-promotion request), all
+        // of which has already been applied above. Failing it would only make
+        // the server redeliver a message there is nothing left to do with.
         tracing::info!("Incoming message carried sender metadata only");
 
         return Ok(());
@@ -1414,8 +1426,14 @@ async fn handle_encrypted_inner(
     }
 
     if let Some(join) = content.group_join {
-        if groups::handle_group_join(t, from_user_id, &group_id, join).await? {
-            GroupService::spawn_unknown_member_refresh(ctx, group_id, from_user_id);
+        match groups::handle_group_join(t, from_user_id, &group_id, join).await? {
+            groups::JoinOutcome::Stored => {}
+            groups::JoinOutcome::AdminKeyChanged => {
+                GroupService::spawn_admin_key_refresh(ctx, group_id, from_user_id);
+            }
+            groups::JoinOutcome::NotAMember => {
+                GroupService::spawn_unknown_member_refresh(ctx, group_id, from_user_id);
+            }
         }
 
         return Ok(());
@@ -1958,7 +1976,8 @@ mod tests {
             ..Default::default()
         };
         park(&database, "image-receipt", 7, &content.encode_to_vec()).await?;
-        // Keep background delivery offline while exercising the real inbound path.
+        // Keep background delivery offline while exercising the real inbound
+        // path.
         let client = crate::api::ApiRuntime::client(&ctx).await?;
         let _transport = client.ws_client.lock().await;
         // A redelivery, as after an acknowledgement the server did not get,
@@ -2014,7 +2033,8 @@ mod tests {
                 if attempt == 0 { 1 } else { 0 },
                 "redelivery must not generate another contact error after the first was sent"
             );
-            // Simulate the terminal error being removed after server acceptance.
+            // Simulate the terminal error being removed after server
+            // acceptance.
             sqlx::query(
                 "DELETE FROM receipts WHERE contact_id = 7 AND contact_will_sends_receipt = 0",
             )
@@ -2565,12 +2585,19 @@ mod tests {
                 group_id: Some("g".into()),
                 group_update: Some(proto::encrypted_content::GroupUpdate {
                     group_action_type: "leftGroup".into(),
+                    state_version: Some(12),
                     ..Default::default()
                 }),
                 ..Default::default()
             },
         )
         .await?;
+        let left_in_version: Option<i64> = sqlx::query_scalar(
+            "SELECT left_in_version FROM group_members WHERE group_id = 'g' AND contact_id = 9",
+        )
+        .fetch_one(&database.pool)
+        .await?;
+        assert_eq!(left_in_version, Some(12));
         let departures: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM group_histories WHERE group_id = 'g' AND contact_id = 9 AND \
              type = 'leftGroup'",
@@ -2753,6 +2780,7 @@ mod tests {
                     affected_contact_id: affected,
                     new_group_name: name.map(str::to_owned),
                     new_delete_messages_after_milliseconds: Some(60_000),
+                    state_version: None,
                 }),
                 ..Default::default()
             }
@@ -3584,6 +3612,7 @@ mod tests {
                         state_key: vec![0xEE; 32],
                         group_public_key: vec![5; 33],
                         group_name: Some("Group".into()),
+                        is_repair: None,
                     }),
                     ..Default::default()
                 },

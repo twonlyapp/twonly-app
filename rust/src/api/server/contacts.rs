@@ -226,6 +226,24 @@ impl Server {
         )
     }
 
+    /// The users among `user_ids`, at most 100, who are banned.
+    pub async fn get_banned_users(
+        ctx: &Arc<Context>, user_ids: Vec<i64>,
+    ) -> Result<ServerResult<Vec<i64>>> {
+        let bytes = Self::application(
+            ctx,
+            client_to_server::application_data::ApplicationData::GetBannedUsers(
+                client_to_server::application_data::GetBannedUsers { user_ids },
+            ),
+        )
+        .await?;
+
+        decode_ok_value(bytes, |value| match value {
+            proto::server_to_client::response::ok::Ok::BannedUsers(banned) => Some(banned.user_ids),
+            _ => None,
+        })
+    }
+
     pub async fn report_user(
         ctx: &Arc<Context>, reported_user_id: i64, reason: String,
     ) -> Result<ServerResult<()>> {

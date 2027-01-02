@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT (f.stored = 0 AND (m.sender_id IS NULL OR m.opened_at IS NOT NULL))\n                       AS \"store_now!: bool\"\n                   FROM messages m JOIN media_files f ON f.media_id = m.media_id\n                   WHERE m.message_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "store_now!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c42c9abbb8094f7c2b21f287c84f7ae76133cba49a3b3399abd075fe7f7f3f44"
+}

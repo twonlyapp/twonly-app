@@ -90,6 +90,9 @@ pub struct GroupMember {
     pub last_type_indicator: Option<i64>,
     /// The live `last_type_indicator` is a voice message being recorded.
     pub recording_audio: bool,
+    /// The webxdc instance they have on screen. Current only for as long as
+    /// `last_chat_opened` is.
+    pub open_webxdc_instance: Option<String>,
     #[frb(name = "lastMessageSeconds")]
     pub last_message: Option<i64>,
     #[frb(name = "createdAtSeconds")]
@@ -202,4 +205,7 @@ pub struct ChatListContact {
     /// The contact is muted, shown next to a direct chat's name.
     #[frb(default = false)]
     pub notifications_muted: bool,
+    /// Explains why messages to them failed, see `mark_banned`.
+    #[frb(default = false)]
+    pub banned: bool,
 }

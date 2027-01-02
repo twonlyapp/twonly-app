@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            UPDATE notification_outbox\n            SET cleared_at = ?\n            WHERE message_id = ?\n              AND cleared_at IS NULL\n              AND kind IN ('text', 'response', 'mention', 'sticker', 'live_location', 'flames_restored', 'image', 'video', 'audio', 'twonly', 'webxdc', 'story', 'story_reply', 'story_reaction')\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "833e43517f2dbb860511aebe840c024cca14d9b55b24a3ca7f9d07bdf604b15b"
+}

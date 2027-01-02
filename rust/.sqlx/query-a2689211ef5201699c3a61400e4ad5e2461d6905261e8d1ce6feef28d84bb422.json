@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE group_members SET left_in_version = COALESCE(?, left_in_version) WHERE group_id = ? AND contact_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "a2689211ef5201699c3a61400e4ad5e2461d6905261e8d1ce6feef28d84bb422"
+}

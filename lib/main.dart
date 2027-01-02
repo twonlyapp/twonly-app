@@ -115,6 +115,10 @@ void main() {
   MapLibreMap.useHybridComposition = true;
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(
+      ['Avatar Maker compatibility'],
+      await rootBundle.loadString('assets/licenses/avatar_maker.txt'),
+    );
+    yield LicenseEntryWithLineBreaks(
       ['Figtree'],
       await rootBundle.loadString('assets/licenses/figtree.txt'),
     );

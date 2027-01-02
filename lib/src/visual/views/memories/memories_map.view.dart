@@ -152,6 +152,7 @@ class _MemoriesMapViewState extends State<MemoriesMapView> {
                 input: db_mediafiles.MediaQuery(
                   filter: db_mediafiles.MediaFilter.geotagged,
                   favoritesOnly: widget.favoritesOnly,
+                  excludeSavedInChats: userService.currentUser.hideChatMemories,
                 ),
                 control: control,
               )

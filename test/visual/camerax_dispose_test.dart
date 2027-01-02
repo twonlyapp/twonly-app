@@ -27,6 +27,58 @@ class _Provider implements ProcessCameraProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Refuses to bind the photo output, as some devices do after a recording.
+class _NoPhotoOutput extends _Provider {
+  @override
+  Future<bool> isBound(UseCase useCase) async => useCase is VideoCapture;
+
+  @override
+  Future<void> unbind(List<UseCase> useCases) async => _calls.add('unbind');
+
+  @override
+  Future<Camera> bindToLifecycle(
+    CameraSelector cameraSelector,
+    List<UseCase> useCases,
+  ) async {
+    _calls.add('bind');
+    throw PlatformException(
+      code: 'IllegalArgumentException',
+      message: 'No supported surface combination is found for camera device',
+    );
+  }
+}
+
+class _Selector implements CameraSelector {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Video implements VideoCapture {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Photo implements ImageCapture {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Finalized implements VideoRecordEventFinalize {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Recording implements Recording {
+  @override
+  Future<void> close() async =>
+      AndroidCameraCameraX.videoRecordingEventStreamController.add(
+        _Finalized(),
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _Orientation implements DeviceOrientationManager {
   @override
   Future<void> stopListeningForDeviceOrientationChange() async =>
@@ -53,5 +105,22 @@ void main() {
 
     await expectLater(camera.dispose(0), throwsA(isA<PlatformException>()));
     expect(_calls, ['unbindAll', 'stopOrientation']);
+  });
+
+  test('a finished video survives a refused photo output', () async {
+    final camera = _Camera()
+      ..stillsAreHighResolutionForTesting = true
+      ..processCameraProvider = _NoPhotoOutput()
+      ..cameraSelector = _Selector()
+      ..videoCapture = _Video()
+      ..imageCapture = _Photo()
+      ..recording = _Recording()
+      ..videoOutputPath = '/tmp/REC1.mp4';
+
+    final video = await camera.stopVideoRecording(0);
+
+    expect(video.path, '/tmp/REC1.mp4');
+    expect(camera.recording, isNull);
+    expect(_calls, ['unbind', 'bind']);
   });
 }

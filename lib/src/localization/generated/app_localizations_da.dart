@@ -139,6 +139,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get imageLoadFailed => 'Billedet kunne ikke indlæses.';
 
   @override
+  String get videoLoadFailed => 'Videoen kunne ikke indlæses.';
+
+  @override
   String get retry => 'Prøv igen';
 
   @override
@@ -252,6 +255,12 @@ class AppLocalizationsDa extends AppLocalizations {
   String get contextMenuViewAgain => 'Se igen';
 
   @override
+  String get contextMenuSaveInChat => 'Gem i chatten';
+
+  @override
+  String get saveInChatFailed => 'Mediet kunne ikke gemmes i chatten.';
+
+  @override
   String get mediaViewerAuthReason => 'Godkend for at se denne twonly!';
 
   @override
@@ -348,6 +357,13 @@ class AppLocalizationsDa extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get hideChatMemoriesTitle => 'Skjul Minder, der er gemt i chats';
+
+  @override
+  String get hideChatMemoriesSubtitle =>
+      'Minder, der er gemt i en chat, vises kun i den chat og ikke på fanen Minder.';
 
   @override
   String get memoryLocationTitle => 'Gem placering i Minder';
@@ -1703,6 +1719,10 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get groupActionUnknownAdminKey =>
+      'En ukendt nøgle kan nu ændre denne gruppe.';
+
+  @override
   String get groupActionYou => 'dig';
 
   @override
@@ -1714,6 +1734,11 @@ class AppLocalizationsDa extends AppLocalizations {
   @override
   String notificationLiveLocation(Object inGroup) {
     return 'har delt sin liveplacering$inGroup.';
+  }
+
+  @override
+  String notificationFlamesRestored(Object inGroup) {
+    return 'har gendannet jeres flammer$inGroup.';
   }
 
   @override
@@ -1824,6 +1849,32 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get groupNetworkIssue => 'Netværksproblem. Prøv igen senere.';
+
+  @override
+  String get groupUnknownAdminKeyTitle => 'Ukendt adminadgang';
+
+  @override
+  String get groupUnknownAdminKeySubtitle =>
+      'En nøgle, der ikke tilhører nogen af gruppens admins, kan ændre denne gruppe.';
+
+  @override
+  String get groupUnknownAdminKeyBody =>
+      'En nøgle, der ikke tilhører nogen af de synlige admins, kan ændre denne gruppe. Det kan være en admins gamle telefon, eller nogen har skaffet sig skjult adgang.';
+
+  @override
+  String get groupUnknownAdminKeyRemoveQuestion =>
+      'De synlige admins mister ikke noget. Vil du fjerne adgangen?';
+
+  @override
+  String get groupUnknownAdminKeyRemoveBtn => 'Fjern adgang';
+
+  @override
+  String get groupUnknownAdminKeyAskAdmin =>
+      'En admin kan fjerne denne adgang.';
+
+  @override
+  String get groupUnknownAdminKeyKeyMissing =>
+      'En af gruppens admins mangler stadig sin nøgle her, så den ukendte nøgle kan være vedkommendes. Prøv igen, når alle admins har været online.';
 
   @override
   String get leaveGroupSelectOtherAdminTitle => 'Vælg en anden admin';
@@ -3107,6 +3158,87 @@ class AppLocalizationsDa extends AppLocalizations {
   String get emptyChatListAddUsernameBtn => 'Via brugernavn';
 
   @override
+  String get avatarPartSkin => 'Hudtone';
+
+  @override
+  String get avatarPartEyes => 'Øjne';
+
+  @override
+  String get avatarPartEyebrows => 'Øjenbryn';
+
+  @override
+  String get avatarPartNose => 'Næse';
+
+  @override
+  String get avatarPartMouth => 'Mund';
+
+  @override
+  String get avatarPartHair => 'Frisure';
+
+  @override
+  String get avatarPartHairColor => 'Hårfarve';
+
+  @override
+  String get avatarPartFacialHair => 'Skæg';
+
+  @override
+  String get avatarPartFacialHairColor => 'Skægfarve';
+
+  @override
+  String get avatarPartOutfit => 'Tøj';
+
+  @override
+  String get avatarPartOutfitColor => 'Tøjfarve';
+
+  @override
+  String get avatarPartAccessories => 'Tilbehør';
+
+  @override
+  String get avatarPartShape => 'Ansigtsform';
+
+  @override
+  String get avatarPartSkinDetail => 'Detaljer';
+
+  @override
+  String get avatarPartEyeColor => 'Øjenfarve';
+
+  @override
+  String get avatarPartEyeMakeup => 'Makeup';
+
+  @override
+  String get avatarPartBrowColor => 'Brynfarve';
+
+  @override
+  String get avatarPartLipstick => 'Læbestift';
+
+  @override
+  String get avatarPartHairEffect => 'Stil';
+
+  @override
+  String get avatarPartHairAccent => 'Kontrast';
+
+  @override
+  String get avatarPartHeadwear => 'Hovedbeklædning';
+
+  @override
+  String get avatarPartHeadwearColor => 'Hattefarve';
+
+  @override
+  String get avatarPartEarrings => 'Øreringe';
+
+  @override
+  String get avatarPartPiercing => 'Piercinger';
+
+  @override
+  String get avatarPartGlasses => 'Briller';
+
+  @override
+  String get avatarPartMatchHair => 'Som håret';
+
+  @override
+  String get avatarPartNothing => 'Ingen';
+
+  @override
   String get avatarCustomizeRandomize => 'Tilfældig';
 
   @override
@@ -3903,6 +4035,11 @@ class AppLocalizationsDa extends AppLocalizations {
   String get webxdcUnavailable => 'Denne app kunne ikke indlæses.';
 
   @override
+  String webxdcMemberIsHere(String name) {
+    return '$name er her også';
+  }
+
+  @override
   String get webxdcDeleteConfirm =>
       'Alt, hvad denne app har gemt på denne enhed, slettes. Andre medlemmer beholder deres egen kopi.';
 
@@ -4205,6 +4342,9 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get messageSendFailedUserInactive => 'Bruger inaktiv';
+
+  @override
+  String get userUnavailable => 'Denne bruger er ikke tilgængelig i øjeblikket';
 
   @override
   String get messageSendDeferred => 'Sendes senere';

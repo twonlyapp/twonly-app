@@ -69,14 +69,35 @@ class MemoriesState {
 }
 
 class MemoriesService {
-  MemoriesService() {
-    if (_cachedState != null) {
-      _currentState = _cachedState!;
+  /// Only the Memories tab honors the setting that hides what is saved in a
+  /// chat. Pickers always offer the whole library.
+  MemoriesService({bool isMemoriesTab = false}) {
+    if (isMemoriesTab) {
+      _excludesSavedInChats = userService.currentUser.hideChatMemories;
+      _userSubscription = userService.onUserUpdated.listen(
+        (_) => unawaited(_onUserUpdated()),
+      );
     }
+    _currentState = _cachedStates[_excludesSavedInChats] ?? _currentState;
     unawaited(_initAsync());
   }
 
-  static MemoriesState? _cachedState;
+  /// Keyed by whether what is saved in chats was left out.
+  static final Map<bool, MemoriesState> _cachedStates = {};
+
+  static String _cacheKey({required bool excludesSavedInChats}) =>
+      excludesSavedInChats ? 'memories_cache_outside_chats' : 'memories_cache';
+
+  bool _excludesSavedInChats = false;
+  StreamSubscription<void>? _userSubscription;
+
+  Future<void> _onUserUpdated() async {
+    final excludes = userService.currentUser.hideChatMemories;
+    if (_disposed || excludes == _excludesSavedInChats) return;
+    _excludesSavedInChats = excludes;
+    _pendingMediaFiles = null;
+    await _subscribe();
+  }
 
   static Future<void> deleteMemory(
     MediaFileService media, {
@@ -192,7 +213,10 @@ class MemoriesService {
   /// Instantly pre-warms the gallery state from disk cache during app loading
   static Future<void> prewarmCache() async {
     try {
-      final data = await KeyValueStore.get('memories_cache');
+      final excludes = userService.currentUser.hideChatMemories;
+      final data = await KeyValueStore.get(
+        _cacheKey(excludesSavedInChats: excludes),
+      );
       if (data != null && data['items'] is List) {
         final itemList = data['items'] as List;
         if (itemList.isEmpty) return;
@@ -231,7 +255,7 @@ class MemoriesService {
               : null;
         }
 
-        _cachedState = _computeState(
+        _cachedStates[excludes] = _computeState(
           mediaFiles: mediaFiles,
           mediaIdToSender: mediaIdToSender,
         );
@@ -299,25 +323,35 @@ class MemoriesService {
     );
   }
 
+  Future<void> _subscribe() async {
+    final previous = _dbSubscription;
+    _dbSubscription = null;
+    await previous?.cancel();
+    // Another change of the setting may have subscribed in the meantime.
+    if (_disposed || _dbSubscription != null) return;
+    final excludes = _excludesSavedInChats;
+    _dbSubscription =
+        watchRustDatabase(
+          (control) => rust_mediafiles
+              .watchMediaFiles(
+                input: db_mediafiles.MediaQuery(
+                  filter: db_mediafiles.MediaFilter.stored,
+                  excludeSavedInChats: excludes,
+                ),
+                control: control,
+              )
+              .map(orderedMediaFiles),
+        ).listen(
+          _onMediaFilesChanged,
+        );
+  }
+
   Future<void> _initAsync() async {
     try {
       if (_disposed) return;
       // Start DB subscription first so files with existing thumbnails are shown immediately.
-      await _dbSubscription?.cancel();
+      await _subscribe();
       if (_disposed) return;
-      _dbSubscription =
-          watchRustDatabase(
-            (control) => rust_mediafiles
-                .watchMediaFiles(
-                  input: const db_mediafiles.MediaQuery(
-                    filter: db_mediafiles.MediaFilter.stored,
-                  ),
-                  control: control,
-                )
-                .map(orderedMediaFiles),
-          ).listen(
-            _onMediaFilesChanged,
-          );
 
       final pendingFiles = await _readSnapshot(
         (control) => rust_mediafiles
@@ -487,6 +521,7 @@ class MemoriesService {
   }
 
   Future<void> _processMediaFilesStream(List<MediaFile> mediaFiles) async {
+    final excludes = _excludesSavedInChats;
     try {
       final mediaIds = mediaFiles.map((m) => m.mediaId).toList();
       final allMessages = await _readSnapshot(
@@ -527,6 +562,9 @@ class MemoriesService {
         }
       }
 
+      // The setting changed while this was loading.
+      if (excludes != _excludesSavedInChats) return;
+
       final newState = _computeState(
         mediaFiles: mediaFiles,
         mediaIdToSender: mediaIdToSenderContact,
@@ -543,7 +581,7 @@ class MemoriesService {
         }
       }
 
-      _cachedState = newState;
+      _cachedStates[excludes] = newState;
       _updateState(newState);
 
       // Persist to KeyValueStore cache asynchronously
@@ -555,7 +593,12 @@ class MemoriesService {
             },
           )
           .toList();
-      unawaited(KeyValueStore.put('memories_cache', {'items': cacheList}));
+      unawaited(
+        KeyValueStore.put(
+          _cacheKey(excludesSavedInChats: excludes),
+          {'items': cacheList},
+        ),
+      );
     } catch (error, stackTrace) {
       if (_disposed) return;
       Log.error(
@@ -589,6 +632,7 @@ class MemoriesService {
     }
     _recomputeThrottle?.cancel();
     _dbSubscription?.cancel();
+    _userSubscription?.cancel();
     _stateController.close();
   }
 }

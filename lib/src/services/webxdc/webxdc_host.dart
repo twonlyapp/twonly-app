@@ -158,6 +158,7 @@ class WebxdcHost {
     final app = await WebxdcService.appNamed(started.appId, started.version);
     return WebxdcLaunch(
       instanceId: instanceId,
+      groupId: started.groupId,
       appId: started.appId,
       // The webview host. Unique per instance, so the browser's own origin
       // model keeps this app's stored data to itself.
@@ -583,6 +584,7 @@ class _Handover {
 class WebxdcLaunch {
   const WebxdcLaunch({
     required this.instanceId,
+    required this.groupId,
     required this.appId,
     required this.origin,
     required this.title,
@@ -590,11 +592,13 @@ class WebxdcLaunch {
 
   const WebxdcLaunch.failed(this.failure)
     : instanceId = '',
+      groupId = '',
       appId = '',
       origin = '',
       title = '';
 
   final String instanceId;
+  final String groupId;
   final String appId;
   final String origin;
   final String title;

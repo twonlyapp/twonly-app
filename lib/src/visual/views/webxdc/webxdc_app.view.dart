@@ -5,7 +5,10 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:twonly/locator.dart';
 import 'package:twonly/src/services/webxdc/webxdc_host.dart';
+import 'package:twonly/src/visual/views/chats/chat_messages_components/typing_indicator.dart';
+import 'package:twonly/src/visual/views/webxdc/webxdc_presence.comp.dart';
 
 /// A running webxdc app, inside twonly.
 ///
@@ -27,6 +30,9 @@ class _WebxdcAppViewState extends State<WebxdcAppView>
   Animation<double>? _routeAnimation;
   bool _closing = false;
   bool _routeIsCurrent = true;
+
+  /// Runs while the other members are told that this app is on screen.
+  Timer? _presencePing;
 
   @override
   void initState() {
@@ -60,6 +66,7 @@ class _WebxdcAppViewState extends State<WebxdcAppView>
     WidgetsBinding.instance.removeObserver(this);
     _routeAnimation?.removeStatusListener(_handleRouteAnimation);
     WebxdcHost.detach(_session);
+    _announcePresence(visible: false);
     super.dispose();
   }
 
@@ -70,12 +77,43 @@ class _WebxdcAppViewState extends State<WebxdcAppView>
 
   void _updateVisibility() {
     final lifecycle = WidgetsBinding.instance.lifecycleState;
-    WebxdcHost.setVisible(
-      _session,
-      visible:
-          !_closing &&
-          (lifecycle == null || lifecycle == AppLifecycleState.resumed) &&
-          _routeIsCurrent,
+    final visible =
+        !_closing &&
+        (lifecycle == null || lifecycle == AppLifecycleState.resumed) &&
+        _routeIsCurrent;
+    WebxdcHost.setVisible(_session, visible: visible);
+    _announcePresence(visible: visible);
+  }
+
+  /// Tells the chat's members that this app is on screen, for as long as it
+  /// is, and that it no longer is. The same privacy setting as for typing, and
+  /// the same pace as an open chat, which stays silent underneath.
+  void _announcePresence({required bool visible}) {
+    if (visible == (_presencePing != null)) return;
+    if (visible) {
+      if (!userService.currentUser.typingIndicators) return;
+      _sendPresence();
+      _presencePing = Timer.periodic(
+        chatOpenPingInterval,
+        (_) => _sendPresence(),
+      );
+    } else {
+      _presencePing?.cancel();
+      _presencePing = null;
+      unawaitedRustCall(
+        RustApi.sendChatClosed(groupId: widget.launch.groupId),
+        'sendChatClosed',
+      );
+    }
+  }
+
+  void _sendPresence() {
+    unawaitedRustCall(
+      RustApi.sendWebxdcOpen(
+        groupId: widget.launch.groupId,
+        instanceId: widget.launch.instanceId,
+      ),
+      'sendWebxdcOpen',
     );
   }
 
@@ -102,7 +140,16 @@ class _WebxdcAppViewState extends State<WebxdcAppView>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.launch.title)),
+      appBar: AppBar(
+        title: Text(widget.launch.title),
+        actions: [
+          if (userService.currentUser.typingIndicators)
+            WebxdcPresence(
+              groupId: widget.launch.groupId,
+              instanceId: widget.launch.instanceId,
+            ),
+        ],
+      ),
       body: SafeArea(
         child: _WebxdcSurface(
           instanceId: widget.launch.instanceId,

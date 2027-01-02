@@ -42,6 +42,7 @@ void main() {
       'stored_story',
       'added_to_group',
       'webxdc',
+      'flames_restored',
       'vacation',
       'vacation_end',
     ]) {

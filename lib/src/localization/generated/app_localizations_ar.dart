@@ -139,6 +139,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get imageLoadFailed => 'تعذّر تحميل هذه الصورة.';
 
   @override
+  String get videoLoadFailed => 'تعذّر تحميل هذا الفيديو.';
+
+  @override
   String get retry => 'إعادة المحاولة';
 
   @override
@@ -253,6 +256,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get contextMenuViewAgain => 'عرض مرة أخرى';
 
   @override
+  String get contextMenuSaveInChat => 'حفظ في المحادثة';
+
+  @override
+  String get saveInChatFailed => 'تعذّر حفظ الوسائط في المحادثة.';
+
+  @override
   String get mediaViewerAuthReason => 'يُرجى المصادقة لرؤية هذا twonly!';
 
   @override
@@ -349,6 +358,13 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get hideChatMemoriesTitle => 'إخفاء الذكريات المحفوظة في المحادثات';
+
+  @override
+  String get hideChatMemoriesSubtitle =>
+      'تظهر الذكريات المحفوظة في محادثة داخل تلك المحادثة فقط، وليس في علامة تبويب الذكريات.';
 
   @override
   String get memoryLocationTitle => 'حفظ الموقع في الذكريات';
@@ -1742,6 +1758,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get groupActionUnknownAdminKey =>
+      'يمكن الآن لمفتاح غير معروف تغيير هذه المجموعة.';
+
+  @override
   String get groupActionYou => 'حسابك';
 
   @override
@@ -1753,6 +1773,11 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String notificationLiveLocation(Object inGroup) {
     return 'شارك موقعه المباشر$inGroup.';
+  }
+
+  @override
+  String notificationFlamesRestored(Object inGroup) {
+    return 'استعاد شعلاتكما$inGroup.';
   }
 
   @override
@@ -1861,6 +1886,32 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get groupNetworkIssue => 'خلل في الشبكة. عاود الكرة لاحقًا.';
+
+  @override
+  String get groupUnknownAdminKeyTitle => 'وصول إشراف غير معروف';
+
+  @override
+  String get groupUnknownAdminKeySubtitle =>
+      'يمكن لمفتاح لا يخص أيًا من المشرفين تغيير هذه المجموعة.';
+
+  @override
+  String get groupUnknownAdminKeyBody =>
+      'يمكن لمفتاح لا يخص أيًا من المشرفين الظاهرين تغيير هذه المجموعة. قد يكون هاتفًا قديمًا لأحد المشرفين، أو أن شخصًا ما منح نفسه وصولًا مخفيًا.';
+
+  @override
+  String get groupUnknownAdminKeyRemoveQuestion =>
+      'لن يفقد المشرفون الظاهرون أي شيء. هل تريد إزالة هذا الوصول؟';
+
+  @override
+  String get groupUnknownAdminKeyRemoveBtn => 'إزالة الوصول';
+
+  @override
+  String get groupUnknownAdminKeyAskAdmin =>
+      'يمكن لأحد المشرفين إزالة هذا الوصول.';
+
+  @override
+  String get groupUnknownAdminKeyKeyMissing =>
+      'ما زال مفتاح أحد المشرفين مفقودًا، لذا قد يكون المفتاح غير المعروف له. حاول مرة أخرى بعد أن يتصل جميع المشرفين بالإنترنت.';
 
   @override
   String get leaveGroupSelectOtherAdminTitle => 'اختر مشرفًا آخر';
@@ -3153,6 +3204,87 @@ class AppLocalizationsAr extends AppLocalizations {
   String get emptyChatListAddUsernameBtn => 'بحسب اسم المستخدم';
 
   @override
+  String get avatarPartSkin => 'لون البشرة';
+
+  @override
+  String get avatarPartEyes => 'العينان';
+
+  @override
+  String get avatarPartEyebrows => 'الحاجبان';
+
+  @override
+  String get avatarPartNose => 'الأنف';
+
+  @override
+  String get avatarPartMouth => 'الفم';
+
+  @override
+  String get avatarPartHair => 'تسريحة الشعر';
+
+  @override
+  String get avatarPartHairColor => 'لون الشعر';
+
+  @override
+  String get avatarPartFacialHair => 'شعر الوجه';
+
+  @override
+  String get avatarPartFacialHairColor => 'لون شعر الوجه';
+
+  @override
+  String get avatarPartOutfit => 'الملابس';
+
+  @override
+  String get avatarPartOutfitColor => 'لون الملابس';
+
+  @override
+  String get avatarPartAccessories => 'الإكسسوارات';
+
+  @override
+  String get avatarPartShape => 'شكل الوجه';
+
+  @override
+  String get avatarPartSkinDetail => 'التفاصيل';
+
+  @override
+  String get avatarPartEyeColor => 'لون العينين';
+
+  @override
+  String get avatarPartEyeMakeup => 'المكياج';
+
+  @override
+  String get avatarPartBrowColor => 'لون الحاجبين';
+
+  @override
+  String get avatarPartLipstick => 'أحمر الشفاه';
+
+  @override
+  String get avatarPartHairEffect => 'النمط';
+
+  @override
+  String get avatarPartHairAccent => 'لون ثانوي';
+
+  @override
+  String get avatarPartHeadwear => 'غطاء الرأس';
+
+  @override
+  String get avatarPartHeadwearColor => 'لون الغطاء';
+
+  @override
+  String get avatarPartEarrings => 'الأقراط';
+
+  @override
+  String get avatarPartPiercing => 'الحلقات';
+
+  @override
+  String get avatarPartGlasses => 'النظارات';
+
+  @override
+  String get avatarPartMatchHair => 'مثل الشعر';
+
+  @override
+  String get avatarPartNothing => 'بدون';
+
+  @override
   String get avatarCustomizeRandomize => 'عشوائي';
 
   @override
@@ -3975,6 +4107,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get webxdcUnavailable => 'تعذّر تحميل هذا التطبيق.';
 
   @override
+  String webxdcMemberIsHere(String name) {
+    return '$name هنا أيضًا';
+  }
+
+  @override
   String get webxdcDeleteConfirm =>
       'سيتم حذف كل ما حفظه هذا التطبيق على هذا الجهاز. يحتفظ الأعضاء الآخرون بنسختهم الخاصة.';
 
@@ -4282,6 +4419,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get messageSendFailedUserInactive => 'المستخدم غير نشط';
+
+  @override
+  String get userUnavailable => 'هذا المستخدم غير متاح حاليًا';
 
   @override
   String get messageSendDeferred => 'سيتم الإرسال لاحقًا';

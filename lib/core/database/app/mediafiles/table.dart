@@ -412,12 +412,17 @@ class MediaQuery {
   final Uint8List? hash;
   final bool favoritesOnly;
 
+  /// Leaves out Memories that are saved in a chat. Only `Stored` and
+  /// `Geotagged` honor it.
+  final bool excludeSavedInChats;
+
   const MediaQuery({
     required this.filter,
     this.ids = const [],
     this.groupId,
     this.hash,
     this.favoritesOnly = false,
+    this.excludeSavedInChats = false,
   });
 
   @override
@@ -426,7 +431,8 @@ class MediaQuery {
       ids.hashCode ^
       groupId.hashCode ^
       hash.hashCode ^
-      favoritesOnly.hashCode;
+      favoritesOnly.hashCode ^
+      excludeSavedInChats.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -437,7 +443,8 @@ class MediaQuery {
           ids == other.ids &&
           groupId == other.groupId &&
           hash == other.hash &&
-          favoritesOnly == other.favoritesOnly;
+          favoritesOnly == other.favoritesOnly &&
+          excludeSavedInChats == other.excludeSavedInChats;
 }
 
 class MediaStorageStat {

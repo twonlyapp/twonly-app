@@ -4,7 +4,7 @@
  */
 
 use crate::error::Result;
-use aes_gcm::aead::{Aead, Generate, KeyInit};
+use aes_gcm::aead::{Aead, AeadInOut, Generate, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
 use hkdf::Hkdf;
 use rand::TryRngCore;
@@ -73,6 +73,26 @@ impl MainKey {
         self.encrypt_with_info(b"backup_key", backup_payload)
     }
 
+    /// Writes what `encrypt_backup` returns. It encrypts the payload in place,
+    /// so that a large backup is not held in memory a second time.
+    pub fn write_encrypted_backup(
+        &self, mut backup_payload: zeroize::Zeroizing<Vec<u8>>, output: &mut impl std::io::Write,
+    ) -> Result<()> {
+        let cipher = Aes256Gcm::new(&self.derive_key(b"backup_key").into());
+
+        let nonce = Nonce::generate();
+
+        let tag = cipher
+            .encrypt_inout_detached(&nonce, b"", backup_payload.as_mut_slice().into())
+            .expect("encryption failure!");
+
+        output.write_all(&nonce)?;
+        output.write_all(&backup_payload)?;
+        output.write_all(&tag)?;
+
+        Ok(())
+    }
+
     /// Decrypts a backup payload.
     pub fn decrypt_backup(&self, encrypted_backup: &[u8]) -> Result<Vec<u8>> {
         self.decrypt_with_info(b"backup_key", encrypted_backup)
@@ -126,6 +146,23 @@ impl MainKey {
         result.copy_from_slice(&decrypted);
 
         Ok(result)
+    }
+
+    /// The key this account signs with in one group. A phone restored from a
+    /// backup older than the group gets the same one again, which the group
+    /// server and the other members already know.
+    pub(crate) fn derive_group_identity(
+        &self, group_id: &str,
+    ) -> Result<libsignal_protocol::IdentityKeyPair> {
+        let seed = zeroize::Zeroizing::new(
+            self.derive_key(format!("group_identity_{group_id}").as_bytes()),
+        );
+
+        let private = libsignal_protocol::PrivateKey::deserialize(&*seed)
+            .map_err(|error| crate::error::TwonlyError::Signal(error.to_string()))?;
+
+        libsignal_protocol::IdentityKeyPair::try_from(private)
+            .map_err(|error| crate::error::TwonlyError::Signal(error.to_string()))
     }
 
     fn derive_key(&self, info: &[u8]) -> [u8; 32] {
@@ -208,6 +245,28 @@ mod tests {
         assert_eq!(
             key.decrypt_backup(&encrypted).unwrap(),
             b"legacy backup payload"
+        );
+    }
+
+    /// Members and the group server know this key. Deriving it differently
+    /// would lock a restored admin out of the group.
+    #[test]
+    fn a_group_identity_is_the_same_on_a_restored_phone() {
+        let key = MainKey { main_key: [42; 32] };
+
+        let public = |key: &MainKey, group_id: &str| {
+            let identity = key.derive_group_identity(group_id).unwrap();
+            hex::encode(identity.identity_key().serialize())
+        };
+
+        assert_eq!(
+            public(&key, "group"),
+            "0574e4865532077a0b42b32ffa16fc8b2fc77fa53e04f1dd6690d68f1a09f10556"
+        );
+        assert_ne!(public(&key, "group"), public(&key, "other"));
+        assert_ne!(
+            public(&key, "group"),
+            public(&MainKey { main_key: [43; 32] }, "group")
         );
     }
 
@@ -302,6 +361,19 @@ mod tests {
             key.derive_import_id_key(),
             key.derive_key(b"cloud_media_key_app")
         );
+    }
+
+    #[test]
+    fn a_backup_encrypted_in_place_has_the_same_format() {
+        let key = MainKey::generate();
+        let payload = b"a backup payload".repeat(10_000);
+        let mut encrypted = Vec::new();
+
+        key.write_encrypted_backup(zeroize::Zeroizing::new(payload.clone()), &mut encrypted)
+            .unwrap();
+
+        assert_eq!(encrypted.len(), key.encrypt_backup(&payload).len());
+        assert_eq!(key.decrypt_backup(&encrypted).unwrap(), payload);
     }
 
     #[test]

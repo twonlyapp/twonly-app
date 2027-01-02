@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT state_encryption_key, my_group_private_key, left_group, left_in_version FROM groups WHERE group_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "state_encryption_key",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "state_encryption_key"
+          }
+        }
+      },
+      {
+        "name": "my_group_private_key",
+        "ordinal": 1,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "my_group_private_key"
+          }
+        }
+      },
+      {
+        "name": "left_group",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "left_group"
+          }
+        }
+      },
+      {
+        "name": "left_in_version",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "left_in_version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "ed6deff2082ddff9d54e9bf56131b4b84809a4d2b38d023b82f743adde8ead2c"
+}

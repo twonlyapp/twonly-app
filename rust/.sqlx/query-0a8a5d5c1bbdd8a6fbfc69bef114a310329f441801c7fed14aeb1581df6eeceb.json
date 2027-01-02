@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE groups SET unknown_admin_keys = ? WHERE group_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "0a8a5d5c1bbdd8a6fbfc69bef114a310329f441801c7fed14aeb1581df6eeceb"
+}

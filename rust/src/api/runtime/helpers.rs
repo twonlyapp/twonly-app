@@ -188,6 +188,11 @@ pub(crate) fn schedule_post_authentication(ctx: &Arc<Context>, in_background: bo
 
         crate::database::lifecycle::spawn(async move {
             step!(
+                crate::services::contacts::refresh_banned_requests(&contacts).await,
+                |error| tracing::warn!(%error, "could not check the contact requests")
+            );
+
+            step!(
                 Server::refresh_contact_joined_dates(&contacts).await,
                 |error| tracing::warn!(%error, "contact account-date refresh failed")
             );

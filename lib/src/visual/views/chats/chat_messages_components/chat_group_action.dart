@@ -148,6 +148,9 @@ class _ChatGroupActionState extends State<ChatGroupAction> {
           icon = MyIcons.personEdit;
           text = context.lang.makerChangedDisplayName(maker, oldName, newName);
         }
+      case GroupActionType.unknownAdminKey:
+        icon = MyIcons.warningAmberRounded;
+        text = context.lang.groupActionUnknownAdminKey;
       case null:
         break;
     }

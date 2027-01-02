@@ -403,15 +403,20 @@ pub(crate) async fn handle_media_update(
 
             // Every recipient of a story shares one media file here, so the
             // second person saving it must not export it to the gallery again.
-            let already_stored = sqlx::query_scalar!(
-                r#"SELECT stored AS "stored: bool" FROM media_files WHERE media_id = ?"#,
-                media_id,
+            // Received media that was not opened yet stays a surprise: it is
+            // stored once this user opens it, see `MessageService::notify_opened`.
+            let store_now = sqlx::query_scalar!(
+                r#"SELECT (f.stored = 0 AND (m.sender_id IS NULL OR m.opened_at IS NOT NULL))
+                       AS "store_now!: bool"
+                   FROM messages m JOIN media_files f ON f.media_id = m.media_id
+                   WHERE m.message_id = ?"#,
+                update.target_message_id,
             )
             .fetch_optional(&mut **t)
             .await?
             .unwrap_or(false);
 
-            if !already_stored {
+            if store_now {
                 spawn_media_store(ctx, media_id.clone());
             }
         }
@@ -512,9 +517,9 @@ mod tests {
             "INSERT INTO group_members(group_id, contact_id) VALUES ('group', 7), ('group', 42)",
             "INSERT INTO media_files(media_id, type, download_state) VALUES ('available', \
              'image', 'ready'), ('missing', 'image', 'ready')",
-            "INSERT INTO messages(message_id, group_id, sender_id, type, media_id) VALUES \
-             ('available', 'group', 42, 'media', 'available'), ('missing', 'group', 42, 'media', \
-             'missing')",
+            "INSERT INTO messages(message_id, group_id, sender_id, type, media_id, opened_at) \
+             VALUES ('available', 'group', 42, 'media', 'available', 1), ('missing', 'group', 42, \
+             'media', 'missing', 1)",
         ] {
             sqlx::query(statement).execute(&mut *tx).await?;
         }
@@ -581,6 +586,108 @@ mod tests {
             messages, 2,
             "save updates must not add visible chat messages"
         );
+
+        Ok(())
+    }
+
+    /// The sender can save their own media in the chat before anyone opened it.
+    /// It must not be revealed or kept here until this user opens it.
+    #[tokio::test]
+    async fn media_saved_by_its_sender_is_kept_once_it_was_opened() -> anyhow::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let ctx =
+            Context::init_for_testing(directory.path().join("db"), directory.path().join("data"))
+                .await?;
+        crate::user_config::UserConfig::save_json(
+            &ctx,
+            r#"{"userId":43,"username":"member","displayName":"Member","storeMediaFilesInGallery":false}"#,
+        )?;
+        let database = ctx.app_db.read().await.clone();
+        let files = MediaFileService::new(&ctx);
+        let mut tx = database.pool.begin().await?;
+        for statement in [
+            "INSERT INTO contacts(user_id, username) VALUES (7, 'author'), (8, 'other')",
+            "INSERT INTO groups(group_id, group_name, is_direct_chat) VALUES ('direct', 'D', 1), \
+             ('group', 'G', 0)",
+            "INSERT INTO group_members(group_id, contact_id) VALUES ('direct', 7), ('group', 7), \
+             ('group', 8)",
+        ] {
+            sqlx::query(statement).execute(&mut *tx).await?;
+        }
+
+        for id in ["direct", "group"] {
+            sqlx::query(
+                "INSERT INTO media_files(media_id, type, download_state) VALUES (?, 'image', \
+                 'ready')",
+            )
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+            sqlx::query(
+                "INSERT INTO messages(message_id, group_id, sender_id, type, media_id) VALUES (?, \
+                 ?, 7, 'media', ?)",
+            )
+            .bind(id)
+            .bind(id)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+
+            let path = files.temp_path(id, "image");
+            MediaFileService::ensure_parent(&path)?;
+            image::RgbImage::from_pixel(8, 6, image::Rgb([12, 34, 56]))
+                .save_with_format(&path, image::ImageFormat::Png)?;
+
+            super::super::handle_encrypted(
+                &ctx,
+                &mut tx,
+                7,
+                id,
+                EncryptedContent {
+                    group_id: Some(id.into()),
+                    media_update: Some(encrypted_content::MediaUpdate {
+                        r#type: MediaUpdateType::Stored as i32,
+                        target_message_id: id.into(),
+                    }),
+                    ..Default::default()
+                },
+            )
+            .await?;
+        }
+        tx.commit().await?;
+
+        let stored = || async {
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM media_files WHERE stored = 1")
+                .fetch_one(&database.pool)
+                .await
+        };
+        let uploads = MediaUploadService::new(&ctx);
+
+        uploads.store_pending_saves(None).await?;
+        assert_eq!(stored().await?, 0, "unopened media must stay unopened");
+        let marked: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM messages WHERE media_stored = 1")
+                .fetch_one(&database.pool)
+                .await?;
+        assert_eq!(marked, 2, "the save itself is remembered");
+        let alerts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notification_outbox")
+            .fetch_one(&database.pool)
+            .await?;
+        assert_eq!(alerts, 0, "only the author hears about a save");
+
+        sqlx::query("UPDATE messages SET opened_at = 1 WHERE message_id = 'group'")
+            .execute(&database.pool)
+            .await?;
+        uploads.store_pending_saves(None).await?;
+        assert_eq!(stored().await?, 1);
+        assert!(files.stored_path("group", "image").is_file());
+        assert!(!files.stored_path("direct", "image").exists());
+
+        sqlx::query("UPDATE messages SET opened_at = 1 WHERE message_id = 'direct'")
+            .execute(&database.pool)
+            .await?;
+        uploads.store_pending_saves(None).await?;
+        assert_eq!(stored().await?, 2);
 
         Ok(())
     }
@@ -703,9 +810,9 @@ mod tests {
             "INSERT INTO groups(group_id, group_name) VALUES ('group', 'Group')",
             "INSERT INTO media_files(media_id, type, download_state) VALUES ('arrived', 'image', \
              'ready'), ('missing', 'image', 'pending')",
-            "INSERT INTO messages(message_id, group_id, sender_id, type, media_id, media_stored) \
-             VALUES ('arrived', 'group', 42, 'media', 'arrived', 1), ('missing', 'group', 42, \
-             'media', 'missing', 1)",
+            "INSERT INTO messages(message_id, group_id, sender_id, type, media_id, media_stored, \
+             opened_at) VALUES ('arrived', 'group', 42, 'media', 'arrived', 1, 1), ('missing', \
+             'group', 42, 'media', 'missing', 1, 1)",
         ] {
             sqlx::query(statement).execute(&database.pool).await?;
         }

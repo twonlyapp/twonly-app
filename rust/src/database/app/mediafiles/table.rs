@@ -113,6 +113,10 @@ pub struct MediaQuery {
     pub hash: Option<Vec<u8>>,
     #[frb(default = false)]
     pub favorites_only: bool,
+    /// Leaves out Memories that are saved in a chat. Only `Stored` and
+    /// `Geotagged` honor it.
+    #[frb(default = false)]
+    pub exclude_saved_in_chats: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]

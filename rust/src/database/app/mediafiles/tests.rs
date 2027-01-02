@@ -274,6 +274,7 @@ fn input(filter: MediaFilter) -> MediaQuery {
         group_id: None,
         hash: None,
         favorites_only: false,
+        exclude_saved_in_chats: false,
     }
 }
 
@@ -421,6 +422,36 @@ async fn media_queries_preserve_states_deduplication_links_and_small_storage_res
             .media_id,
         "located"
     );
+
+    // 'one' is in a chat but not saved there; 'located' is.
+    sqlx::query(
+        "INSERT INTO messages(message_id,group_id,type,media_id,media_stored,is_story) VALUES \
+         ('saved','g','media','located',1,0), ('story','g','media','unlocated',1,1)",
+    )
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    for (filter, expected) in [
+        (MediaFilter::Stored, vec!["one", "unlocated"]),
+        (MediaFilter::Geotagged, vec![]),
+    ] {
+        let mut outside_chats = input(filter);
+        outside_chats.exclude_saved_in_chats = true;
+        let mut ids: Vec<_> = queries::list(&mut tx, &outside_chats)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|file| file.media_id)
+            .collect();
+        ids.sort();
+        assert_eq!(ids, expected);
+    }
+
+    sqlx::query("DELETE FROM messages WHERE message_id IN ('saved','story')")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
 
     let chats = queries::by_chat(&mut tx).await.unwrap();
 

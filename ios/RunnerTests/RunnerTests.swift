@@ -55,6 +55,10 @@ class RunnerTests: XCTestCase {
       XCTAssertTrue(NativeErrorReporting.isDeferredFailure("notification_finalize", error: error))
     }
     XCTAssertTrue(NativeErrorReporting.isDeferredFailure("backup_expired", error: nil))
+    XCTAssertTrue(NativeErrorReporting.isDeferredFailure("outbox_flush",
+      error: "error returned from database: (code: 9) interrupted"))
+    XCTAssertFalse(NativeErrorReporting.isDeferredFailure("outbox_flush",
+      error: "error returned from database: (code: 5) database is locked"))
     XCTAssertFalse(NativeErrorReporting.isDeferredFailure("notification_processing",
       error: "Notification run is closed or unknown"))
     XCTAssertFalse(NativeErrorReporting.isDeferredFailure("notification_finalize",

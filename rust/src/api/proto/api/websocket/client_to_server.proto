@@ -261,6 +261,12 @@ message ApplicationData {
     string importer_id = 1;
   }
 
+  // Which of these users are banned. For contact requests waiting for an
+  // answer; at most 100 users at once.
+  message GetBannedUsers {
+    repeated int64 user_ids = 1;
+  }
+
   // Asks the server to (re)start a mailbox drain for the authenticated user.
   // The server responds immediately; messages arrive as PendingMessagesV2.
   message RequestPendingMessages {}
@@ -298,6 +304,7 @@ message ApplicationData {
     RevokeMemoryImporter revoke_memory_importer = 46;
     DeleteMemoryImporterUploads delete_memory_importer_uploads = 47;
     SetUsernameDiscoverable set_username_discoverable = 48;
+    GetBannedUsers get_banned_users = 49;
   }
 }
 

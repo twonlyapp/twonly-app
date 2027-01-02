@@ -244,3 +244,21 @@ pub async fn leave_group(group_id: String) -> Result<bool> {
 
     GroupService::new(ctx).leave_group(group_id).await
 }
+
+/// How many keys may change the group although they belong to none of its
+/// admins.
+pub async fn unknown_admin_keys(group_id: String) -> Result<i64> {
+    let ctx = crate::context::Context::get_static()?;
+
+    GroupService::new(ctx).unknown_admin_keys(&group_id).await
+}
+
+/// Takes the right to change the group from those keys. Returns `false` while
+/// the key of a visible admin is missing, as one of them may be theirs.
+pub async fn remove_unknown_admin_keys(group_id: String) -> Result<bool> {
+    let ctx = crate::context::Context::get_static()?;
+
+    GroupService::new(ctx)
+        .remove_unknown_admin_keys(group_id)
+        .await
+}

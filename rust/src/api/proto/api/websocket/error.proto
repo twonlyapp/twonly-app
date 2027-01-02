@@ -60,4 +60,10 @@ enum ErrorCode {
     // only the old challenge login could add one, and it was removed with app
     // 0.8.1 as the minimum version. The app has to register a new account.
     LoginTokenNotRegistered = 1046;
+    // An admin locked the account out, for some days or for good. The app does
+    // not tell its user: it keeps trying, as if the server was unreachable.
+    AccountBanned = 1047;
+    // The recipient is banned. Nothing was stored; the same message may go
+    // through once the ban ends. AccountBanned is about the sender, this is not.
+    ReceiverBanned = 1048;
 }

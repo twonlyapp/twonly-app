@@ -65,6 +65,7 @@ fn remote_group_state() -> anyhow::Result<Vec<u8>> {
         }
         .encode_to_vec(),
         appended_group_states: vec![],
+        admin_public_keys: vec![],
     }
     .encode_to_vec())
 }

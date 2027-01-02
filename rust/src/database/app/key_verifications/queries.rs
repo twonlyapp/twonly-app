@@ -171,6 +171,7 @@ pub async fn groups(
 ) -> Result<Vec<GroupVerification>> {
     // EXISTS avoids multiplying one member by all of their verifications and
     // announcement relations. Only one summary per group crosses the bridge.
+    // Former members keep their row but are not shown, so they must not count.
     let rows = sqlx::query!(
         r#"
             SELECT group_id AS "group_id!",
@@ -199,8 +200,8 @@ pub async fn groups(
                 ELSE 0
                 END AS trust
                 FROM group_members gm
-                WHERE ? IS NULL
-                    OR gm.group_id = ?
+                WHERE (? IS NULL OR gm.group_id = ?)
+                    AND (gm.member_state IS NULL OR gm.member_state != 'leftGroup')
             )
             GROUP BY group_id
             ORDER BY group_id

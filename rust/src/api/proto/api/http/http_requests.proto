@@ -72,6 +72,9 @@ enum AttachmentState {
 message AttachmentStatus {
   AttachmentState state = 1;
   string rejection_reason = 2;
+  // Recipients the media was not delivered to because they are banned. Only
+  // the status request fills this in.
+  repeated int64 banned_recipient_ids = 3;
 }
 
 message UpdateGroupState {
@@ -110,6 +113,9 @@ message GroupState {
   uint64 version_id = 1;
   bytes encrypted_group_state = 2;
   repeated AppendGroupState appended_group_states = 3;
+  // Every admin key the server accepts for this group. An admin can register
+  // one without naming it in the encrypted state. Empty from older servers.
+  repeated bytes admin_public_keys = 4;
 }
 
 // One published webxdc app, as the store advertises it. `bundle_sha256` is the

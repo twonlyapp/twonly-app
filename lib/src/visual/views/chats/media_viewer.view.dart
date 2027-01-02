@@ -25,6 +25,7 @@ import 'package:twonly/src/model/protobuf/client/generated/messages.pb.dart'
     as pb;
 import 'package:twonly/src/services/mediafiles/media_download_policy.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
+import 'package:twonly/src/services/mediafiles/save_in_chat.dart';
 import 'package:twonly/src/services/notifications/native.notifications.dart';
 import 'package:twonly/src/utils/contact_name.dart';
 import 'package:twonly/src/utils/database/database_watch.dart';
@@ -933,10 +934,9 @@ class _MediaViewerViewState extends State<MediaViewerView>
         transaction: currentDatabaseSession(),
       );
 
+      // Only unopened messages are returned, so a message that is already
+      // marked as opened is missing.
       if (!messageIds.contains(message.messageId)) {
-        Log.error(
-          'Original message ID was not returned from `getMessageIdsByMediaHash`.',
-        );
         messageIds.add(message.messageId);
       }
 
@@ -1060,36 +1060,17 @@ class _MediaViewerViewState extends State<MediaViewerView>
     setState(() {
       imageSaving = true;
     });
-    await media.storeMediaFile();
+    var saved = true;
     // The user's own story item only goes to their memories: there is no
     // sender to tell that it was kept.
     if (msg == null || _isOwnStory) {
-      if (!mounted) return;
-      setState(() {
-        imageSaved = true;
-        imageSaving = false;
-      });
-      return;
+      await media.storeMediaFile();
+    } else {
+      saved = await saveInChat(media, msg);
     }
-    await rust_messages.updateMessages(
-      id: msg.messageId,
-      byMedia: false,
-      patch: const MessagePatch(mediaStored: true),
-      transaction: currentDatabaseSession(),
-    );
-    await RustApi.sendEncryptedContentToGroup(
-      groupId: msg.groupId,
-      content: pb.EncryptedContent(
-        mediaUpdate: pb.EncryptedContent_MediaUpdate(
-          type: pb.EncryptedContent_MediaUpdate_Type.STORED,
-          targetMessageId: msg.messageId,
-        ),
-      ).writeToBuffer(),
-      onlySendIfNoReceiptsAreOpen: false,
-    );
     if (!mounted) return;
     setState(() {
-      imageSaved = true;
+      imageSaved = saved;
       imageSaving = false;
     });
   }
@@ -1121,7 +1102,7 @@ class _MediaViewerViewState extends State<MediaViewerView>
       currentMedia: currentMedia,
       currentMessage: currentMessage,
       imageSaving: imageSaving,
-      imageSaved: imageSaved,
+      imageSaved: imageSaved || (currentMessage?.mediaStored ?? false),
       showShortReactions: showShortReactions,
       onSaveToGallery: onPressedSaveToGallery,
       onToggleReactions: () {

@@ -59,6 +59,15 @@ object NativeVideoCodec {
     private const val MAX_FRAME_RATE = 30.0
 
     /**
+     * Both sides of every encoded frame are multiples of this. Some hardware
+     * encoders work on blocks of 32 rows but still claim to support 1280x720,
+     * and can fill the rows missing from the last block with garbage. Media3
+     * encodes portrait clips lying on their side, so those bottom rows show up
+     * as a strip along the left edge of the video.
+     */
+    private const val SIZE_ALIGNMENT = 32
+
+    /**
      * Bits per pixel per frame asked of the encoder. The previous 0.12 budget
      * reproduced the deliberately generous bitrate of a real-time camera
      * encode. Twonly is encoding an already captured clip and can use VBR plus
@@ -341,20 +350,29 @@ object NativeVideoCodec {
     /** The rate frames actually leave the pipeline at; never above the cap. */
     private fun outputFrameRate(source: SourceVideo) = minOf(source.frameRate, MAX_FRAME_RATE)
 
-    /** How much the source is shrunk to meet [SHORT_SIDE]; never above 1. */
-    private fun outputScale(source: SourceVideo): Double {
-        val shortSide = minOf(source.width, source.height)
-        return if (shortSide > SHORT_SIDE) SHORT_SIDE.toDouble() / shortSide else 1.0
+    /** How much the source is shrunk to meet [outputShortSide]. */
+    private fun outputScale(source: SourceVideo): Double =
+        outputShortSide(source).toDouble() / minOf(source.width, source.height)
+
+    /**
+     * The short side that is encoded: at most [SHORT_SIDE], never larger than
+     * the source, and rounded down to [SIZE_ALIGNMENT]. That makes it 704 for
+     * anything recorded in 720p or above.
+     */
+    private fun outputShortSide(source: SourceVideo?): Int {
+        val shortSide = source?.let { minOf(it.width, it.height, SHORT_SIDE) } ?: SHORT_SIDE
+        return (shortSide / SIZE_ALIGNMENT * SIZE_ALIGNMENT).coerceAtLeast(SIZE_ALIGNMENT)
     }
 
     private fun buildEffects(overlayPath: String?, source: SourceVideo?): Effects {
         val videoEffects = mutableListOf<androidx.media3.common.Effect>()
-        // Cap the resolution before the overlay so both scale together. A source
-        // already below the cap is left alone: scaling it up would only spend
-        // bits on pixels the camera never recorded.
-        if (source == null || outputScale(source) < 1.0) {
-            videoEffects.add(Presentation.createForShortSide(SHORT_SIDE))
-        }
+        // Set the resolution before the overlay so both scale together. This
+        // runs for small sources too, as their size has to be aligned as well.
+        // Rounding the long side stretches a 16:9 clip by about 0.3 percent.
+        videoEffects.add(
+            Presentation.createForShortSide(outputShortSide(source))
+                .copyWithUnsetSideRoundedTo(SIZE_ALIGNMENT),
+        )
         // A 60fps clip encoded at 30fps spends its whole budget on the frames it
         // keeps instead of halving the bits every frame gets. Dropping is only
         // asked for when there is something to drop: targeting 30 on a 24fps

@@ -701,7 +701,9 @@ pub(crate) async fn record_incoming_event(
             kind: if announcement.is_some() {
                 "webxdc"
             } else {
-                vacation_kind(message).unwrap_or("text")
+                vacation_kind(message)
+                    .or_else(|| flames_restored_kind(message))
+                    .unwrap_or("text")
             },
             content: announcement,
             created_at: milliseconds_to_seconds(message.timestamp),
@@ -883,7 +885,7 @@ async fn clear_stale_messages(database: &Arc<AppDatabase>) -> Result<()> {
                         OR (
                             messages.opened_at IS NOT NULL
                             AND messages.sender_id IS NOT NULL
-                            AND notification_outbox.kind IN ('text', 'response', 'mention', 'sticker', 'live_location', 'image', 'video', 'audio', 'twonly', 'webxdc', 'story', 'story_reply', 'story_reaction')
+                            AND notification_outbox.kind IN ('text', 'response', 'mention', 'sticker', 'live_location', 'flames_restored', 'image', 'video', 'audio', 'twonly', 'webxdc', 'story', 'story_reply', 'story_reaction')
                         )
                     )
               )
@@ -1561,7 +1563,7 @@ pub(crate) async fn clear_opened_messages(
             SET cleared_at = ?
             WHERE message_id = ?
               AND cleared_at IS NULL
-              AND kind IN ('text', 'response', 'mention', 'sticker', 'live_location', 'image', 'video', 'audio', 'twonly', 'webxdc', 'story', 'story_reply', 'story_reaction')
+              AND kind IN ('text', 'response', 'mention', 'sticker', 'live_location', 'flames_restored', 'image', 'video', 'audio', 'twonly', 'webxdc', 'story', 'story_reply', 'story_reaction')
             "#,
             cleared_at,
             message_id
@@ -1715,6 +1717,14 @@ fn vacation_kind(message: &encrypted_content::AdditionalDataMessage) -> Option<&
     })
 }
 
+/// A restored streak is an event of its own, not a message somebody wrote.
+fn flames_restored_kind(
+    message: &encrypted_content::AdditionalDataMessage,
+) -> Option<&'static str> {
+    (message.r#type == crate::services::groups::RESTORED_FLAMES_MESSAGE_TYPE)
+        .then_some("flames_restored")
+}
+
 fn localized_body(locale: &str, row: &PendingRow) -> String {
     let in_group = group_suffix(locale, row);
 
@@ -1742,6 +1752,7 @@ fn localized_body(locale: &str, row: &PendingRow) -> String {
         "response" => "notificationResponse",
         "sticker" => "notificationSticker",
         "live_location" => "notificationLiveLocation",
+        "flames_restored" => "notificationFlamesRestored",
         "vacation" => "notificationVacation",
         "vacation_end" => "notificationVacationEnd",
         "twonly" => "notificationTwonly",
@@ -2465,6 +2476,45 @@ mod tests {
 
     #[test]
 
+    fn a_restored_streak_is_not_announced_as_a_message() {
+        let message = |r#type: &str| encrypted_content::AdditionalDataMessage {
+            sender_message_id: "m".into(),
+            timestamp: 1_000_000,
+            r#type: r#type.into(),
+            additional_message_data: None,
+            hidden: false,
+        };
+
+        // The literal is what released versions send.
+        assert_eq!(
+            flames_restored_kind(&message("restoreFlameCounter")),
+            Some("flames_restored")
+        );
+
+        assert_eq!(flames_restored_kind(&message("contacts")), None);
+
+        let mut row = pending_row("flames_restored");
+
+        assert_eq!(localized_body("en", &row), "has restored your flames.");
+
+        assert_eq!(
+            localized_body("de", &row),
+            "hat eure Flammen wiederhergestellt."
+        );
+
+        row.conversation_id = Some("group".into());
+        row.conversation_name = Some("Friends".into());
+        row.is_direct_chat = 0;
+
+        for locale in ["en", "de", "ar", "fr", "da", "pl", "es", "pt", "hi"] {
+            let body = localized_body(locale, &row);
+
+            assert!(body.contains("Friends"), "{locale}: {body}");
+        }
+    }
+
+    #[test]
+
     fn notification_names_match_the_app_flame_counter() {
         for (counter, is_best_friend, is_expiring, expected) in [
             (0, false, false, "Alice"),
@@ -3092,6 +3142,7 @@ mod tests {
             "mention",
             "sticker",
             "live_location",
+            "flames_restored",
             "vacation",
             "vacation_end",
             "webxdc",

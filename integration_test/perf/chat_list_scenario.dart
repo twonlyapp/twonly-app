@@ -8,7 +8,6 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:avatar_maker/avatar_maker.dart';
 import 'package:crypto/crypto.dart';
 import 'package:twonly/core/bridge/database.dart';
 import 'package:twonly/core/bridge/groups.dart';
@@ -19,9 +18,9 @@ import 'package:twonly/globals.dart';
 import 'package:twonly/locator.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
+import 'package:twonly/src/visual/avatar/avatar_options.dart';
+import 'package:twonly/src/visual/avatar/avatar_svg.dart';
 import 'package:twonly/src/visual/release_notes/release_notes_0_6_0.dart';
-
-import '../../docs/screenshots/app/avatars.dart';
 
 const _myUserId = 8100;
 
@@ -368,7 +367,7 @@ class ChatListScenario {
             skipSetupPages: true,
             hasZoomed: true,
           )
-          ..avatarSvg = _randomAvatar().svg
+          ..avatarSvg = _randomAvatar()
           ..language = language
           ..lastReleaseNotesVersion = releaseNotes060Version;
     await UserService.save(user);
@@ -389,19 +388,19 @@ class ChatListScenario {
     return ids;
   }
 
-  StoreAvatar _randomAvatar() {
+  String _randomAvatar() {
     T pick<T>(List<T> values) => values[_random.nextInt(values.length)];
-    return StoreAvatar(
-      hair: pick(HairStyles.values),
-      hairColor: pick(HairColors.values),
-      skin: pick(SkinColors.values),
-      outfit: pick(OutfitTypes.values),
-      outfitColor: pick(OutfitColors.values),
-      accessory: _random.nextInt(4) == 0
+    return avatarSvg({
+      AvatarPart.hair: pick(HairStyles.values),
+      AvatarPart.hairColor: pick(HairColors.values),
+      AvatarPart.skin: pick(SkinColors.values),
+      AvatarPart.outfit: pick(OutfitTypes.values),
+      AvatarPart.outfitColor: pick(OutfitColors.values),
+      AvatarPart.accessories: _random.nextInt(4) == 0
           ? Accessories.Sunglasses
           : Accessories.Nothing,
-      mouth: pick([Mouths.Smile, Mouths.Default, Mouths.Twinkle]),
-    );
+      AvatarPart.mouth: pick([Mouths.Smile, Mouths.Default, Mouths.Twinkle]),
+    });
   }
 
   Future<int> _insertContact(
@@ -419,7 +418,7 @@ class ChatListScenario {
         id,
         '${name.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '')}$id',
         name,
-        Uint8List.fromList(utf8.encode(_randomAvatar().svg)),
+        Uint8List.fromList(utf8.encode(_randomAvatar())),
         verified,
         _ago(const Duration(days: 300)),
         40 + _random.nextInt(200),

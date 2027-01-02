@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:avatar_maker/avatar_maker.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/database/app/stickers/table.dart';
@@ -12,6 +11,7 @@ import 'package:twonly/src/services/cache_cleanup.service.dart';
 import 'package:twonly/src/services/stickers/sticker.service.dart';
 import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/misc.dart';
+import 'package:twonly/src/visual/avatar/avatar_editor.dart';
 import 'package:twonly/src/visual/components/sticker_picker.dart';
 import 'package:twonly/src/visual/components/sticker_preview.dialog.dart';
 import 'package:twonly/src/visual/elements/my_button.element.dart';
@@ -508,20 +508,13 @@ class SvgAvatarEditorView extends StatefulWidget {
 }
 
 class _SvgAvatarEditorViewState extends State<SvgAvatarEditorView> {
-  late final _CustomAvatarMakerController _avatarMakerController;
-
-  @override
-  void initState() {
-    super.initState();
-    final svg = userService.currentUser.avatarSvg;
-    _avatarMakerController = svg != null && svg.isNotEmpty
-        ? _CustomAvatarMakerController(svg: svg)
-        : _CustomAvatarMakerController.defaultAvatar();
-  }
+  late final _controller = AvatarEditorController(
+    svg: userService.currentUser.avatarSvg,
+  );
 
   @override
   void dispose() {
-    _avatarMakerController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
@@ -534,9 +527,7 @@ class _SvgAvatarEditorViewState extends State<SvgAvatarEditorView> {
   }
 
   Future<void> _storeAvatarAndExit() async {
-    await _avatarMakerController.saveAvatarSVG();
-    final svg = _avatarMakerController.getAvatarSVGSync();
-    await _updateUserAvatar(svg);
+    await _updateUserAvatar(_controller.preview);
     if (mounted) Navigator.pop(context, true);
   }
 
@@ -559,48 +550,13 @@ class _SvgAvatarEditorViewState extends State<SvgAvatarEditorView> {
     );
   }
 
-  AvatarMakerThemeData _theme(BuildContext context) {
-    final colors = context.color;
-    return AvatarMakerThemeData(
-      boxDecoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: [
-          BoxShadow(
-            color: colors.shadow.withValues(alpha: 0.12),
-            blurRadius: 10,
-            offset: const Offset(0, -5),
-          ),
-        ],
-      ),
-      unselectedTileDecoration: BoxDecoration(
-        color: colors.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      selectedTileDecoration: BoxDecoration(
-        color: colors.primary.withValues(alpha: 0.15),
-        border: Border.all(color: colors.primary, width: 2),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      selectedIconColor: colors.primary,
-      unselectedIconColor: colors.onSurfaceVariant.withValues(alpha: 0.6),
-      primaryBgColor: colors.surface,
-      secondaryBgColor: colors.surfaceContainerLow,
-      labelTextStyle: TextStyle(
-        color: colors.onSurface,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return PopScope<bool?>(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
-        if (_avatarMakerController.getAvatarSVGSync() !=
-            userService.currentUser.avatarSvg) {
+        if (_controller.hasChanges) {
           final shouldPop = await _showBackDialog() ?? false;
           if (context.mounted && shouldPop) Navigator.pop(context);
         } else {
@@ -614,11 +570,7 @@ class _SvgAvatarEditorViewState extends State<SvgAvatarEditorView> {
             child: Column(
               children: [
                 RepaintBoundary(
-                  child: AvatarMakerAvatar(
-                    radius: 130,
-                    backgroundColor: Colors.transparent,
-                    controller: _avatarMakerController,
-                  ),
+                  child: AvatarPreview(controller: _controller),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -644,8 +596,7 @@ class _SvgAvatarEditorViewState extends State<SvgAvatarEditorView> {
                       ),
                       MyButton(
                         variant: MyButtonVariant.secondaryDense,
-                        onPressed:
-                            _avatarMakerController.randomizedSelectedOptions,
+                        onPressed: _controller.randomize,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -657,8 +608,8 @@ class _SvgAvatarEditorViewState extends State<SvgAvatarEditorView> {
                       ),
                       MyButton(
                         variant: MyButtonVariant.secondaryDense,
-                        onPressed: _avatarMakerController.restoreState,
-                        onLongPress: _avatarMakerController.clearCustomizations,
+                        onPressed: _controller.reset,
+                        onLongPress: _controller.clear,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -676,89 +627,13 @@ class _SvgAvatarEditorViewState extends State<SvgAvatarEditorView> {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 30),
-                  child: AvatarMakerCustomizer(
-                    scaffoldWidth: min(
-                      600,
-                      MediaQuery.of(context).size.width * 0.95,
-                    ),
-                    theme: _theme(context),
-                    controller: _avatarMakerController,
-                  ),
+                  child: AvatarCustomizer(controller: _controller),
                 ),
               ],
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _CustomAvatarMakerController extends NonPersistentAvatarMakerController {
-  _CustomAvatarMakerController({
-    required super.svg,
-  }) : _initialSvg = svg,
-       super.fromSvg() {
-    _initialOptions = Map.from(selectedOptions);
-  }
-
-  _CustomAvatarMakerController.defaultAvatar() : _initialSvg = '', super() {
-    _initialOptions = Map.from(defaultSelectedOptions);
-  }
-
-  final String _initialSvg;
-  late final Map<PropertyCategoryIds, PropertyItem> _initialOptions;
-  List<CustomizedPropertyCategory>? _customPropertyCategories;
-
-  void clearCustomizations() {
-    selectedOptions = Map.from(defaultSelectedOptions);
-    updatePreview();
-  }
-
-  @override
-  List<CustomizedPropertyCategory> get propertyCategories {
-    var list = _customPropertyCategories;
-    if (list == null) {
-      list = super.propertyCategories.map((category) {
-        return CustomizedPropertyCategory(
-          id: category.id,
-          name: category.name,
-          iconFile: category.iconFile,
-          properties: category.properties,
-          defaultValue: category.defaultValue,
-        );
-      }).toList();
-      _customPropertyCategories = list;
-    }
-    return list;
-  }
-
-  @override
-  List<CustomizedPropertyCategory> get displayedPropertyCategories {
-    final order = [
-      PropertyCategoryIds.SkinColor,
-      PropertyCategoryIds.EyeType,
-      PropertyCategoryIds.EyebrowType,
-      PropertyCategoryIds.Nose,
-      PropertyCategoryIds.MouthType,
-      PropertyCategoryIds.HairStyle,
-      PropertyCategoryIds.HairColor,
-      PropertyCategoryIds.FacialHairType,
-      PropertyCategoryIds.FacialHairColor,
-      PropertyCategoryIds.OutfitType,
-      PropertyCategoryIds.OutfitColor,
-      PropertyCategoryIds.Accessory,
-    ];
-    return (propertyCategories.where((c) => order.contains(c.id)).toList()
-      ..sort((a, b) => order.indexOf(a.id).compareTo(order.indexOf(b.id))));
-  }
-
-  @override
-  Future<RestoredData> performRestore() async {
-    final restoredSvg = _initialSvg.isNotEmpty ? _initialSvg : drawAvatarSVG();
-    return RestoredData(
-      svg: restoredSvg,
-      options: Map.from(_initialOptions),
     );
   }
 }

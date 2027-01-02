@@ -1,14 +1,6 @@
 cache: ./.cache
 outdir: ./dependencies
 dependencies:
-  avatar_maker:
-    git: https://github.com/RoadTripMoustache/avatar_maker.git
-    tag: 1.5.0
-    custom_changes: true
-    custom_changes_description: Cache raster previews and reuse generated avatar SVGs
-      to reduce scrolling lag.
-    keep:
-    - assets/icons
   camera_avfoundation:
     git: https://github.com/flutter/packages.git
     tag: camera_avfoundation-v0.10.3
@@ -46,6 +38,7 @@ dependencies:
         and allow repeated preview surface cleanup. Reject camera provider callbacks
         after engine detachment before the Pigeon codec tries to encode them. Let the
         app put a CameraEffect on the preview and recording (CameraEffectProvider).
+        Keep a finished recording when the photo output cannot be bound again.
     commit: b4f7d807a822a8ce327aae21353ac2217e928f6d
   flutter_sharing_intent:
     git: https://github.com/bhagat-techind/flutter_sharing_intent.git

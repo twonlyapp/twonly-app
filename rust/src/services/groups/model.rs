@@ -15,6 +15,9 @@ pub(crate) struct GroupRecord {
     pub state_version_id: i64,
     pub state_encryption_key: Option<Vec<u8>>,
     pub my_group_private_key: Option<Vec<u8>>,
+    /// The version this user left with, until the server's list was seen
+    /// without them.
+    pub left_in_version: Option<i64>,
 }
 
 impl GroupRecord {
@@ -22,7 +25,7 @@ impl GroupRecord {
         sqlx::query_as!(
             Self,
             r#"SELECT group_id, group_name, state_version_id,
-                      state_encryption_key, my_group_private_key
+                      state_encryption_key, my_group_private_key, left_in_version
                FROM groups WHERE group_id = ?"#,
             group_id,
         )
@@ -37,7 +40,7 @@ impl GroupRecord {
         sqlx::query_as!(
             Self,
             r#"SELECT group_id, group_name, state_version_id,
-                      state_encryption_key, my_group_private_key
+                      state_encryption_key, my_group_private_key, left_in_version
                FROM groups WHERE group_id = ?"#,
             group_id,
         )

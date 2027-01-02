@@ -478,3 +478,32 @@ async fn deleting_a_chat_releases_only_media_nothing_else_needs() {
         assert_eq!(removed, ["sent", "unsaved", "voice"]);
     }
 }
+
+#[tokio::test]
+async fn a_banned_user_s_request_is_hidden_but_not_one_we_sent() {
+    let (_directory, database) = open().await;
+    sqlx::raw_sql(
+        "INSERT INTO contacts(user_id, username, requested, requested_by_user, banned) VALUES
+         (1, 'open', 1, 0, 0), (2, 'banned', 1, 0, 1), (3, 'we-asked', 0, 1, 1);",
+    )
+    .execute(&database.pool)
+    .await
+    .unwrap();
+    let mut connection = database.pool.acquire().await.unwrap();
+
+    let mut listed: Vec<i64> = queries::list(&mut connection, &query(ContactFilter::NotAccepted))
+        .await
+        .unwrap()
+        .iter()
+        .map(|contact| contact.user_id)
+        .collect();
+    listed.sort_unstable();
+
+    assert_eq!(listed, vec![1, 3]);
+    assert_eq!(
+        queries::count(&mut connection, ContactCount::Requested)
+            .await
+            .unwrap(),
+        1
+    );
+}

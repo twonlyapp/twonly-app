@@ -8,10 +8,13 @@ import 'package:twonly/core/database/app/mediafiles/table.dart' as media;
 import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/core/frb_generated.dart';
 import 'package:twonly/globals.dart';
+import 'package:twonly/locator.dart';
 import 'package:twonly/src/services/memories/memories.service.dart';
+import 'package:twonly/src/services/user.service.dart';
 import 'package:twonly/src/utils/keyvalue.dart';
 
 import '../helpers/native_database.dart';
+import '../mocks/user_config.dart';
 
 class _MemoriesApi extends NativeTestApi {
   StreamController<List<Contact>>? blockedContacts;
@@ -88,6 +91,24 @@ class _MemoriesApi extends NativeTestApi {
       control: control,
     );
   }
+}
+
+class _FakeUserService extends UserService {
+  _FakeUserService() {
+    currentUser = testUserConfig(
+      userId: 1,
+      username: 'me',
+      displayName: 'Me',
+      subscriptionPlan: 'Free',
+      currentSetupPage: null,
+      appVersion: 1,
+    );
+  }
+
+  final updates = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get onUserUpdated => updates.stream;
 }
 
 void main() {
@@ -200,6 +221,51 @@ void main() {
       'senderUserId': 7,
     });
   });
+
+  test(
+    'the tab hides what is saved in a chat while the setting is on',
+    () async {
+      await locator.reset();
+      final user = _FakeUserService();
+      locator.registerSingleton<UserService>(user);
+      addTearDown(locator.reset);
+      await testDatabase.customStatement(
+        'INSERT INTO media_files(media_id,type,stored,has_thumbnail,'
+        'stored_file_hash,blurhash,has_crop_analyzed,size_in_bytes) '
+        "VALUES ('own','image',1,1,'other','blurhash',1,123)",
+      );
+      await testDatabase.customStatement(
+        "UPDATE messages SET media_stored = 1 WHERE message_id = 'message'",
+      );
+      user.currentUser.hideChatMemories = true;
+
+      Set<String> ids(MemoriesService service) => {
+        for (final item in service.currentState.galleryItems)
+          item.mediaService.mediaFile.mediaId,
+      };
+      final tab = MemoriesService(isMemoriesTab: true);
+      addTearDown(tab.dispose);
+      final picker = MemoriesService();
+      addTearDown(picker.dispose);
+      await waitFor(() => ids(tab).length == 1 && ids(picker).length == 2);
+      expect(ids(tab), {'own'});
+
+      user.currentUser.hideChatMemories = false;
+      user.updates.add(null);
+      await waitFor(() => ids(tab).length == 2);
+
+      user.currentUser.hideChatMemories = true;
+      user.updates.add(null);
+      await waitFor(() => ids(tab).length == 1);
+
+      // Deleting the chat message brings its Memory back.
+      await testDatabase.customStatement(
+        "DELETE FROM messages WHERE message_id = 'message'",
+      );
+      await waitFor(() => ids(tab).length == 2);
+      await KeyValueStore.get('memories_cache_outside_chats');
+    },
+  );
 
   test('an older refresh cannot publish over a newer media snapshot', () async {
     service = MemoriesService();

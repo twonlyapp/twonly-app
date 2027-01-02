@@ -195,6 +195,10 @@ message Response {
     int64 count = 3;
   }
 
+  message BannedUsers {
+    repeated int64 user_ids = 1;
+  }
+
   message Ok {
     // 3 authchallenge, 6 authtoken, 9 plans and 14 signedprekey answered
     // operations that were removed with app 0.8.1 as the minimum version.
@@ -216,6 +220,7 @@ message Response {
       MemoriesUrl memories_url = 20;
       MemoriesUsage memories_usage = 21;
       MemoryImporters memory_importers = 24;
+      BannedUsers banned_users = 25;
     }
   }
 

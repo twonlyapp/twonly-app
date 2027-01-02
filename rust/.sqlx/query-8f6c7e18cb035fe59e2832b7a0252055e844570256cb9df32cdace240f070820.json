@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE groups SET refresh_pending = ?1 WHERE group_id = ?2 AND refresh_pending != ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "8f6c7e18cb035fe59e2832b7a0252055e844570256cb9df32cdace240f070820"
+}

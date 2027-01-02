@@ -61,6 +61,9 @@ message EncryptedContent {
     bytes           state_key        = 3;
     bytes           group_public_key = 4;
     optional string group_name       = 5;
+    // Answers a device that does not know the group, rather than adding
+    // somebody. Whoever left on purpose is not brought back by it.
+    optional bool   is_repair        = 6;
   }
 
   message GroupJoin {
@@ -75,6 +78,9 @@ message EncryptedContent {
     optional int64  affected_contact_id                    = 2;
     optional string new_group_name                         = 3;
     optional int64  new_delete_messages_after_milliseconds = 4;
+    // The version of the group state this action led to. In a goodbye it tells
+    // whose departure waits on the group server.
+    optional uint64 state_version                          = 5;
   }
 
   message TextMessage {
@@ -226,6 +232,9 @@ message EncryptedContent {
     // The sender is recording a voice message rather than typing. Only
     // meaningful together with is_typing; older clients show plain typing.
     bool  is_recording_audio = 4;
+    // The webxdc instance the sender has on screen instead of the chat itself.
+    // Older clients read this as a plain chat-open ping.
+    optional string open_webxdc_instance = 5;
   }
 
   message UserDiscoveryRequest  {

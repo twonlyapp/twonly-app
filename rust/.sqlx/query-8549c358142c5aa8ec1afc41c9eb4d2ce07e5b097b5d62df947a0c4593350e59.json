@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            UPDATE group_members\n            SET last_chat_opened = NULL, last_type_indicator = NULL, recording_audio = 0,\n                last_presence_sent_at = NULL, open_webxdc_instance = NULL\n            WHERE group_id = ? AND contact_id = ?\n                AND (last_presence_sent_at IS NULL OR last_presence_sent_at <= ?)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "8549c358142c5aa8ec1afc41c9eb4d2ce07e5b097b5d62df947a0c4593350e59"
+}

@@ -361,6 +361,12 @@ abstract class AppLocalizations {
   /// **'Could not load this image.'**
   String get imageLoadFailed;
 
+  /// No description provided for @videoLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this video.'**
+  String get videoLoadFailed;
+
   /// No description provided for @retry.
   ///
   /// In en, this message translates to:
@@ -577,6 +583,18 @@ abstract class AppLocalizations {
   /// **'View again'**
   String get contextMenuViewAgain;
 
+  /// No description provided for @contextMenuSaveInChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Save in chat'**
+  String get contextMenuSaveInChat;
+
+  /// No description provided for @saveInChatFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The media could not be saved in the chat.'**
+  String get saveInChatFailed;
+
   /// No description provided for @mediaViewerAuthReason.
   ///
   /// In en, this message translates to:
@@ -750,6 +768,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Saved in chat} other{Saved in chats}}'**
   String memoryDetailsSavedInChats(int count);
+
+  /// No description provided for @hideChatMemoriesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Memories saved in chats'**
+  String get hideChatMemoriesTitle;
+
+  /// No description provided for @hideChatMemoriesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Memories that are saved in a chat only appear in that chat, not in the Memories tab.'**
+  String get hideChatMemoriesSubtitle;
 
   /// No description provided for @memoryLocationTitle.
   ///
@@ -2965,6 +2995,12 @@ abstract class AppLocalizations {
   /// **'{maker} has left the group.'**
   String makerLeftGroup(Object maker);
 
+  /// No description provided for @groupActionUnknownAdminKey.
+  ///
+  /// In en, this message translates to:
+  /// **'An unknown key can now change this group.'**
+  String get groupActionUnknownAdminKey;
+
   /// No description provided for @groupActionYou.
   ///
   /// In en, this message translates to:
@@ -2988,6 +3024,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'shared their live location{inGroup}.'**
   String notificationLiveLocation(Object inGroup);
+
+  /// No description provided for @notificationFlamesRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'has restored your flames{inGroup}.'**
+  String notificationFlamesRestored(Object inGroup);
 
   /// No description provided for @notificationMention.
   ///
@@ -3144,6 +3186,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Network issue. Try again later.'**
   String get groupNetworkIssue;
+
+  /// No description provided for @groupUnknownAdminKeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown admin access'**
+  String get groupUnknownAdminKeyTitle;
+
+  /// No description provided for @groupUnknownAdminKeySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A key that belongs to none of the admins can change this group.'**
+  String get groupUnknownAdminKeySubtitle;
+
+  /// No description provided for @groupUnknownAdminKeyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A key that belongs to none of the visible admins can change this group. It can be an admin\'s old phone, or somebody gave themselves hidden access.'**
+  String get groupUnknownAdminKeyBody;
+
+  /// No description provided for @groupUnknownAdminKeyRemoveQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing it takes nothing from the visible admins. Remove the access?'**
+  String get groupUnknownAdminKeyRemoveQuestion;
+
+  /// No description provided for @groupUnknownAdminKeyRemoveBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove access'**
+  String get groupUnknownAdminKeyRemoveBtn;
+
+  /// No description provided for @groupUnknownAdminKeyAskAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'An admin can remove this access.'**
+  String get groupUnknownAdminKeyAskAdmin;
+
+  /// No description provided for @groupUnknownAdminKeyKeyMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The key of one of the admins is still missing, so the unknown key could be theirs. Try again once they have been online.'**
+  String get groupUnknownAdminKeyKeyMissing;
 
   /// No description provided for @leaveGroupSelectOtherAdminTitle.
   ///
@@ -5281,6 +5365,168 @@ abstract class AppLocalizations {
   /// **'By Username'**
   String get emptyChatListAddUsernameBtn;
 
+  /// No description provided for @avatarPartSkin.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin tone'**
+  String get avatarPartSkin;
+
+  /// No description provided for @avatarPartEyes.
+  ///
+  /// In en, this message translates to:
+  /// **'Eyes'**
+  String get avatarPartEyes;
+
+  /// No description provided for @avatarPartEyebrows.
+  ///
+  /// In en, this message translates to:
+  /// **'Eyebrows'**
+  String get avatarPartEyebrows;
+
+  /// No description provided for @avatarPartNose.
+  ///
+  /// In en, this message translates to:
+  /// **'Nose'**
+  String get avatarPartNose;
+
+  /// No description provided for @avatarPartMouth.
+  ///
+  /// In en, this message translates to:
+  /// **'Mouth'**
+  String get avatarPartMouth;
+
+  /// No description provided for @avatarPartHair.
+  ///
+  /// In en, this message translates to:
+  /// **'Hairstyle'**
+  String get avatarPartHair;
+
+  /// No description provided for @avatarPartHairColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Hair color'**
+  String get avatarPartHairColor;
+
+  /// No description provided for @avatarPartFacialHair.
+  ///
+  /// In en, this message translates to:
+  /// **'Facial hair'**
+  String get avatarPartFacialHair;
+
+  /// No description provided for @avatarPartFacialHairColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Facial hair color'**
+  String get avatarPartFacialHairColor;
+
+  /// No description provided for @avatarPartOutfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Outfit'**
+  String get avatarPartOutfit;
+
+  /// No description provided for @avatarPartOutfitColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Outfit color'**
+  String get avatarPartOutfitColor;
+
+  /// No description provided for @avatarPartAccessories.
+  ///
+  /// In en, this message translates to:
+  /// **'Accessories'**
+  String get avatarPartAccessories;
+
+  /// No description provided for @avatarPartShape.
+  ///
+  /// In en, this message translates to:
+  /// **'Face shape'**
+  String get avatarPartShape;
+
+  /// No description provided for @avatarPartSkinDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get avatarPartSkinDetail;
+
+  /// No description provided for @avatarPartEyeColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Eye color'**
+  String get avatarPartEyeColor;
+
+  /// No description provided for @avatarPartEyeMakeup.
+  ///
+  /// In en, this message translates to:
+  /// **'Makeup'**
+  String get avatarPartEyeMakeup;
+
+  /// No description provided for @avatarPartBrowColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Brow color'**
+  String get avatarPartBrowColor;
+
+  /// No description provided for @avatarPartLipstick.
+  ///
+  /// In en, this message translates to:
+  /// **'Lipstick'**
+  String get avatarPartLipstick;
+
+  /// No description provided for @avatarPartHairEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get avatarPartHairEffect;
+
+  /// No description provided for @avatarPartHairAccent.
+  ///
+  /// In en, this message translates to:
+  /// **'Accent'**
+  String get avatarPartHairAccent;
+
+  /// No description provided for @avatarPartHeadwear.
+  ///
+  /// In en, this message translates to:
+  /// **'Headwear'**
+  String get avatarPartHeadwear;
+
+  /// No description provided for @avatarPartHeadwearColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Hat color'**
+  String get avatarPartHeadwearColor;
+
+  /// No description provided for @avatarPartEarrings.
+  ///
+  /// In en, this message translates to:
+  /// **'Earrings'**
+  String get avatarPartEarrings;
+
+  /// No description provided for @avatarPartPiercing.
+  ///
+  /// In en, this message translates to:
+  /// **'Piercings'**
+  String get avatarPartPiercing;
+
+  /// No description provided for @avatarPartGlasses.
+  ///
+  /// In en, this message translates to:
+  /// **'Glasses'**
+  String get avatarPartGlasses;
+
+  /// No description provided for @avatarPartMatchHair.
+  ///
+  /// In en, this message translates to:
+  /// **'Match hair'**
+  String get avatarPartMatchHair;
+
+  /// No description provided for @avatarPartNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get avatarPartNothing;
+
   /// No description provided for @avatarCustomizeRandomize.
   ///
   /// In en, this message translates to:
@@ -6565,6 +6811,12 @@ abstract class AppLocalizations {
   /// **'This app could not be loaded.'**
   String get webxdcUnavailable;
 
+  /// Screen reader label of a chat member who has the same webxdc app open right now
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is here too'**
+  String webxdcMemberIsHere(String name);
+
   /// No description provided for @webxdcDeleteConfirm.
   ///
   /// In en, this message translates to:
@@ -7068,6 +7320,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'User inactive'**
   String get messageSendFailedUserInactive;
+
+  /// No description provided for @userUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This user is currently unavailable'**
+  String get userUnavailable;
 
   /// No description provided for @messageSendDeferred.
   ///

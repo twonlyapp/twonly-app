@@ -14,6 +14,7 @@ use crate::context::Context;
 use crate::database::app::contacts::table::Contact;
 use crate::database::app::groups::native::Group;
 use crate::error::{Result, TwonlyError};
+use crate::services::media_upload::MediaUploadService;
 use crate::user_config::UserConfig;
 use prost::Message as _;
 use std::sync::Arc;
@@ -658,23 +659,59 @@ impl MessageService {
     }
 
     pub async fn send_typing(&self, group_id: String, is_typing: bool) -> Result<()> {
-        self.send_typing_indicator(group_id, is_typing, false, false).await
+        self.send_typing_indicator(
+            group_id,
+            encrypted_content::TypingIndicator {
+                is_typing,
+                ..Default::default()
+            },
+        )
+        .await
     }
 
     /// Announces that a voice message is being recorded. Like typing, it has
     /// to be repeated to stay alive and is withdrawn with `send_typing(false)`.
     pub async fn send_recording_audio(&self, group_id: String) -> Result<()> {
-        self.send_typing_indicator(group_id, true, true, false).await
+        self.send_typing_indicator(
+            group_id,
+            encrypted_content::TypingIndicator {
+                is_typing: true,
+                is_recording_audio: true,
+                ..Default::default()
+            },
+        )
+        .await
     }
 
     /// Tells the group that the chat was left, so their indicator goes away
     /// now instead of when the last announcement expires.
     pub async fn send_chat_closed(&self, group_id: String) -> Result<()> {
-        self.send_typing_indicator(group_id, false, false, true).await
+        self.send_typing_indicator(
+            group_id,
+            encrypted_content::TypingIndicator {
+                chat_closed: true,
+                ..Default::default()
+            },
+        )
+        .await
+    }
+
+    /// Announces that a webxdc app of this chat is on screen. Has to be
+    /// repeated to stay alive and is withdrawn with `send_chat_closed`, or by
+    /// being back in the chat with `send_typing(false)`.
+    pub async fn send_webxdc_open(&self, group_id: String, instance_id: String) -> Result<()> {
+        self.send_typing_indicator(
+            group_id,
+            encrypted_content::TypingIndicator {
+                open_webxdc_instance: Some(instance_id),
+                ..Default::default()
+            },
+        )
+        .await
     }
 
     async fn send_typing_indicator(
-        &self, group_id: String, is_typing: bool, is_recording_audio: bool, chat_closed: bool,
+        &self, group_id: String, indicator: encrypted_content::TypingIndicator,
     ) -> Result<()> {
         if !UserConfig::load_from(&self.ctx)?.is_some_and(|config| config.typing_indicators) {
             return Ok(());
@@ -686,10 +723,8 @@ impl MessageService {
             group_id,
             proto::EncryptedContent {
                 typing_indicator: Some(encrypted_content::TypingIndicator {
-                    is_typing,
                     created_at: chrono::Utc::now().timestamp_millis(),
-                    chat_closed,
-                    is_recording_audio,
+                    ..indicator
                 }),
                 ..Default::default()
             }
@@ -782,6 +817,7 @@ impl MessageService {
             return Ok(());
         }
 
+        let opened_ids = serde_json::to_string(&message_ids)?;
         let timestamp = chrono::Utc::now().timestamp_millis();
 
         let content = proto::EncryptedContent {
@@ -822,7 +858,33 @@ impl MessageService {
         )
         .await?;
 
+        let pending_saves = sqlx::query_scalar!(
+            r#"SELECT DISTINCT f.media_id AS "media_id!"
+               FROM messages m JOIN media_files f ON f.media_id = m.media_id
+               WHERE m.media_stored = 1 AND f.stored = 0
+                 AND m.message_id IN (SELECT value FROM json_each(?))"#,
+            opened_ids,
+        )
+        .fetch_all(&mut *transaction)
+        .await?;
+
         transaction.commit().await?;
+
+        // Saved in the chat before it was opened here; it could not be kept
+        // until now. The regular sweep finishes what this task cannot.
+        if !pending_saves.is_empty() {
+            let ctx = self.ctx.clone();
+
+            crate::database::lifecycle::spawn(async move {
+                let uploads = MediaUploadService::new(&ctx);
+
+                for media_id in pending_saves {
+                    if let Err(error) = uploads.store_pending_saves(Some(&media_id)).await {
+                        tracing::warn!(media_id, %error, "could not keep the opened media");
+                    }
+                }
+            });
+        }
 
         Ok(())
     }

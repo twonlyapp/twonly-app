@@ -72,15 +72,21 @@ class _InChatMediaViewerState extends State<InChatMediaViewer> {
     if (widget.message.mediaId != oldWidget.message.mediaId) {
       _activeMediaIdNotifier.value = widget.message.mediaId;
     }
-    if (widget.message.mediaStored != oldWidget.message.mediaStored ||
+    if (_showsSavedMedia !=
+            oldWidget.message.showsSavedMedia(
+              oldWidget.mediaService.mediaFile,
+            ) ||
         widget.galleryItems != oldWidget.galleryItems) {
       galleryItemIndex = null;
       loadIndex();
     }
   }
 
+  bool get _showsSavedMedia =>
+      widget.message.showsSavedMedia(widget.mediaService.mediaFile);
+
   bool loadIndex() {
-    if (widget.message.mediaStored) {
+    if (_showsSavedMedia) {
       final index = widget.galleryItems.indexWhere(
         (x) => x.mediaService.mediaFile.mediaId == (widget.message.mediaId),
       );
@@ -104,7 +110,7 @@ class _InChatMediaViewerState extends State<InChatMediaViewer> {
     /// image is not loaded so this will trigger an initAsync when mediaStored is changed
 
     /// image is already show
-    if (widget.message.mediaStored) return;
+    if (_showsSavedMedia) return;
 
     final stream = watchRustDatabase(
       (control) => rust_messages.watchMessages(
@@ -118,7 +124,7 @@ class _InChatMediaViewerState extends State<InChatMediaViewer> {
     ).map((rows) => rows.isEmpty ? null : rows.single);
     messageStream = stream.listen((updated) async {
       if (updated != null) {
-        if (updated.mediaStored) {
+        if (updated.showsSavedMedia(widget.mediaService.mediaFile)) {
           await messageStream?.cancel();
           if (loadIndex() && mounted) setState(() {});
         }
@@ -165,7 +171,7 @@ class _InChatMediaViewerState extends State<InChatMediaViewer> {
         (!widget.mediaService.imagePreviewAvailable || sendFailed);
     if (sendFailed ||
         widget.message.isWidgetMedia ||
-        !widget.message.mediaStored ||
+        !_showsSavedMedia ||
         !widget.mediaService.imagePreviewAvailable) {
       final design = ChatDesignTheme.of(context);
       final recolored =

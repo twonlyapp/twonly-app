@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as path;
 
 import 'android_environment.dart';
+import 'artifacts_provider.dart';
 import 'cargo.dart';
 import 'environment.dart';
 import 'options.dart';
@@ -145,15 +146,21 @@ class RustBuilder {
   Future<String> build() async {
     final extraArgs = _buildOptions?.flags ?? [];
     final manifestPath = path.join(environment.manifestDir, 'Cargo.toml');
+    final useZigbuild =
+        target.android == null && environment.glibcVersion != null;
+    // twonly change: build only the library type that this platform bundles,
+    // not every crate-type in Cargo.toml. zigbuild cannot override it.
+    final crateType = switch (artifactTypeForTarget(target)) {
+      AritifactType.staticlib => 'staticlib',
+      AritifactType.dylib => 'cdylib',
+    };
     runCommand(
       'rustup',
       [
         'run',
         _toolchain,
         'cargo',
-        (target.android == null && environment.glibcVersion != null)
-            ? 'zigbuild'
-            : 'build',
+        useZigbuild ? 'zigbuild' : 'rustc',
         ...extraArgs,
         '--manifest-path',
         manifestPath,
@@ -162,11 +169,10 @@ class RustBuilder {
         if (!environment.configuration.isDebug) '--release',
         '--target',
         target.rust +
-            ((target.android == null && environment.glibcVersion != null)
-                ? '.${environment.glibcVersion!}'
-                : ""),
+            (useZigbuild ? '.${environment.glibcVersion!}' : ""),
         '--target-dir',
         environment.targetTempDir,
+        if (!useZigbuild) ...['--lib', '--crate-type', crateType],
       ],
       environment: await _buildEnvironment(),
     );

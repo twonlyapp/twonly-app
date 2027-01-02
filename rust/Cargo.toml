@@ -79,9 +79,13 @@ reqwest = { version = "0.13.5", default-features = false, features = [
 ] }
 async-trait = "0.1.92"
 futures-util = "0.3.34"
+# ring is the only crypto provider. Do not enable rustls' default features here or
+# through a dependency: they also compile aws-lc-rs, which is slow to build.
 rustls = { version = "0.23.46", default-features = false, features = [
+    "logging",
     "ring",
     "std",
+    "tls12",
 ] }
 webpki-roots = "1"
 tokio-util = "0.7.20"
@@ -90,7 +94,13 @@ bon = "3.10.3"
 # src/api/http.rs. The default native-tls uses OpenSSL on Android, which does
 # not see the Android trust store, and the system store on Android 13 and
 # older never drops distrusted roots. Keep webpki-roots current per release.
-stream-tungstenite = { version = "0.6.1", default-features = false, features = [
+#
+# TLS is enabled on tokio-tungstenite directly: the same feature on
+# stream-tungstenite only forwards to it, but also enables rustls' default
+# features and with them aws-lc-rs. Keep tokio-tungstenite on the version that
+# stream-tungstenite uses, otherwise wss:// connections have no TLS support.
+stream-tungstenite = { version = "0.6.1", default-features = false }
+tokio-tungstenite = { version = "0.28.0", default-features = false, features = [
     "rustls-tls-webpki-roots",
 ] }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp"] }
@@ -143,6 +153,20 @@ prost-build = "0.14.1"
 lto = "thin"
 codegen-units = 1
 opt-level = "s"
+
+# Faster dev builds: backtraces keep their line numbers, but a debugger shows no
+# local variables, and dependencies have no debug info at all.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# The sqlx query macros run for every query on each build of this crate.
+[profile.dev.package.sqlx-macros]
+opt-level = 3
+[profile.dev.package.sqlx-macros-core]
+opt-level = 3
 
 # The face filters run their models on every camera frame, so these are built
 # for speed, in debug builds too.

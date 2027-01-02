@@ -50,7 +50,11 @@ class RecipientStatusRow extends StatelessWidget {
                 friendlyDateTime(context, at),
                 style: const TextStyle(fontSize: 12),
               ),
-              Text(status),
+              // Wraps, so that a long status leaves room for the name.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 150),
+                child: Text(status, textAlign: TextAlign.center),
+              ),
             ],
           ),
         ],

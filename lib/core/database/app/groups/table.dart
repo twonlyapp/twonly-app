@@ -25,6 +25,9 @@ class ChatListContact {
   /// The contact is muted, shown next to a direct chat's name.
   final bool notificationsMuted;
 
+  /// Explains why messages to them failed, see `mark_banned`.
+  final bool banned;
+
   const ChatListContact({
     this.hasSvgAvatar = false,
     required this.groupId,
@@ -36,6 +39,7 @@ class ChatListContact {
     this.preferPhotoAvatar,
     required this.accountDeleted,
     this.notificationsMuted = false,
+    this.banned = false,
   });
 
   @override
@@ -49,7 +53,8 @@ class ChatListContact {
       senderProfileCounter.hashCode ^
       preferPhotoAvatar.hashCode ^
       accountDeleted.hashCode ^
-      notificationsMuted.hashCode;
+      notificationsMuted.hashCode ^
+      banned.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -65,7 +70,8 @@ class ChatListContact {
           senderProfileCounter == other.senderProfileCounter &&
           preferPhotoAvatar == other.preferPhotoAvatar &&
           accountDeleted == other.accountDeleted &&
-          notificationsMuted == other.notificationsMuted;
+          notificationsMuted == other.notificationsMuted &&
+          banned == other.banned;
 }
 
 class Group {
@@ -323,6 +329,10 @@ class GroupMember {
 
   /// The live `last_type_indicator` is a voice message being recorded.
   final bool recordingAudio;
+
+  /// The webxdc instance they have on screen. Current only for as long as
+  /// `last_chat_opened` is.
+  final String? openWebxdcInstance;
   final PlatformInt64? lastMessageSeconds;
   final PlatformInt64 createdAtSeconds;
 
@@ -334,6 +344,7 @@ class GroupMember {
     this.lastChatOpenedSeconds,
     this.lastTypeIndicatorSeconds,
     required this.recordingAudio,
+    this.openWebxdcInstance,
     this.lastMessageSeconds,
     required this.createdAtSeconds,
   });
@@ -347,6 +358,7 @@ class GroupMember {
       lastChatOpenedSeconds.hashCode ^
       lastTypeIndicatorSeconds.hashCode ^
       recordingAudio.hashCode ^
+      openWebxdcInstance.hashCode ^
       lastMessageSeconds.hashCode ^
       createdAtSeconds.hashCode;
 
@@ -362,6 +374,7 @@ class GroupMember {
           lastChatOpenedSeconds == other.lastChatOpenedSeconds &&
           lastTypeIndicatorSeconds == other.lastTypeIndicatorSeconds &&
           recordingAudio == other.recordingAudio &&
+          openWebxdcInstance == other.openWebxdcInstance &&
           lastMessageSeconds == other.lastMessageSeconds &&
           createdAtSeconds == other.createdAtSeconds;
 }

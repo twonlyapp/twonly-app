@@ -3,7 +3,7 @@ description: "Open-source, end-to-end encrypted Snapchat alternative."
 
 publish_to: 'none'
 
-version: 0.9.4+260
+version: 0.9.5+263
 
 environment:
   sdk: ^3.11.0
@@ -75,7 +75,6 @@ dependencies:
   flutter_rust_bridge: 2.13.0
 
 ## --- Start Managed Dependencies --- 
-  avatar_maker: ^1.5.0
   camera_avfoundation: ^0.10.3
   flutter_blurhash: ^0.9.1
   flutter_markdown_plus: ^1.0.7
@@ -96,8 +95,6 @@ dependencies:
 
 dependency_overrides:
 ## --- Start Managed Dependency Overrides --- 
-  avatar_maker:
-    path: ./dependencies/avatar_maker
   camera_avfoundation:
     path: ./dependencies/camera_avfoundation
   flutter_blurhash:
@@ -171,6 +168,7 @@ flutter:
       platforms: [android]
     - path: assets/licenses/noto_emoji.txt
       platforms: [android]
+    - assets/licenses/avatar_maker.txt
     - assets/licenses/figtree.txt
     - assets/licenses/mediapipe.txt
     # The other icons are in the MyIcons font, so their SVGs are not bundled.

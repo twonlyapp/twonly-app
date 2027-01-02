@@ -5,10 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:twonly/core/bridge/database.dart';
 import 'package:twonly/core/database/app/groups/table.dart';
+import 'package:twonly/core/database/app/mediafiles/table.dart' hide MediaQuery;
 import 'package:twonly/core/database/app/messages/table.dart';
 import 'package:twonly/core/database/app/stories/table.dart';
 import 'package:twonly/core/frb_generated.dart';
 import 'package:twonly/locator.dart';
+import 'package:twonly/src/model/media_enums.dart';
 import 'package:twonly/src/model/protobuf/client/generated/messages.pb.dart'
     as pb;
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
@@ -102,6 +104,22 @@ class _ViewerGroup implements Group {
 class _PendingMedia implements MediaFileService {
   final stored = Completer<void>();
   int saves = 0;
+
+  @override
+  MediaFile get mediaFile => MediaFile(
+    mediaId: 'image',
+    typeName: MediaType.image.name,
+    cloudStateName: CloudState.none.name,
+    requiresAuthentication: false,
+    stored: stored.isCompleted,
+    isDraftMedia: false,
+    isWidgetMedia: false,
+    isFavorite: false,
+    hasCropAnalyzed: false,
+    hasThumbnail: false,
+    galleryExportPending: false,
+    createdAtSeconds: databaseSeconds(DateTime(2026)),
+  );
 
   @override
   Future<void> storeMediaFile() {

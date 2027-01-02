@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT r.receipt_id AS \"receipt_id!\", r.message AS \"message!\"\n           FROM receipts r\n           JOIN group_members gm ON gm.contact_id = r.contact_id\n           WHERE gm.group_id = ? AND gm.member_state = 'leftGroup'",
+  "describe": {
+    "columns": [
+      {
+        "name": "receipt_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "receipts",
+            "name": "receipt_id"
+          }
+        }
+      },
+      {
+        "name": "message!",
+        "ordinal": 1,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "receipts",
+            "name": "message"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "960989c7f37e0495dd6ad9dcd8b7baae564659d5c0e5969c36af25d7f2546f30"
+}

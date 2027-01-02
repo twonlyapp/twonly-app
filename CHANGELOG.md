@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.5
+
+- New: Save images in the chat with a long press, including your own
+- New: Option to hide Memories saved in chats
+- New: See when your friend has the same game open
+- Improve: New avatar designs
+- Fix: Multiple bug fixes
+
 ## 0.9.4
 
 - New: Face filters for the camera

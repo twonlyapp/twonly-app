@@ -947,6 +947,7 @@ impl Tester {
                 created_at: created_at_ms,
                 chat_closed: false,
                 is_recording_audio: false,
+                open_webxdc_instance: None,
             }),
             ..Default::default()
         };
@@ -1021,6 +1022,35 @@ impl Tester {
 
         Err(anyhow::anyhow!(
             "{queued} typing indicators to contact {contact_id} are still queued"
+        ))
+    }
+
+    /// Waits until `contact_id` is shown with `instance_id` open, or with no
+    /// app open for `None`.
+    pub async fn wait_for_open_webxdc(
+        &self, group_id: &str, contact_id: i64, instance_id: Option<&str>,
+    ) -> anyhow::Result<()> {
+        for _ in 0..100 {
+            let database = self.context.app_db.read().await.clone();
+
+            let open = sqlx::query_scalar!(
+                "SELECT open_webxdc_instance FROM group_members WHERE group_id = ? AND contact_id \
+                 = ?",
+                group_id,
+                contact_id,
+            )
+            .fetch_optional(&database.pool)
+            .await?;
+
+            if open.is_some_and(|open| open.as_deref() == instance_id) {
+                return Ok(());
+            }
+
+            sleep(Duration::from_millis(100)).await;
+        }
+
+        Err(anyhow::anyhow!(
+            "the open app of contact {contact_id} in {group_id} did not become {instance_id:?}"
         ))
     }
 

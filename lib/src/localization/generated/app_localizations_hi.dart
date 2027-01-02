@@ -139,6 +139,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get imageLoadFailed => 'यह इमेज लोड नहीं हो सकी.';
 
   @override
+  String get videoLoadFailed => 'यह वीडियो लोड नहीं हो सका.';
+
+  @override
   String get retry => 'फिर से कोशिश करें';
 
   @override
@@ -252,6 +255,12 @@ class AppLocalizationsHi extends AppLocalizations {
   String get contextMenuViewAgain => 'फिर से देखें';
 
   @override
+  String get contextMenuSaveInChat => 'चैट में सेव करें';
+
+  @override
+  String get saveInChatFailed => 'मीडिया को चैट में सेव नहीं किया जा सका.';
+
+  @override
   String get mediaViewerAuthReason =>
       'यह twonly देखने के लिए अपनी पहचान की पुष्टि करें!';
 
@@ -349,6 +358,13 @@ class AppLocalizationsHi extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get hideChatMemoriesTitle => 'चैट में सेव की गई यादें छिपाएँ';
+
+  @override
+  String get hideChatMemoriesSubtitle =>
+      'चैट में सेव की गई यादें सिर्फ़ उसी चैट में दिखेंगी, यादें टैब में नहीं.';
 
   @override
   String get memoryLocationTitle => 'यादों में लोकेशन सेव करें';
@@ -1704,6 +1720,10 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get groupActionUnknownAdminKey =>
+      'अब एक अज्ञात कुंजी इस ग्रुप को बदल सकती है.';
+
+  @override
   String get groupActionYou => 'आप';
 
   @override
@@ -1715,6 +1735,11 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String notificationLiveLocation(Object inGroup) {
     return 'लाइव लोकेशन शेयर की$inGroup.';
+  }
+
+  @override
+  String notificationFlamesRestored(Object inGroup) {
+    return 'आपके फ़्लेम वापस लाए$inGroup.';
   }
 
   @override
@@ -1825,6 +1850,31 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get groupNetworkIssue =>
       'नेटवर्क की समस्या. बाद में फिर से कोशिश करें.';
+
+  @override
+  String get groupUnknownAdminKeyTitle => 'अज्ञात एडमिन एक्सेस';
+
+  @override
+  String get groupUnknownAdminKeySubtitle =>
+      'एक कुंजी, जो किसी भी एडमिन की नहीं है, इस ग्रुप को बदल सकती है.';
+
+  @override
+  String get groupUnknownAdminKeyBody =>
+      'एक कुंजी, जो दिखने वाले किसी भी एडमिन की नहीं है, इस ग्रुप को बदल सकती है. यह किसी एडमिन का पुराना फ़ोन हो सकता है, या किसी ने छिपा हुआ एक्सेस ले लिया है.';
+
+  @override
+  String get groupUnknownAdminKeyRemoveQuestion =>
+      'दिखने वाले एडमिन का कुछ नहीं बदलेगा. एक्सेस हटाएँ?';
+
+  @override
+  String get groupUnknownAdminKeyRemoveBtn => 'एक्सेस हटाएँ';
+
+  @override
+  String get groupUnknownAdminKeyAskAdmin => 'कोई एडमिन यह एक्सेस हटा सकता है.';
+
+  @override
+  String get groupUnknownAdminKeyKeyMissing =>
+      'एक एडमिन की कुंजी अभी नहीं मिली है, इसलिए अज्ञात कुंजी उनकी हो सकती है. सभी एडमिन के ऑनलाइन आने के बाद फिर से कोशिश करें.';
 
   @override
   String get leaveGroupSelectOtherAdminTitle => 'दूसरा एडमिन चुनें';
@@ -3112,6 +3162,87 @@ class AppLocalizationsHi extends AppLocalizations {
   String get emptyChatListAddUsernameBtn => 'यूज़रनेम से';
 
   @override
+  String get avatarPartSkin => 'त्वचा का रंग';
+
+  @override
+  String get avatarPartEyes => 'आँखें';
+
+  @override
+  String get avatarPartEyebrows => 'भौहें';
+
+  @override
+  String get avatarPartNose => 'नाक';
+
+  @override
+  String get avatarPartMouth => 'मुँह';
+
+  @override
+  String get avatarPartHair => 'हेयरस्टाइल';
+
+  @override
+  String get avatarPartHairColor => 'बालों का रंग';
+
+  @override
+  String get avatarPartFacialHair => 'दाढ़ी और मूँछ';
+
+  @override
+  String get avatarPartFacialHairColor => 'दाढ़ी का रंग';
+
+  @override
+  String get avatarPartOutfit => 'कपड़े';
+
+  @override
+  String get avatarPartOutfitColor => 'कपड़ों का रंग';
+
+  @override
+  String get avatarPartAccessories => 'एक्सेसरीज़';
+
+  @override
+  String get avatarPartShape => 'चेहरे का आकार';
+
+  @override
+  String get avatarPartSkinDetail => 'विवरण';
+
+  @override
+  String get avatarPartEyeColor => 'आँखों का रंग';
+
+  @override
+  String get avatarPartEyeMakeup => 'मेकअप';
+
+  @override
+  String get avatarPartBrowColor => 'भौहों का रंग';
+
+  @override
+  String get avatarPartLipstick => 'लिपस्टिक';
+
+  @override
+  String get avatarPartHairEffect => 'स्टाइल';
+
+  @override
+  String get avatarPartHairAccent => 'दूसरा रंग';
+
+  @override
+  String get avatarPartHeadwear => 'टोपी';
+
+  @override
+  String get avatarPartHeadwearColor => 'टोपी का रंग';
+
+  @override
+  String get avatarPartEarrings => 'झुमके';
+
+  @override
+  String get avatarPartPiercing => 'पियर्सिंग';
+
+  @override
+  String get avatarPartGlasses => 'चश्मा';
+
+  @override
+  String get avatarPartMatchHair => 'बालों जैसा';
+
+  @override
+  String get avatarPartNothing => 'कोई नहीं';
+
+  @override
   String get avatarCustomizeRandomize => 'रैंडम';
 
   @override
@@ -3906,6 +4037,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get webxdcUnavailable => 'यह ऐप लोड नहीं हो सका.';
 
   @override
+  String webxdcMemberIsHere(String name) {
+    return '$name भी यहाँ है';
+  }
+
+  @override
   String get webxdcDeleteConfirm =>
       'इस ऐप ने इस डिवाइस पर जो कुछ भी सेव किया है, वह डिलीट हो जाएगा. बाकी सदस्यों के पास उनकी अपनी कॉपी रहेगी.';
 
@@ -4208,6 +4344,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get messageSendFailedUserInactive => 'निष्क्रिय यूज़र';
+
+  @override
+  String get userUnavailable => 'यह यूज़र फ़िलहाल उपलब्ध नहीं है';
 
   @override
   String get messageSendDeferred => 'बाद में भेजा जाएगा';

@@ -516,6 +516,7 @@ struct PreparedQueuedReceiptRow {
     wake_receiver: i64,
     online_only: i64,
     account_deleted: i64,
+    banned: i64,
     signal_version: String,
     ack_by_server_at: Option<i64>,
     last_retry: Option<i64>,
@@ -528,7 +529,8 @@ async fn load_queued_receipt_row(
         PreparedQueuedReceiptRow,
         r#"
         SELECT r.contact_id, r.message, r.message_id, r.contact_will_sends_receipt,
-               r.wake_receiver, r.online_only, c.account_deleted, c.signal_version,
+               r.wake_receiver, r.online_only, c.account_deleted, c.banned,
+               c.signal_version,
                r.ack_by_server_at, r.last_retry
         FROM receipts r
         JOIN contacts c ON c.user_id = r.contact_id
@@ -745,6 +747,12 @@ pub(crate) async fn send_queued_receipt(ctx: &Arc<Context>, receipt_id: &str) ->
         return Ok(());
     }
 
+    // Typing indicators and the like would only repeat the refusal. What the
+    // user writes is still sent: that is how the app learns of the ban's end.
+    if row.banned != 0 && row.online_only != 0 {
+        return discard_online_only_receipt(&app_db.pool, receipt_id).await;
+    }
+
     // The server refused envelopes for this contact a moment ago and would
     // refuse this one too. It waits for the same retry as the rest of them.
     {
@@ -828,6 +836,23 @@ pub(crate) async fn send_queued_receipt(ctx: &Arc<Context>, receipt_id: &str) ->
 
             return Ok(());
         }
+        // Kept and shown as not delivered, and not retried: everything parked
+        // goes out once a later message shows that the ban is over.
+        ServerResult::ErrorCode(code)
+            if code == crate::api::proto::error::ErrorCode::ReceiverBanned as i32 =>
+        {
+            crate::services::contacts::mark_banned(&app_db, receipt.contact_id).await?;
+
+            defer_receipt_until_session(
+                &app_db,
+                receipt_id,
+                receipt.contact_id,
+                receipt.message_id.as_deref(),
+            )
+            .await?;
+
+            return Ok(());
+        }
         ServerResult::ErrorCode(code) => {
             return Err(TwonlyError::Generic(format!(
                 "server rejected sender delivery receipt with code: {}",
@@ -890,6 +915,8 @@ pub(crate) async fn send_queued_receipt(ctx: &Arc<Context>, receipt_id: &str) ->
     // The server takes envelopes for this contact again.
     send_backoff::clear(&mut t, receipt.contact_id).await?;
 
+    let ban_ended = crate::services::contacts::clear_banned(&mut t, receipt.contact_id).await?;
+
     if receipt.contact_will_sends_receipt == 0 {
         // Terminal replies are deleted on success. A redelivered message may
         // queue its acknowledgement again; allow that reply immediately so a
@@ -923,7 +950,22 @@ pub(crate) async fn send_queued_receipt(ctx: &Arc<Context>, receipt_id: &str) ->
 
     t.commit().await?;
 
+    if ban_ended {
+        schedule_flush(ctx);
+    }
+
     Ok(())
+}
+
+/// Starts a flush, or has the running one go over the queue once more.
+pub(crate) fn schedule_flush(ctx: &Arc<Context>) {
+    let ctx = ctx.clone();
+
+    crate::database::lifecycle::spawn(async move {
+        if let Err(error) = retransmit_queued_receipts(&ctx).await {
+            tracing::warn!("could not send the released receipts: {error}");
+        }
+    });
 }
 
 /// Parks a receipt that cannot be encrypted until the peer becomes reachable.
@@ -936,6 +978,8 @@ pub(crate) async fn send_queued_receipt(ctx: &Arc<Context>, receipt_id: &str) ->
 /// Such a peer has not opened a current app version, possibly ever again, so a
 /// message the user wrote is marked as failed instead of spinning forever. The
 /// mark goes away if the parked receipt is delivered after all.
+///
+/// Also used for a banned contact, see `mark_banned`.
 async fn defer_receipt_until_session(
     database: &Arc<crate::database::app::AppDatabase>, receipt_id: &str, contact_id: i64,
     message_id: Option<&str>,

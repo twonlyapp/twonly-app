@@ -19,6 +19,7 @@ import 'package:twonly/src/model/protobuf/client/generated/messages.pbserver.dar
     as pb;
 import 'package:twonly/src/services/live_location.service.dart';
 import 'package:twonly/src/services/mediafiles/mediafile.service.dart';
+import 'package:twonly/src/services/mediafiles/save_in_chat.dart';
 import 'package:twonly/src/services/stickers/sticker.service.dart';
 import 'package:twonly/src/services/webxdc/webxdc.service.dart';
 import 'package:twonly/src/utils/database/session.dart';
@@ -120,6 +121,24 @@ class MessageContextMenu extends StatelessWidget {
     );
   }
 
+  Future<void> _saveInChat(BuildContext context) async {
+    var saved = false;
+    try {
+      saved = await saveInChat(mediaFileService!, message);
+    } catch (error, stackTrace) {
+      Log.error(
+        'Saving media in the chat failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+    if (saved) {
+      await HapticFeedback.heavyImpact();
+    } else if (context.mounted) {
+      showSnackbar(context, context.lang.saveInChatFailed);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // `late` so the ancestor lookup only runs if the menu is actually
@@ -219,6 +238,12 @@ class MessageContextMenu extends StatelessWidget {
             title: context.lang.contextMenuViewAgain,
             onTap: () => reopenMediaFile(navigator.context),
             icon: MyIcons.historyRounded,
+          ),
+        if (canSaveInChat(message, mediaFileService))
+          ContextMenuItem(
+            title: context.lang.contextMenuSaveInChat,
+            onTap: () => _saveInChat(navigator.context),
+            icon: MyIcons.save,
           ),
         if (!message.isDeletedFromSender)
           ContextMenuItem(

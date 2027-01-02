@@ -1213,6 +1213,9 @@ impl MediaUploadService {
     /// or the background session ended and aborted the store halfway. The
     /// message already shows it as saved, so without this it stays an empty
     /// placeholder for good.
+    ///
+    /// Received media that was not opened yet is left alone: keeping it would
+    /// reveal it in the Memories before the user looked at it.
     pub async fn store_pending_saves(&self, media_id: Option<&str>) -> Result<()> {
         let database = self.ctx.app_db.read().await.clone();
 
@@ -1221,6 +1224,7 @@ impl MediaUploadService {
                FROM media_files f
                JOIN messages m ON m.media_id = f.media_id
                WHERE m.media_stored = 1 AND f.stored = 0
+                 AND (m.sender_id IS NULL OR m.opened_at IS NOT NULL)
                  AND (? IS NULL OR f.media_id = ?)"#,
             media_id,
             media_id,
@@ -2684,7 +2688,7 @@ fn render_fingerprint(media: &MediaRow) -> String {
     let (start, end) = trim_bounds(media);
 
     format!(
-        "v2;remove_audio={};trim={}..{}",
+        "v3;remove_audio={};trim={}..{}",
         media.remove_audio.unwrap_or(0) != 0,
         start.map_or_else(|| "-".to_owned(), |value| value.to_string()),
         end.map_or_else(|| "-".to_owned(), |value| value.to_string()),
